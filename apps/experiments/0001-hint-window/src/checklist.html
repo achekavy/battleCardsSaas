@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>BC spike 0001 — чек-лист тестового звонка</title>
+    <link rel="stylesheet" href="checklist.css" />
+  </head>
+  <body>
+    <header>
+      <h1>BC spike 0001 — чек-лист тестового звонка</h1>
+      <p class="lead">
+        Проверяем, как окно подсказок уживается с Google Meet и не попадает ли оно в трансляцию. Идите по шагам сверху
+        вниз и отмечайте, что увидели. Многое плагин записывает сам — в журнал внизу страницы. В конце нажмите «Скопировать
+        отчёт» и вставьте его в чат треда.
+      </p>
+      <div id="env" class="env">Определяю систему и версию Chrome…</div>
+      <div class="note">
+        <b>На Mac</b> пройдите все шаги — это около 40 минут. <b>На Windows</b> достаточно P1–P2, A2–A6, B1–B3, C1–C3 и D1–D2.
+        Шаги с пометкой «по желанию» можно пропустить.
+      </div>
+      <div class="actions">
+        <button id="copy" class="primary">Скопировать отчёт</button>
+        <button id="download">Скачать отчёт файлом</button>
+        <button id="clear" class="danger">Очистить ответы и журнал</button>
+        <span id="copied" class="copied" hidden>Скопировано</span>
+      </div>
+    </header>
+
+    <main id="steps"></main>
+
+    <section class="log">
+      <h2>Журнал событий <span id="logCount"></span></h2>
+      <p class="hint">Новые события сверху. Это техническая запись для ИИ, читать её не обязательно.</p>
+      <pre id="log"></pre>
+    </section>
+
+    <script src="checklist.js"></script>
+  </body>
+</html>

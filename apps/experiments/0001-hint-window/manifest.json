@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "BC spike 0001: hint window (TEST ONLY)",
+  "short_name": "BC spike 0001",
+  "version": "0.1.0",
+  "description": "Throwaway experiment for PRD 1: floating hint window vs Google Meet. Not the product. Remove after testing.",
+  "minimum_chrome_version": "130",
+  "permissions": ["storage", "activeTab", "tabCapture", "offscreen", "contextMenus"],
+  "host_permissions": ["https://meet.google.com/*"],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "action": {
+    "default_title": "BC spike 0001",
+    "default_popup": "src/popup.html"
+  },
+  "commands": {
+    "enable-assistant": {
+      "suggested_key": {
+        "default": "Alt+Shift+H",
+        "mac": "Alt+Shift+H"
+      },
+      "description": "Spike: enable assistant (experiment Q5)"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://meet.google.com/*"],
+      "js": ["src/main-world.js"],
+      "world": "MAIN",
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_origin_as_fallback": true
+    },
+    {
+      "matches": ["https://meet.google.com/*"],
+      "js": ["src/content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

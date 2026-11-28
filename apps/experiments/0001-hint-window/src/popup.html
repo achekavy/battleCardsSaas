@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>BC spike 0001</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header><b>BC spike 0001</b> · окно подсказок <span class="test">ТЕСТ</span></header>
+
+    <section id="status" class="status">Загружаю…</section>
+
+    <section class="buttons">
+      <button id="enable" class="primary">Включить (из панели Chrome)</button>
+      <button id="disable">Выключить</button>
+    </section>
+    <div id="result" class="result" hidden></div>
+
+    <section>
+      <h3>Тестовые карточки</h3>
+      <div id="cards" class="cards"></div>
+      <div class="buttons">
+        <button id="two">Две сразу</button>
+        <button id="two5">Две через 5 с</button>
+      </div>
+    </section>
+
+    <section>
+      <h3>Настройки эксперимента</h3>
+      <label
+        >Плавающее окно Meet при смене вкладки
+        <select id="meetAutoPip">
+          <option value="leave">A · Не трогать</option>
+          <option value="block">B · Блокировать</option>
+          <option value="ours">C · Заменять нашим окном</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="hintsInMeetPip" /> D · Подсказки внутри окна Meet</label>
+      <label
+        >Когда начинается показ экрана
+        <select id="shareStart">
+          <option value="blank">Делать наше окно пустым</option>
+          <option value="close">Закрывать наше окно сразу</option>
+        </select>
+      </label>
+      <label
+        >Когда показывают окно
+        <select id="windowShare">
+          <option value="hide">Прятать подсказки (как в PRD)</option>
+          <option value="leak-test">НЕ прятать — тест утечки, на один показ</option>
+        </select>
+      </label>
+      <label
+        >Пауза перед тем, как Meet получит экран, мс
+        <input type="number" id="gateMs" min="0" max="700" step="50" />
+      </label>
+      <label class="check"><input type="checkbox" id="preferInitialPlacement" /> Открывать окно на месте по умолчанию</label>
+      <button id="reset">Сбросить настройки</button>
+    </section>
+
+    <footer>
+      <button id="checklist">Чек-лист и журнал (отдельное окно)</button>
+    </footer>
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -1,0 +1,79 @@
+{
+  "set": "pilot-stub-experiment",
+  "note": "Placeholder texts for experiment 0001 only. Not real battlecards and not facts about competitors.",
+  "competitors": [
+    { "id": "mindbox", "name": "Mindbox" },
+    { "id": "smartico", "name": "Smartico" },
+    { "id": "optimove", "name": "Optimove" }
+  ],
+  "types": {
+    "price": "Price",
+    "integrations": "Integrations",
+    "feature": "Feature"
+  },
+  "cards": [
+    {
+      "id": "mindbox-price",
+      "competitor": "mindbox",
+      "type": "price",
+      "title": "\"Mindbox is cheaper\"",
+      "body": "Placeholder text. Ask what exactly their quote includes: channels, contact volume, support. Compare the cost for 12 months, not the entry plan. Offer to send a side-by-side estimate after the call."
+    },
+    {
+      "id": "mindbox-integrations",
+      "competitor": "mindbox",
+      "type": "integrations",
+      "title": "\"Mindbox already connects to our stack\"",
+      "body": "Placeholder text. Ask which systems they need on day one. Name our ready connectors for the same systems and the typical setup time. Offer a technical call with our integration engineer."
+    },
+    {
+      "id": "mindbox-feature",
+      "competitor": "mindbox",
+      "type": "feature",
+      "title": "\"Mindbox has better segmentation\"",
+      "body": "Placeholder text. Ask for a concrete segment they want to build. Show how the same segment is built in our product in a few clicks. Keep it to one example, do not list features."
+    },
+    {
+      "id": "smartico-price",
+      "competitor": "smartico",
+      "type": "price",
+      "title": "\"Smartico offered a lower price\"",
+      "body": "Placeholder text. Clarify the pricing model: per player, per event or flat. Ask about extra fees for new modules. Bring the talk back to the result they expect in the first quarter."
+    },
+    {
+      "id": "smartico-integrations",
+      "competitor": "smartico",
+      "type": "integrations",
+      "title": "\"Smartico integrates with our platform\"",
+      "body": "Placeholder text. Ask which platform version they run and who maintains the integration. Explain how our integration is maintained and how fast new fields appear. Offer a reference customer on the same platform."
+    },
+    {
+      "id": "smartico-feature",
+      "competitor": "smartico",
+      "type": "feature",
+      "title": "\"Smartico has gamification\"",
+      "body": "Placeholder text. Ask which mechanics they plan to launch first. Show the closest scenario in our product. If gamification is the main goal, agree on a pilot with one mechanic and a clear metric."
+    },
+    {
+      "id": "optimove-price",
+      "competitor": "optimove",
+      "type": "price",
+      "title": "\"Optimove is cheaper\"",
+      "body": "Placeholder text. Ask whether the quote includes onboarding and the services team. Compare the total cost of ownership, not the license alone. Offer a 12-month estimate for both options."
+    },
+    {
+      "id": "optimove-integrations",
+      "competitor": "optimove",
+      "type": "integrations",
+      "title": "\"Optimove plugs into our data warehouse\"",
+      "body": "Placeholder text. Ask how often data must be synced and who owns the pipeline. Explain our near-real-time sync and what it changes for triggered campaigns. Offer a short architecture review."
+    },
+    {
+      "id": "optimove-feature",
+      "competitor": "optimove",
+      "type": "feature",
+      "title": "\"Optimove has AI recommendations\"",
+      "body": "Placeholder text. Ask which decision they want the AI to make. Show where our product makes the same decision and how the marketer can check it. Avoid a feature-by-feature comparison."
+    }
+  ]
+}
