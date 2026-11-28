@@ -1,0 +1,13 @@
+# macOS
+.DS_Store
+
+# Claude Code service files
+.claude/.cc-writes/
+
+# Secrets: API keys must never be committed
+.env
+.env.*
+
+# Dependencies and builds
+node_modules/
+dist/
