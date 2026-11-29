@@ -8,7 +8,7 @@
 
 Обзор эпика: [00-overview.md](chrome-extension/00-overview.md) — согласован.
 
-| № | Задача (PRD) | Статус | Техплан | Реализация |
+| № | Задача (PRD) | Статус | Технический дизайн | Реализация |
 |---|---|---|---|---|
 | 1 | [Показ подсказки и скрытие при демонстрации](chrome-extension/01-hint-display.md) | Согласован | Opus 5.5 max | Opus 5.5 high |
 | 2 | [Расшифровка звонка](chrome-extension/02-transcription.md) | Согласован | Opus 5.5 max | Opus 5.5 high |
