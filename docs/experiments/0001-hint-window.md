@@ -2,7 +2,7 @@
 
 > **Статус:** идёт. Тестовый плагин готов, ждём тестового звонка на Mac, потом на Windows. Обновлено 28.11.2026.
 >
-> Связано: [PRD 1](../prd/chrome-extension/01-hint-display.md), раздел «Что проверим экспериментом»; [решение 0001](../decisions/0001-hint-surface.md); [PRD 2](../prd/chrome-extension/02-transcription.md), пункт 1 раздела «Что уточнить в техплане». Тестовый плагин — [apps/experiments/0001-hint-window](../../apps/experiments/0001-hint-window/README.md).
+> Связано: [PRD 1](../prd/chrome-extension/01-hint-display.md), раздел «Что проверим экспериментом»; [решение 0001](../decisions/0001-hint-surface.md); [PRD 2](../prd/chrome-extension/02-transcription.md), пункт 1 раздела «Что уточнить в техническом дизайне». Тестовый плагин — [apps/experiments/0001-hint-window](../../apps/experiments/0001-hint-window/README.md).
 
 ## Зачем
 
