@@ -328,15 +328,20 @@ export async function launch({ picker = null } = {}) {
       await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 }, sessionId);
       await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 }, sessionId);
     }
-    // Centre of a visible element of the Meet page (by CSS selector); throws if absent.
+    // Centre of a visible element of the Meet page (by CSS selector), scrolled into view.
+    // Throws if the element is absent or something else (e.g. our panel) covers its centre.
     async function centerOf(selector) {
       const pos = await evalMain(`(() => {
         const el = document.querySelector(${JSON.stringify(selector)});
-        if (!el || !el.getClientRects().length) return null;
+        if (!el || !el.getClientRects().length) return { error: 'not visible' };
+        el.scrollIntoView({ block: 'center', inline: 'center' });
         const r = el.getBoundingClientRect();
-        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+        const x = r.x + r.width / 2, y = r.y + r.height / 2;
+        const hit = document.elementFromPoint(x, y);
+        if (!hit || !el.contains(hit)) return { error: 'covered by ' + (hit ? hit.tagName.toLowerCase() + (hit.id ? '#' + hit.id : '') : 'nothing') };
+        return { x, y };
       })()`);
-      if (!pos) throw new Error(`element not visible: ${selector}`);
+      if (pos.error) throw new Error(`element ${pos.error}: ${selector}`);
       return pos;
     }
     const clickSelector = async (selector) => click(await centerOf(selector));

@@ -38,6 +38,13 @@ test('fake Meet: call is up, real mouse click works', async () => {
   await meet.evalMain(`document.getElementById('leave').addEventListener('click', () => (window.__clicked = true))`);
   await meet.clickSelector('#leave');
   assert.equal(await meet.evalMain(`window.__clicked === true`), true);
+  await meet.evalMain(`(() => {
+    const d = document.createElement('div');
+    d.id = 'cover';
+    d.style.cssText = 'position:fixed;inset:0;z-index:9';
+    document.body.append(d);
+  })()`);
+  await assert.rejects(() => meet.clickSelector('#presentScreen'), /covered by div#cover: #presentScreen/);
 });
 
 test('demo page opens', async () => {
