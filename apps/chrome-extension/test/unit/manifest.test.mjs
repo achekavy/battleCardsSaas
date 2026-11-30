@@ -18,6 +18,15 @@ test('every file named in the manifest exists', () => {
   for (const f of files) assert.ok(exists(f), `missing ${f}`);
 });
 
+test('icons exist: "on" for the extension, "off" for the toolbar button', () => {
+  for (const size of ['16', '32', '48', '128']) {
+    assert.equal(manifest.icons[size], `icons/bc-on-${size}.png`);
+    assert.equal(manifest.action.default_icon[size], `icons/bc-off-${size}.png`);
+    assert.ok(exists(manifest.icons[size]), `missing ${manifest.icons[size]}`);
+    assert.ok(exists(manifest.action.default_icon[size]), `missing ${manifest.action.default_icon[size]}`);
+  }
+});
+
 test('every importScripts file of sw.js exists', () => {
   const src = readFileSync(join(EXT, 'background/sw.js'), 'utf8');
   const call = src.match(/importScripts\(([^)]*)\)/);

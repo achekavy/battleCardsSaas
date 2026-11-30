@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fake Meet (e2e tests)</title>
+  </head>
+  <body>
+    <h1>Fake Meet</h1>
+    <p>Imitates the parts of Google Meet the plugin relies on. Used only by test/e2e.</p>
+    <button id="leave" aria-label="Leave call">Leave call</button>
+    <button id="present">Present (tab)</button>
+    <button id="presentScreen">Present (screen)</button>
+    <button id="meetpip">Meet: open picture-in-picture</button>
+    <input id="typing" placeholder="type here" />
+    <div id="out"></div>
+    <script>
+      const out = (text) => {
+        document.getElementById('out').textContent = text;
+      };
+
+      // Like Meet: automatic picture-in-picture when the user switches tabs.
+      navigator.mediaSession.setActionHandler('enterpictureinpicture', async () => {
+        const w = await documentPictureInPicture.requestWindow({ width: 300, height: 200 });
+        w.document.body.textContent = 'MEET PIP (auto)';
+      });
+
+      // Meet's own floating window.
+      document.getElementById('meetpip').addEventListener('click', async () => {
+        const w = await documentPictureInPicture.requestWindow({ width: 300, height: 200 });
+        w.document.body.textContent = 'MEET PIP (manual)';
+      });
+
+      // When this page received the picture from getDisplayMedia (Date.now()), or null.
+      window.__presentedAt = null;
+      window.__streams = [];
+      async function present(options) {
+        window.__presentedAt = null;
+        try {
+          const stream = await navigator.mediaDevices.getDisplayMedia(options);
+          window.__presentedAt = Date.now();
+          window.__streams.push(stream);
+          out(`presenting ${stream.getVideoTracks()[0].getSettings().displaySurface}`);
+        } catch (e) {
+          out(`getDisplayMedia error ${e.name}: ${e.message}`);
+        }
+      }
+      document.getElementById('present').addEventListener('click', () =>
+        present({ video: true, preferCurrentTab: true, selfBrowserSurface: 'include' })
+      );
+      document.getElementById('presentScreen').addEventListener('click', () => present({ video: true }));
+      window.stopPresent = () => {
+        window.__streams.forEach((s) => s.getTracks().forEach((t) => t.stop()));
+        window.__streams = [];
+      };
+
+      // Replaces navigator.mediaDevices.getDisplayMedia with an own property, the way another
+      // script could overwrite the interception. Sharing still works (it calls the old function).
+      window.breakHook = () => {
+        const old = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
+        Object.defineProperty(navigator.mediaDevices, 'getDisplayMedia', {
+          value: (...args) => old(...args),
+          configurable: true,
+          writable: true,
+        });
+      };
+
+      // "In a call": camera/microphone in use and a connected peer connection (loopback).
+      (async () => {
+        try {
+          window.__media = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+        } catch (e) {
+          out(`getUserMedia error ${e.name}`);
+        }
+        const a = new RTCPeerConnection();
+        const b = new RTCPeerConnection();
+        a.onicecandidate = (e) => e.candidate && b.addIceCandidate(e.candidate);
+        b.onicecandidate = (e) => e.candidate && a.addIceCandidate(e.candidate);
+        a.createDataChannel('x');
+        await a.setLocalDescription(await a.createOffer());
+        await b.setRemoteDescription(a.localDescription);
+        await b.setLocalDescription(await b.createAnswer());
+        await a.setRemoteDescription(b.localDescription);
+        window.__pcs = [a, b];
+      })();
+
+      window.leaveCall = () => {
+        (window.__pcs || []).forEach((pc) => pc.close());
+        document.getElementById('leave').remove();
+      };
+    </script>
+  </body>
+</html>

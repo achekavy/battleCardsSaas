@@ -14,10 +14,12 @@ extension/            то, что грузит Chrome и что уходит в
   content/            вкладка Meet: main-world (мир страницы), bridge, share-tracker,
                       call-detector, card-list, hint-window, page-panel, controller
   pages/              popup, options, welcome (HTML)
+  icons/              bc-on-*.png, bc-off-*.png (рисует tools/make-icons.mjs, PNG в git)
 test/
   helpers/            load-scripts.mjs (грузит скрипты плагина в Node)
   unit/*.test.mjs     логика в Node
-tools/                make-icons.mjs, pack.mjs (появятся в task 2 и 13)
+  e2e/                harness.mjs, fake-meet.html, demo-tab.html, *.test.mjs: настоящий Chrome
+tools/                make-icons.mjs; pack.mjs появится в task 13
 ```
 
 Сейчас большинство файлов — заглушки (`BC.<имя> = {}`): их заполняют следующие task дизайна.
@@ -41,13 +43,38 @@ tools/                make-icons.mjs, pack.mjs (появятся в task 2 и 13
 | Команда | Что делает |
 |---|---|
 | `npm test` | Тесты логики в Node (`test/unit/`) |
-| `npm run test:e2e` | Проверки в настоящем Chrome for Testing (task 2 и дальше) |
+| `npm run test:e2e` | Проверки в настоящем Chrome for Testing (`test/e2e/`) |
 | `npm run test:privacy` | Только проверки приватности (task 10) |
 | `npm run setup:chrome` | Скачивает Chrome for Testing в `.cache/chrome` |
-| `npm run icons`, `npm run pack` | Значки (task 2), архив для менеджеров (task 13) |
+| `npm run icons` | Перерисовывает значки; только при смене значков |
+| `npm run pack` | Архив для менеджеров (task 13) |
 
 Установка для разработки: `chrome://extensions` → Developer mode → Load unpacked → папка `extension/`.
 
 ## Тесты логики
 
 `test/helpers/load-scripts.mjs`: `loadScripts(['extension/shared/contracts.js', …])` выполняет файлы плагина в процессе теста и возвращает `globalThis.BC`. Пути — от `apps/chrome-extension/`. `node --test` запускает каждый файл тестов в своём процессе, состояние между файлами не течёт.
+
+## Проверки в настоящем Chrome (`test/e2e/`)
+
+`harness.mjs` запускает Chrome for Testing без окна, с плагином. Сеть закрыта: `https://meet.google.com/*` отдаёт `fake-meet.html`, `https://demo.bc-hints.test/*` — `demo-tab.html`. Обычный Google Chrome плагин из командной строки не грузит. Chrome ищется в `.cache/chrome` или в `CHROME_PATH`; не нашёл — тесты падают с «run npm run setup:chrome».
+
+В песочнице ИИ-агента Chrome и скачивание не работают: `setup:chrome`, `test:e2e`, `test:privacy`, `icons` запускай вне песочницы.
+
+```
+launch({ picker: 'screen' | 'tab' | null }) → b     // screen: весь экран; tab: вкладка BC Demo Tab
+b.extId, b.problems                  // ошибки плагина: фон, страницы плагина, мир плагина, код плагина в мире страницы
+b.evalSW(expr)                       // в фоновой части
+b.openMeet() → meet                  // поддельная Meet; #t=<n> отличает вкладки
+b.openDemo() → page                  // page.eval(expr)
+b.openExtPage(path, { newWindow }) → ext   // ext.eval(expr, { userGesture }), ext.close()
+b.turnOn(meet) → 'gesture' | 'offer-click'
+b.setTestMode(on), b.diagLog(), b.close()
+meet.evalMain(expr), meet.evalIso(expr, { userGesture }), meet.tabId()
+meet.click({x, y}), meet.clickSelector(css), meet.clickPanelButton(label)   // настоящий клик мышью
+meet.pip()   → { open, ours, mode, text }
+meet.panel() → { visible, kind, text, buttons }
+meet.reload()
+```
+
+`fake-meet.html`: кнопки `#present` (вкладка), `#presentScreen` (весь экран), `#meetpip` (окно Meet), `#leave`; функции `stopPresent()`, `leaveCall()`, `breakHook()`; `window.__presentedAt` — когда страница получила картинку. `turnOn` заработает после task 8–9: пока нет плашки, он падает с «panel button not found».
