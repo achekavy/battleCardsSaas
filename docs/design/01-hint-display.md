@@ -495,6 +495,7 @@ meet.evalMain(expr)                          // мир страницы
 meet.evalIso(expr, { userGesture })          // мир плагина во вкладке
 meet.tabId()                                 // id вкладки для chrome.tabs, ищет по #t=<n>
 meet.click({ x, y }), meet.clickPanelButton(label)   // настоящий клик мышью
+meet.clickSelector(css)                      // клик мышью по видимому элементу страницы Meet, например '#presentScreen'
 meet.pip()   → { open, ours, mode, text }    // окно «картинка в картинке» этой вкладки
 meet.panel() → { visible, kind, text, buttons }
 meet.reload()
