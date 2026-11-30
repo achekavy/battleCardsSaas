@@ -10,7 +10,7 @@
 
 | № | Задача (PRD) | Статус | Технический дизайн | Реализация |
 |---|---|---|---|---|
-| 1 | [Показ подсказки и скрытие при демонстрации](chrome-extension/01-hint-display.md) | Согласован | Opus 5.5 max | Opus 5.5 high |
+| 1 | [Показ подсказки и скрытие при демонстрации](chrome-extension/01-hint-display.md) | В работе: [технический дизайн](../design/01-hint-display.md) готов | Opus 5.5 max | Opus 5.5 high; простые task — Sonnet 5.5 high, модель у каждого task в дизайне |
 | 2 | [Расшифровка звонка](chrome-extension/02-transcription.md) | Согласован | Opus 5.5 max | Opus 5.5 high |
 | 3 | [Распознавание момента](chrome-extension/03-trigger.md) | Согласован | Opus 5.5 max | Opus 5.5 high |
 | 4 | Резервные движки: Deepgram, AssemblyAI, субтитры Meet | — | Opus 5.5 max | Opus 5.5 high |

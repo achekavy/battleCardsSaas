@@ -1,0 +1,919 @@
+# Технический дизайн PRD 1. Показ подсказки и скрытие при демонстрации экрана
+
+> **Статус:** готов к реализации, 30.11.2026. Решения 1–3 выбрал владелец.
+>
+> Что и зачем — [PRD 1](../prd/chrome-extension/01-hint-display.md) вместе с [обзором эпика](../prd/chrome-extension/00-overview.md). Договорённости между частями — [архитектура плагина](00-architecture.md): дизайн их соблюдает и не меняет. Опора — [эксперимент 0001](../experiments/0001-hint-window.md) и его [тестовый плагин](../../apps/experiments/0001-hint-window/README.md). Почему плагин устроен так — [решение 0003](../decisions/0003-extension-structure.md).
+>
+> **Модели:** у каждого task своя строка «Модель», она же — в разделе «Прогресс». В конце весь код проверяет Opus (task 14).
+
+## Коротко
+
+- Плагин — новая папка `apps/chrome-extension/`. Код тестового плагина эксперимента — образец: берём то, что сработало на звонке. Варианты B–D и чек-лист не переносим.
+- Менеджер в звонке нажимает значок BC → Turn on. Открывается окно подсказок поверх всех окон.
+- Карточки пока вызывает тестовое меню. В PRD 3 распознавание будет отдавать ту же команду `ShowCard`.
+- Пока менеджер выбирает, что показать, окно пустое. Выбрал вкладку — карточки возвращаются. Выбрал окно или весь экран — плагин закрывает окно и придерживает картинку экрана для Meet, пока окно не закроется, плюс 0,25 с. После показа предлагает вернуть окно одним кликом и говорит, сколько подсказок было скрыто.
+- 14 task. У каждого автоматическая проверка: тесты логики в Node и проверки в настоящем Chrome на поддельной странице Meet. Настоящий звонок — приёмка владельца по Definition of Done PRD 1.
+
+## Решения
+
+### Выбрал владелец, 30.11.2026
+
+| № | Вопрос | Решение | Цена |
+|---|---|---|---|
+| 1 | Как включать помощника | Значок BC → кнопка Turn on в меню значка. Там же — выключить, вернуть окно, памятка, настройки, тестовые карточки | Два клика вместо одного. Зато способ проверен на звонке, и в PRD 2 тот же клик запустит запись звука. Один клик — в [бэклоге](../backlog.md) |
+| 2 | Куда ставить новую карточку | Под уже развёрнутые: старые сверху, новые снизу | Когда приходит третья, самая старая сворачивается, и оставшаяся карточка поднимается на её место. PRD 1 уточнён |
+| 3 | Язык инструкции для менеджеров | Английский, как интерфейс | — |
+
+### Принял сам
+
+| № | Решение | Что ещё рассматривал | Почему так |
+|---|---|---|---|
+| 4 | Окно подсказок — плавающее окно Chrome (Document Picture-in-Picture), открываем со страницы Meet | Боковая панель | [Решение 0001](../decisions/0001-hint-surface.md), подтверждено экспериментом |
+| 5 | Плавающее окно Meet не трогаем: вариант A эксперимента | Не давать Meet открывать своё окно (B) | Пока наше окно открыто, Chrome сам не открывает окно Meet. B — в бэклоге |
+| 6 | О демонстрации узнаём, перехватывая запрос Meet к экрану внутри кода страницы | Искать признаки в интерфейсе Meet | Перехват видит начало показа ещё до выбора и точно знает, что выбрали: 13 показов из 13. Интерфейс Meet меняется без предупреждения |
+| 7 | Пока менеджер выбирает, окно пустое. При показе окна или экрана закрываем окно и придерживаем картинку для Meet, пока окно не закроется, плюс 0,25 с. Ниже это «ворота» | Закрывать окно сразу, как только начался выбор | Тогда при показе вкладки, главном сценарии демо, окно не вернулось бы без клика. Ворота проверены: 8 показов из 8, окно закрывалось за 0,17–0,25 с до того, как Meet получал картинку |
+| 8 | Включать помощника можно только во вкладке Meet. В другой вкладке меню предлагает перейти в Meet | Включать из любой вкладки | В PRD 2 Chrome разрешит записать звук вкладки Meet, только если значок нажали на ней самой |
+| 9 | Включать можно и до входа в звонок | Только в звонке | Не зависим от того, верно ли плагин понял, что звонок начался. Напоминание при входе всё равно появится, если помощник выключен |
+| 10 | Плашка на странице Meet появляется, только когда есть что сказать. На время выбора и показа окна или экрана она скрыта, при показе вкладки видна | Плашка всегда на экране, как в эксперименте | Меньше шума. При показе вкладки лид видит только её. Предполагаем, что Meet не даёт показать саму вкладку Meet: в эксперименте такого не было |
+| 11 | Значок: цветной — помощник включён, серый — выключен. Меняется только при включении и выключении | Надпись ON на значке, мигание | Менеджер видит, что помощник включён, даже когда окно закрыто. Во время показа значок сам не меняется |
+| 12 | Крестик окна подсказок не выключает помощника: плагин предлагает вернуть окно | Крестик выключает | Окно закрывает и сам Meet (пункт «Картинка в картинке»), и это не выключение. Отличить одно от другого плагин не может. Выключают в меню значка |
+| 13 | Плагин поставили или обновили, когда вкладка Meet уже была открыта, — меню просит обновить вкладку | Подключаться к открытой вкладке на ходу | Перехват надёжен, только если запущен раньше кода Meet. Это пункт 7 раздела 5 PRD 1 |
+| 14 | Журнал событий в тестовом режиме: окно, демонстрация, карточки, сеанс. Без текста звонка | Без журнала | В эксперименте журнал нашёл то, чего не видно глазами. Менеджеры тестовый режим не включают |
+| 15 | Плагин без сборки: Chrome грузит файлы прямо из папки. Проверки — встроенный в Node запуск тестов и Chrome for Testing | TypeScript и сборщик | Меньше инструментов. Нельзя случайно пойти на звонок со старой сборкой |
+| 16 | Лимит сеанса 2 часа и показ состояния расшифровки — в PRD 2 | Сделать сейчас | В PRD 1 нет расшифровки и расходов. Формат сообщений готов: `SessionState.stopReason = "time_limit"`, `TranscriberStatus` |
+
+## Где живёт каждая часть
+
+Архитектура оставила это на этот дизайн.
+
+```mermaid
+flowchart LR
+  subgraph Meet["Вкладка Meet"]
+    M["Перехват в коде Meet<br/>main-world.js"]
+    C["Контент-скрипт<br/>слежение · окно · плашка · звонок"]
+    M <-- "window.postMessage" --> C
+  end
+  W["Окно подсказок<br/>рисует контент-скрипт"]
+  C --> W
+  SW["Фоновая часть<br/>сеанс · маршрутизатор · набор карточек · журнал"]
+  P["Меню значка"]
+  O["Настройки, памятка"]
+  C <-- "сообщения Chrome" --> SW
+  P -- "включить, вернуть окно:<br/>нужен клик" --> C
+  P <--> SW
+  O <--> SW
+  OFF["Скрытая страница плагина, PRD 2<br/>звук · расшифровка"]
+  SW <-.-> OFF
+```
+
+| Часть | Где живёт | Файлы | Почему |
+|---|---|---|---|
+| Сеанс помощника | Фоновая часть плагина (service worker). Состояние — в `chrome.storage.session` | `background/session.js` | Одна точка правды для вкладки Meet, меню и записи звука в PRD 2. Фоновая часть засыпает, хранилище сеанса это переживает |
+| Слежение за демонстрацией | Вкладка Meet: перехват внутри кода Meet и обработка в контент-скрипте | `content/main-world.js`, `bridge.js`, `share-tracker.js` | Только изнутри кода Meet видно начало показа до выбора. Окно закрывается в той же вкладке, без пересылок — успеваем до трансляции |
+| Окно подсказок | Контент-скрипт вкладки Meet рисует в плавающем окне | `content/card-list.js`, `hint-window.js`, `controller.js` | Окно открывается только со страницы Meet и живёт, пока жива вкладка |
+| Тестовое меню | Меню значка. Отложенный показ — в фоновой части | `pages/popup.*`, `background/test-menu.js` | Меню закрывается, когда менеджер уходит во вкладку демо, и таймер в нём умер бы |
+| Набор карточек | Файл `data/cardset.json`. Читает фоновая часть, вкладка получает его сообщением | `background/cardset.js` | Контент-скрипт прочитает файл плагина, только если открыть этот файл всем сайтам |
+| Плашка на странице, вход и выход из звонка (не части архитектуры) | Контент-скрипт | `content/page-panel.js`, `call-detector.js` | Им нужна страница Meet |
+| Меню значка, настройки, памятка | Страницы плагина | `pages/` | — |
+| Звук и расшифровка (PRD 2, 4) | Предварительно: скрытая страница плагина (offscreen document) | — | Фоновая часть не работает со звуком; так было в эксперименте. Решит дизайн PRD 2 |
+| Распознавание (PRD 3) | Предварительно: рядом с расшифровкой или в фоновой части | — | Решит дизайн PRD 3. `ShowCard` отдаёт в маршрутизатор фоновой части |
+| Журнал и счётчик минут (PRD 2, 3) | Фоновая часть | `background/diag-log.js` | Хранилище доступно только ей и страницам плагина |
+
+## Как части обмениваются сообщениями
+
+### Каналы
+
+| Между кем | Чем | Зачем так |
+|---|---|---|
+| Перехват ↔ контент-скрипт | `window.postMessage` с меткой `__bcHints: 1`. Из вложенного фрейма — в `window.top`, ответ — в `event.source` | Это два «мира» одной вкладки, другого канала у них нет |
+| Контент-скрипт → фоновая часть | `chrome.runtime.sendMessage` | — |
+| Фоновая часть → контент-скрипт | `chrome.tabs.sendMessage(tabId, m, {frameId: 0})` | Только главный фрейм вкладки сеанса |
+| Меню значка → контент-скрипт | `chrome.tabs.sendMessage` напрямую, первой строкой обработчика клика | Окно открывается только по клику. Клик в меню Chrome передаёт странице Meet вместе с сообщением (эксперимент 0001, вопрос 5) |
+| Меню, настройки → фоновая часть | `chrome.runtime.sendMessage` | — |
+
+### Конверт
+
+Все сообщения внутри плагина: `{ to, type, payload }`.
+
+- `to` — кто обрабатывает: `"sw"` — фоновая часть, `"page"` — контент-скрипт. Остальные слушатели сообщение пропускают. В PRD 2 появится скрытая страница, которая тоже слушает сообщения, — `to` не даст ответить не тому.
+- `type` договорённостей из архитектуры совпадает с их именем: `ShowCard`, `CardUserEvent`, `SessionState`, `ShareState`, `TranscriberStatus`. `payload` — сам объект. У команд `type` вида `область/действие`.
+- Ответ — через `sendResponse`.
+
+### Каталог сообщений PRD 1
+
+| type | Кто → кому | payload | Ответ |
+|---|---|---|---|
+| `session/turn-on` | меню → page | `{}` | `{ok, reason?: "tracking"}` |
+| `window/open` | меню → page | `{}` | `{ok, reason?: "off" \| "tracking" \| "sharing"}` |
+| `page/status` | меню → page | `{}` | `{pageId, meeting, tracking: "ok" \| "starting" \| "broken", inCall, windowOpen, share: ShareState, sessionOn}` |
+| `ShowCard` | sw → page | `ShowCard` | `{ok}` |
+| `SessionState` | sw → page | `SessionState` | — |
+| `page/hello` | page → sw | `{pageId}` | `SessionState` этой страницы |
+| `session/start` | page → sw | `{pageId}` | `SessionState` |
+| `session/stop` | page, меню → sw | `{reason: "user" \| "call_ended"}` | `SessionState` |
+| `session/get` | меню → sw | `{}` | `{session: SessionState, tabId}` |
+| `cardset/get` | page, меню → sw | `{}` | `CardSet` |
+| `CardUserEvent` | page → sw | `CardUserEvent` | `{ok}` |
+| `test/show-cards` | меню → sw | `{cardIds, delayMs}` | `{ok}` |
+| `log/append` | все → sw | `{entries: [{t, type, data}]}` | — |
+
+`ShareState` в PRD 1 не покидает вкладку Meet. `TranscriberStatus` появится в PRD 2: фоновая часть перешлёт его во вкладку.
+
+### Перехват ↔ контент-скрипт
+
+Сообщение: `{ __bcHints: 1, from: "main" | "page", frameKey, frame: "top" | "sub", type, data }`. `frameKey` — случайный id копии перехвата в фрейме.
+
+| type | Кто | data | Когда |
+|---|---|---|---|
+| `main/ping` | page → main | `{}` | Старт контент-скрипта |
+| `main/ready` | main → page | `{hooks: {gdm, pc}}` | В ответ на ping и при своём старте |
+| `share/snapshot` | main → page | `{pending, tracks: [{key, surface, live}]}` | Любое изменение: запрос, выбор, отмена, конец, смена источника |
+| `gate/request` | main → page | `{id, surface}` | Выбрали не вкладку; картинку держим |
+| `gate/ack` | page → main | `{id, closedWindow}` | Окно закрыто или его не было |
+| `hook/lost` | main → page | `{}` | Перехват кто-то заменил |
+| `call/pc` | main → page | `{connected, total}` | Изменились соединения звонка; только главный фрейм |
+
+`surface` — значение Chrome `displaySurface`: `browser` (вкладка), `window`, `monitor` (весь экран). Нет значения — `unknown`.
+
+### Включение
+
+```mermaid
+sequenceDiagram
+  actor R as Менеджер
+  participant P as Меню значка
+  participant C as Вкладка Meet
+  participant S as Фоновая часть
+  R->>P: значок → Turn on
+  P->>C: session/turn-on, несёт клик
+  C->>C: открыть окно подсказок
+  C->>S: session/start
+  S-->>C: SessionState on
+  S->>S: значок цветной
+  Note over C: окно: Assistant is on
+```
+
+### Показ окна или всего экрана
+
+```mermaid
+sequenceDiagram
+  participant Meet as Код Meet
+  participant M as Перехват
+  participant C as Контент-скрипт
+  Meet->>M: getDisplayMedia()
+  M->>C: share/snapshot, pending 1
+  C->>C: choosing: окно пустое, плашка скрыта
+  Note over Meet: менеджер выбрал весь экран
+  M->>C: gate/request, monitor
+  C->>C: закрыть окно, дождаться
+  C->>M: gate/ack, closedWindow true
+  M->>M: ещё 250 мс
+  M->>Meet: картинка экрана
+  M->>C: share/snapshot, monitor
+  Note over Meet: лид видит экран без окна
+```
+
+## Правила
+
+### ShareState: как считаем
+
+Перехват присылает по каждому фрейму Meet снимок: сколько запросов к экрану ждут выбора (`pending`) и какие картинки экрана идут (`tracks`). Контент-скрипт складывает снимки всех фреймов и берёт первое подходящее:
+
+1. Слежение ненадёжно → `unknown`. Ненадёжно, пока главный фрейм не ответил `main/ready` с `hooks.gdm: true` (ждём до 3 с), и навсегда после `hook/lost` — до перезагрузки вкладки.
+2. Есть живая картинка `monitor` → `screen`.
+3. Есть живая `window` → `window`.
+4. Есть живая картинка не `browser` → `unknown`.
+5. Есть запрос, ждущий выбора → `choosing`.
+6. Есть живая `browser` → `tab`.
+7. Иначе → `none`.
+
+### Что делает плагин при каждом ShareState
+
+| ShareState | Окно подсказок | Плашка | Новые карточки |
+|---|---|---|---|
+| `none`, `tab` | Показывает карточки | Видна, если есть что сказать | Видны сразу |
+| `choosing` | Пустое: серый фон, ни текста, ни кнопок | Скрыта | Копятся в списке |
+| `window`, `screen`, `unknown` | Закрыто | Скрыта | Копятся в списке |
+
+- Подсказки видны только при `none` и `tab` — правило архитектуры.
+- Скрытый период — от ухода из `none`/`tab` до возврата. За него считаем, сколько разных карточек пришло.
+- Если в скрытом периоде был `window`, `screen` или `unknown`, при возврате плашка предлагает вернуть окно: сообщение «после показа» со счётчиком. Если был только `choosing`, окно не закрывалось, и сообщения «после показа» нет.
+- Окно не открывается, пока ShareState не `none`/`tab`. Включили помощника во время показа — сеанс включается, а окно предложит плашка после показа. Если окно открылось, а показ начался, пока оно открывалось, — закрываем сразу.
+- Во время показа ни окно, ни плашка, ни значок сами не меняются.
+- Код приватности не зависит от фоновой части и `chrome.runtime`: после обновления плагина они недоступны, а окно ещё открыто.
+
+### Ворота
+
+1. Перехват: Meet получил картинку, и это не вкладка → `gate/request {id, surface}`. Картинку Meet пока не отдаём.
+2. Контент-скрипт: окно открыто или открывается → закрывает его и ждёт закрытия до 450 мс. Отвечает `gate/ack {id, closedWindow}`.
+3. Перехват: `closedWindow: false` → отдаёт картинку сразу. `closedWindow: true` или нет ответа за 500 мс → ждёт ещё 250 мс и отдаёт.
+4. Картинку вкладки (`browser`) не держим.
+
+Ворота закрывают окно сами, не дожидаясь нового ShareState: снимок и запрос могут прийти в любом порядке.
+
+### Сеанс
+
+- Включается только сообщением `session/start` из вкладки Meet после Turn on. Каждое включение — новый `callId`.
+- Выключается:
+  - Turn off в меню — `user`;
+  - выход из звонка — `call_ended`, замечает вкладка;
+  - перезагрузка вкладки или переход на другую страницу в ней — `call_ended`: новая страница присылает `page/hello` с новым `pageId`;
+  - закрытие вкладки — `call_ended`, по `chrome.tabs.onRemoved`.
+- Сеанс один. Turn on в другой вкладке Meet выключает прежний сеанс (`user`).
+- Фоновая часть хранит `{...SessionState, tabId, pageId}` в `chrome.storage.session` и читает его при каждом пробуждении. Наружу отдаёт только поля `SessionState` из архитектуры.
+- Включение: значок цветной, во вкладку уходит `SessionState`. Вкладка начинает новый пустой список карточек, прячет напоминание, окно показывает Assistant is on.
+- Выключение: значок серый. Вкладка закрывает окно, очищает список и предложения на плашке.
+
+### Список карточек
+
+- У карточки звонка есть: развёрнута или нет, место среди развёрнутых, время последней активности — когда пришла или когда менеджер её развернул.
+- Пришла новая или свёрнутая карточка → развёрнута и встаёт последней, внизу. Пришла уже развёрнутая → остаётся на своём месте.
+- Развёрнутых больше двух → сворачиваем ту, что развёрнута раньше всех. `CardUserEvent` не отправляем: это сделал не менеджер.
+- Кнопка × сворачивает карточку → `CardUserEvent collapsed`. Клик по строке разворачивает её, как пришедшую заново → `CardUserEvent expanded`.
+- Сверху — развёрнутые в порядке разворота. Под ними строки свёрнутых: самые свежие первыми, не больше пяти, остальные — по ссылке «N more». После клика видны все до конца сеанса.
+- Самая новая развёрнутая отмечена цветной полосой слева: менеджер сразу видит, что пришло.
+- На карточке: «Конкурент · Тема» (имя из `CardSet.competitors`, тема — английское название), заголовок, текст целиком.
+
+### Плашка на странице Meet
+
+- Слева сверху страницы, поверх Meet. Одно сообщение за раз, новое заменяет старое. У каждого крестик.
+- Напоминание: менеджер вошёл в звонок, помощник выключен. Исчезает через 15 с, по крестику и при включении.
+- Предложения вернуть окно, с кнопкой Show hints:
+  - после показа окна или экрана;
+  - окно закрыл не плагин;
+  - окно не открылось при включении;
+  - пришла карточка, а окно закрыто.
+- Предложения исчезают, когда окно открылось или помощник выключен.
+- Show hints открывает окно: это клик по странице Meet, Chrome разрешает.
+- При `choosing`, `window`, `screen`, `unknown` плашка скрыта. Сообщение не теряется и появляется после показа.
+
+### Меню значка
+
+| Что видит меню | Текст | Кнопки |
+|---|---|---|
+| Активная вкладка — не звонок Meet | Open your Google Meet call and click the BC icon there. | Go to Meet tab, если есть вкладка звонка |
+| Вкладка Meet не отвечает: открыта до установки или обновления плагина | Reload the Meet tab to use the assistant. | Reload Meet tab |
+| Слежение не работает (PRD 1, раздел 5, пункт 7) | Hints are off on this page: the assistant can't watch screen sharing. Reload the Meet tab, then turn the assistant on. | Reload Meet tab; Turn off, если включён |
+| Выключен | Assistant is off. | Turn on |
+| Включён здесь, окно открыто или идёт показ | Assistant is on. | Turn off |
+| Включён здесь, окно закрыто, ShareState `none`/`tab` | Assistant is on. | Show hint window, Turn off |
+| Включён в другой вкладке Meet | The assistant is on in another Meet tab. | Turn off |
+
+Всегда внизу: How to avoid awkward moments (памятка), Settings, номер версии. В тестовом режиме — тестовые карточки.
+
+### Тексты интерфейса
+
+Интерфейс плагина — по-английски (обзор эпика). Русский — для владельца.
+
+| Где | По-русски | В плагине |
+|---|---|---|
+| Плашка: напоминание | Включите помощника: нажмите значок BC в панели Chrome | Turn on the assistant: click the BC icon in the Chrome toolbar. |
+| Плашка: после показа, N > 0 | Пока вы показывали экран, скрыто подсказок: N. Показывайте вкладку — тогда подсказки увидите только вы | While you were sharing your screen, N hints were hidden. Share a tab instead — then only you see hints. При N = 1: 1 hint was hidden |
+| Плашка: после показа, N = 0 | Пока вы показывали экран, подсказки были скрыты. Показывайте вкладку… | While you were sharing your screen, hints were hidden. Share a tab instead — then only you see hints. |
+| Плашка: окно закрыто | Окно подсказок закрыто | The hint window was closed. |
+| Плашка: окно не открылось | Чтобы открыть окно, нужен ещё один клик | The hint window needs one more click. |
+| Плашка: карточка при закрытом окне | Новая подсказка, окно закрыто | New hint. The hint window is closed. |
+| Плашка: кнопка | Показать подсказки | Show hints |
+| Окно: шапка | Помощник включён | Assistant is on |
+| Окно: совет при первом включении | Показывайте вкладку, а не окно или весь экран, — тогда подсказки увидите только вы | Share a tab, not a window or your entire screen — then only you see hints. Кнопка: Got it |
+| Карточка: кнопка × | Закрыть | подсказка Close |
+| Окно: ссылка | Ещё N | N more |
+| Темы | Цена, Интеграции, Фича, Кратко | Price, Integrations, Feature, Summary |
+| Значок: подсказка | Помощник включён / выключен | BC assistant: on / BC assistant: off |
+| Меню | см. «Меню значка» | Turn on, Turn off, Show hint window, Go to Meet tab, Reload Meet tab, How to avoid awkward moments, Settings |
+| Меню: тестовые карточки | — | Test hints; у карточки Show и In 5 s; Two at once, Two in 5 s. Выключен: Turn the assistant on to test hints. |
+| Настройки | Тестовый режим; журнал | Test mode — Test hints in the BC menu and a diagnostic log. Managers don't need it. Diagnostic log: N events, Copy, Clear |
+
+**Памятка** — заголовок BC assistant: how to avoid awkward moments. Пункты 1–5 — из PRD 1, 6–7 — из обзора эпика, «Что честно говорим менеджеру». Пункт про наушники добавит PRD 2.
+
+1. Share a tab, not a window or your entire screen. Then only you see hints.
+2. When you share a window or your entire screen, hints hide. That's by design.
+3. Turn on the assistant at the start of every call: click the BC icon in the Chrome toolbar, then Turn on.
+4. Put the hint window right under your camera: while you read a hint, you're almost looking at the camera. If it jumps back to a corner after you share a window or your screen, drag it back.
+5. While the hint window is open, Meet's small video window won't appear. Meet's "Picture-in-picture" menu item closes the hint window — you can bring it back with one click.
+6. Hints hide only when you share through Meet. If you share your screen with another app (Zoom, Loom, a screen recorder), close the hint window first.
+7. Works only with Google Meet in Chrome on a Mac.
+
+## Данные
+
+Дополняет таблицу «Где хранятся данные» в архитектуре.
+
+| Данные | Где | Сколько живут | Кто пишет |
+|---|---|---|---|
+| Сеанс: `SessionState`, `tabId`, `pageId` | `chrome.storage.session`, ключ `session` | Пока помощник включён. Сбрасывается при перезапуске Chrome и обновлении плагина | Сеанс |
+| Тестовый режим | `chrome.storage.local`, `testMode` | Пока не переключат | Настройки |
+| Совет закрыт | `chrome.storage.local`, `tipDismissed` | Всегда | Окно |
+| Журнал событий | `chrome.storage.local`, `diagLog`, последние 3000 записей | Пока не очистят | Все части, только в тестовом режиме |
+| Карточки звонка, ShareState, счётчик скрытых | Память контент-скрипта | До выключения помощника или перезагрузки вкладки | Окно, слежение |
+
+## Структура кода
+
+```
+apps/chrome-extension/
+  README.md                 для ИИ: устройство, правила кода, команды
+  INSTALL.md                инструкция для менеджеров, по-английски
+  package.json              только команды, без зависимостей
+  extension/                то, что грузит Chrome и что уходит в архив
+    manifest.json
+    data/cardset.json       набор карточек, CardSet
+    icons/                  bc-on-*.png, bc-off-*.png: 16, 32, 48, 128
+    shared/contracts.js     конверт, имена сообщений, проверки договорённостей, константы
+    background/
+      sw.js                 importScripts(...) и BC.router.start()
+      cardset.js            загрузка и проверка набора карточек
+      session.js            сеанс помощника и значок
+      router.js             приём и пересылка сообщений
+      test-menu.js          тестовые карточки с задержкой
+      diag-log.js           журнал событий тестового режима
+    content/
+      main-world.js         перехват в коде Meet: мир страницы, все фреймы
+      bridge.js             связь с main-world.js
+      share-tracker.js      ShareState и самопроверка
+      call-detector.js      вход в звонок и выход
+      card-list.js          правила списка карточек, без DOM
+      hint-window.js        окно подсказок: открыть, закрыть, нарисовать
+      page-panel.js         плашка на странице Meet
+      controller.js         связывает части во вкладке; правила приватности
+    pages/
+      popup.html, popup.css, popup.js   меню значка
+      options.html, options.js          настройки
+      welcome.html                      памятка
+      pages.css                         общий стиль страниц
+  test/
+    helpers/                load-scripts.mjs, fake-chrome.mjs
+    unit/*.test.mjs         логика в Node
+    e2e/                    harness.mjs, fake-meet.html, demo-tab.html, *.test.mjs
+  tools/                    make-icons.mjs, pack.mjs
+```
+
+### Правила кода
+
+- Файлы в `extension/` — обычные скрипты, без `import`/`export`. Каждый файл: `(() => { 'use strict'; const BC = (globalThis.BC = globalThis.BC || {}); … BC.имя = {…}; })();`.
+- Порядок загрузки задают manifest, `importScripts` в `sw.js` и `<script>` на страницах. `shared/contracts.js` всегда первый.
+- Модули отдают фабрики `create(...)` или наборы функций и ничего не делают при загрузке. Действуют при загрузке только `controller.js` во вкладке и `sw.js` в фоновой части.
+- `main-world.js` живёт в мире страницы Meet: без `BC`, без `chrome.*`, без глобальных имён.
+- Текст в DOM — только через `textContent`. Никаких `focus()`.
+- Любой вызов `chrome.*` во вкладке — в `try/catch`: после обновления плагина он бросает исключение.
+- Константы — `BC.config` в `contracts.js`. Константы ворот — в `main-world.js`.
+- Имена и комментарии в коде — по-английски.
+
+## Как проверяем
+
+1. **Логика** — `npm test`: правила в Node, без браузера.
+2. **Связка** — `npm run test:e2e`. Chrome for Testing без окна грузит плагин. Поддельная страница Meet ведёт себя как Meet: звонок, показ вкладки или всего экрана, своё плавающее окно, выход. Обычный Google Chrome не грузит плагин из командной строки. Показ окна так не проверить: его проверяют тесты логики и звонок.
+3. **Приватность отдельно** — `npm run test:privacy`. Эпик требует перепроверять приватность в каждой следующей задаче, поэтому PRD 2–5 запускают эту команду.
+4. **Звонок** — владелец, по Definition of Done PRD 1.
+
+Первый запуск: `npm run setup:chrome` скачивает Chrome for Testing в `.cache/chrome`. Нужны `registry.npmjs.org`, `googlechromelabs.github.io`, `storage.googleapis.com`. Если Chrome не найден, проверки падают с подсказкой, а не пропускаются. Команды запускаются из `apps/chrome-extension/`.
+
+## Task
+
+Пути — от `apps/chrome-extension/`. Перед стартом прочитай раздел «Прогресс».
+
+### Task 1. Каркас плагина и проверки логики
+
+**Модель:** Sonnet 5.5 high — механическая работа по точному описанию.
+
+**Что сделать.** Папка плагина по разделу «Структура кода», manifest, файл договорённостей `contracts.js`, запуск тестов логики.
+
+**Файлы.**
+
+- Создать: `package.json`, `README.md`, `extension/manifest.json`, `extension/shared/contracts.js`, `test/helpers/load-scripts.mjs`, `test/unit/contracts.test.mjs`, `test/unit/manifest.test.mjs`.
+- Создать заглушки: остальные `.js` из manifest и фоновой части — комментарий о назначении и `BC.<имя> = {}` по «Правилам кода». `background/sw.js` — `importScripts('/shared/contracts.js', '/background/cardset.js', '/background/session.js', '/background/diag-log.js', '/background/test-menu.js', '/background/router.js')`. Страницы `pages/popup.html`, `options.html`, `welcome.html` — пустые, с заголовком.
+- Менять: корневой `.gitignore` — добавить `.cache/`.
+- Не трогать: `apps/experiments/`.
+
+`extension/manifest.json` — ровно такой, значки добавит task 2:
+
+```json
+{
+  "manifest_version": 3,
+  "name": "BC assistant",
+  "version": "0.1.0",
+  "description": "Battlecard hints for Google Meet calls. Pilot build.",
+  "minimum_chrome_version": "130",
+  "permissions": ["storage"],
+  "host_permissions": ["https://meet.google.com/*"],
+  "background": { "service_worker": "background/sw.js" },
+  "action": { "default_title": "BC assistant: off", "default_popup": "pages/popup.html" },
+  "options_page": "pages/options.html",
+  "content_scripts": [
+    {
+      "matches": ["https://meet.google.com/*"],
+      "js": ["content/main-world.js"],
+      "world": "MAIN",
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_origin_as_fallback": true
+    },
+    {
+      "matches": ["https://meet.google.com/*"],
+      "js": [
+        "shared/contracts.js",
+        "content/bridge.js",
+        "content/share-tracker.js",
+        "content/call-detector.js",
+        "content/card-list.js",
+        "content/hint-window.js",
+        "content/page-panel.js",
+        "content/controller.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}
+```
+
+`package.json`: `"private": true`, `"type": "module"`, без зависимостей.
+
+```json
+"scripts": {
+  "test": "node --test \"test/unit/*.test.mjs\"",
+  "test:e2e": "node --test --test-concurrency=1 \"test/e2e/*.test.mjs\"",
+  "test:privacy": "node --test --test-concurrency=1 \"test/e2e/privacy-*.test.mjs\"",
+  "setup:chrome": "npx --yes @puppeteer/browsers install chrome@stable --path .cache/chrome",
+  "icons": "node tools/make-icons.mjs",
+  "pack": "node tools/pack.mjs"
+}
+```
+
+`extension/shared/contracts.js`:
+
+- `BC.TO = { SW: 'sw', PAGE: 'page' }`.
+- `BC.MSG` — все `type` из «Каталога сообщений» и `TRANSCRIBER_STATUS`.
+- `BC.msg(to, type, payload = {}) → { to, type, payload }`.
+- `BC.contracts`: `TOPICS`, `TOPIC_LABELS` (из «Текстов интерфейса»), `SHARE_STATES`, `hintsVisible(state)` — `true` только для `none` и `tab`, `makeShowCard({cardId, source, reason})` — ставит `at: Date.now()`, `check.ShowCard`, `check.CardUserEvent`, `check.ShareState`, `check.SessionState` → массив ошибок, пустой — всё верно. Поля и значения — из архитектуры.
+- `BC.config`: `WINDOW_WIDTH: 400`, `WINDOW_HEIGHT: 460`, `MAX_EXPANDED: 2`, `MAX_ROWS: 5`, `REMINDER_MS: 15000`, `LEFT_CONFIRM_MS: 2500`, `READY_TIMEOUT_MS: 3000`, `WAIT_CLOSED_MS: 450`, `LOG_LIMIT: 3000`.
+
+`test/helpers/load-scripts.mjs`: `loadScripts(paths)` читает файлы относительно `apps/chrome-extension/`, выполняет их `vm.runInThisContext` в процессе теста и возвращает `globalThis.BC`. `node --test` запускает каждый файл тестов в своём процессе, состояние между файлами не течёт.
+
+`README.md` — для ИИ: зачем папка, ссылка на этот дизайн, структура, правила кода, команды. Каждый следующий task дополняет README, если меняет команды или структуру.
+
+**Проверка.** `npm test` проходит:
+
+- `contracts.test.mjs`: примеры из архитектуры проходят проверки; `source: "x"`, `state: "maybe"`, пропущенный `cardId` дают ошибки; `msg()` собирает конверт; `makeShowCard` ставит `at`; `hintsVisible` истинно только для `none` и `tab`.
+- `manifest.test.mjs`: каждый файл из manifest, из `importScripts` в `sw.js` и из `<script src>` страниц существует; у `main-world.js` — `world: MAIN`, `document_start`, `all_frames`, `match_origin_as_fallback`; во втором наборе `contracts.js` первый, `controller.js` последний; разрешения — ровно `storage` и `https://meet.google.com/*`.
+
+**Чего не делать.** Не добавлять npm-зависимостей. Не писать `import`/`export` в `extension/`. Не писать в заглушках логику других task. Не добавлять разрешений.
+
+### Task 2. Проверки в настоящем Chrome и значки
+
+**Модель:** Opus 5.5 high — на этой обвязке держатся проверки всех следующих task.
+
+**Что сделать.** Обвязка e2e: запуск Chrome for Testing с плагином, поддельные страницы Meet и демо, помощники для проверок. Значки BC.
+
+**Файлы.**
+
+- Создать: `test/e2e/harness.mjs`, `test/e2e/fake-meet.html`, `test/e2e/demo-tab.html`, `test/e2e/loads.test.mjs`, `tools/make-icons.mjs`, `extension/icons/bc-{on,off}-{16,32,48,128}.png`.
+- Менять: `manifest.json` — `icons` (вариант on) и `action.default_icon` (вариант off); `manifest.test.mjs` — значки существуют; `README.md`.
+- Образец, не трогать: `apps/experiments/0001-hint-window/dev/smoke-test.mjs` и `dev/fake-meet.html` — запуск Chrome, ответы на запросы страниц, флаги выбора экрана.
+
+`test/e2e/harness.mjs` — на этот API опираются следующие task:
+
+```
+launch({ picker: 'screen' | 'tab' | null }) → b
+  b.extId, b.problems                        // ошибки и исключения в контекстах плагина
+  b.evalSW(expr)                             // в фоновой части
+  b.openMeet() → meet                        // https://meet.google.com/abc-defg-hij#t=<n> → fake-meet.html
+  b.openDemo() → page                        // https://demo.bc-hints.test/ → demo-tab.html, заголовок BC Demo Tab
+  b.openExtPage(path, { newWindow }) → ext   // страница плагина; ext.eval(expr, { userGesture })
+  b.turnOn(meet) → 'gesture' | 'offer-click'
+  b.setTestMode(on), b.diagLog()
+  b.close()
+meet.evalMain(expr)                          // мир страницы
+meet.evalIso(expr, { userGesture })          // мир плагина во вкладке
+meet.tabId()                                 // id вкладки для chrome.tabs, ищет по #t=<n>
+meet.click({ x, y }), meet.clickPanelButton(label)   // настоящий клик мышью
+meet.pip()   → { open, ours, mode, text }    // окно «картинка в картинке» этой вкладки
+meet.panel() → { visible, kind, text, buttons }
+meet.reload()
+```
+
+- Chrome: `CHROME_PATH` или поиск файла `Google Chrome for Testing` в `.cache/chrome`. Не нашли — исключение с текстом `run npm run setup:chrome`.
+- Флаги — как в образце. `picker: 'screen'` — `--use-fake-ui-for-media-stream --auto-select-desktop-capture-source=Entire screen`; `'tab'` — `--auto-select-tab-capture-source-by-title=BC Demo Tab`. Сеть закрыта, страницы отдаёт перехват запросов.
+- Мир плагина во вкладке — по событию `Runtime.executionContextCreated`: `auxData.type === "isolated"`, `name` — имя плагина из manifest.
+- Наше окно — по атрибуту `data-bc-hints` у `<html>` окна, режим — `data-mode` у `<body>` (ставит task 7). Плашка — хост `#bc-assistant-panel`, вид сообщения — его `data-kind` (task 8).
+- `turnOn(meet)` повторяет меню значка: со страницы плагина в отдельном окне, с `userGesture: true`, отправляет вкладке `session/turn-on`. Если окно не открылось за 1 с, кликает Show hints на плашке и возвращает `'offer-click'`. Используется с task 9.
+- `diagLog()` читает `diagLog` из `chrome.storage.local` через фоновую часть.
+
+`fake-meet.html` — как образец: звонок через пару `RTCPeerConnection`, кнопки показа вкладки и всего экрана, `stopPresent()`, `leaveCall()`, кнопка `#meetpip` — своё окно Meet. Добавить `window.__presentedAt` — когда страница получила картинку, и `breakHook()` — подменяет `navigator.mediaDevices.getDisplayMedia` собственным свойством: так проверяем самопроверку перехвата.
+
+`tools/make-icons.mjs` рисует значки в Chrome for Testing (canvas → PNG): скруглённый квадрат с белыми буквами BC; on — синий `#1a73e8`, off — серый `#80868b`. PNG коммитим, скрипт запускают только при смене значков.
+
+**Проверка.** `npm run setup:chrome`, затем `npm run test:e2e` проходит `loads.test.mjs`: фоновая часть запущена; на поддельной Meet есть мир плагина и в нём `BC.contracts`; демо открывается; `b.problems` пуст. `npm test` проходит.
+
+**Чего не делать.** Не пробовать обычный Google Chrome. Не пропускать тесты, если Chrome не найден, — падать с понятным сообщением. Не коммитить `.cache/`. Если Chrome не запускается из-за песочницы агента — запускать вне её, а не менять тесты.
+
+### Task 3. Набор карточек и правила списка
+
+**Модель:** Sonnet 5.5 high — данные и чистая логика, всё проверяют тесты.
+
+**Что сделать.** Файл набора карточек по договорённости `CardSet` и его проверка. Правила списка карточек без отображения.
+
+**Файлы.**
+
+- Создать: `extension/data/cardset.json`, `test/unit/cardset.test.mjs`, `test/unit/card-list.test.mjs`.
+- Заполнить: `extension/background/cardset.js`, `extension/content/card-list.js`.
+
+`cardset.json` — `CardSet` из архитектуры:
+
+- `companyId: "own"`.
+- Конкуренты `mindbox` / Mindbox, `smartico` / Smartico, `optimove` / Optimove. `aliases` и `blocked` — из таблицы произношений обзора эпика: колонки «Что может написать движок» и «Не ловим», в нижнем регистре. `featureKeywords: []` и `topicKeywords: { "price": [], "integrations": [] }` заполнит PRD 3.
+- 9 карточек: каждый конкурент × `price`, `integrations`, `feature`. `id` — `<competitorId>.<topic>`. Тексты — из `apps/experiments/0001-hint-window/data/cards.json`. Кроме Mindbox · Feature: по PRD 3 это программа лояльности. Заголовок `"Mindbox has a loyalty program"`, текст `Placeholder text. Ask which loyalty mechanics they run today: points, tiers or cashback. Show how the same program works in our product and what it takes to move it over. Offer to review their current program after the call.`
+
+`background/cardset.js`:
+
+- `BC.cardset.validate(obj) → string[]`: обязательные поля и типы по договорённости; `id` конкурентов и карточек уникальны; `competitorId` существует; `topic` из четырёх; `id` равен `<competitorId>.<topic>`; заголовок 1–120 символов; текст 1–400 символов и не больше 5 строк по `\n`.
+- `BC.cardset.load() → Promise<CardSet>`: `fetch(chrome.runtime.getURL('data/cardset.json'))`, проверка, кэш. Есть ошибки — исключение со списком.
+
+`content/card-list.js` — `BC.cardList.create()` возвращает:
+
+- `show(cardId, now) → { events: [] }`;
+- `collapseByUser(cardId, now) → { events: [CardUserEvent] }`;
+- `expandByUser(cardId, now) → { events: [CardUserEvent] }`;
+- `showAllRows()`, `reset()`;
+- `view() → { expanded: [cardId…] сверху вниз, rows: [cardId…], moreCount, newestId }`.
+
+Правила — раздел «Список карточек». `MAX_EXPANDED`, `MAX_ROWS` — из `BC.config`.
+
+**Проверка.** `npm test`:
+
+- `cardset.test.mjs`: настоящий файл проходит `validate` и `load` (подставить `fetch`, который читает файл с диска); карточек 9; сломанные копии — повтор `id`, чужой `competitorId`, тема `pricing`, 6 строк текста — дают ошибки.
+- `card-list.test.mjs` — сценарии DoD 9–13 и правила:
+  - две подряд — обе развёрнуты, вторая ниже;
+  - третья — первая свернулась, вторая и третья развёрнуты в этом порядке, событий нет;
+  - повтор развёрнутой — порядок не изменился;
+  - повтор свёрнутой — развернулась последней;
+  - × — `collapsed` с `cardId` и `at`;
+  - клик по строке — `expanded`; если развёрнутых стало три, самая ранняя свернулась без события;
+  - 8 свёрнутых — видно 5 самых свежих, `moreCount: 3`, после `showAllRows` — все;
+  - `reset` очищает.
+
+**Чего не делать.** Никакого DOM в `card-list.js`. Не отправлять `CardUserEvent` при автоматическом сворачивании. Не менять тексты карточек, кроме Mindbox · Feature.
+
+### Task 4. Фоновая часть: сеанс, маршрутизатор, тестовые карточки, журнал
+
+**Модель:** Opus 5.5 high — в PRD 2 сеанс будет управлять записью звука и расходами.
+
+**Что сделать.** Фоновая часть: приём и пересылка сообщений, сеанс помощника и значок, тестовые карточки с задержкой, журнал событий.
+
+**Файлы.**
+
+- Заполнить: `extension/background/session.js`, `router.js`, `test-menu.js`, `diag-log.js`. В `sw.js` после `importScripts` — `BC.router.start()`.
+- Создать: `test/helpers/fake-chrome.mjs`, `test/unit/session.test.mjs`, `test/unit/router.test.mjs`, `test/unit/test-menu.test.mjs`, `test/e2e/sw.test.mjs`.
+
+Вход и выход — сообщения `to: "sw"` из «Каталога сообщений». Правила — «Сеанс».
+
+- `router.js` — `BC.router.start()`: синхронно подписывается на `runtime.onMessage`, `tabs.onRemoved`, `runtime.onInstalled` (памятку добавит task 12), затем `BC.session.init()`. Обработчики ждут `init`. Сообщения не для `sw` не трогает и не отвечает на них. Неизвестный `type` → `{ok: false, error}`.
+- `BC.router.deliverShowCard(showCard) → Promise<boolean>`: проверяет договорённость; сеанс включён → `ShowCard` во вкладку сеанса с `frameId: 0`; иначе не отправляет. Этот же вызов будет у распознавания в PRD 3. `CardUserEvent` пока только пишется в журнал: распознавание подключит PRD 3.
+- `session.js`: `init()`, `start({tabId, pageId})`, `stop(reason)`, `get()`, `onPageHello({tabId, pageId})`, `onTabRemoved(tabId)`, `publicState()`. Хранение — `chrome.storage.session`, ключ `session`. Значок и подсказка значка — при каждом изменении и при `init`: включён — `icons/bc-on-*.png` и BC assistant: on, выключен — `bc-off-*` и BC assistant: off. `session/start` принимается только от вкладки `https://meet.google.com/`.
+- `test-menu.js` — `BC.testMenu.showCards({cardIds, delayMs})`: проверяет `id` по набору; через `delayMs` (0–10000) отправляет по порядку `ShowCard` с `source: "test"` через `deliverShowCard`.
+- `diag-log.js`: `append(entries, ctx)` — только при `testMode` в `chrome.storage.local`; к записи добавляет `ctx` (`page`, `popup`, `options`, `sw`); пишет пачками раз в 250 мс в `diagLog`, хранит последние `LOG_LIMIT`. `read()`, `clear()`.
+- `fake-chrome.mjs`: `storage.local` и `storage.session` в памяти с `onChanged`; `runtime.onMessage` — тест вызывает `dispatch(msg, sender)` и получает ответ; `runtime.getURL`; `tabs.sendMessage`, `tabs.onRemoved`, `tabs.create`; `action.setIcon`, `action.setTitle`. Все вызовы записываются.
+
+**Проверка.** `npm test`:
+
+- `session.test.mjs`: включение даёт `callId` и `startedAt`, значок on, `SessionState` уходит во вкладку; выключение с каждой причиной; `page/hello` с другим `pageId` той же вкладки выключает (`call_ended`), с тем же — нет; закрытие вкладки сеанса выключает, чужой — нет; включение во второй вкладке выключает первую; после «перезапуска» — файлы загружены заново с тем же хранилищем — состояние на месте; `publicState()` без `tabId` и `pageId`.
+- `router.test.mjs`: чужой `to` пропускается; `cardset/get` отдаёт 9 карточек; `ShowCard` уходит только при включённом сеансе, только во вкладку сеанса, с `frameId: 0`; `session/start` не от Meet отклоняется.
+- `test-menu.test.mjs` с `mock.timers` из `node:test`: карточки уходят через 5000 мс, не раньше; две — по порядку; неизвестный `id` — ошибка.
+
+`npm run test:e2e` проходит `sw.test.mjs`: в настоящем Chrome со страницы плагина `session/get` — выключен, `cardset/get` — 9 карточек, подсказка значка BC assistant: off.
+
+**Чего не делать.** Не держать сеанс только в переменных: фоновая часть засыпает. Не подписываться на события после `await`. Не отвечать на сообщения для других получателей. Не слать `ShowCard` во все вкладки Meet.
+
+### Task 5. Перехват демонстрации в коде Meet
+
+**Модель:** Opus 5.5 high — ошибка здесь показывает подсказку лиду.
+
+**Что сделать.** `main-world.js`: перехват запроса Meet к экрану, слежение за картинками экрана, ворота, самопроверка, признак звонка.
+
+**Файлы.**
+
+- Заполнить: `extension/content/main-world.js`.
+- Создать: `test/e2e/main-world.test.mjs`.
+- Образец: `apps/experiments/0001-hint-window/src/main-world.js`, части «Screen sharing», «Call state» и самопроверка. Не переносить: обёртки `DocumentPictureInPicture` и `MediaSession`, `openOurs`, настройки эксперимента.
+
+Вход и выход — таблица «Перехват ↔ контент-скрипт». Ворота — раздел «Ворота».
+
+- Обёртка `MediaDevices.prototype.getDisplayMedia`: тот же `this` и аргументы, та же картинка (`stream`), ошибки Meet пробрасываются как были.
+- Картинки экрана: видеодорожки из ответа, их `clone()` и `MediaStream.clone()`. Конец — событие `ended`, вызов `stop()` и опрос `readyState` раз в 250 мс. Смена `displaySurface` на ходу. При любом изменении — `share/snapshot`.
+- `CaptureController.setFocusBehavior`: ошибку «опоздали» глотать. Ворота задерживают картинку, и Meet не успевает выбрать фокус; в эксперименте так было каждый раз, сбоев не заметили.
+- Самопроверка раз в 3 с: обёртка на месте и в прототипе, и у `navigator.mediaDevices`. Нет — один раз `hook/lost`.
+- `RTCPeerConnection` — только главный фрейм, как в образце.
+- Константы ворот — в этом файле: 500 мс ждём ответа, 250 мс после закрытия окна.
+- В глобальном пространстве Meet — только неперечисляемый флаг от двойного запуска.
+
+**Проверка.** `npm run test:e2e` проходит `main-world.test.mjs`. Тест слушает сообщения `__bcHints` в мире страницы, поддельная Meet записывает `__presentedAt`.
+
+- На `main/ping` приходит `main/ready` с `hooks.gdm` и `hooks.pc`.
+- Весь экран (`picker: 'screen'`): `share/snapshot` с `pending: 1`, затем `gate/request` с `surface: "monitor"`. Картинка получена: не раньше ответа + 250 мс, если `closedWindow: true`; не раньше ответа, если `false`; не раньше запроса + 750 мс, если ответа нет. Тест верен и сейчас, когда контент-скрипт молчит, и после task 10, когда он отвечает.
+- Вкладка (`picker: 'tab'`): `surface: "browser"`, `gate/request` нет, картинка — меньше чем через 100 мс после выбора.
+- `stopPresent()` → снимок без живых картинок не позже чем через 1 с.
+- `breakHook()` → `hook/lost` не позже чем через 4 с.
+- В звонке `call/pc` с `connected > 0`; после `leaveCall()` — `connected: 0` не позже чем через 3 с.
+- `b.problems` пуст.
+
+**Чего не делать.** Не менять поведение Meet, кроме задержки картинки окна или экрана. Не бросать исключений из обёрток. Не держать картинку вкладки. Не пользоваться `BC` и `chrome.*`: файл живёт в мире страницы.
+
+### Task 6. Слежение за демонстрацией: ShareState
+
+**Модель:** Opus 5.5 high — приватность.
+
+**Что сделать.** Связь с перехватом (`bridge.js`) и сборка ShareState с самопроверкой (`share-tracker.js`).
+
+**Файлы.**
+
+- Заполнить: `extension/content/bridge.js`, `extension/content/share-tracker.js`.
+- Создать: `test/unit/share-tracker.test.mjs`, `test/e2e/share-tracking.test.mjs`.
+
+`BC.bridge.create(handlers) → { start(), ping() }`. `handlers`: `onReady(frameKey, {frame, hooks})`, `onSnapshot(frameKey, data)`, `onGateRequest(frameKey, {id, surface}, reply)`, `onHookLost(frameKey)`, `onCallPc(data)`. Принимает только `__bcHints === 1`, `from: "main"`, `event.origin === "https://meet.google.com"`. `reply({closedWindow})` отправляет `gate/ack` в `event.source` — тому фрейму, который спросил.
+
+`BC.shareTracker.create({ now, readyTimeoutMs })` → `{ onReady, onSnapshot, onHookLost, tick(), current() → ShareState, isReliable(), trackingStatus() → 'ok' | 'starting' | 'broken', subscribe(fn) }`. Правила — «ShareState: как считаем». `fn` вызывается только при смене `state`. `tick()` проверяет срок готовности; контроллер вызывает его раз в секунду.
+
+**Проверка.**
+
+- `npm test`, `share-tracker.test.mjs`, синтетические последовательности:
+  - до готовности `unknown`, после — `none`;
+  - запрос → `choosing` → вкладка → `tab` → конец → `none`;
+  - запрос → окно → `window`; запрос → экран → `screen`; отмена выбора → `none`;
+  - вкладка и новый запрос → `choosing`;
+  - смена `browser` на `monitor` в снимке → `screen`;
+  - картинки во фреймах `top` и `sub`, `monitor` во `sub` → `screen`;
+  - неизвестный `surface` → `unknown`;
+  - `hook/lost` → `unknown` навсегда;
+  - нет `main/ready` 3 с → `broken`; готовность засчитывается только от главного фрейма.
+- `npm run test:e2e`, `share-tracking.test.mjs`: в мире плагина создать `bridge` и `tracker` и подписаться. Весь экран — `none → choosing → screen → none` после `stopPresent()`. Вкладка — `none → choosing → tab → none`. `breakHook()` → `unknown`.
+
+**Чего не делать.** Не доверять сообщениям не с `meet.google.com`. Не считать слежение надёжным по ответу вложенного фрейма. Никаких `chrome.*` в этих файлах.
+
+### Task 7. Окно подсказок
+
+**Модель:** Opus 5.5 high — окно не должно попасть к лиду и мешать демо.
+
+**Что сделать.** `hint-window.js`: открыть, закрыть, заметить закрытие, нарисовать шапку, совет и карточки.
+
+**Файлы.**
+
+- Заполнить: `extension/content/hint-window.js`.
+- Создать: `test/e2e/hint-window.test.mjs`.
+- Образец: в `apps/experiments/0001-hint-window/src/content.js` — `openPip`, `adoptPip`, `closePip`, `onPipHide`, `renderPip`, `PIP_CSS`.
+
+`BC.hintWindow.create({ onCollapse, onExpand, onShowAll, onTipDismiss, onClosed })` → `{ open(), close(reason), isOpen(), waitClosed(ms), render(model) }`.
+
+- `open() → Promise<boolean>`. Вызывать синхронно, в обработчике клика или сообщения с кликом: `documentPictureInPicture.requestWindow({ width: WINDOW_WIDTH, height: WINDOW_HEIGHT, disallowReturnToOpener: true, preferInitialWindowPlacement: false })`. Без клика Chrome откажет — вернуть `false`, не бросать исключение. Открылось — `<html data-bc-hints>`, `document.title = 'BC hints'`, стили, подписка на `pagehide`.
+- `close(reason)` — закрыть и запомнить, что закрыл плагин. Вызван, пока окно открывается, — закрыть сразу после открытия. `isOpen()` истинно и пока окно открывается.
+- `onClosed({ byUs, reason })` — при любом закрытии; `byUs: false`, если закрыл менеджер или Meet.
+- `waitClosed(ms) → Promise<boolean>` — закрыто ли окно к сроку.
+- `render(model)`, где `model = { mode: 'normal' | 'blank', tip, expanded: [Card], rows: [Card], moreCount, newestId }`, `Card = { id, label, title, body }`. У `<body>` — `data-mode`.
+  - `blank` — серый фон `#4a4f57`, ни текста, ни кнопок.
+  - `normal`: шапка — зелёная точка и Assistant is on; совет с кнопкой Got it; развёрнутые карточки — подпись, заголовок, текст целиком, кнопка × с подсказкой Close; строки «▸ подпись — заголовок» в одну строку с многоточием; ссылка «N more». У самой новой — полоса слева `#1a73e8`.
+  - Стиль: фон окна `#1d2127`, карточки светлые `#fef7e0` с тёмным текстом, системный шрифт 13 px, подпись 11 px заглавными.
+
+**Проверка.** `npm run test:e2e`, `hint-window.test.mjs`, в мире плагина на поддельной Meet:
+
+- `open()` без клика → `false`, окна нет; с `userGesture: true` → `true`, `meet.pip()` — наше, около 400×460.
+- `render` с 2 развёрнутыми и 6 свёрнутыми → в окне 2 карточки с подписью, заголовком и текстом, 5 строк и «1 more»; у новой — отметка.
+- Клики (`element.click()` в окне) → `onCollapse(id)`, `onExpand(id)`, `onShowAll()`, `onTipDismiss()`.
+- `blank` → текста нет.
+- `close('test')` → `onClosed({byUs: true})`; `close()` самого окна из теста → `onClosed({byUs: false})`.
+- Окно Meet (`#meetpip`) вытесняет наше → `onClosed({byUs: false})`.
+
+**Чего не делать.** Только `textContent`, никакого `innerHTML` с данными. Никаких `focus()`: карточка не должна прерывать набор текста в демо. Не открывать окно из мира страницы. Не обрезать текст карточки по строкам: в узком окне он переносится.
+
+### Task 8. Плашка на странице Meet и вход в звонок
+
+**Модель:** Sonnet 5.5 high — простые части по образцу эксперимента, всё проверяют тесты.
+
+**Что сделать.** `page-panel.js` — плашка на странице Meet. `call-detector.js` — вход в звонок и выход из него.
+
+**Файлы.**
+
+- Заполнить: `extension/content/page-panel.js`, `extension/content/call-detector.js`.
+- Создать: `test/unit/call-detector.test.mjs`, `test/e2e/page-panel.test.mjs`.
+- Образец: в `content.js` эксперимента — `mountUi`, `showPrompt`, `showToast`, `LEAVE_SELECTOR`, `updateInCall`.
+
+`BC.pagePanel.create({ hostId = 'bc-assistant-panel' })` → `{ mount(), showReminder({ text, timeoutMs, onClose }), showOffer({ kind, text, actionLabel, onAction }), hide(kind?), setSuppressed(bool), current() → { kind, text, visible } }`. Правила — «Плашка на странице Meet». Хост: `position: fixed`, слева сверху, `z-index` максимальный, открытый shadow root, атрибут `data-kind` — вид текущего сообщения. `mount()` ждёт `document.body`.
+
+`BC.callDetector.create({ queryLeaveButton, now, confirmLeftMs })` → `{ onPc({connected, total}), tick(), inCall(), subscribe({ onJoined, onLeft }) }`. В звонке — `connected > 0` или видна кнопка выхода (селекторы из образца). Вышел — оба признака пропали и не вернулись за `LEFT_CONFIRM_MS`. `tick()` раз в секунду вызывает контроллер.
+
+**Проверка.**
+
+- `npm test`, `call-detector.test.mjs`: вход по соединению; вход по кнопке; выход через 2,5 с, не раньше; короткий провал соединения — не выход; повторный вход после выхода снова даёт `onJoined`.
+- `npm run test:e2e`, `page-panel.test.mjs`, в мире плагина с `hostId: 'bc-test-panel'`: напоминание видно и пропадает через `timeoutMs: 300`; крестик прячет; у предложения настоящий клик по кнопке вызывает `onAction`, и в нём `navigator.userActivation.isActive === true`; `setSuppressed(true)` прячет, `false` возвращает то же сообщение; новое сообщение заменяет старое.
+
+**Чего не делать.** Только `textContent`. Не трогать DOM Meet, кроме своего хоста. Не показывать плашку при `setSuppressed(true)`, даже если пришло новое сообщение.
+
+### Task 9. Вкладка Meet: сеанс и карточки
+
+**Модель:** Opus 5.5 high — связывает все части вкладки.
+
+**Что сделать.** Первая половина `controller.js`: старт вкладки, сообщения от меню и фоновой части, сеанс, показ карточек, действия менеджера, напоминание, выход из звонка. Правила приватности — task 10, но `tracker` подключить уже здесь.
+
+**Файлы.**
+
+- Заполнить: `extension/content/controller.js`.
+- Создать: `test/e2e/session-flow.test.mjs`.
+
+Вход и выход — сообщения `to: "page"` из «Каталога сообщений». Правила — «Сеанс», «Список карточек», «Плашка на странице Meet».
+
+- Старт: `pageId = crypto.randomUUID()`; `page/hello` → `SessionState`; `cardset/get`; `tipDismissed` из `chrome.storage.local`; создать `bridge`, `tracker`, `callDetector`, `hintWindow`, `pagePanel`, `cardList`; таймер раз в секунду — `tracker.tick()` и `callDetector.tick()`; `pagePanel.mount()`.
+- `session/turn-on`: слежение ненадёжно → `{ok: false, reason: "tracking"}`, сеанс не включать. Иначе первой строкой `openWindow('turn-on')`, затем `session/start`, ответ `{ok: true}`.
+- `openWindow(reason)` — единственный путь к `hintWindow.open()`, синхронный: сеанс выключен и это не `turn-on` → `off`; слежение ненадёжно → `tracking`; ShareState не `none`/`tab` → `sharing`; окно уже открыто → нарисовать. `open()` вернул `false` или включение пришло во время показа (`sharing`) → предложение «окно не открылось». Если плашка скрыта, оно покажется после показа.
+- `window/open` от меню → `openWindow('menu')`, ответ — результат.
+- `page/status` — по каталогу. `meeting` — путь страницы вида `/abc-defg-hij`, как в эксперименте.
+- `SessionState` `on` → новый список (только при новом `callId`: состояние приходит и ответом на `session/start`, и отдельным сообщением), спрятать напоминание, нарисовать. `off` → закрыть окно, очистить список и предложения.
+- `ShowCard`: проверить договорённость и `cardId` по набору; помощник выключен — пропустить. `cardList.show`, нарисовать. Окно закрыто при `none`/`tab` → предложение «карточка при закрытом окне».
+- Карточки для окна: `cardList.view()` и `CardSet` → `Card = { id, label: 'Optimove · Price', title, body }`; `label` — имя конкурента и `TOPIC_LABELS`.
+- Действия менеджера в окне → `cardList` → `CardUserEvent` в фоновую часть.
+- `callDetector`: вошёл, помощник выключен → напоминание на `REMINDER_MS`; вышел, включён → `session/stop {reason: "call_ended"}`.
+- Совет — пока `tipDismissed` не `true`; Got it → записать.
+- Журнал: `log(type, data)` → `log/append` в `try/catch`. Записывать включение, открытие и закрытие окна, карточку (`cardId`, задержка `Date.now() - at`), действия менеджера, вход и выход.
+
+**Проверка.** `npm run test:e2e`, `session-flow.test.mjs`, на поддельной Meet:
+
+- В звонке — напоминание; через 15 с его нет.
+- `b.turnOn(meet)` → окно открыто, Assistant is on, совет виден; `session/get` — включён для этой вкладки. В вывод теста — каким путём открылось: `gesture` или `offer-click`.
+- Got it → совета нет и после повторного включения.
+- `BC.testMenu.showCards` в фоновой части: одна, две, третья — порядок по «Списку карточек»; повтор не задваивает.
+- Тестовый режим, клик × в окне → в журнале `CardUserEvent collapsed` из фоновой части.
+- `leaveCall()` → не позже чем через 5 с сеанс выключен (`call_ended`), окно закрыто.
+- Новое включение, `meet.reload()` → сеанс выключен (`call_ended`).
+- Turn off из фоновой части → окно закрыто, список пуст.
+- `b.problems` пуст.
+
+**Чего не делать.** Никаких `await` до `openWindow` в `session/turn-on`: клик пропадёт. Не включать сеанс при ненадёжном слежении. Не показывать карточки при выключенном помощнике.
+
+### Task 10. Вкладка Meet: приватность
+
+**Модель:** Opus 5.5 high — главное требование эпика.
+
+**Что сделать.** Вторая половина `controller.js`: правила при каждом ShareState, ворота, счётчик скрытых карточек, предложения вернуть окно, защита при обновлении плагина. Набор проверок приватности, который перезапускают PRD 2–5.
+
+**Файлы.**
+
+- Менять: `extension/content/controller.js`.
+- Создать: `test/e2e/privacy-screen.test.mjs`, `privacy-tab.test.mjs`, `privacy-misc.test.mjs`.
+
+Правила — «Что делает плагин при каждом ShareState», «Ворота», «Плашка на странице Meet».
+
+- `tracker.subscribe`: окно — карточки, пустое или закрыто (`close('privacy')`); `pagePanel.setSuppressed(!hintsVisible)`; скрытый период — начало, счётчик разных `cardId`, был ли `window`/`screen`/`unknown`; при возврате — предложение «после показа».
+- `onGateRequest`: окно открыто или открывается → `close('gate')`, `waitClosed(WAIT_CLOSED_MS)`, `reply({closedWindow: true})`; нет → `reply({closedWindow: false})`. ShareState не ждать.
+- Окно открылось, а ShareState уже не `none`/`tab` → закрыть сразу.
+- `onClosed({byUs: false})` при включённом помощнике → предложение «окно закрыто». Если плашка скрыта, оно покажется после показа.
+- Плагин обновили или выключили — `chrome.runtime?.id` пропал. Проверять раз в 2 с и при ошибке любого вызова `chrome.*`. Тогда закрыть окно, убрать плашку, остановить таймеры и связь с перехватом.
+- Журнал: каждая смена ShareState; ворота — `id`, `surface`, сколько ждали, `closedWindow`; итог скрытого периода.
+
+**Проверка.** `npm run test:privacy` и весь `npm run test:e2e`:
+
+- `privacy-screen` (`picker: 'screen'`), помощник включён, карточка на экране:
+  - начали показ → пока идёт выбор, окно пустое, плашка скрыта;
+  - выбрали экран → окно закрыто; в ответе ворот `closedWindow: true`, поддельная Meet получила картинку не раньше чем через 250 мс после ответа;
+  - карточка во время показа → окна нет, плашки нет; `window/open` → `sharing`;
+  - `stopPresent()` → плашка: 1 hint was hidden и Show hints; клик → окно с этой карточкой.
+- `privacy-tab` (`picker: 'tab'`): во время выбора окно пустое, после — снова карточки; картинка не задержана; карточка во время показа видна сразу; плашка видна; после показа сообщений нет.
+- `privacy-misc`:
+  - `#meetpip` вытесняет наше окно → предложение «окно закрыто» → клик → наше вернулось;
+  - `breakHook()` → окно закрыто, `page/status.tracking` — `broken`, `session/turn-on` отвечает `tracking`;
+  - Turn on во время выбора → сеанс включён, окна нет, плашки нет; выбрали вкладку → на плашке The hint window needs one more click;
+  - `session/turn-on` без клика (`userGesture: false`) → предложение «окно не открылось»;
+  - `chrome.runtime.reload()` в фоновой части → не позже чем через 3 с старое окно закрыто, плашки нет.
+- `b.problems` пуст.
+
+**Чего не делать.** Не открывать окно ни по какой причине при `choosing`, `window`, `screen`, `unknown`. Не зависеть от ответа фоновой части в коде приватности. Ничего не показывать на плашке и в окне во время показа окна или экрана. Не ослаблять проверки: падает тест приватности — это ошибка в коде или вопрос владельцу.
+
+### Task 11. Меню значка и тестовые карточки
+
+**Модель:** Opus 5.5 high — включение и возврат окна держатся на передаче клика.
+
+**Что сделать.** Меню значка: состояние, Turn on, Turn off, Show hint window, переход во вкладку Meet, ссылки, тестовые карточки.
+
+**Файлы.**
+
+- Заполнить: `extension/pages/popup.html`, `popup.css`, `popup.js`, `pages.css`.
+- Создать: `test/e2e/popup.test.mjs`.
+
+Состояния — «Меню значка», тексты — «Тексты интерфейса».
+
+- При открытии меню: `page/status` и `session/get`. `tracking: "starting"` → повторить через 500 мс, не дольше 3 с. Вкладка не ответила → «Reload the Meet tab…».
+- Turn on и Show hint window: первой строкой обработчика `chrome.tabs.sendMessage(tab.id, BC.msg('page', …), {frameId: 0})`, до неё никаких `await`. По ответу: `ok` → закрыть меню; `tracking` → состояние «слежение не работает».
+- Turn off → `session/stop {reason: "user"}`.
+- Go to Meet tab → `chrome.tabs.update(id, {active: true})` и `chrome.windows.update(windowId, {focused: true})`. Вкладка — та, где включён сеанс, иначе первая вкладка звонка.
+- Reload Meet tab → `chrome.tabs.reload(id)`.
+- Тестовые карточки — только при `testMode`: 9 строк «Конкурент · Тема» с Show и In 5 s, ниже Two at once (`optimove.price` + `smartico.integrations`) и Two in 5 s (`mindbox.feature` + `optimove.integrations`). Отправка — `test/show-cards`. Помощник выключен → кнопки неактивны, подсказка.
+- Для проверок: `BC.popup = { refresh(tab?), turnOn(tabId), showWindow(tabId), turnOff() }`. `refresh()` без аргумента берёт активную вкладку текущего окна.
+
+**Проверка.** `npm run test:e2e`, `popup.test.mjs`. Меню открыто как страница плагина в отдельном окне, вкладка Meet передаётся в `refresh(tab)`:
+
+- Вкладка демо → текст про звонок и Go to Meet tab.
+- Вкладка без контент-скрипта: `refresh({ id: <вкладка демо>, url: 'https://meet.google.com/abc-defg-hij' })` → Reload the Meet tab…
+- Выключен → Turn on. `turnOn(tabId)` с `userGesture: true` → окно открыто; если открылось через плашку — записать в вывод теста.
+- Включён, окно закрыто → Show hint window; `showWindow(tabId)` с `userGesture: true` → окно открыто.
+- `breakHook()` → «слежение не работает», Turn on нет.
+- Тестовый режим: 9 строк и две пары. In 5 s и сразу закрыть страницу меню → карточка в окне через 5 ± 1 с.
+
+**Чего не делать.** Никаких `await` и проверок до отправки команд, которым нужен клик. Не показывать тестовые карточки без тестового режима. Не включать помощника не во вкладке Meet.
+
+### Task 12. Памятка, настройки, журнал
+
+**Модель:** Sonnet 5.5 high — статичные страницы и простая логика.
+
+**Что сделать.** Памятка: открывается после установки и из меню. Настройки: тестовый режим и журнал событий.
+
+**Файлы.**
+
+- Заполнить: `extension/pages/welcome.html`, `extension/pages/options.html`, `options.js`. В `router.js`: `runtime.onInstalled` с `reason: "install"` → открыть памятку.
+- Создать: `test/e2e/pages.test.mjs`.
+
+- Памятка — текст «Памятка» из «Текстов интерфейса», 7 пунктов.
+- Настройки: переключатель Test mode — `chrome.storage.local.testMode`; журнал — число записей, поле только для чтения с записями по одной JSON-строке, Copy и Clear; версия плагина.
+
+**Проверка.** `npm run test:e2e`, `pages.test.mjs`: на новом профиле после загрузки открылась вкладка памятки с 7 пунктами; переключатель меняет `testMode`; в тестовом режиме после показа экрана в журнале есть смены ShareState и ворота; Clear очищает; без тестового режима журнал не растёт.
+
+**Чего не делать.** Не писать в журнал текст карточек и ничего о собеседниках: только события, `cardId`, время. Не открывать памятку при обновлении плагина.
+
+### Task 13. Инструкция для менеджеров и архив
+
+**Модель:** Sonnet 5.5 high — текст и скрипт архива.
+
+**Что сделать.** Инструкция по установке и обновлению, по-английски. Сборка архива для менеджеров.
+
+**Файлы.**
+
+- Создать: `INSTALL.md`, `tools/pack.mjs`, `test/unit/pack.test.mjs`.
+- Менять: `README.md` — как собрать архив и куда он ложится.
+
+- `INSTALL.md` — для Mac, не дольше 5 минут:
+  - распаковать `bc-assistant-<version>.zip`, перенести папку `bc-assistant` в Documents и не удалять: Chrome грузит плагин из неё;
+  - `chrome://extensions` → Developer mode → Load unpacked → выбрать `bc-assistant`;
+  - откроется памятка;
+  - закрепить значок: значок пазла → булавка у BC assistant;
+  - обновить открытые вкладки Meet.
+  - Обновление: заменить папку новой на том же месте → в `chrome://extensions` кнопка обновления на карточке плагина → обновить вкладки Meet.
+  - Удаление.
+  - Названия пунктов Chrome — английские.
+- `tools/pack.mjs` → `dist/bc-assistant-<version из manifest>.zip` в корне репозитория. Внутри одна папка `bc-assistant/` с содержимым `extension/`. Утилита Mac: `ditto -c -k --keepParent`. Ключ `--out <папка>` — для теста.
+
+**Проверка.** `npm test`, `pack.test.mjs`: архив собран во временную папку; `unzip -l` показывает `bc-assistant/manifest.json`, все файлы из manifest и ничего из `test/`, `tools/`, `.cache/`.
+
+**Чего не делать.** Не коммитить архив: `dist/` в `.gitignore`. Не класть в архив служебные файлы.
+
+### Task 14. Проверка кода и подготовка к звонку
+
+**Модель:** Opus 5.5 high — проверка кода после Sonnet и последняя проверка приватности.
+
+**Что сделать.** Свежим взглядом проверить весь код плагина, исправить найденное, дважды прогнать все проверки, собрать архив для звонка.
+
+**Файлы.** Любые в `apps/chrome-extension/` — по находкам. В этом дизайне — заметки.
+
+1. `/code-review high` по изменениям с коммита этого дизайна. Особое внимание: ворота и закрытие окна; правила ShareState; нет `await` перед открытием окна; нет `innerHTML` и `focus()`; работа после засыпания фоновой части и после обновления плагина.
+2. Исправить найденное, на каждую ошибку — тест.
+3. `npm test` и `npm run test:e2e` — два раза подряд без падений.
+4. `npm run pack`. Сверить раздел «Как владелец проверяет на звонке» с тем, что получилось.
+
+**Проверка.** Все проверки зелёные два прогона подряд, архив собран, в заметках — что нашла проверка кода.
+
+**Чего не делать.** Не менять поведение продукта без правки PRD. Не ослаблять тесты.
+
+## Как владелец проверяет на звонке
+
+После task 14.
+
+1. Удалите тестовый плагин BC spike 0001: `chrome://extensions` → «Удалить». Иначе два плагина будут одновременно перехватывать показ экрана.
+2. Поставьте плагин из архива по `INSTALL.md` и засеките время: это проверка 1.
+3. Настройки плагина → Test mode: в меню значка появятся тестовые карточки.
+4. «Лид» — телефон в том же звонке. Вторая вкладка — демо, любой сайт.
+5. Пройдите таблицу Definition of Done PRD 1.
+6. После звонка: настройки → Copy, журнал и ответы — в чат треда.
+
+## Что передаём PRD 2 и 3
+
+- **PRD 2.**
+  - Тот же клик Turn on: меню получает `chrome.tabCapture.getMediaStreamId({targetTabId})` в том же обработчике, после отправки `session/turn-on`.
+  - Запись звука запускает и останавливает фоновая часть по изменению сеанса. Лимит 2 часа — `session.stop('time_limit')`.
+  - `TranscriberStatus` идёт через маршрутизатор во вкладку, в шапку окна.
+  - Сообщения во время показа откладывает вкладка: у неё есть ShareState. Если ShareState понадобится фоновой части, например чтобы не менять значок при лимите во время показа, вкладка начнёт его присылать.
+  - Пункт про наушники — в памятку. Тестовый режим — тот же переключатель.
+- **PRD 3.**
+  - Распознавание отдаёт `ShowCard` через `BC.router.deliverShowCard`.
+  - `CardUserEvent` уже приходит в маршрутизатор — подключить к распознаванию.
+  - Три карточки `summary` — в `cardset.json`; подпись Summary в окне уже есть. Словари — поля `featureKeywords` и `topicKeywords`.
+
+## Прогресс
+
+☐ не начат · ◐ в работе · ☑ готов, проверка прошла.
+
+| № | Task | Модель | Статус | Заметки |
+|---|---|---|---|---|
+| 1 | Каркас плагина и проверки логики | Sonnet 5.5 high | ☐ | |
+| 2 | Проверки в настоящем Chrome и значки | Opus 5.5 high | ☐ | |
+| 3 | Набор карточек и правила списка | Sonnet 5.5 high | ☐ | |
+| 4 | Фоновая часть: сеанс, маршрутизатор, тестовые карточки, журнал | Opus 5.5 high | ☐ | |
+| 5 | Перехват демонстрации в коде Meet | Opus 5.5 high | ☐ | |
+| 6 | Слежение за демонстрацией: ShareState | Opus 5.5 high | ☐ | |
+| 7 | Окно подсказок | Opus 5.5 high | ☐ | |
+| 8 | Плашка на странице Meet и вход в звонок | Sonnet 5.5 high | ☐ | |
+| 9 | Вкладка Meet: сеанс и карточки | Opus 5.5 high | ☐ | |
+| 10 | Вкладка Meet: приватность | Opus 5.5 high | ☐ | |
+| 11 | Меню значка и тестовые карточки | Opus 5.5 high | ☐ | |
+| 12 | Памятка, настройки, журнал | Sonnet 5.5 high | ☐ | |
+| 13 | Инструкция для менеджеров и архив | Sonnet 5.5 high | ☐ | |
+| 14 | Проверка кода и подготовка к звонку | Opus 5.5 high | ☐ | |
