@@ -1,0 +1,64 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { ROOT } from '../helpers/load-scripts.mjs';
+
+const EXT = join(ROOT, 'extension');
+const manifest = JSON.parse(readFileSync(join(EXT, 'manifest.json'), 'utf8'));
+const exists = (rel) => existsSync(join(EXT, rel));
+
+test('every file named in the manifest exists', () => {
+  const files = [
+    manifest.background.service_worker,
+    manifest.action.default_popup,
+    manifest.options_page,
+    ...manifest.content_scripts.flatMap((cs) => cs.js),
+  ];
+  for (const f of files) assert.ok(exists(f), `missing ${f}`);
+});
+
+test('every importScripts file of sw.js exists', () => {
+  const src = readFileSync(join(EXT, 'background/sw.js'), 'utf8');
+  const call = src.match(/importScripts\(([^)]*)\)/);
+  assert.ok(call, 'importScripts call not found');
+  const paths = [...call[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.ok(paths.length > 0);
+  assert.equal(paths[0], '/shared/contracts.js');
+  for (const p of paths) assert.ok(exists(p.replace(/^\//, '')), `missing ${p}`);
+});
+
+test('every <script src> of the pages exists', () => {
+  for (const page of ['pages/popup.html', 'pages/options.html', 'pages/welcome.html']) {
+    const html = readFileSync(join(EXT, page), 'utf8');
+    for (const m of html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) {
+      const src = m[1];
+      const target = src.startsWith('/') ? join(EXT, src) : resolve(dirname(join(EXT, page)), src);
+      assert.ok(existsSync(target), `${page}: missing ${src}`);
+    }
+  }
+});
+
+test('main-world.js runs in the page world at document start in all frames', () => {
+  const cs = manifest.content_scripts.find((c) => c.js.includes('content/main-world.js'));
+  assert.ok(cs);
+  assert.deepEqual(cs.js, ['content/main-world.js']);
+  assert.equal(cs.world, 'MAIN');
+  assert.equal(cs.run_at, 'document_start');
+  assert.equal(cs.all_frames, true);
+  assert.equal(cs.match_origin_as_fallback, true);
+});
+
+test('isolated content scripts: contracts.js first, controller.js last', () => {
+  const cs = manifest.content_scripts.find((c) => c.world === undefined);
+  assert.ok(cs);
+  assert.equal(cs.js[0], 'shared/contracts.js');
+  assert.equal(cs.js.at(-1), 'content/controller.js');
+});
+
+test('permissions are exactly storage and Meet', () => {
+  assert.deepEqual(manifest.permissions, ['storage']);
+  assert.deepEqual(manifest.host_permissions, ['https://meet.google.com/*']);
+  assert.equal(manifest.optional_permissions, undefined);
+  assert.equal(manifest.manifest_version, 3);
+});

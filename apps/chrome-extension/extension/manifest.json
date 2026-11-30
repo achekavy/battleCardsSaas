@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "BC assistant",
+  "version": "0.1.0",
+  "description": "Battlecard hints for Google Meet calls. Pilot build.",
+  "minimum_chrome_version": "130",
+  "permissions": ["storage"],
+  "host_permissions": ["https://meet.google.com/*"],
+  "background": { "service_worker": "background/sw.js" },
+  "action": { "default_title": "BC assistant: off", "default_popup": "pages/popup.html" },
+  "options_page": "pages/options.html",
+  "content_scripts": [
+    {
+      "matches": ["https://meet.google.com/*"],
+      "js": ["content/main-world.js"],
+      "world": "MAIN",
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_origin_as_fallback": true
+    },
+    {
+      "matches": ["https://meet.google.com/*"],
+      "js": [
+        "shared/contracts.js",
+        "content/bridge.js",
+        "content/share-tracker.js",
+        "content/call-detector.js",
+        "content/card-list.js",
+        "content/hint-window.js",
+        "content/page-panel.js",
+        "content/controller.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}

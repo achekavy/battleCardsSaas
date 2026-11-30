@@ -11,3 +11,6 @@
 # Dependencies and builds
 node_modules/
 dist/
+
+# Plugin test browser
+.cache/
