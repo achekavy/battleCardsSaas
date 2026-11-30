@@ -57,7 +57,7 @@ tools/                make-icons.mjs; pack.mjs появится в task 13
 
 ## Проверки в настоящем Chrome (`test/e2e/`)
 
-`harness.mjs` запускает Chrome for Testing без окна, с плагином. Сеть закрыта: `https://meet.google.com/*` отдаёт `fake-meet.html`, `https://demo.bc-hints.test/*` — `demo-tab.html`. Обычный Google Chrome плагин из командной строки не грузит. Chrome ищется в `.cache/chrome` или в `CHROME_PATH`; не нашёл — тесты падают с «run npm run setup:chrome».
+`harness.mjs` запускает Chrome for Testing без окна, с плагином. Сеть закрыта: `https://meet.google.com/*` отдаёт `fake-meet.html`, `https://demo.bc-hints.test/*` — `demo-tab.html`. Обычный Google Chrome плагин из командной строки не грузит. Chrome берётся из `CHROME_PATH`, если он задан (нет файла — ошибка, кэш не смотрим), иначе самая новая версия из `.cache/chrome`; не нашёл — тесты падают с «run npm run setup:chrome».
 
 В песочнице ИИ-агента Chrome и скачивание не работают: `setup:chrome`, `test:e2e`, `test:privacy`, `icons` запускай вне песочницы.
 
@@ -77,4 +77,4 @@ meet.panel() → { visible, kind, text, buttons }
 meet.reload()
 ```
 
-`fake-meet.html`: кнопки `#present` (вкладка), `#presentScreen` (весь экран), `#meetpip` (окно Meet), `#leave`; функции `stopPresent()`, `leaveCall()`, `breakHook()`; `window.__presentedAt` — когда страница получила картинку. `turnOn` заработает после task 8–9: пока нет плашки, он падает с «panel button not found».
+`fake-meet.html`: кнопки `#present` (вкладка), `#presentScreen` (весь экран), `#meetpip` (окно Meet), `#leave`; функции `stopPresent()`, `leaveCall()`, `breakHook()`; `window.__presentedAt` — когда страница получила картинку. `turnOn` ждёт именно наше окно (`ours`), а не окно Meet. Если сообщение не дошло или вкладка ответила `{ok: false}`, он падает с этим текстом. Заработает после task 8–9.

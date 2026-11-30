@@ -30,11 +30,12 @@ test('fake Meet: plugin world has BC.contracts, page world has no BC', async () 
 
 test('fake Meet: call is up, real mouse click works', async () => {
   const meet = await b.openMeet();
-  for (let i = 0; i < 30; i++) {
-    if (await meet.evalMain(`!!window.__pcs`)) break;
+  const connected = `(window.__pcs || []).some((pc) => pc.connectionState === 'connected')`;
+  for (let i = 0; i < 50; i++) {
+    if (await meet.evalMain(connected)) break;
     await new Promise((r) => setTimeout(r, 200));
   }
-  assert.equal(await meet.evalMain(`window.__pcs.every((pc) => pc.connectionState !== 'closed')`), true);
+  assert.equal(await meet.evalMain(connected), true, 'loopback peer connection did not connect');
   await meet.evalMain(`document.getElementById('leave').addEventListener('click', () => (window.__clicked = true))`);
   await meet.clickSelector('#leave');
   assert.equal(await meet.evalMain(`window.__clicked === true`), true);

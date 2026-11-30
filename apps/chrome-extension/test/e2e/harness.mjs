@@ -29,29 +29,35 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // ---------------------------------------------------------------------------
 // Finding Chrome
 // ---------------------------------------------------------------------------
-function findInCache(dir, depth = 0) {
-  if (depth > 8 || !existsSync(dir)) return null;
+function findInCache(dir, depth = 0, found = []) {
+  if (depth > 8 || !existsSync(dir)) return found;
   for (const name of readdirSync(dir)) {
     const p = path.join(dir, name);
     const st = statSync(p);
-    if (st.isFile() && name === CHROME_DIR) return p;
-    if (st.isDirectory()) {
-      const found = findInCache(p, depth + 1);
-      if (found) return found;
-    }
+    if (st.isFile() && name === CHROME_DIR) found.push(p);
+    else if (st.isDirectory()) findInCache(p, depth + 1, found);
   }
-  return null;
+  return found;
 }
 
+// Version from a cache path like .../mac_arm-158.0.8127.88/..., as numbers; [] if none.
+const versionOf = (p) => (p.match(/(\d+)\.(\d+)\.(\d+)\.(\d+)/) || []).slice(1).map(Number);
+const newerFirst = (a, b) => {
+  const [va, vb] = [versionOf(a), versionOf(b)];
+  for (let i = 0; i < 4; i++) if ((vb[i] ?? -1) !== (va[i] ?? -1)) return (vb[i] ?? -1) - (va[i] ?? -1);
+  return 0;
+};
+
+// CHROME_PATH if set (must exist), otherwise the newest Chrome for Testing in .cache/chrome.
 export function findChrome() {
   const fromEnv = process.env.CHROME_PATH;
   if (fromEnv) {
-    if (!existsSync(fromEnv)) throw new Error(`CHROME_PATH does not exist: ${fromEnv}. Or run npm run setup:chrome`);
+    if (!existsSync(fromEnv)) throw new Error(`CHROME_PATH does not exist: ${fromEnv}. Unset it to use .cache/chrome, or run npm run setup:chrome`);
     return fromEnv;
   }
-  const found = findInCache(path.join(ROOT, '.cache', 'chrome'));
-  if (!found) throw new Error('Chrome for Testing not found: run npm run setup:chrome (or set CHROME_PATH)');
-  return found;
+  const found = findInCache(path.join(ROOT, '.cache', 'chrome')).sort(newerFirst);
+  if (!found.length) throw new Error('Chrome for Testing not found: run npm run setup:chrome (or set CHROME_PATH)');
+  return found[0];
 }
 
 // ---------------------------------------------------------------------------
@@ -91,29 +97,52 @@ export async function startBrowser({ loadExtension = true, flags = [] } = {}) {
   chrome.on('exit', (code, signal) => {
     if (!closing) console.error(`[chrome exited: code=${code} signal=${signal}]\n${stderrTail.split('\n').slice(-15).join('\n')}`);
   });
-  const wsUrl = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      chrome.kill('SIGKILL');
-      reject(new Error(`Chrome did not start (is the agent sandbox blocking it?):\n${stderrTail.slice(-3000)}`));
-    }, 25000);
-    chrome.once('exit', () => {
-      clearTimeout(timer);
-      reject(new Error(`Chrome exited at start:\n${stderrTail.slice(-3000)}`));
-    });
-    chrome.stderr.on('data', () => {
-      const m = stderrTail.match(/DevTools listening on (ws:\/\/\S+)/);
-      if (m) {
-        clearTimeout(timer);
-        resolve(m[1]);
-      }
-    });
-  });
+  let ws = null;
+  async function close() {
+    closing = true;
+    try {
+      ws?.close();
+    } catch (_) {
+      /* ignore */
+    }
+    chrome.kill('SIGTERM');
+    await sleep(600);
+    chrome.kill('SIGKILL');
+    try {
+      rmSync(profile, { recursive: true, force: true });
+    } catch (_) {
+      /* ignore */
+    }
+  }
 
-  const ws = new WebSocket(wsUrl);
-  await new Promise((resolve, reject) => {
-    ws.onopen = resolve;
-    ws.onerror = reject;
-  });
+  try {
+    const wsUrl = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`Chrome did not start (is the agent sandbox blocking it?):\n${stderrTail.slice(-3000)}`)), 25000);
+      chrome.once('error', (e) => {
+        clearTimeout(timer);
+        reject(new Error(`cannot start Chrome (${chromePath}): ${e.message}`));
+      });
+      chrome.once('exit', () => {
+        clearTimeout(timer);
+        reject(new Error(`Chrome exited at start:\n${stderrTail.slice(-3000)}`));
+      });
+      chrome.stderr.on('data', () => {
+        const m = stderrTail.match(/DevTools listening on (ws:\/\/\S+)/);
+        if (m) {
+          clearTimeout(timer);
+          resolve(m[1]);
+        }
+      });
+    });
+    ws = new WebSocket(wsUrl);
+    await new Promise((resolve, reject) => {
+      ws.onopen = resolve;
+      ws.onerror = () => reject(new Error(`cannot connect to Chrome DevTools at ${wsUrl}`));
+    });
+  } catch (e) {
+    await close();
+    throw e;
+  }
   let nextId = 0;
   const pending = new Map();
   const listeners = new Set();
@@ -133,9 +162,12 @@ export async function startBrowser({ loadExtension = true, flags = [] } = {}) {
     }
   };
   const send = (method, params = {}, sessionId) => {
+    // A closed socket drops data silently: fail at once instead of waiting forever.
+    if (ws.readyState !== WebSocket.OPEN) return Promise.reject(new Error(`CDP connection closed (${method})`));
     const id = ++nextId;
+    const p = new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
     ws.send(JSON.stringify(sessionId ? { id, method, params, sessionId } : { id, method, params }));
-    return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+    return p;
   };
   const onEvent = (fn) => {
     listeners.add(fn);
@@ -162,23 +194,6 @@ export async function startBrowser({ loadExtension = true, flags = [] } = {}) {
     return r.result.value;
   };
 
-  async function close() {
-    closing = true;
-    try {
-      ws.close();
-    } catch (_) {
-      /* ignore */
-    }
-    chrome.kill('SIGTERM');
-    await sleep(600);
-    chrome.kill('SIGKILL');
-    try {
-      rmSync(profile, { recursive: true, force: true });
-    } catch (_) {
-      /* ignore */
-    }
-  }
-
   return { send, onEvent, once, evalIn, close };
 }
 
@@ -192,6 +207,15 @@ const PICKER_FLAGS = {
 
 export async function launch({ picker = null } = {}) {
   const br = await startBrowser({ flags: PICKER_FLAGS[picker] || [] });
+  try {
+    return await withPlugin(br);
+  } catch (e) {
+    await br.close(); // otherwise Chrome keeps running and node --test never exits
+    throw e;
+  }
+}
+
+async function withPlugin(br) {
   const { send, evalIn } = br;
 
   // Errors and exceptions in plugin contexts (service worker, plugin pages, isolated and page-world plugin code).
@@ -219,13 +243,30 @@ export async function launch({ picker = null } = {}) {
       if (mine) problems.push(`console.${p.type}: ${p.args.map((a) => a.value ?? a.description ?? '').join(' ')}`);
     }
   });
+  const attached = new Set(); // targetIds with a session of ours
   const attach = async (targetId, kind) => {
+    attached.add(targetId);
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
     sessions.set(sessionId, { kind, iso: new Map() });
     await send('Runtime.enable', {}, sessionId);
     return sessionId;
   };
+  // Also watch targets the harness did not open: plugin pages the plugin opens itself (e.g. the
+  // welcome tab), a restarted service worker, and out-of-process frames of Meet (main-world.js runs there).
+  br.onEvent((msg) => {
+    if ((msg.method === 'Target.targetCreated' || msg.method === 'Target.targetInfoChanged') && !msg.sessionId) {
+      const t = msg.params.targetInfo;
+      if (extId && t.url.startsWith(`chrome-extension://${extId}/`) && !attached.has(t.targetId)) attach(t.targetId, 'plugin').catch(() => {});
+    } else if (msg.method === 'Target.attachedToTarget' && sessions.get(msg.sessionId)?.kind === 'page') {
+      const child = msg.params.sessionId;
+      sessions.set(child, { kind: 'page', iso: new Map() });
+      send('Runtime.enable', {}, child).catch(() => {});
+    }
+  });
 
+  // Like a manager in a real call: camera and microphone allowed for Meet. Without it the fake call
+  // gets no media, Chrome hides local addresses, and the loopback connection never connects.
+  await send('Browser.grantPermissions', { origin: 'https://meet.google.com', permissions: ['audioCapture', 'videoCapture'] });
   await send('Target.setDiscoverTargets', { discover: true });
   let sw = null;
   for (let i = 0; i < 60 && !sw; i++) {
@@ -233,12 +274,13 @@ export async function launch({ picker = null } = {}) {
     sw = targetInfos.find((t) => t.type === 'service_worker' && t.url.endsWith('/background/sw.js'));
     if (!sw) await sleep(250);
   }
-  if (!sw) {
-    await br.close();
-    throw new Error('extension service worker not found (the plugin did not load: check manifest.json)');
-  }
+  if (!sw) throw new Error('extension service worker not found (the plugin did not load: check manifest.json)');
   extId = new URL(sw.url).host;
   const swS = await attach(sw.targetId, 'plugin');
+  // Plugin pages that were already open before extId was known (e.g. opened on install).
+  for (const t of (await send('Target.getTargets')).targetInfos) {
+    if (t.url.startsWith(`chrome-extension://${extId}/`) && !attached.has(t.targetId)) await attach(t.targetId, 'plugin').catch(() => {});
+  }
 
   const evalSW = (expr) => evalIn(swS, expr);
 
@@ -266,6 +308,8 @@ export async function launch({ picker = null } = {}) {
     });
     await send('Fetch.enable', { patterns: [{ urlPattern: 'https://*/*', requestStage: 'Request' }] }, sessionId);
     await send('Page.enable', {}, sessionId);
+    // Out-of-process frames become child sessions (handled above): their plugin errors count too.
+    await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true }, sessionId);
     const loaded = br.once(sessionId, 'Page.loadEventFired', 15000);
     await send('Page.navigate', { url }, sessionId);
     await loaded;
@@ -352,8 +396,18 @@ export async function launch({ picker = null } = {}) {
       if (!host) return null;
       const root = (chrome.dom && chrome.dom.openOrClosedShadowRoot(host)) || host.shadowRoot || host;
       const shown = getComputedStyle(host).display !== 'none' && host.getClientRects().length > 0;
-      const buttons = [...root.querySelectorAll('button')].filter((b) => b.getClientRects().length).map((b) => ({ label: b.textContent, ...(() => { const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })() }));
-      return { visible: shown, kind: host.dataset.kind ?? null, text: (root.textContent || '').trim(), buttons };
+      const squash = (s) => s.replace(/\\s+/g, ' ').trim();
+      // Text nodes only, without <style>/<script>/<template> contents.
+      const parts = [];
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (!n.parentElement?.closest('style, script, template')) parts.push(n.nodeValue);
+      }
+      const buttons = [...root.querySelectorAll('button')].filter((b) => b.getClientRects().length).map((b) => {
+        const r = b.getBoundingClientRect();
+        return { label: squash(b.textContent), x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      });
+      return { visible: shown, kind: host.dataset.kind ?? null, text: squash(parts.join(' ')), buttons };
     })()`;
     async function panelRaw() {
       return evalIso(PANEL_JS);
@@ -387,16 +441,25 @@ export async function launch({ picker = null } = {}) {
   }
 
   // Same as the icon menu: from a plugin page in a separate window, with a user gesture, send session/turn-on.
+  // Throws if the message fails or the tab refuses ({ok: false}); then waits for OUR window (not Meet's).
   async function turnOn(meet) {
     const tabId = await meet.tabId();
     const ext = await openExtPage('pages/popup.html', { newWindow: true });
+    let res;
     try {
-      await ext.eval(`chrome.tabs.sendMessage(${tabId}, { to: 'page', type: 'session/turn-on', payload: {} }, { frameId: 0 }).catch(() => null)`, { userGesture: true });
+      res = await ext.eval(
+        `chrome.tabs.sendMessage(${tabId}, { to: 'page', type: 'session/turn-on', payload: {} }, { frameId: 0 })
+          .then((response) => ({ response: response ?? null }), (e) => ({ error: String(e && e.message || e) }))`,
+        { userGesture: true }
+      );
     } finally {
       await ext.close();
     }
+    if (res.error) throw new Error(`session/turn-on failed: ${res.error}`);
+    if (!res.response?.ok) throw new Error(`session/turn-on refused: ${JSON.stringify(res.response)}`);
     for (let i = 0; i < 10; i++) {
-      if ((await meet.pip()).open) return 'gesture';
+      const p = await meet.pip();
+      if (p.open && p.ours) return 'gesture';
       await sleep(100);
     }
     await meet.clickPanelButton('Show hints');
