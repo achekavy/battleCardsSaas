@@ -23,8 +23,6 @@
   // Panel kinds of the offers to bring the window back.
   const OFFER = { closed: 'offer-closed', failed: 'offer-failed', card: 'offer-card', afterShare: 'offer-after-share' };
   const OFFER_KINDS = new Set(Object.values(OFFER));
-  // A Meet call page, as in the 0001 experiment: /abc-defg-hij.
-  const MEETING_PATH = /^\/[a-z]{3,4}-[a-z]{3,4}-[a-z]{3,4}/;
 
   const pageId = crypto.randomUUID();
   let session = { state: 'off' };
@@ -287,7 +285,7 @@
   function pageStatus() {
     return {
       pageId,
-      meeting: MEETING_PATH.test(location.pathname),
+      meeting: BC.config.MEETING_PATH.test(location.pathname),
       tracking: tracker.trackingStatus(),
       inCall: callDetector.inCall(),
       windowOpen: hintWindow.isOpen(),

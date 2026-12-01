@@ -24,7 +24,7 @@ test/
 tools/                make-icons.mjs; pack.mjs появится в task 13
 ```
 
-Сейчас часть файлов — заглушки (`BC.<имя> = {}`): их заполняют следующие task дизайна. Готовы: `contracts.js`, вся фоновая часть `background/` (+ `data/cardset.json`), `content/card-list.js`, `content/main-world.js`, `content/bridge.js`, `content/share-tracker.js`, `content/hint-window.js`, `content/page-panel.js`, `content/call-detector.js`, `content/controller.js`.
+Сейчас часть файлов — заглушки (`BC.<имя> = {}`): их заполняют следующие task дизайна. Готовы: `contracts.js`, вся фоновая часть `background/` (+ `data/cardset.json`), `content/card-list.js`, `content/main-world.js`, `content/bridge.js`, `content/share-tracker.js`, `content/hint-window.js`, `content/page-panel.js`, `content/call-detector.js`, `content/controller.js`, меню значка `pages/popup.*` (+ общие стили страниц `pages/pages.css`).
 
 ## Правила кода
 
@@ -82,3 +82,5 @@ meet.reload()
 ```
 
 `fake-meet.html`: кнопки `#present` (вкладка, `preferCurrentTab`), `#presentScreen` (`{video: true}`: при `picker: screen` — весь экран, при `picker: tab` — вкладка BC Demo Tab; `#present` при `picker: tab` не завершается — Chrome не выбирает вкладку по названию при `preferCurrentTab`), `#meetpip` (окно Meet), `#leave`; функции `stopPresent()`, `leaveCall()`, `breakHook()`; `window.__presentedAt` — когда страница получила картинку. `turnOn` ждёт именно наше окно (`ours`), а не окно Meet. Если сообщение не дошло или вкладка ответила `{ok: false}`, он падает с этим текстом. Работает с task 9; в headless окно открывается путём `gesture`.
+
+Меню значка в тестах (`popup.test.mjs`): настоящее меню Chrome без окна не открыть, поэтому `pages/popup.html` открывается как страница в отдельном окне, а вкладка передаётся явно: `BC.popup.refresh({id, url})`. Без аргумента меню берёт активную вкладку своего окна, то есть саму себя. Состояние меню — `document.body.dataset.state`: `not-call`, `reload`, `broken`, `off`, `on`, `on-closed`, `other-tab`.

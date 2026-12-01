@@ -1,0 +1,47 @@
+/* Toolbar menu. Shared styles are in pages.css. */
+body {
+  width: 320px;
+  padding: 12px;
+}
+.status {
+  margin: 0 0 10px;
+}
+.status.warn {
+  background: #fce8e6;
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+.buttons:empty {
+  display: none;
+}
+#test {
+  border-top: 1px solid #e8eaed;
+  margin-top: 12px;
+}
+#test .note {
+  margin: 0 0 6px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 4px 6px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.cards button {
+  padding: 2px 8px;
+}
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  border-top: 1px solid #e8eaed;
+  margin-top: 12px;
+  padding-top: 8px;
+}
+.version {
+  margin-left: auto;
+  color: #9aa0a6;
+  font-size: 11px;
+}

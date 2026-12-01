@@ -128,5 +128,7 @@
     CARD_TITLE_MAX: 120,
     CARD_BODY_MAX: 400,
     CARD_BODY_MAX_LINES: 5,
+    // A Meet call page, as in the 0001 experiment: /abc-defg-hij. Used by the Meet tab and the menu.
+    MEETING_PATH: /^\/[a-z]{3,4}-[a-z]{3,4}-[a-z]{3,4}/,
   };
 })();

@@ -261,10 +261,19 @@ describe('session flow', () => {
     await b.evalSW(
       `(globalThis.__realStart ??= BC.session.start, BC.session.start = () => new Promise((_, reject) => setTimeout(() => reject(new Error('test: start fails late')), 4000)), true)`
     );
+    // The menu page is open before the reload: the turn-on goes right after it, however long
+    // a plugin page takes to load (b.turnOn opens one only after the reload).
+    const tabId = await meet.tabId();
+    const ext = await b.openExtPage('pages/popup.html', { newWindow: true });
     try {
       await meet.reload(); // the new page has not noticed the call yet
-      await assert.rejects(turnOn(), /refused/);
+      const res = await ext.eval(
+        `chrome.tabs.sendMessage(${tabId}, { to: 'page', type: 'session/turn-on', payload: {} }, { frameId: 0 })`,
+        { userGesture: true }
+      );
+      assert.equal(res.ok, false, JSON.stringify(res));
     } finally {
+      await ext.close();
       await restoreStart();
     }
     const p = await waitFor(async () => {

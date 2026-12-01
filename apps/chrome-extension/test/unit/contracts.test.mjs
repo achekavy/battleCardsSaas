@@ -92,5 +92,10 @@ test('config constants', () => {
     CARD_TITLE_MAX: 120,
     CARD_BODY_MAX: 400,
     CARD_BODY_MAX_LINES: 5,
+    MEETING_PATH: /^\/[a-z]{3,4}-[a-z]{3,4}-[a-z]{3,4}/,
   });
+  // a call page like /abc-defg-hij, not the Meet start page
+  assert.equal(BC.config.MEETING_PATH.test('/abc-defg-hij'), true);
+  assert.equal(BC.config.MEETING_PATH.test('/'), false);
+  assert.equal(BC.config.MEETING_PATH.test('/landing'), false);
 });

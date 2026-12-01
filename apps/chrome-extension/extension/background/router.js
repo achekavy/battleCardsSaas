@@ -76,7 +76,9 @@
     async [BC.MSG.SESSION_STOP](p, sender) {
       if (!PAGE_STOP_REASONS.includes(p.reason)) throw new Error(`reason must be one of ${PAGE_STOP_REASONS.join(' | ')}`);
       // A Meet tab may stop only its own session: leaving a call in another tab must not end this one.
-      return BC.session.stop(p.reason, sender?.tab ? { tabId: sender.tab.id } : {});
+      // A plugin page (the menu) stops it always, even when opened in a tab.
+      const fromMeet = typeof sender?.tab?.id === 'number' && originOf(sender.url) === MEET_ORIGIN;
+      return BC.session.stop(p.reason, fromMeet ? { tabId: sender.tab.id } : {});
     },
     async [BC.MSG.SESSION_GET]() {
       const s = await BC.session.get();

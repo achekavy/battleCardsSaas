@@ -85,6 +85,10 @@ test('session/stop: from the menu always, from a Meet tab only for its own sessi
   assert.deepEqual(own, { state: 'off', stopReason: 'call_ended' });
   await fake.dispatch(sw('session/start', { pageId: 'p1' }), meetSender(7));
   assert.deepEqual(await fake.dispatch(sw('session/stop', { reason: 'user' }), extPageSender('popup')), { state: 'off', stopReason: 'user' });
+  // the menu opened as a page in a tab (as in the e2e tests) is still the menu
+  await fake.dispatch(sw('session/start', { pageId: 'p1' }), meetSender(7));
+  const inTab = { ...extPageSender('popup'), tab: { id: 9 } };
+  assert.deepEqual(await fake.dispatch(sw('session/stop', { reason: 'user' }), inTab), { state: 'off', stopReason: 'user' });
 });
 
 test('a failed session init is retried by the next message', async () => {

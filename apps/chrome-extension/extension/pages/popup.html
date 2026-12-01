@@ -3,8 +3,30 @@
 <head>
 <meta charset="utf-8">
 <title>BC assistant</title>
+<link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="popup.css">
 </head>
 <body>
 <h1>BC assistant</h1>
+<p id="status" class="status"></p>
+<div id="actions" class="buttons"></div>
+
+<section id="test" hidden>
+  <h2>Test hints</h2>
+  <p id="test-off" class="note" hidden>Turn the assistant on to test hints.</p>
+  <div id="test-cards" class="cards"></div>
+  <div class="buttons">
+    <button id="two-now" type="button">Two at once</button>
+    <button id="two-later" type="button">Two in 5 s</button>
+  </div>
+</section>
+
+<footer>
+  <button id="guide" type="button" class="link">How to avoid awkward moments</button>
+  <button id="settings" type="button" class="link">Settings</button>
+  <span id="version" class="version"></span>
+</footer>
+<script src="../shared/contracts.js"></script>
+<script src="popup.js"></script>
 </body>
 </html>
