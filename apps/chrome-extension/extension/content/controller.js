@@ -1,7 +1,9 @@
-// Wires the parts together in the Meet tab (task 9): start, messages from the menu and the service
-// worker, session, cards, manager actions, reminder, leaving the call.
-// Privacy rules (what happens on each ShareState, the gate, the hidden counter) are task 10.
-// Rules: docs/design/01-hint-display.md, "Сеанс", "Список карточек", "Плашка на странице Meet".
+// Wires the parts together in the Meet tab: start, messages from the menu and the service worker,
+// session, cards, manager actions, reminder, leaving the call (task 9); privacy (task 10): what happens
+// on each ShareState, the gate, the hidden hints counter, offers after a share, the plugin going away.
+// Rules: docs/design/01-hint-display.md, "Сеанс", "Список карточек", "Плашка на странице Meet",
+// "Что делает плагин при каждом ShareState", "Гейт".
+// Privacy code never waits for the service worker: after a plugin update it is gone, the window is not.
 (() => {
   'use strict';
   const BC = (globalThis.BC = globalThis.BC || {});
@@ -13,9 +15,13 @@
     failed: 'The hint window needs one more click.',
     card: 'New hint. The hint window is closed.',
     showHints: 'Show hints',
+    afterShare(n) {
+      const hidden = n === 0 ? 'hints were hidden' : n === 1 ? '1 hint was hidden' : `${n} hints were hidden`;
+      return `While you were sharing your screen, ${hidden}. Share a tab instead — then only you see hints.`;
+    },
   };
-  // Panel kinds of the offers to bring the window back. Task 10 adds the one after a share.
-  const OFFER = { closed: 'offer-closed', failed: 'offer-failed', card: 'offer-card' };
+  // Panel kinds of the offers to bring the window back.
+  const OFFER = { closed: 'offer-closed', failed: 'offer-failed', card: 'offer-card', afterShare: 'offer-after-share' };
   const OFFER_KINDS = new Set(Object.values(OFFER));
   // A Meet call page, as in the 0001 experiment: /abc-defg-hij.
   const MEETING_PATH = /^\/[a-z]{3,4}-[a-z]{3,4}-[a-z]{3,4}/;
@@ -26,13 +32,22 @@
   let cards = null; // Map cardId -> Card for the window, from the CardSet
   let cardsP = null;
   let turnOnsPending = 0; // session/start sent, no answer yet
+  // Hidden period: from leaving none/tab until coming back. { since, cardIds: Set, offer: boolean }:
+  // offer — window/screen/unknown was seen or the window was closed for privacy, so a click is needed after.
+  let hidden = null;
+  let dead = false; // the plugin was updated or turned off: this copy of the script stops for good
+  const timers = [];
 
   // --- chrome.* wrappers: after a plugin update every call throws, so each one is guarded ---
 
   function send(type, payload) {
     try {
-      return chrome.runtime.sendMessage(BC.msg(BC.TO.SW, type, payload));
+      return chrome.runtime.sendMessage(BC.msg(BC.TO.SW, type, payload)).catch((e) => {
+        checkAlive();
+        throw e;
+      });
     } catch (e) {
+      checkAlive();
       return Promise.reject(e);
     }
   }
@@ -68,16 +83,26 @@
       render();
     },
     onClosed({ byUs, reason }) {
+      if (dead) return;
       log('window/closed', { byUs, reason });
       // Closed by someone else (Meet's own window, the manager): offer to bring it back.
+      // While the panel is suppressed the offer waits and shows up after the share.
       if (!byUs && isOn()) offer(OFFER.closed, TEXT.closed);
     },
   });
+  // Once the plugin is gone the link to the interception stops: no handler runs, no gate answer
+  // (the interception then holds the picture for its full timeout).
+  const whileAlive =
+    (fn) =>
+    (...args) => {
+      if (!dead) fn(...args);
+    };
   const bridge = BC.bridge.create({
-    onReady: tracker.onReady,
-    onSnapshot: tracker.onSnapshot,
-    onHookLost: tracker.onHookLost,
-    onCallPc: callDetector.onPc,
+    onReady: whileAlive(tracker.onReady),
+    onSnapshot: whileAlive(tracker.onSnapshot),
+    onHookLost: whileAlive(tracker.onHookLost),
+    onGateRequest: whileAlive(onGateRequest),
+    onCallPc: whileAlive(callDetector.onPc),
   });
 
   const isOn = () => session.state === 'on';
@@ -152,6 +177,13 @@
     }
     render(); // the model first: open() draws it into the new window
     hintWindow.open().then((opened) => {
+      if (dead) return;
+      if (opened && closesWindow(tracker.current().state)) {
+        // A share started while the window was opening (the ShareState rule and the gate close it too).
+        hintWindow.close('privacy');
+        markClosedForPrivacy();
+        return;
+      }
       if (opened) {
         log('window/open', { reason });
         hideOffers();
@@ -223,6 +255,7 @@
     if (!map.has(p.cardId)) return { ok: false, error: `unknown card ${p.cardId}` };
     if (!isOn()) return { ok: false, error: 'the assistant is off' };
     cardList.show(p.cardId);
+    if (hidden && !hintsAllowed()) hidden.cardIds.add(p.cardId);
     log('card', { cardId: p.cardId, source: p.source, delayMs: Date.now() - p.at });
     render();
     if (!hintWindow.isOpen() && hintsAllowed()) offer(OFFER.card, TEXT.card);
@@ -280,7 +313,8 @@
   callDetector.subscribe({
     onJoined() {
       log('call/joined', {});
-      if (!isOn()) pagePanel.showReminder({ text: TEXT.reminder, timeoutMs: BC.config.REMINDER_MS });
+      // Not while a turn-on waits for its answer: the reminder would replace "needs one more click".
+      if (!isOn() && turnOnsPending === 0) pagePanel.showReminder({ text: TEXT.reminder, timeoutMs: BC.config.REMINDER_MS });
     },
     onLeft() {
       log('call/left', {});
@@ -289,8 +323,83 @@
     },
   });
 
-  // Privacy rules on each ShareState: task 10. Until then the window only goes blank when hints are not allowed.
-  tracker.subscribe(() => render());
+  // --- privacy: ShareState, the gate ---
+
+  // window, screen, unknown: the window is closed. choosing: it stays open, blank (render()).
+  function closesWindow(state) {
+    return state === 'window' || state === 'screen' || state === 'unknown';
+  }
+
+  function markClosedForPrivacy() {
+    if (hidden) hidden.offer = true;
+  }
+
+  function onShareState(s) {
+    log('share', { state: s.state });
+    const allowed = hintsAllowed();
+    pagePanel.setSuppressed(!allowed);
+    if (!allowed) {
+      if (!hidden) hidden = { since: Date.now(), cardIds: new Set(), offer: false };
+      if (closesWindow(s.state)) {
+        hidden.offer = true;
+        hintWindow.close('privacy');
+      }
+      render(); // blank, if the window is still open (choosing)
+      return;
+    }
+    render();
+    if (!hidden) return;
+    const period = hidden;
+    hidden = null;
+    const n = period.cardIds.size;
+    log('share/hidden', { ms: Date.now() - period.since, hiddenCards: n, offer: period.offer });
+    // After a window or the screen a click is always needed: Meet's own window took the place meanwhile.
+    if (period.offer && isOn() && !hintWindow.isOpen()) offer(OFFER.afterShare, TEXT.afterShare(n));
+  }
+
+  // A picture of a window or the screen waits for our answer: close our window first. Does not wait
+  // for ShareState: the request and the snapshot may come in any order.
+  function onGateRequest(frameKey, { id, surface }, reply) {
+    if (!hintWindow.isOpen()) {
+      reply({ closedWindow: false });
+      log('gate', { id, surface, waitedMs: 0, closedWindow: false });
+      return;
+    }
+    const t0 = performance.now();
+    hintWindow.close('gate');
+    markClosedForPrivacy();
+    hintWindow.waitClosed(BC.config.WAIT_CLOSED_MS).then((closed) => {
+      reply({ closedWindow: true });
+      log('gate', { id, surface, waitedMs: Math.round(performance.now() - t0), closedWindow: true, closed });
+    });
+  }
+
+  tracker.subscribe(whileAlive(onShareState));
+
+  // --- the plugin was updated or turned off ---
+
+  function pluginAlive() {
+    try {
+      return !!(chrome.runtime && chrome.runtime.id);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // Runs every 2 s and after any failed chrome.* call. Gone: close the window, clear the panel, stop.
+  function checkAlive() {
+    if (dead || pluginAlive()) return;
+    dead = true;
+    timers.forEach(clearInterval);
+    hintWindow.close('plugin_gone');
+    pagePanel.hide();
+    pagePanel.setSuppressed(true);
+    try {
+      chrome.runtime.onMessage.removeListener(onMessage);
+    } catch (_) {
+      /* already gone */
+    }
+  }
 
   // --- start ---
 
@@ -299,12 +408,16 @@
   } catch (_) {
     /* plugin updated: this copy of the script is orphaned */
   }
+  pagePanel.setSuppressed(!hintsAllowed()); // until tracking is ready: when in doubt, hide
   bridge.start();
   pagePanel.mount();
-  setInterval(() => {
-    tracker.tick();
-    callDetector.tick();
-  }, 1000);
+  timers.push(
+    setInterval(() => {
+      tracker.tick();
+      callDetector.tick();
+    }, 1000),
+    setInterval(checkAlive, 2000)
+  );
   send(BC.MSG.PAGE_HELLO, { pageId }).then(applySession, () => {});
   loadCards().then(render, () => {});
   try {
