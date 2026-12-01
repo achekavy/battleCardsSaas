@@ -22,6 +22,7 @@
     CARD_USER_EVENT: 'CardUserEvent',
     TEST_SHOW_CARDS: 'test/show-cards',
     LOG_APPEND: 'log/append',
+    LOG_CLEAR: 'log/clear',
     TRANSCRIBER_STATUS: 'TranscriberStatus',
   };
 

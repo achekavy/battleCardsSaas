@@ -179,6 +179,25 @@ test('log/append and CardUserEvent go to the log only in test mode, with who wro
   assert.deepEqual(await BC.diagLog.read(), []);
 });
 
+test('log/clear: only the settings page clears the log, pending entries included', async () => {
+  const { BC, fake } = startServiceWorker();
+  await fake.chrome.storage.local.set({ testMode: true });
+  BC.diagLog.append([{ t: 1, type: 'a', data: {} }], 'sw');
+  await BC.diagLog.flush();
+
+  for (const sender of [meetSender(7), extPageSender('popup')]) {
+    const r = await fake.dispatch(sw('log/clear'), sender);
+    assert.equal(r.ok, false);
+  }
+  assert.equal((await fake.chrome.storage.local.get('diagLog')).diagLog.length, 1);
+
+  BC.diagLog.append([{ t: 2, type: 'pending', data: {} }], 'sw');
+  // The settings page opens in a tab (options_page): it is still the settings page.
+  const optionsInTab = { ...extPageSender('options'), tab: { id: 9 } };
+  assert.deepEqual(await fake.dispatch(sw('log/clear'), optionsInTab), { ok: true });
+  assert.deepEqual(await BC.diagLog.read(), []);
+});
+
 test('the log keeps the last LOG_LIMIT entries', async () => {
   const { BC, fake } = startServiceWorker();
   await fake.chrome.storage.local.set({ testMode: true });

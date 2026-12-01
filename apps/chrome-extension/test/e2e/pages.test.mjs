@@ -112,12 +112,32 @@ describe('welcome, settings, log', () => {
     assert.equal(await opts(`document.getElementById('log-note').textContent`), 'Copied.');
   });
 
-  test('Clear empties the log', async () => {
-    await sleep(500); // let the batch that is still waiting in the service worker land first
-    await b.evalSW(`BC.diagLog.flush()`);
+  test('Clear empties the log, even while the service worker is writing it', async () => {
+    // A batch is still waiting in the service worker (written once per 250 ms) when Clear is clicked:
+    // it must not bring the old entries back or land after the clear.
+    assert.ok((await logLength()) > 0);
+    await b.evalSW(`BC.diagLog.append([{ t: Date.now(), type: 'pending-before-clear', data: {} }], 'sw')`);
     await opts(`document.getElementById('log-clear').click()`);
     await waitFor(async () => (await logLength()) === 0, 3000, 'log cleared');
+    await sleep(800); // longer than the service worker's batch delay
+    assert.equal(await logLength(), 0);
     await waitFor(() => opts(`document.getElementById('log-count').textContent === '0' && document.getElementById('log').value === ''`), 3000, 'page cleared');
+    assert.equal(await opts(`document.getElementById('log-note').textContent`), 'Cleared.');
+    assert.equal(await opts(`document.getElementById('log-unit').textContent`), 'events');
+    await b.evalSW(`BC.diagLog.append([{ t: Date.now(), type: 'one', data: {} }], 'sw'); BC.diagLog.flush()`);
+    await waitFor(() => opts(`document.getElementById('log-count').textContent === '1'`), 3000, 'one entry');
+    assert.equal(await opts(`document.getElementById('log-unit').textContent`), 'event');
+    await opts(`document.getElementById('log-clear').click()`);
+    await waitFor(async () => (await logLength()) === 0, 3000, 'log cleared again');
+  });
+
+  test('a failed save puts the switch back', async () => {
+    await opts(`window.__set = chrome.storage.local.set; chrome.storage.local.set = () => Promise.reject(new Error('quota'))`);
+    await opts(`document.getElementById('test-mode').click()`);
+    await waitFor(() => opts(`document.getElementById('log-note').textContent === 'Could not save: quota'`), 3000, 'error shown');
+    await waitFor(() => opts(`document.getElementById('test-mode').checked === true`), 3000, 'switch back on');
+    await opts(`chrome.storage.local.set = window.__set`);
+    assert.equal(await b.evalSW(`chrome.storage.local.get('testMode').then((r) => r.testMode)`), true);
   });
 
   test('switching test mode off stops the log', async () => {

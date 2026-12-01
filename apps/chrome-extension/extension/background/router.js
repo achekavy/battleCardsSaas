@@ -25,9 +25,12 @@
     return ok ? sender.tab.id : null;
   }
 
+  // The settings page opens in a tab (options_page), so it is told apart by its address, not by sender.tab.
+  const isOptionsPage = (sender) => (sender?.url || '').split(/[?#]/)[0] === chrome.runtime.getURL('pages/options.html');
+
   function logContext(sender) {
-    if (sender?.tab) return 'page';
-    return /\/pages\/options\.html/.test(sender?.url || '') ? 'options' : 'popup';
+    if (isOptionsPage(sender)) return 'options';
+    return sender?.tab ? 'page' : 'popup';
   }
 
   function log(type, data) {
@@ -100,6 +103,12 @@
     },
     async [BC.MSG.LOG_APPEND](p, sender) {
       BC.diagLog.append(p.entries, logContext(sender));
+      return { ok: true };
+    },
+    // Through the log's own queue: a direct storage write would race a batch being written.
+    async [BC.MSG.LOG_CLEAR](p, sender) {
+      if (!isOptionsPage(sender)) throw new Error('log/clear is accepted only from the settings page');
+      await BC.diagLog.clear();
       return { ok: true };
     },
   };
