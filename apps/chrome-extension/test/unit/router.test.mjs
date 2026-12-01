@@ -14,6 +14,18 @@ test('listeners are registered synchronously in start()', () => {
   assert.equal(fake.chrome.runtime.onInstalled.listeners.length, 1);
 });
 
+test('welcome page opens on install only, not on update', async () => {
+  const { fake } = startServiceWorker();
+  fake.chrome.runtime.onInstalled.fire({ reason: 'update', previousVersion: '0.0.9' });
+  fake.chrome.runtime.onInstalled.fire({ reason: 'chrome_update' });
+  fake.chrome.runtime.onInstalled.fire({});
+  await settle();
+  assert.deepEqual(fake.callsTo('tabs.create'), []);
+  fake.chrome.runtime.onInstalled.fire({ reason: 'install' });
+  await settle();
+  assert.deepEqual(fake.callsTo('tabs.create'), [[{ url: 'chrome-extension://testextid/pages/welcome.html' }]]);
+});
+
 test('messages for other receivers get no answer', async () => {
   const { fake } = startServiceWorker();
   assert.equal(await fake.dispatch({ to: 'page', type: 'ShowCard', payload: showCard() }, extPageSender('popup')), NO_RESPONSE);

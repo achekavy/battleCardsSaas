@@ -1,0 +1,8 @@
+/* Welcome page: how to avoid awkward moments. Shared styles are in pages.css. */
+.rules {
+  margin: 0;
+  padding-left: 22px;
+}
+.rules li {
+  margin-bottom: 12px;
+}

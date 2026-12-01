@@ -121,8 +121,13 @@
     BC.session.onTabRemoved(tabId).catch((e) => console.error('BC router: tab removed', e));
   }
 
-  // The welcome page is opened here in task 12.
-  function onInstalled() {}
+  // The welcome page opens right after the first install only, not after an update or a Chrome update.
+  function onInstalled(details) {
+    if (details?.reason !== 'install') return;
+    chrome.tabs
+      .create({ url: chrome.runtime.getURL('pages/welcome.html') })
+      .catch((e) => console.error('BC router: could not open the welcome page', e));
+  }
 
   // Listeners go first and synchronously: Chrome wakes the service worker only for listeners
   // registered in its first run.

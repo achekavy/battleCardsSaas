@@ -1,0 +1,137 @@
+// Task 12: welcome page, settings page, diagnostic log. One browser; each step starts from the previous state.
+import { after, before, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { launch } from './harness.mjs';
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function waitFor(fn, timeoutMs, what) {
+  const t0 = Date.now();
+  for (;;) {
+    const v = await fn();
+    if (v) return v;
+    if (Date.now() - t0 > timeoutMs) throw new Error(`timeout: ${what}`);
+    await sleep(50);
+  }
+}
+
+describe('welcome, settings, log', () => {
+  let b;
+  let ext; // the settings page, open from the Test mode step on
+
+  const opts = (expr) => ext.eval(expr);
+  const logLength = () => b.diagLog().then((l) => l.length);
+
+  before(async () => {
+    b = await launch({ picker: 'screen' });
+  });
+  after(async () => {
+    if (b) await b.close();
+  });
+
+  test('a new profile opens the welcome tab', async () => {
+    const tabs = () => b.evalSW(`chrome.tabs.query({}).then((ts) => ts.map((t) => t.url || t.pendingUrl || ''))`);
+    const url = `chrome-extension://${b.extId}/pages/welcome.html`;
+    await waitFor(async () => (await tabs()).includes(url), 10000, 'welcome tab after install');
+    assert.equal((await tabs()).filter((u) => u === url).length, 1);
+  });
+
+  test('welcome page: the title and 7 rules', async () => {
+    const page = await b.openExtPage('pages/welcome.html');
+    try {
+      assert.equal(await page.eval(`document.title`), 'BC assistant: how to avoid awkward moments');
+      assert.equal(await page.eval(`document.querySelector('h1').textContent`), 'BC assistant: how to avoid awkward moments');
+      const rules = await page.eval(`[...document.querySelectorAll('ol > li')].map((li) => li.textContent)`);
+      assert.equal(rules.length, 7);
+      assert.match(rules[0], /^Share a tab, not a window or your entire screen\./);
+      assert.match(rules[2], /click the BC icon in the Chrome toolbar, then Turn on\.$/);
+      assert.match(rules[6], /^Works only with Google Meet in Chrome on a Mac\.$/);
+    } finally {
+      await page.close();
+    }
+  });
+
+  test('settings page: version, switch and log start empty and off', async () => {
+    ext = await b.openExtPage('pages/options.html', { newWindow: true });
+    await waitFor(() => opts(`!document.getElementById('test-mode').disabled`), 5000, 'settings loaded');
+    assert.equal(await opts(`document.getElementById('test-mode').checked`), false);
+    assert.equal(await opts(`document.getElementById('log-count').textContent`), '0');
+    assert.equal(await opts(`document.getElementById('log').readOnly`), true);
+    assert.equal(await opts(`document.getElementById('version').textContent`), 'BC assistant v0.1.0');
+  });
+
+  test('without test mode the log does not grow', async () => {
+    const meet = await b.openMeet();
+    await b.turnOn(meet);
+    await meet.evalMain(`document.getElementById('presentScreen').click()`);
+    await waitFor(() => meet.evalMain(`window.__presentedAt != null`), 8000, 'screen shown');
+    await sleep(1200);
+    assert.equal(await logLength(), 0);
+    await b.evalSW(`BC.session.stop('user')`);
+    await meet.evalMain(`stopPresent()`);
+  });
+
+  test('the switch changes testMode', async () => {
+    await opts(`document.getElementById('test-mode').click()`);
+    await waitFor(() => b.evalSW(`chrome.storage.local.get('testMode').then((r) => r.testMode === true)`), 3000, 'testMode on');
+    await opts(`document.getElementById('test-mode').click()`);
+    await waitFor(() => b.evalSW(`chrome.storage.local.get('testMode').then((r) => r.testMode === false)`), 3000, 'testMode off');
+    await opts(`document.getElementById('test-mode').click()`);
+    await waitFor(() => b.evalSW(`chrome.storage.local.get('testMode').then((r) => r.testMode === true)`), 3000, 'testMode on again');
+  });
+
+  test('in test mode a screen share puts ShareState changes and the gate in the log; the page lists them', async () => {
+    const meet = await b.openMeet();
+    await b.turnOn(meet);
+    await meet.evalMain(`document.getElementById('presentScreen').click()`);
+    await waitFor(() => meet.evalMain(`window.__presentedAt != null`), 8000, 'screen shown');
+    const types = await waitFor(async () => {
+      const t = (await b.diagLog()).map((e) => e.type);
+      return t.includes('gate') && t.includes('share') ? t : null;
+    }, 5000, 'share and gate in the log');
+    assert.ok(types.includes('session/on'));
+    const log = await b.diagLog();
+    const states = log.filter((e) => e.type === 'share').map((e) => e.data.state);
+    assert.ok(states.includes('choosing') || states.includes('screen'), `share states: ${states}`);
+    assert.ok(states.includes('screen'), `share states: ${states}`);
+    // The open settings page follows the log without a reload: one JSON line per entry, same count.
+    await waitFor(async () => Number(await opts(`document.getElementById('log-count').textContent`)) === (await logLength()), 5000, 'count follows the log');
+    const lines = await opts(`document.getElementById('log').value.split('\\n')`);
+    assert.equal(lines.length, await logLength());
+    for (const line of lines) assert.equal(typeof JSON.parse(line).type, 'string');
+    // Nothing from the call itself: only events, card ids and times.
+    assert.doesNotMatch(lines.join('\n'), /"(text|title|body|transcript)"/);
+    await b.evalSW(`BC.session.stop('user')`);
+    await meet.evalMain(`stopPresent()`);
+  });
+
+  test('Copy puts the log on the clipboard', async () => {
+    // Headless Chrome has no focused document for the real clipboard: the write is replaced by a spy.
+    await opts(`navigator.clipboard.writeText = (t) => ((window.__copied = t), Promise.resolve()); document.getElementById('log-copy').click()`);
+    assert.equal(await opts(`window.__copied === document.getElementById('log').value && window.__copied.length > 0`), true);
+    assert.equal(await opts(`document.getElementById('log-note').textContent`), 'Copied.');
+  });
+
+  test('Clear empties the log', async () => {
+    await sleep(500); // let the batch that is still waiting in the service worker land first
+    await b.evalSW(`BC.diagLog.flush()`);
+    await opts(`document.getElementById('log-clear').click()`);
+    await waitFor(async () => (await logLength()) === 0, 3000, 'log cleared');
+    await waitFor(() => opts(`document.getElementById('log-count').textContent === '0' && document.getElementById('log').value === ''`), 3000, 'page cleared');
+  });
+
+  test('switching test mode off stops the log', async () => {
+    await opts(`document.getElementById('test-mode').click()`);
+    await waitFor(() => b.evalSW(`chrome.storage.local.get('testMode').then((r) => r.testMode === false)`), 3000, 'testMode off');
+    const meet = await b.openMeet();
+    await b.turnOn(meet);
+    await sleep(1200);
+    assert.equal(await logLength(), 0);
+    await b.evalSW(`BC.session.stop('user')`);
+    await ext.close();
+  });
+
+  test('no errors in plugin contexts', () => {
+    assert.deepEqual(b.problems, []);
+  });
+});

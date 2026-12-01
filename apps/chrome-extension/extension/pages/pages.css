@@ -55,3 +55,15 @@ button.link:hover {
 .note {
   color: #5f6368;
 }
+
+/* Full-size pages: welcome and options. */
+body.page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 16px 40px;
+  font-size: 14px;
+}
+body.page h1 {
+  font-size: 20px;
+  margin-bottom: 16px;
+}
