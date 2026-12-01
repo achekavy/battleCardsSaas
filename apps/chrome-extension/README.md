@@ -14,6 +14,7 @@ extension/            то, что грузит Chrome и что уходит в
   content/            вкладка Meet: main-world (мир страницы), bridge, share-tracker,
                       call-detector, card-list, hint-window, page-panel, controller
   pages/              popup, options, welcome (HTML)
+  data/               cardset.json: набор карточек (CardSet), его проверяет BC.cardset.validate
   icons/              bc-on-*.png, bc-off-*.png (рисует tools/make-icons.mjs, PNG в git)
 test/
   helpers/            load-scripts.mjs (грузит скрипты плагина в Node)
@@ -22,7 +23,7 @@ test/
 tools/                make-icons.mjs; pack.mjs появится в task 13
 ```
 
-Сейчас большинство файлов — заглушки (`BC.<имя> = {}`): их заполняют следующие task дизайна.
+Сейчас часть файлов — заглушки (`BC.<имя> = {}`): их заполняют следующие task дизайна. Готовы: `contracts.js`, `background/cardset.js` (+ `data/cardset.json`), `content/card-list.js`.
 
 ## Правила кода
 
