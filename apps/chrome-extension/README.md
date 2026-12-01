@@ -23,7 +23,7 @@ test/
 tools/                make-icons.mjs; pack.mjs появится в task 13
 ```
 
-Сейчас часть файлов — заглушки (`BC.<имя> = {}`): их заполняют следующие task дизайна. Готовы: `contracts.js`, вся фоновая часть `background/` (+ `data/cardset.json`), `content/card-list.js`, `content/main-world.js`, `content/bridge.js`, `content/share-tracker.js`, `content/hint-window.js`.
+Сейчас часть файлов — заглушки (`BC.<имя> = {}`): их заполняют следующие task дизайна. Готовы: `contracts.js`, вся фоновая часть `background/` (+ `data/cardset.json`), `content/card-list.js`, `content/main-world.js`, `content/bridge.js`, `content/share-tracker.js`, `content/hint-window.js`, `content/page-panel.js`, `content/call-detector.js`.
 
 ## Правила кода
 
