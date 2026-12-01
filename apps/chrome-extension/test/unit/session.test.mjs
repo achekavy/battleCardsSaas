@@ -1,0 +1,142 @@
+// Session rules: "Сеанс" in docs/design/01-hint-display.md.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { startServiceWorker, meetSender, settle } from '../helpers/fake-chrome.mjs';
+
+const lastIcon = (fake) => fake.callsTo('action.setIcon').at(-1)[0].path;
+const lastTitle = (fake) => fake.callsTo('action.setTitle').at(-1)[0].title;
+const sessionMessages = (fake) =>
+  fake.callsTo('tabs.sendMessage').filter(([, m]) => m.type === 'SessionState');
+
+test('on start: grey icon and title "off", state off', async () => {
+  const { BC, fake } = startServiceWorker();
+  await BC.session.init();
+  assert.deepEqual((await BC.session.get()).state, 'off');
+  assert.deepEqual(BC.session.publicState(), { state: 'off' });
+  assert.equal(lastIcon(fake)[16], '/icons/bc-off-16.png');
+  assert.deepEqual(Object.keys(lastIcon(fake)), ['16', '32', '48', '128']);
+  assert.equal(lastTitle(fake), 'BC assistant: off');
+});
+
+test('turn on: callId and startedAt, icon on, SessionState goes to the tab', async () => {
+  const { BC, fake } = startServiceWorker();
+  const before = Date.now();
+  const s = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  assert.equal(s.state, 'on');
+  assert.match(s.callId, /^[0-9a-f-]{36}$/);
+  assert.ok(s.startedAt >= before && s.startedAt <= Date.now());
+  assert.equal(s.stopReason, undefined);
+  assert.equal(lastIcon(fake)[48], '/icons/bc-on-48.png');
+  assert.equal(lastTitle(fake), 'BC assistant: on');
+  assert.deepEqual(sessionMessages(fake), [[7, { to: 'page', type: 'SessionState', payload: s }, { frameId: 0 }]]);
+  assert.deepEqual(fake.stores.session.get('session'), { ...s, tabId: 7, pageId: 'p1' });
+});
+
+test('every turn-on gets a new callId; turn-on again on the same page keeps it', async () => {
+  const { BC } = startServiceWorker();
+  const a = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  assert.deepEqual(await BC.session.start({ tabId: 7, pageId: 'p1' }), a);
+  await BC.session.stop('user');
+  const b = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  assert.notEqual(b.callId, a.callId);
+});
+
+for (const reason of ['user', 'call_ended', 'time_limit', 'error']) {
+  test(`turn off with reason ${reason}`, async () => {
+    const { BC, fake } = startServiceWorker();
+    await BC.session.start({ tabId: 7, pageId: 'p1' });
+    const s = await BC.session.stop(reason);
+    assert.deepEqual(s, { state: 'off', stopReason: reason });
+    assert.deepEqual(BC.session.publicState(), s);
+    assert.equal(lastIcon(fake)[16], '/icons/bc-off-16.png');
+    assert.equal(lastTitle(fake), 'BC assistant: off');
+    assert.deepEqual(sessionMessages(fake).at(-1), [7, { to: 'page', type: 'SessionState', payload: s }, { frameId: 0 }]);
+  });
+}
+
+test('stop with an unknown reason throws; stop when off changes nothing', async () => {
+  const { BC, fake } = startServiceWorker();
+  await assert.rejects(() => BC.session.stop('bored'), /unknown stop reason/);
+  await assert.rejects(() => BC.session.stop(), /unknown stop reason/);
+  assert.deepEqual(await BC.session.stop('user'), { state: 'off' });
+  assert.deepEqual(sessionMessages(fake), []);
+});
+
+test('page/hello: a new page in the session tab ends the call, the same page does not', async () => {
+  const { BC } = startServiceWorker();
+  const on = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  assert.deepEqual(await BC.session.onPageHello({ tabId: 7, pageId: 'p1' }), on);
+  assert.deepEqual(await BC.session.onPageHello({ tabId: 8, pageId: 'x' }), { state: 'off' });
+  assert.equal(BC.session.publicState().state, 'on');
+  assert.deepEqual(await BC.session.onPageHello({ tabId: 7, pageId: 'p2' }), { state: 'off' });
+  assert.deepEqual(BC.session.publicState(), { state: 'off', stopReason: 'call_ended' });
+});
+
+test('closing the session tab turns off; closing another tab does not', async () => {
+  const { BC, fake } = startServiceWorker();
+  await BC.session.start({ tabId: 7, pageId: 'p1' });
+  fake.chrome.tabs.onRemoved.fire(8, {});
+  await settle();
+  assert.equal((await BC.session.get()).state, 'on');
+  fake.chrome.tabs.onRemoved.fire(7, {});
+  await settle();
+  assert.deepEqual(BC.session.publicState(), { state: 'off', stopReason: 'call_ended' });
+  assert.equal(lastIcon(fake)[16], '/icons/bc-off-16.png');
+});
+
+test('turn-on in a second Meet tab turns off the first one', async () => {
+  const { BC, fake } = startServiceWorker();
+  const first = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  const second = await BC.session.start({ tabId: 9, pageId: 'q1' });
+  assert.notEqual(second.callId, first.callId);
+  const s = await BC.session.get();
+  assert.equal(s.tabId, 9);
+  const msgs = sessionMessages(fake).slice(1);
+  assert.deepEqual(msgs[0], [7, { to: 'page', type: 'SessionState', payload: { state: 'off', stopReason: 'user' } }, { frameId: 0 }]);
+  assert.deepEqual(msgs[1][0], 9);
+  assert.equal(msgs[1][1].payload.state, 'on');
+});
+
+test('starts from two tabs at the same time end with one session', async () => {
+  const { BC, fake } = startServiceWorker();
+  const [a, b] = await Promise.all([
+    fake.dispatch({ to: 'sw', type: 'session/start', payload: { pageId: 'p1' } }, meetSender(7)),
+    fake.dispatch({ to: 'sw', type: 'session/start', payload: { pageId: 'q1' } }, meetSender(9)),
+  ]);
+  assert.equal(a.state, 'on');
+  assert.equal(b.state, 'on');
+  const s = await BC.session.get();
+  assert.equal(s.tabId, 9);
+  assert.equal(s.callId, b.callId);
+});
+
+test('after a service worker restart the session is still there', async () => {
+  const first = startServiceWorker();
+  const on = await first.BC.session.start({ tabId: 7, pageId: 'p1' });
+  const { BC, fake } = startServiceWorker({ storage: first.fake.stores });
+  await BC.session.init();
+  assert.deepEqual(BC.session.publicState(), on);
+  assert.deepEqual(await BC.session.get(), { ...on, tabId: 7, pageId: 'p1' });
+  assert.equal(lastIcon(fake)[16], '/icons/bc-on-16.png');
+  assert.equal(lastTitle(fake), 'BC assistant: on');
+  // and keeps working: the session tab closes
+  fake.chrome.tabs.onRemoved.fire(7, {});
+  await settle();
+  assert.deepEqual(BC.session.publicState(), { state: 'off', stopReason: 'call_ended' });
+});
+
+test('a broken stored session counts as off', async () => {
+  const first = startServiceWorker();
+  first.fake.stores.session.set('session', { state: 'maybe', tabId: 7 });
+  const { BC } = startServiceWorker({ storage: first.fake.stores });
+  await BC.session.init();
+  assert.deepEqual(BC.session.publicState(), { state: 'off' });
+});
+
+test('publicState() has only SessionState fields, no tabId or pageId', async () => {
+  const { BC } = startServiceWorker();
+  await BC.session.start({ tabId: 7, pageId: 'p1' });
+  const s = BC.session.publicState();
+  assert.deepEqual(Object.keys(s).sort(), ['callId', 'startedAt', 'state']);
+  assert.deepEqual(BC.contracts.check.SessionState(s), []);
+});

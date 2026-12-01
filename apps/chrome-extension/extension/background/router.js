@@ -1,6 +1,143 @@
-// Message routing in the service worker (task 4).
+// Message routing in the service worker. Envelope and catalog: docs/design/01-hint-display.md,
+// "Конверт" and "Каталог сообщений PRD 1". Handles only messages with `to: "sw"`.
 (() => {
   'use strict';
   const BC = (globalThis.BC = globalThis.BC || {});
-  BC.router = {};
+
+  const MEET_ORIGIN = 'https://meet.google.com';
+  const PAGE_STOP_REASONS = ['user', 'call_ended'];
+
+  let ready = null;
+
+  const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const isStr = (v) => typeof v === 'string' && v.length > 0;
+
+  function originOf(url) {
+    try {
+      return new URL(url).origin;
+    } catch {
+      return null;
+    }
+  }
+
+  // The main frame of a Meet tab, as Chrome reports a content script sender.
+  function meetTabId(sender) {
+    const ok =
+      typeof sender?.tab?.id === 'number' && sender.frameId === 0 && originOf(sender.url) === MEET_ORIGIN;
+    return ok ? sender.tab.id : null;
+  }
+
+  function logContext(sender) {
+    if (sender?.tab) return 'page';
+    return /\/pages\/options\.html/.test(sender?.url || '') ? 'options' : 'popup';
+  }
+
+  function log(type, data) {
+    BC.diagLog.append([{ t: Date.now(), type, data }], 'sw');
+  }
+
+  // Sends a ShowCard to the session tab. The same call is used by recognition in PRD 3.
+  // Returns true if the tab got it; false if the session is off, the command is invalid or the tab did not answer ok.
+  async function deliverShowCard(showCard) {
+    const errors = BC.contracts.check.ShowCard(showCard);
+    if (errors.length) {
+      log('ShowCard/invalid', { errors });
+      return false;
+    }
+    await ready;
+    const s = await BC.session.get();
+    if (s.state !== 'on') {
+      log('ShowCard/dropped', { cardId: showCard.cardId, source: showCard.source, why: 'session off' });
+      return false;
+    }
+    try {
+      const answer = await chrome.tabs.sendMessage(s.tabId, BC.msg(BC.TO.PAGE, BC.MSG.SHOW_CARD, showCard), {
+        frameId: 0,
+      });
+      const ok = answer?.ok === true;
+      log('ShowCard/sent', { cardId: showCard.cardId, source: showCard.source, ok });
+      return ok;
+    } catch (e) {
+      log('ShowCard/failed', { cardId: showCard.cardId, error: String(e?.message || e) });
+      return false;
+    }
+  }
+
+  const handlers = {
+    async [BC.MSG.PAGE_HELLO](p, sender) {
+      const tabId = meetTabId(sender);
+      if (tabId === null) throw new Error('page/hello is accepted only from a Meet tab');
+      if (!isStr(p.pageId)) throw new Error('pageId must be a non-empty string');
+      return BC.session.onPageHello({ tabId, pageId: p.pageId });
+    },
+    async [BC.MSG.SESSION_START](p, sender) {
+      const tabId = meetTabId(sender);
+      if (tabId === null) throw new Error('session/start is accepted only from a Meet tab');
+      if (!isStr(p.pageId)) throw new Error('pageId must be a non-empty string');
+      return BC.session.start({ tabId, pageId: p.pageId });
+    },
+    async [BC.MSG.SESSION_STOP](p, sender) {
+      if (!PAGE_STOP_REASONS.includes(p.reason)) throw new Error(`reason must be one of ${PAGE_STOP_REASONS.join(' | ')}`);
+      // A Meet tab may stop only its own session: leaving a call in another tab must not end this one.
+      if (sender?.tab) {
+        const s = await BC.session.get();
+        if (s.state !== 'on' || s.tabId !== sender.tab.id) return BC.session.publicState();
+      }
+      return BC.session.stop(p.reason);
+    },
+    async [BC.MSG.SESSION_GET]() {
+      const s = await BC.session.get();
+      return { session: BC.session.publicState(), tabId: s.state === 'on' ? s.tabId : null };
+    },
+    async [BC.MSG.CARDSET_GET]() {
+      return BC.cardset.load();
+    },
+    // Recognition subscribes in PRD 3; for now the event only goes to the log.
+    async [BC.MSG.CARD_USER_EVENT](p) {
+      const errors = BC.contracts.check.CardUserEvent(p);
+      if (errors.length) throw new Error(errors.join('; '));
+      log('CardUserEvent', p);
+      return { ok: true };
+    },
+    async [BC.MSG.TEST_SHOW_CARDS](p) {
+      await BC.testMenu.showCards({ cardIds: p.cardIds, delayMs: p.delayMs });
+      return { ok: true };
+    },
+    async [BC.MSG.LOG_APPEND](p, sender) {
+      BC.diagLog.append(p.entries, logContext(sender));
+      return { ok: true };
+    },
+  };
+
+  async function handle(message, sender) {
+    await ready;
+    const handler = Object.hasOwn(handlers, message.type) ? handlers[message.type] : null;
+    if (!handler) return { ok: false, error: `unknown type ${JSON.stringify(message.type)}` };
+    return handler(isObj(message.payload) ? message.payload : {}, sender);
+  }
+
+  function onMessage(message, sender, sendResponse) {
+    if (!isObj(message) || message.to !== BC.TO.SW) return false; // someone else's message: no answer
+    handle(message, sender).then(sendResponse, (e) => sendResponse({ ok: false, error: String(e?.message || e) }));
+    return true;
+  }
+
+  function onTabRemoved(tabId) {
+    ready.then(() => BC.session.onTabRemoved(tabId)).catch((e) => console.error('BC router: tab removed', e));
+  }
+
+  // The welcome page is opened here in task 12.
+  function onInstalled() {}
+
+  // Listeners go first and synchronously: Chrome wakes the service worker only for listeners
+  // registered in its first run.
+  function start() {
+    chrome.runtime.onMessage.addListener(onMessage);
+    chrome.tabs.onRemoved.addListener(onTabRemoved);
+    chrome.runtime.onInstalled.addListener(onInstalled);
+    ready = BC.session.init();
+    ready.catch((e) => console.error('BC router: session init failed', e));
+  }
+
+  BC.router = { start, deliverShowCard };
 })();
