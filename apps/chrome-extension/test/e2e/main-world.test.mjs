@@ -168,7 +168,9 @@ describe('entire screen', () => {
       const btn = document.createElement('button');
       btn.id = 'focusTest';
       btn.textContent = 'focus test';
-      document.body.prepend(btn);
+      // Bottom right: the plugin's panel (the reminder in a call) sits top left and would take the click.
+      btn.style.cssText = 'position: fixed; right: 8px; bottom: 8px; z-index: 2147483647;';
+      document.body.append(btn);
       btn.addEventListener('click', async () => {
         const c = new CaptureController();
         const s = await navigator.mediaDevices.getDisplayMedia({ video: true, controller: c });

@@ -25,6 +25,7 @@
   let tipDismissed = false;
   let cards = null; // Map cardId -> Card for the window, from the CardSet
   let cardsP = null;
+  let turnOnsPending = 0; // session/start sent, no answer yet
 
   // --- chrome.* wrappers: after a plugin update every call throws, so each one is guarded ---
 
@@ -154,7 +155,8 @@
       if (opened) {
         log('window/open', { reason });
         hideOffers();
-      } else if (isOn() || reason === 'turn-on') {
+      } else if (isOn() || turnOnsPending > 0) {
+        // Not after a failed turn-on: the assistant is off, Show hints would do nothing.
         offer(OFFER.failed, TEXT.failed);
       }
     });
@@ -170,6 +172,7 @@
       session = s;
       if (isNew) cardList.reset(); // the state comes both as the session/start answer and as a message
       pagePanel.hide('reminder');
+      if (!cards) loadCards().then(render, () => {}); // the load at start failed: without it the window stays blank
     } else {
       session = s;
       hintWindow.close('off');
@@ -186,23 +189,28 @@
     }
     openWindow('turn-on'); // first: the menu click's user activation is still here
     log('session/turn-on', {});
+    turnOnsPending++;
     send(BC.MSG.SESSION_START, { pageId })
-      .then((s) => {
-        applySession(s);
-        if (s && s.state === 'on') {
-          sendResponse({ ok: true });
-          return;
+      .then(
+        (s) => {
+          turnOnsPending--;
+          applySession(s);
+          if (s && s.state === 'on') return { ok: true };
+          return { ok: false, error: (s && s.error) || 'the assistant did not turn on' };
+        },
+        (e) => {
+          turnOnsPending--;
+          return { ok: false, error: String((e && e.message) || e) };
         }
-        hintWindow.close('off');
-        hideOffers();
-        sendResponse({ ok: false, error: (s && s.error) || 'the assistant did not turn on' });
-      })
-      .catch((e) => {
-        if (!isOn()) {
+      )
+      .then((res) => {
+        // Failed: take back the window this turn-on opened. A repeated Turn on of a session
+        // that is already on keeps its window.
+        if (!res.ok && !isOn()) {
           hintWindow.close('off');
           hideOffers();
         }
-        sendResponse({ ok: false, error: String((e && e.message) || e) });
+        sendResponse(res);
       });
   }
 

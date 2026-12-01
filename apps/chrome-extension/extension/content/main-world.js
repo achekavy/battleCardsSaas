@@ -25,7 +25,8 @@
   const GATE_AFTER_CLOSE_MS = 250;
   const TRACK_POLL_MS = 250; // track.stop() fires no "ended"
   const SELF_CHECK_MS = 3000;
-  const PC_POLL_MS = 2000; // pc.close() fires no events
+  // pc.close() fires no events. 1 s: leaving the call is noticed within 1 + LEFT_CONFIRM_MS + 1 (tick) = 4.5 s.
+  const PC_POLL_MS = 1000;
 
   const IS_TOP = window === window.top;
   const FRAME = IS_TOP ? 'top' : 'sub';

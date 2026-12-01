@@ -227,6 +227,69 @@ describe('session flow', () => {
     assert.deepEqual((await meet.evalIso('BC.controller.cards()')).expanded, []);
   });
 
+  // The service worker refuses session/start; restore() puts the real one back.
+  const breakStart = () =>
+    b.evalSW(`(globalThis.__realStart ??= BC.session.start, BC.session.start = async () => { throw new Error('test: start fails'); }, true)`);
+  const restoreStart = () => b.evalSW(`(BC.session.start = globalThis.__realStart, true)`);
+
+  test('turn on fails -> window taken back, no offer, the assistant stays off', async () => {
+    // The refusal must come while the window is still opening: delay the window in the plugin's world.
+    await meet.evalIso(`(() => {
+      const d = documentPictureInPicture;
+      d.__realRequest ??= d.requestWindow;
+      d.requestWindow = function (o) {
+        const p = d.__realRequest.call(d, o);
+        return new Promise((resolve, reject) => setTimeout(() => p.then(resolve, reject), 300));
+      };
+      return true;
+    })()`);
+    await breakStart();
+    try {
+      await assert.rejects(turnOn(), /refused/);
+    } finally {
+      await restoreStart();
+      await meet.evalIso(`(documentPictureInPicture.requestWindow = documentPictureInPicture.__realRequest, true)`);
+    }
+    await sleep(1000); // a late "window did not open" must not show up either
+    assert.equal((await meet.pip()).open, false);
+    assert.equal((await meet.panel()).visible, false, JSON.stringify(await meet.panel()));
+    assert.equal((await session()).state, 'off');
+  });
+
+  test('Turn on again while on, and the service worker fails -> the window stays open', async () => {
+    await turnOn();
+    await waitFor(async () => (await win())?.mode === 'normal', 3000, 'normal window');
+    await breakStart();
+    try {
+      await assert.rejects(turnOn(), /refused/);
+    } finally {
+      await restoreStart();
+    }
+    await sleep(500);
+    assert.equal((await win())?.mode, 'normal');
+    assert.equal((await session()).state, 'on');
+    await turnOff();
+    await winClosed();
+  });
+
+  test('the card set failed to load at start -> turn on still shows Assistant is on', async () => {
+    await b.evalSW(`(globalThis.__realLoad ??= BC.cardset.load, BC.cardset.load = () => Promise.reject(new Error('test: no card set')), true)`);
+    try {
+      await meet.reload();
+      await sleep(500); // the page's cardset/get has failed by now
+    } finally {
+      await b.evalSW(`(BC.cardset.load = globalThis.__realLoad, true)`);
+    }
+    await turnOn();
+    const w = await waitFor(async () => {
+      const x = await win();
+      return x && x.mode === 'normal' ? x : null;
+    }, 3000, 'normal window');
+    assert.match(w.text, /Assistant is on/);
+    await turnOff();
+    await winClosed();
+  });
+
   test('page log: turn-on, window open and close, call joined', async () => {
     const types = new Set((await log()).filter((e) => e.ctx === 'page').map((e) => e.type));
     for (const t of ['session/turn-on', 'window/open', 'window/closed', 'call/joined', 'card/collapsed', 'card/expanded']) {
