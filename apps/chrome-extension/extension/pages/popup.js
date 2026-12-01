@@ -86,7 +86,8 @@
     const on = sw?.session?.state === 'on';
     const sessionTabId = on ? sw.tabId : null;
 
-    if (!tab || !isMeet(tab.url) || (st && !st.meeting)) {
+    // Not a call: by the tab's own answer, or by the address if the tab did not answer.
+    if (!tab || !isMeet(tab.url) || (st ? !st.meeting : !isCall(tab.url))) {
       const target = await callTab(sessionTabId, tab?.id);
       const buttons = target ? [btn('Go to Meet tab', () => goToTab(target), true)] : [];
       return { state: 'not-call', text: TEXT.notCall, buttons, tab, on };

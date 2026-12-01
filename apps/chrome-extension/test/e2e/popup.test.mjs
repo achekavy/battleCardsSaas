@@ -52,6 +52,20 @@ describe('toolbar menu', () => {
       throw e;
     }
   }
+  // Clicks the menu's own button like the manager: the command that needs the click must be sent
+  // synchronously inside the click handler, before any await. Resolves with whether it was.
+  const clickSendsAtOnce = (ext, label) =>
+    ext.eval(
+      `(() => {
+        let sent = false;
+        const real = chrome.tabs.sendMessage;
+        chrome.tabs.sendMessage = function (...a) { sent = true; return real.apply(this, a); };
+        [...document.querySelectorAll('#actions button')].find((e) => e.textContent === ${JSON.stringify(label)}).click();
+        chrome.tabs.sendMessage = real;
+        return sent;
+      })()`,
+      { userGesture: true }
+    );
   // Waits for our window; if the click did not reach the tab, the panel offers one more click.
   async function windowOpenedBy(what) {
     for (let i = 0; i < 10; i++) {
@@ -96,6 +110,8 @@ describe('toolbar menu', () => {
     assert.equal(m.state, 'reload');
     assert.equal(m.text, 'Reload the Meet tab to use the assistant.');
     assert.deepEqual(m.buttons, ['Reload Meet tab']);
+    // a Meet page that is not a call (the start page), opened before the plugin: not "reload"
+    assert.equal((await menuFor(ext, { id: demoId, url: 'https://meet.google.com/landing' })).state, 'not-call');
     await ext.close();
   });
 
@@ -113,8 +129,7 @@ describe('toolbar menu', () => {
     assert.equal(m.state, 'off');
     assert.equal(m.text, 'Assistant is off.');
     assert.deepEqual(m.buttons, ['Turn on']);
-    const res = await clickCommand(ext, 'turnOn', meetId);
-    if (res !== null) assert.equal(res.ok, true, JSON.stringify(res));
+    assert.equal(await clickSendsAtOnce(ext, 'Turn on'), true, 'session/turn-on is sent inside the click');
     console.log(`# Turn on opened the window by: ${await windowOpenedBy('Turn on')}`);
     await waitFor(async () => (await b.evalSW('BC.session.get()')).state === 'on', 3000, 'session on');
     await ext.close();
@@ -136,8 +151,7 @@ describe('toolbar menu', () => {
     const m = await menuFor(ext, { id: meetId, url: MEET_URL });
     assert.equal(m.state, 'on-closed');
     assert.deepEqual(m.buttons, ['Show hint window', 'Turn off']);
-    const res = await clickCommand(ext, 'showWindow', meetId);
-    if (res !== null) assert.equal(res.ok, true, JSON.stringify(res));
+    assert.equal(await clickSendsAtOnce(ext, 'Show hint window'), true, 'window/open is sent inside the click');
     console.log(`# Show hint window opened the window by: ${await windowOpenedBy('Show hint window')}`);
     await ext.close();
   });
