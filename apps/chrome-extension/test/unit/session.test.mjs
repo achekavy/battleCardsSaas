@@ -125,12 +125,36 @@ test('after a service worker restart the session is still there', async () => {
   assert.deepEqual(BC.session.publicState(), { state: 'off', stopReason: 'call_ended' });
 });
 
-test('a broken stored session counts as off', async () => {
-  const first = startServiceWorker();
-  first.fake.stores.session.set('session', { state: 'maybe', tabId: 7 });
-  const { BC } = startServiceWorker({ storage: first.fake.stores });
-  await BC.session.init();
-  assert.deepEqual(BC.session.publicState(), { state: 'off' });
+for (const [name, stored] of [
+  ['unknown state', { state: 'maybe', tabId: 7 }],
+  ['on without a tab', { state: 'on', callId: 'c1', startedAt: 1, pageId: 'p1' }],
+  ['on without a page', { state: 'on', callId: 'c1', startedAt: 1, tabId: 7 }],
+  ['on without a callId', { state: 'on', startedAt: 1, tabId: 7, pageId: 'p1' }],
+]) {
+  test(`a broken stored session counts as off: ${name}`, async () => {
+    const first = startServiceWorker();
+    first.fake.stores.session.set('session', stored);
+    const { BC, fake } = startServiceWorker({ storage: first.fake.stores });
+    await BC.session.init();
+    assert.deepEqual(BC.session.publicState(), { state: 'off' });
+    assert.equal(lastTitle(fake), 'BC assistant: off');
+  });
+}
+
+test('stop for a tab is checked in the queue: a turn-on elsewhere queued before it survives', async () => {
+  const { BC, fake } = startServiceWorker();
+  await BC.session.start({ tabId: 7, pageId: 'p1' });
+  // tab 9 turns on, and tab 7 leaves its call right after: the late stop of tab 7 must not end tab 9's session
+  const [on9, stop7] = await Promise.all([
+    BC.session.start({ tabId: 9, pageId: 'q1' }),
+    BC.session.stop('call_ended', { tabId: 7 }),
+  ]);
+  assert.deepEqual(stop7, { state: 'off' });
+  assert.deepEqual(BC.session.publicState(), on9);
+  assert.equal((await BC.session.get()).tabId, 9);
+  assert.equal(lastTitle(fake), 'BC assistant: on');
+  // the owner tab can stop it
+  assert.deepEqual(await BC.session.stop('call_ended', { tabId: 9 }), { state: 'off', stopReason: 'call_ended' });
 });
 
 test('publicState() has only SessionState fields, no tabId or pageId', async () => {

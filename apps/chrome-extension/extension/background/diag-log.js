@@ -25,7 +25,8 @@
     for (const e of entries) {
       if (isObj(e) && typeof e.type === 'string' && Number.isFinite(e.t)) pending.push({ ...e, ctx });
     }
-    if (pending.length && !timer) timer = setTimeout(flush, FLUSH_MS);
+    // serial() already reports a failed write; this catch only keeps it from being an unhandled rejection
+    if (pending.length && !timer) timer = setTimeout(() => flush().catch(() => {}), FLUSH_MS);
   }
 
   function flush() {

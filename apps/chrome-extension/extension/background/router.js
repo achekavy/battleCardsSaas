@@ -7,8 +7,6 @@
   const MEET_ORIGIN = 'https://meet.google.com';
   const PAGE_STOP_REASONS = ['user', 'call_ended'];
 
-  let ready = null;
-
   const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
   const isStr = (v) => typeof v === 'string' && v.length > 0;
 
@@ -44,7 +42,6 @@
       log('ShowCard/invalid', { errors });
       return false;
     }
-    await ready;
     const s = await BC.session.get();
     if (s.state !== 'on') {
       log('ShowCard/dropped', { cardId: showCard.cardId, source: showCard.source, why: 'session off' });
@@ -79,11 +76,7 @@
     async [BC.MSG.SESSION_STOP](p, sender) {
       if (!PAGE_STOP_REASONS.includes(p.reason)) throw new Error(`reason must be one of ${PAGE_STOP_REASONS.join(' | ')}`);
       // A Meet tab may stop only its own session: leaving a call in another tab must not end this one.
-      if (sender?.tab) {
-        const s = await BC.session.get();
-        if (s.state !== 'on' || s.tabId !== sender.tab.id) return BC.session.publicState();
-      }
-      return BC.session.stop(p.reason);
+      return BC.session.stop(p.reason, sender?.tab ? { tabId: sender.tab.id } : {});
     },
     async [BC.MSG.SESSION_GET]() {
       const s = await BC.session.get();
@@ -110,7 +103,7 @@
   };
 
   async function handle(message, sender) {
-    await ready;
+    await BC.session.init(); // retries if an earlier init failed
     const handler = Object.hasOwn(handlers, message.type) ? handlers[message.type] : null;
     if (!handler) return { ok: false, error: `unknown type ${JSON.stringify(message.type)}` };
     return handler(isObj(message.payload) ? message.payload : {}, sender);
@@ -123,7 +116,7 @@
   }
 
   function onTabRemoved(tabId) {
-    ready.then(() => BC.session.onTabRemoved(tabId)).catch((e) => console.error('BC router: tab removed', e));
+    BC.session.onTabRemoved(tabId).catch((e) => console.error('BC router: tab removed', e));
   }
 
   // The welcome page is opened here in task 12.
@@ -135,8 +128,7 @@
     chrome.runtime.onMessage.addListener(onMessage);
     chrome.tabs.onRemoved.addListener(onTabRemoved);
     chrome.runtime.onInstalled.addListener(onInstalled);
-    ready = BC.session.init();
-    ready.catch((e) => console.error('BC router: session init failed', e));
+    BC.session.init().catch((e) => console.error('BC router: session init failed', e));
   }
 
   BC.router = { start, deliverShowCard };

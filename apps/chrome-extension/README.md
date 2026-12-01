@@ -56,7 +56,7 @@ tools/                make-icons.mjs; pack.mjs появится в task 13
 
 `test/helpers/load-scripts.mjs`: `loadScripts(['extension/shared/contracts.js', …])` выполняет файлы плагина в процессе теста и возвращает `globalThis.BC`. Пути — от `apps/chrome-extension/`. `node --test` запускает каждый файл тестов в своём процессе, состояние между файлами не течёт.
 
-`test/helpers/fake-chrome.mjs` — поддельный `chrome.*` для фоновой части: хранилища в памяти, `tabs`, `action`; все вызовы пишутся в `calls`. `startServiceWorker({ storage })` грузит файлы фоновой части заново и запускает маршрутизатор. Если передать `fake.stores` прошлого запуска, получится «перезапуск» с тем же хранилищем. `fake.dispatch(msg, sender)` доставляет сообщение как `runtime.onMessage`; нет ответа — `NO_RESPONSE`. Отправители — `meetSender(tabId)`, `extPageSender('popup')`.
+`test/helpers/fake-chrome.mjs` — поддельный `chrome.*` для фоновой части: хранилища в памяти, `tabs`, `action`; все вызовы пишутся в `calls`. `startServiceWorker({ storage })` грузит файлы фоновой части заново и запускает маршрутизатор. Если передать `fake.stores` прошлого запуска, получится «перезапуск» с тем же хранилищем. `beforeStart(fake)` вызывается до запуска маршрутизатора: например, чтобы вызов `chrome.*` упал. `fake.dispatch(msg, sender)` доставляет сообщение как `runtime.onMessage`; нет ответа — `NO_RESPONSE`. Отправители — `meetSender(tabId)`, `extPageSender('popup')`.
 
 ## Проверки в настоящем Chrome (`test/e2e/`)
 

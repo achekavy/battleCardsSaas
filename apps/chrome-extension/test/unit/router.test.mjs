@@ -1,7 +1,7 @@
 // Message routing: "Конверт" and "Каталог сообщений PRD 1" in docs/design/01-hint-display.md.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServiceWorker, meetSender, extPageSender, NO_RESPONSE } from '../helpers/fake-chrome.mjs';
+import { startServiceWorker, meetSender, extPageSender, NO_RESPONSE, settle } from '../helpers/fake-chrome.mjs';
 
 const sw = (type, payload = {}) => ({ to: 'sw', type, payload });
 const showCards = (fake) => fake.callsTo('tabs.sendMessage').filter(([, m]) => m.type === 'ShowCard');
@@ -75,14 +75,35 @@ test('page/hello answers the state of this page', async () => {
 test('session/stop: from the menu always, from a Meet tab only for its own session', async () => {
   const { fake } = startServiceWorker();
   await fake.dispatch(sw('session/start', { pageId: 'p1' }), meetSender(7));
+  // another tab gets "off" (its own state), not the SessionState of tab 7, and the session stays on
   const other = await fake.dispatch(sw('session/stop', { reason: 'call_ended' }), meetSender(8));
-  assert.equal(other.state, 'on');
+  assert.deepEqual(other, { state: 'off' });
+  assert.equal((await fake.dispatch(sw('session/get'), extPageSender('popup'))).tabId, 7);
   const bad = await fake.dispatch(sw('session/stop', { reason: 'time_limit' }), extPageSender('popup'));
   assert.equal(bad.ok, false);
   const own = await fake.dispatch(sw('session/stop', { reason: 'call_ended' }), meetSender(7));
   assert.deepEqual(own, { state: 'off', stopReason: 'call_ended' });
   await fake.dispatch(sw('session/start', { pageId: 'p1' }), meetSender(7));
   assert.deepEqual(await fake.dispatch(sw('session/stop', { reason: 'user' }), extPageSender('popup')), { state: 'off', stopReason: 'user' });
+});
+
+test('a failed session init is retried by the next message', async () => {
+  let failed = false;
+  const { fake } = startServiceWorker({
+    // the first read of chrome.storage.session fails
+    beforeStart(fake) {
+      const area = fake.chrome.storage.session;
+      const realGet = area.get;
+      area.get = async (keys) => {
+        if (failed) return realGet(keys);
+        failed = true;
+        throw new Error('storage is not ready');
+      };
+    },
+  });
+  await settle();
+  assert.ok(failed);
+  assert.deepEqual(await fake.dispatch(sw('session/get'), extPageSender('popup')), { session: { state: 'off' }, tabId: null });
 });
 
 test('ShowCard goes only when the session is on, only to the session tab, frameId 0', async () => {

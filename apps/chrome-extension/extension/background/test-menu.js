@@ -18,8 +18,12 @@
 
     const ids = [...cardIds];
     setTimeout(async () => {
-      for (const cardId of ids) {
-        await BC.router.deliverShowCard(BC.contracts.makeShowCard({ cardId, source: 'test' }));
+      try {
+        for (const cardId of ids) {
+          await BC.router.deliverShowCard(BC.contracts.makeShowCard({ cardId, source: 'test' }));
+        }
+      } catch (e) {
+        console.error('BC testMenu: sending cards failed', e);
       }
     }, delayMs);
   }

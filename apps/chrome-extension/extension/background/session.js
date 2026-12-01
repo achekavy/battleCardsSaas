@@ -63,9 +63,22 @@
     await updateIcon();
   }
 
+  // A stored session in a wrong format counts as off. An 'on' session needs its call and tab.
+  function isValidStored(s) {
+    if (!s || BC.contracts.check.SessionState(publicState(s)).length) return false;
+    if (s.state !== 'on') return true;
+    return (
+      typeof s.callId === 'string' &&
+      typeof s.startedAt === 'number' &&
+      Number.isInteger(s.tabId) &&
+      typeof s.pageId === 'string' &&
+      s.pageId.length > 0
+    );
+  }
+
   async function load() {
     const stored = (await chrome.storage.session.get(KEY))[KEY];
-    current = stored && BC.contracts.check.SessionState(publicState(stored)).length === 0 ? stored : OFF;
+    current = isValidStored(stored) ? stored : OFF;
     await updateIcon();
   }
 
@@ -102,12 +115,15 @@
     });
   }
 
-  function stop(reason) {
+  // With `tabId`, stops only the session of that tab: a Meet tab must not end a session in another tab.
+  // The check runs inside the queue, so a turn-on elsewhere cannot slip in between the check and the stop.
+  function stop(reason, { tabId } = {}) {
     return serial(async () => {
       await init();
       if (reason === undefined || BC.contracts.check.SessionState({ state: 'off', stopReason: reason }).length) {
         throw new Error(`unknown stop reason ${JSON.stringify(reason)}`);
       }
+      if (tabId !== undefined && current.state === 'on' && current.tabId !== tabId) return { ...OFF };
       await stopNow(reason, { notify: true });
       return publicState();
     });

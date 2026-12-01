@@ -170,10 +170,12 @@ const SW_FILES = [
 
 // Loads the service worker files fresh, like sw.js does, and starts the router.
 // Pass `fake.stores` of an earlier run to simulate a service worker restart with the same storage.
-export function startServiceWorker({ storage } = {}) {
+// `beforeStart(fake)` runs before the router starts, e.g. to make a chrome.* call fail.
+export function startServiceWorker({ storage, beforeStart } = {}) {
   delete globalThis.BC;
   const fake = installFakeChrome({ storage });
   const BC = loadScripts(SW_FILES);
+  beforeStart?.(fake);
   BC.router.start();
   return { BC, fake };
 }
