@@ -62,8 +62,10 @@
       return !!cur && (!!cur.opening || !!(cur.w && !cur.w.closed));
     }
 
+    // waitClosed() counts a window as closed only after its pagehide: w.closed turns true at close(),
+    // while the window is still on screen. cur is cleared by pagehide or by a failed request.
     function settleWaiters() {
-      if (isOpen()) return;
+      if (cur) return;
       for (const done of [...waiters]) done(true);
     }
 
@@ -139,7 +141,9 @@
     function onHide(rec) {
       if (rec.hidden) return;
       rec.hidden = true;
-      if (cur === rec) cur = null;
+      // A newer open() has already replaced this window: the hint window is open, nothing to report.
+      if (cur !== rec) return;
+      cur = null;
       settleWaiters();
       call(onClosed, { byUs: rec.closing, reason: rec.closing ? rec.reason : null });
     }
@@ -154,14 +158,14 @@
     }
 
     function waitClosed(ms) {
-      if (!isOpen()) return Promise.resolve(true);
+      if (!cur) return Promise.resolve(true);
       return new Promise((resolve) => {
         const done = (closed) => {
           clearTimeout(timer);
           waiters.delete(done);
           resolve(closed);
         };
-        const timer = setTimeout(() => done(!isOpen()), ms);
+        const timer = setTimeout(() => done(!cur), ms);
         waiters.add(done);
       });
     }

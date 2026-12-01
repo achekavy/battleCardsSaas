@@ -2,6 +2,7 @@
 // The test creates the window itself (the controller does it from task 9 on) and records every callback.
 import { after, before, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { launch } from './harness.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -232,8 +233,14 @@ describe('hint window', () => {
   test('close(reason) -> onClosed({byUs: true, reason})', async () => {
     assert.equal(await openWithClick(), true);
     assert.equal(await hw('waitClosed(100)'), false);
-    await hw(`close('test')`);
-    assert.equal(await hw('waitClosed(450)'), true);
+    // The gate relies on waitClosed: it answers after the window's pagehide (onClosed), not at close(),
+    // when only the window's closed flag is set and the window is still there.
+    const r = await meet.evalIso(`(() => {
+      const w = window.__hw.w;
+      w.close('test');
+      return w.waitClosed(450).then((closed) => ({ closed, reported: window.__hw.ev.length }));
+    })()`);
+    assert.deepEqual(r, { closed: true, reported: 1 });
     assert.equal(await hw('isOpen()'), false);
     await waitClosedEvent();
     assert.deepEqual(await events(), [['closed', { byUs: true, reason: 'test' }]]);
@@ -286,6 +293,27 @@ describe('hint window', () => {
     assert.equal(await openWithClick(), true);
     assert.equal((await meet.pip()).ours, true);
     assert.equal(await hw('isOpen()'), true);
+  });
+
+  test('closed and opened again at once: no onClosed for the replaced window', async () => {
+    // Else the late pagehide of the old window would report "closed" while the new one is open.
+    for (const closeOld of ['window.__hw.w.close("x")', 'documentPictureInPicture.window.close()']) {
+      await meet.evalMain(`documentPictureInPicture.window && documentPictureInPicture.window.close()`);
+      await waitFor(async () => !(await meet.pip()).open, 2000, 'no PiP window');
+      await meet.evalIso(WIRE);
+      assert.equal(await openWithClick(), true);
+      const r =await meet.evalIso(`(() => { ${closeOld}; return window.__hw.w.open(); })()`, { userGesture: true });
+      assert.equal(r, true, closeOld);
+      await sleep(300);
+      assert.deepEqual(await events(), [], closeOld);
+      assert.equal(await hw('isOpen()'), true, closeOld);
+      assert.equal((await meet.pip()).ours, true, closeOld);
+    }
+  });
+
+  test('source: no focus(), no HTML insertion', async () => {
+    const src = await readFile(new URL('../../extension/content/hint-window.js', import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /\.focus\s*\(|innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
   });
 
   test('no errors in plugin code', () => {
