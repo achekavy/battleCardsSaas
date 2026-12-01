@@ -186,6 +186,17 @@ describe('shareTracker', () => {
     assert.deepEqual(seen, []);
   });
 
+  test('default wait for main/ready is 3 s (BC.config.READY_TIMEOUT_MS)', () => {
+    const clock = { t: 0 };
+    const tr = BC.shareTracker.create({ now: () => clock.t });
+    clock.t = 2999;
+    tr.tick();
+    assert.equal(tr.trackingStatus(), 'starting');
+    clock.t = 3000;
+    tr.tick();
+    assert.equal(tr.trackingStatus(), 'broken');
+  });
+
   test('a late main/ready does not count even without tick() in between', () => {
     const { tr, clock } = mk({ ready: false });
     clock.t += 3500;
