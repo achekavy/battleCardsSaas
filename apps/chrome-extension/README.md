@@ -24,7 +24,7 @@ test/
 tools/                make-icons.mjs; pack.mjs появится в task 13
 ```
 
-Сейчас часть файлов — заглушки (`BC.<имя> = {}`): их заполняют следующие task дизайна. Готовы: `contracts.js`, вся фоновая часть `background/` (+ `data/cardset.json`), `content/card-list.js`, `content/main-world.js`, `content/bridge.js`, `content/share-tracker.js`, `content/hint-window.js`, `content/page-panel.js`, `content/call-detector.js`, `content/controller.js`, меню значка `pages/popup.*` (+ общие стили страниц `pages/pages.css`).
+Сейчас часть файлов — заглушки (`BC.<имя> = {}`): их заполняют следующие task дизайна. Готовы: `contracts.js`, вся фоновая часть `background/` (+ `data/cardset.json`), `content/card-list.js`, `content/main-world.js`, `content/bridge.js`, `content/share-tracker.js`, `content/hint-window.js`, `content/page-panel.js`, `content/call-detector.js`, `content/controller.js`, меню значка `pages/popup.*`, памятка `pages/welcome.*` (открывается при установке, `reason: "install"`, и из меню), настройки `pages/options.*` (Test mode, журнал: Copy, Clear), общие стили страниц `pages/pages.css`.
 
 ## Правила кода
 
