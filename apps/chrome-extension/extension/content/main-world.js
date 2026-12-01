@@ -19,7 +19,7 @@
 
   const TAG = '__bcHints';
   const MEET_ORIGIN = 'https://meet.google.com';
-  // Gate constants (design, "Ворота"): wait for gate/ack this long, then hand the picture over anyway...
+  // Gate constants (design, "Гейт"): wait for gate/ack this long, then hand the picture over anyway...
   const GATE_ACK_TIMEOUT_MS = 500;
   // ...and after the window was closed (or no answer came) wait this long before handing it over.
   const GATE_AFTER_CLOSE_MS = 250;

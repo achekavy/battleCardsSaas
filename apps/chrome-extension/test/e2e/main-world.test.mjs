@@ -94,7 +94,7 @@ describe('entire screen', () => {
       } else {
         assert.ok(ack, 'gate/ack seen');
         if (ack.data.closedWindow === false) {
-          // "Ворота", step 3: no window was closed -> the picture goes to Meet right away, without the 250 ms pause.
+          // "Гейт", step 3: no window was closed -> the picture goes to Meet right away, without the 250 ms pause.
           assert.ok(shown >= ack.at - OBSERVED_SLACK_MS, `closedWindow false: given ${shown - ack.at} ms after the answer`);
           assert.ok(shown - ack.at < 200, `closedWindow false: given ${shown - ack.at} ms after the answer, want right away`);
         } else {
