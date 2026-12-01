@@ -25,6 +25,7 @@ describe('privacy: tab', () => {
   let b;
   let meet;
   let start; // timeline index at the start of the share
+  let demo; // the demo tab the picker selects
   const log = () => b.evalSW('BC.diagLog.read()');
   const waitExpanded = (ids, timeoutMs = 3000) =>
     waitFor(async () => {
@@ -66,7 +67,7 @@ describe('privacy: tab', () => {
   });
 
   test('tab chosen: the cards are back, the picture is not held, a card during the share shows at once', async () => {
-    await b.openDemo(); // the picker selects it
+    demo = await b.openDemo(); // the picker selects it
     const shown = await presentedAt(meet);
     await waitExpanded(['optimove.price', 'smartico.price']);
 
@@ -126,6 +127,32 @@ describe('privacy: tab', () => {
     await sleep(1000);
     assert.equal((await meet.panel()).visible, false, JSON.stringify(await meet.panel()));
     assert.equal(await win(meet), null, 'our window stays closed');
+  });
+
+  // "Плашка на странице Meet": a card came while the window is closed -> the offer; while choosing it waits.
+  test('window closed, no message, a card while choosing -> tab chosen: "New hint. The hint window is closed."', async () => {
+    await demo.eval(`document.title = 'Not the demo tab'`); // the picker waits for a new one
+    const since = Date.now();
+    await meet.clickSelector('#presentScreen');
+    await waitShareLogged('choosing', since);
+    await showCards(b, ['smartico.feature']);
+    await waitFor(async () => (await meet.evalIso('BC.controller.cards()')).expanded.includes('smartico.feature'), 3000, 'card in the list');
+    await sleep(500);
+    assert.equal((await meet.panel()).visible, false, 'nothing on the panel while choosing');
+
+    await b.openDemo(); // the picker selects it
+    await presentedAt(meet);
+    const p = await waitPanel(meet, 'offer-card');
+    assert.ok(p.text.startsWith('New hint. The hint window is closed.'), p.text);
+    assert.ok(p.buttons.includes('Show hints'), JSON.stringify(p.buttons));
+    assert.equal(await win(meet), null, 'the window does not open by itself');
+    const period = await waitFor(
+      async () => (await log()).filter((e) => e.ctx === 'page' && e.type === 'share/hidden' && e.t >= since).at(-1),
+      3000,
+      'hidden period in the log'
+    );
+    assert.deepEqual([period.data.hiddenCards, period.data.offer], [1, false]);
+    await meet.evalMain('stopPresent()');
   });
 
   test('no plugin errors', () => noProblems(b));

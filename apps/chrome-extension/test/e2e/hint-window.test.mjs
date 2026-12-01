@@ -235,12 +235,14 @@ describe('hint window', () => {
     assert.equal(await hw('waitClosed(100)'), false);
     // The gate relies on waitClosed: it answers after the window's pagehide (onClosed), not at close(),
     // when only the window's closed flag is set and the window is still there.
+    // isShown() stays true until then: the gate must not answer "nothing to close" for a closing window.
     const r = await meet.evalIso(`(() => {
       const w = window.__hw.w;
       w.close('test');
-      return w.waitClosed(450).then((closed) => ({ closed, reported: window.__hw.ev.length }));
+      const atClose = { open: w.isOpen(), shown: w.isShown() };
+      return w.waitClosed(450).then((closed) => ({ atClose, closed, reported: window.__hw.ev.length, shown: w.isShown() }));
     })()`);
-    assert.deepEqual(r, { closed: true, reported: 1 });
+    assert.deepEqual(r, { atClose: { open: false, shown: true }, closed: true, reported: 1, shown: false });
     assert.equal(await hw('isOpen()'), false);
     await waitClosedEvent();
     assert.deepEqual(await events(), [['closed', { byUs: true, reason: 'test' }]]);

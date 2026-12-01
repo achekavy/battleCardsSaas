@@ -32,6 +32,7 @@
   let cards = null; // Map cardId -> Card for the window, from the CardSet
   let cardsP = null;
   let turnOnsPending = 0; // session/start sent, no answer yet
+  let reminderSkipped = false; // the call was joined while a turn-on waited for its answer
   // Hidden period: from leaving none/tab until coming back. { since, cardIds: Set, offer: boolean }:
   // offer — window/screen/unknown was seen or the window was closed for privacy, so a click is needed after.
   let hidden = null;
@@ -76,9 +77,9 @@
     onTipDismiss() {
       tipDismissed = true;
       try {
-        chrome.storage.local.set({ tipDismissed: true }).catch(() => {});
+        chrome.storage.local.set({ tipDismissed: true }).catch(checkAlive);
       } catch (_) {
-        /* plugin updated */
+        checkAlive(); // plugin updated?
       }
       render();
     },
@@ -156,6 +157,10 @@
     pagePanel.showOffer({ kind, text, actionLabel: TEXT.showHints, onAction: () => openWindow('offer') });
   }
 
+  function showReminder() {
+    pagePanel.showReminder({ text: TEXT.reminder, timeoutMs: BC.config.REMINDER_MS });
+  }
+
   function hideOffers() {
     if (OFFER_KINDS.has(pagePanel.current().kind)) pagePanel.hide();
   }
@@ -202,7 +207,11 @@
     if (s.state === 'on') {
       const isNew = !isOn() || s.callId !== session.callId;
       session = s;
-      if (isNew) cardList.reset(); // the state comes both as the session/start answer and as a message
+      if (isNew) {
+        // The state comes both as the session/start answer and as a message.
+        cardList.reset();
+        if (hidden) hidden.cardIds.clear(); // a new session: earlier hidden cards are not in its list
+      }
       pagePanel.hide('reminder');
       if (!cards) loadCards().then(render, () => {}); // the load at start failed: without it the window stays blank
     } else {
@@ -241,7 +250,10 @@
         if (!res.ok && !isOn()) {
           hintWindow.close('off');
           hideOffers();
+          // The call was joined while this turn-on waited: the reminder skipped then is due now.
+          if (reminderSkipped && callDetector.inCall()) showReminder();
         }
+        if (turnOnsPending === 0) reminderSkipped = false;
         sendResponse(res);
       });
   }
@@ -313,11 +325,15 @@
   callDetector.subscribe({
     onJoined() {
       log('call/joined', {});
+      if (isOn()) return;
       // Not while a turn-on waits for its answer: the reminder would replace "needs one more click".
-      if (!isOn() && turnOnsPending === 0) pagePanel.showReminder({ text: TEXT.reminder, timeoutMs: BC.config.REMINDER_MS });
+      // If that turn-on fails, turnOn() shows the reminder then.
+      if (turnOnsPending > 0) reminderSkipped = true;
+      else showReminder();
     },
     onLeft() {
       log('call/left', {});
+      reminderSkipped = false;
       pagePanel.hide('reminder');
       if (isOn()) send(BC.MSG.SESSION_STOP, { reason: 'call_ended' }).then(applySession, () => {});
     },
@@ -353,14 +369,19 @@
     hidden = null;
     const n = period.cardIds.size;
     log('share/hidden', { ms: Date.now() - period.since, hiddenCards: n, offer: period.offer });
+    if (!isOn() || hintWindow.isOpen()) return;
     // After a window or the screen a click is always needed: Meet's own window took the place meanwhile.
-    if (period.offer && isOn() && !hintWindow.isOpen()) offer(OFFER.afterShare, TEXT.afterShare(n));
+    if (period.offer) offer(OFFER.afterShare, TEXT.afterShare(n));
+    // Only choosing, the window was already closed, cards came meanwhile: "a card, the window is closed".
+    // An offer waiting from before the share already brings the window back: keep it.
+    else if (n > 0 && !OFFER_KINDS.has(pagePanel.current().kind)) offer(OFFER.card, TEXT.card);
   }
 
   // A picture of a window or the screen waits for our answer: close our window first. Does not wait
-  // for ShareState: the request and the snapshot may come in any order.
+  // for ShareState: the request and the snapshot may come in any order. A window that is already
+  // closing (Turn off, another frame's unknown) is still on screen until its pagehide: wait for it too.
   function onGateRequest(frameKey, { id, surface }, reply) {
-    if (!hintWindow.isOpen()) {
+    if (!hintWindow.isShown()) {
       reply({ closedWindow: false });
       log('gate', { id, surface, waitedMs: 0, closedWindow: false });
       return;
@@ -406,7 +427,7 @@
   try {
     chrome.runtime.onMessage.addListener(onMessage);
   } catch (_) {
-    /* plugin updated: this copy of the script is orphaned */
+    checkAlive(); // plugin updated: this copy of the script may be orphaned
   }
   pagePanel.setSuppressed(!hintsAllowed()); // until tracking is ready: when in doubt, hide
   bridge.start();
@@ -416,7 +437,7 @@
       tracker.tick();
       callDetector.tick();
     }, 1000),
-    setInterval(checkAlive, 2000)
+    setInterval(checkAlive, BC.config.ALIVE_CHECK_MS)
   );
   send(BC.MSG.PAGE_HELLO, { pageId }).then(applySession, () => {});
   loadCards().then(render, () => {});
@@ -427,9 +448,9 @@
         tipDismissed = tipDismissed || r.tipDismissed === true;
         render();
       })
-      .catch(() => {});
+      .catch(checkAlive);
   } catch (_) {
-    /* plugin updated */
+    checkAlive(); // plugin updated?
   }
 
   // Read-only view of the card list, for checks.

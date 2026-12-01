@@ -256,6 +256,29 @@ describe('session flow', () => {
     assert.equal((await session()).state, 'off');
   });
 
+  test('turn on fails after the tab noticed the call meanwhile -> the reminder it skipped shows', async () => {
+    // session/start fails only after a while: the fresh page notices the call while the turn-on waits.
+    await b.evalSW(
+      `(globalThis.__realStart ??= BC.session.start, BC.session.start = () => new Promise((_, reject) => setTimeout(() => reject(new Error('test: start fails late')), 4000)), true)`
+    );
+    try {
+      await meet.reload(); // the new page has not noticed the call yet
+      await assert.rejects(turnOn(), /refused/);
+    } finally {
+      await restoreStart();
+    }
+    const p = await waitFor(async () => {
+      const x = await meet.panel();
+      return x.visible && x.kind === 'reminder' ? x : null;
+    }, 2000, 'reminder');
+    assert.ok(p.text.startsWith(REMINDER), p.text);
+    // Meaningful only if the call was noticed after the turn-on, while it waited.
+    const types = (await log()).filter((e) => e.ctx === 'page').map((e) => e.type);
+    const on = types.lastIndexOf('session/turn-on');
+    assert.ok(on >= 0 && types.indexOf('call/joined', on) > on, `call/joined after the turn-on: ${types.slice(-8)}`);
+    assert.equal((await session()).state, 'off');
+  });
+
   test('Turn on again while on, and the service worker fails -> the window stays open', async () => {
     await turnOn();
     await waitFor(async () => (await win())?.mode === 'normal', 3000, 'normal window');

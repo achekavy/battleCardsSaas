@@ -62,6 +62,12 @@
       return !!cur && (!!cur.opening || !!(cur.w && !cur.w.closed));
     }
 
+    // From open() until the window's pagehide: unlike isOpen(), also true for a window that is
+    // closing but still on screen. The gate asks this one.
+    function isShown() {
+      return !!cur;
+    }
+
     // waitClosed() counts a window as closed only after its pagehide: w.closed turns true at close(),
     // while the window is still on screen. cur is cleared by pagehide or by a failed request.
     function settleWaiters() {
@@ -232,7 +238,7 @@
       return row;
     }
 
-    return { open, close, isOpen, waitClosed, render };
+    return { open, close, isOpen, isShown, waitClosed, render };
   }
 
   BC.hintWindow = { create };
