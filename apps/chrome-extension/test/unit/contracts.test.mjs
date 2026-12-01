@@ -88,5 +88,8 @@ test('config constants', () => {
     READY_TIMEOUT_MS: 3000,
     WAIT_CLOSED_MS: 450,
     LOG_LIMIT: 3000,
+    CARD_TITLE_MAX: 120,
+    CARD_BODY_MAX: 400,
+    CARD_BODY_MAX_LINES: 5,
   });
 });

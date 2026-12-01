@@ -37,6 +37,18 @@ test('repeat of an expanded card keeps the order and makes it the newest', () =>
   assert.equal(v.newestId, 'a');
 });
 
+test('third after a repeat collapses the card mentioned longest ago, not the repeated one', () => {
+  const l = mk();
+  l.show('a', 1);
+  l.show('b', 2);
+  l.show('a', 3); // a mentioned again: b is now the one mentioned longest ago
+  l.show('c', 4);
+  const v = l.view();
+  assert.deepEqual(v.expanded, ['a', 'c']);
+  assert.deepEqual(v.rows, ['b']);
+  assert.equal(v.newestId, 'c');
+});
+
 test('repeat of a collapsed card expands it last', () => {
   const l = mk();
   l.show('a', 1);

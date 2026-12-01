@@ -1,39 +1,36 @@
 // Card list rules, no DOM. Rules: docs/design/01-hint-display.md, "Список карточек".
+// `now` goes only into CardUserEvent.at; the order of cards follows the order of calls.
 (() => {
   'use strict';
   const BC = (globalThis.BC = globalThis.BC || {});
 
   BC.cardList = {
     create() {
-      // cardId -> { expanded, expandSeq, activeSeq, activeAt }.
-      // Sequence numbers give a stable order even when two events share a timestamp.
+      // cardId -> { expanded, expandSeq, activeSeq }.
+      // expandSeq: when the card was expanded, sets its place on screen.
+      // activeSeq: last activity, the card came (again) or the manager expanded it.
       const cards = new Map();
       let seq = 0;
       let showAll = false;
 
       const expandedCards = () => [...cards.entries()].filter(([, c]) => c.expanded);
 
-      function expand(cardId, now) {
+      function expand(cardId) {
         const n = ++seq;
-        const card = cards.get(cardId) || {};
-        Object.assign(card, { expanded: true, expandSeq: n, activeSeq: n, activeAt: now });
-        cards.set(cardId, card);
-        // More than MAX_EXPANDED: collapse the earliest expanded one. Not a user action: no event.
-        const expanded = expandedCards().sort((a, b) => a[1].expandSeq - b[1].expandSeq);
+        cards.set(cardId, { expanded: true, expandSeq: n, activeSeq: n });
+        // More than MAX_EXPANDED: collapse the one with the oldest last activity.
+        // Not a user action: no event.
+        const expanded = expandedCards().sort((a, b) => a[1].activeSeq - b[1].activeSeq);
         while (expanded.length > BC.config.MAX_EXPANDED) expanded.shift()[1].expanded = false;
       }
 
       return {
         // A new or collapsed card is expanded and goes last. An already expanded card keeps
-        // its place and only becomes the newest.
-        show(cardId, now) {
+        // its place and only becomes the most recently active.
+        show(cardId) {
           const card = cards.get(cardId);
-          if (card && card.expanded) {
-            card.activeSeq = ++seq;
-            card.activeAt = now;
-          } else {
-            expand(cardId, now);
-          }
+          if (card && card.expanded) card.activeSeq = ++seq;
+          else expand(cardId);
           return { events: [] };
         },
 
@@ -47,7 +44,7 @@
         expandByUser(cardId, now) {
           const card = cards.get(cardId);
           if (!card || card.expanded) return { events: [] };
-          expand(cardId, now);
+          expand(cardId);
           return { events: [{ cardId, action: 'expanded', at: now }] };
         },
 
@@ -62,7 +59,7 @@
         },
 
         // expanded: top to bottom; rows: collapsed, freshest first (at most MAX_ROWS until showAllRows);
-        // newestId: the expanded card that came or was expanded last (gets the colored stripe).
+        // newestId: the most recently active expanded card (gets the colored stripe).
         view() {
           const expanded = expandedCards().sort((a, b) => a[1].expandSeq - b[1].expandSeq);
           const collapsed = [...cards.entries()]

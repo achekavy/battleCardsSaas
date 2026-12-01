@@ -32,7 +32,15 @@ test('Mindbox · Feature is the loyalty program card', () => {
   assert.match(card.body, /loyalty mechanics/);
 });
 
-test('load() reads data/cardset.json through fetch and caches it', async () => {
+// Each load test gets a fresh copy of the module: load() caches inside it.
+const freshCardset = () => {
+  delete globalThis.BC;
+  return loadScripts(['extension/shared/contracts.js', 'extension/background/cardset.js']).cardset;
+};
+const fetchReturning = (json) => async () => ({ ok: true, json });
+
+test('load() reads data/cardset.json once, even for parallel calls, and freezes it', async () => {
+  const cardset = freshCardset();
   let calls = 0;
   globalThis.chrome = { runtime: { getURL: (p) => `chrome-extension://x/${p}` } };
   globalThis.fetch = async (url) => {
@@ -40,10 +48,13 @@ test('load() reads data/cardset.json through fetch and caches it', async () => {
     assert.equal(url, 'chrome-extension://x/data/cardset.json');
     return { ok: true, json: async () => real() };
   };
-  const set = await BC.cardset.load();
-  assert.equal(set.cards.length, 9);
-  await BC.cardset.load();
+  const [a, b] = await Promise.all([cardset.load(), cardset.load()]);
+  assert.equal(a.cards.length, 9);
+  assert.equal(a, b);
+  assert.equal(await cardset.load(), a);
   assert.equal(calls, 1);
+  assert.ok(Object.isFrozen(a) && Object.isFrozen(a.cards) && Object.isFrozen(a.cards[0]));
+  assert.throws(() => a.cards.push({}), TypeError);
 });
 
 const broken = (mutate) => {
@@ -62,22 +73,48 @@ test('broken copies give errors', () => {
   assert.match(broken((s) => (s.cards[0].body = 'x'.repeat(401))).join('\n'), /body must be 1-400/);
   assert.match(broken((s) => (s.cards[0].body = '')).join('\n'), /body must be 1-400/);
   assert.match(broken((s) => (s.cards[0].title = 'x'.repeat(121))).join('\n'), /title must be 1-120/);
+  assert.match(broken((s) => (s.cards[0].title = '   ')).join('\n'), /title must be/);
+  assert.match(broken((s) => (s.cards[0].body = ' \n ')).join('\n'), /body must be/);
   assert.match(broken((s) => delete s.companyId).join('\n'), /companyId/);
   assert.match(broken((s) => (s.competitors[0].aliases = 'mindbox')).join('\n'), /aliases/);
   assert.match(broken((s) => delete s.topicKeywords.price).join('\n'), /topicKeywords.price/);
   assert.match(broken((s) => (s.competitors[1].id = 'mindbox')).join('\n'), /not unique/);
+  assert.match(broken((s) => (s.competitors[0].aliases = [''])).join('\n'), /aliases\[0\]/);
+  assert.match(broken((s) => (s.competitors[0].aliases = [' mindbox'])).join('\n'), /aliases\[0\]/);
+  assert.match(broken((s) => (s.competitors[0].aliases = ['Mindbox'])).join('\n'), /aliases\[0\].*lowercase/);
+  assert.match(broken((s) => (s.competitors[1].blocked = ['Smart'])).join('\n'), /blocked\[0\]/);
+  assert.match(broken((s) => (s.competitors[0].featureKeywords = [''])).join('\n'), /featureKeywords\[0\]/);
+  assert.match(broken((s) => (s.topicKeywords.price = [' price'])).join('\n'), /topicKeywords.price\[0\]/);
+  assert.match(broken((s) => s.competitors[1].aliases.push('mind box')).join('\n'), /"mind box" is repeated/);
+  assert.match(broken((s) => s.competitors[0].aliases.push('smart')).join('\n'), /"smart" of mindbox is also a blocked word/);
   assert.ok(BC.cardset.validate(null).length > 0);
   assert.ok(BC.cardset.validate([]).length > 0);
 });
 
+test('allowed edge cases: a trailing newline does not add a line; uppercase feature words', () => {
+  assert.deepEqual(broken((s) => (s.cards[0].body = 'l1\nl2\nl3\nl4\nl5\n')), []);
+  assert.deepEqual(broken((s) => (s.competitors[2].featureKeywords = ['AI', 'predictive'])), []);
+});
+
+test('a broken competitors list does not add an error for every card', () => {
+  assert.deepEqual(broken((s) => (s.competitors = {})), ['competitors must be an array']);
+});
+
 test('load() throws with the list of problems and does not cache a bad set', async () => {
-  // an earlier test cached a good set in the shared module: load a fresh copy
-  delete globalThis.BC;
-  const BC2 = loadScripts(['extension/shared/contracts.js', 'extension/background/cardset.js']);
+  const cardset = freshCardset();
   const bad = real();
   bad.cards[0].topic = 'pricing';
-  globalThis.fetch = async () => ({ ok: true, json: async () => bad });
-  await assert.rejects(() => BC2.cardset.load(), /cardset.json is invalid[\s\S]*topic must be one of/);
-  globalThis.fetch = async () => ({ ok: true, json: async () => real() });
-  assert.equal((await BC2.cardset.load()).cards.length, 9);
+  globalThis.fetch = fetchReturning(async () => bad);
+  await assert.rejects(() => cardset.load(), /cardset.json is invalid[\s\S]*topic must be one of/);
+  globalThis.fetch = fetchReturning(async () => real());
+  assert.equal((await cardset.load()).cards.length, 9);
+});
+
+test('load() names the file when the JSON is broken or the fetch fails', async () => {
+  let cardset = freshCardset();
+  globalThis.fetch = fetchReturning(async () => JSON.parse('{"a": 1,}'));
+  await assert.rejects(() => cardset.load(), /^Error: cardset.json: invalid JSON: /);
+  cardset = freshCardset();
+  globalThis.fetch = async () => ({ ok: false, status: 404 });
+  await assert.rejects(() => cardset.load(), /cardset.json: HTTP 404/);
 });
