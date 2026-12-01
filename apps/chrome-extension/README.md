@@ -23,7 +23,7 @@ test/
 tools/                make-icons.mjs; pack.mjs появится в task 13
 ```
 
-Сейчас часть файлов — заглушки (`BC.<имя> = {}`): их заполняют следующие task дизайна. Готовы: `contracts.js`, вся фоновая часть `background/` (+ `data/cardset.json`), `content/card-list.js`, `content/main-world.js`, `content/bridge.js`, `content/share-tracker.js`, `content/hint-window.js`, `content/page-panel.js`, `content/call-detector.js`.
+Сейчас часть файлов — заглушки (`BC.<имя> = {}`): их заполняют следующие task дизайна. Готовы: `contracts.js`, вся фоновая часть `background/` (+ `data/cardset.json`), `content/card-list.js`, `content/main-world.js`, `content/bridge.js`, `content/share-tracker.js`, `content/hint-window.js`, `content/page-panel.js`, `content/call-detector.js`, `content/controller.js` (сеанс и карточки; приватность — task 10).
 
 ## Правила кода
 
@@ -80,4 +80,4 @@ meet.panel() → { visible, kind, text, buttons }
 meet.reload()
 ```
 
-`fake-meet.html`: кнопки `#present` (вкладка, `preferCurrentTab`), `#presentScreen` (`{video: true}`: при `picker: screen` — весь экран, при `picker: tab` — вкладка BC Demo Tab; `#present` при `picker: tab` не завершается — Chrome не выбирает вкладку по названию при `preferCurrentTab`), `#meetpip` (окно Meet), `#leave`; функции `stopPresent()`, `leaveCall()`, `breakHook()`; `window.__presentedAt` — когда страница получила картинку. `turnOn` ждёт именно наше окно (`ours`), а не окно Meet. Если сообщение не дошло или вкладка ответила `{ok: false}`, он падает с этим текстом. Заработает после task 8–9.
+`fake-meet.html`: кнопки `#present` (вкладка, `preferCurrentTab`), `#presentScreen` (`{video: true}`: при `picker: screen` — весь экран, при `picker: tab` — вкладка BC Demo Tab; `#present` при `picker: tab` не завершается — Chrome не выбирает вкладку по названию при `preferCurrentTab`), `#meetpip` (окно Meet), `#leave`; функции `stopPresent()`, `leaveCall()`, `breakHook()`; `window.__presentedAt` — когда страница получила картинку. `turnOn` ждёт именно наше окно (`ours`), а не окно Meet. Если сообщение не дошло или вкладка ответила `{ok: false}`, он падает с этим текстом. Работает с task 9; в headless окно открывается путём `gesture`.
