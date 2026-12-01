@@ -94,7 +94,9 @@ describe('entire screen', () => {
       } else {
         assert.ok(ack, 'gate/ack seen');
         if (ack.data.closedWindow === false) {
+          // "Ворота", step 3: no window was closed -> the picture goes to Meet right away, without the 250 ms pause.
           assert.ok(shown >= ack.at - OBSERVED_SLACK_MS, `closedWindow false: given ${shown - ack.at} ms after the answer`);
+          assert.ok(shown - ack.at < 200, `closedWindow false: given ${shown - ack.at} ms after the answer, want right away`);
         } else {
           assert.ok(shown >= ack.at + 250 - OBSERVED_SLACK_MS, `closedWindow true: given ${shown - ack.at} ms after the answer, want >= 250`);
         }
@@ -117,6 +119,35 @@ describe('entire screen', () => {
     );
     assert.ok(done.at - t0 <= 1000, `took ${done.at - t0} ms`);
     assert.equal(done.data.pending, 0);
+  });
+
+  test('clones of the screen picture stay tracked until they are stopped too', async () => {
+    const meet = await openMeet(b);
+    await meet.clickSelector('#presentScreen');
+    await presentedAt(meet);
+    const lastSnap = async (since) => (await rec(meet)).filter((m) => m.type === 'share/snapshot' && m.at >= since).at(-1);
+    const t0 = await meet.evalMain(`(() => {
+      const t = Date.now();
+      const s = window.__streams[0];
+      window.__clones = [s.getVideoTracks()[0].clone(), ...s.clone().getVideoTracks()];
+      return t;
+    })()`);
+    const cloned = await waitFor(() => lastSnap(t0), 2000, 'snapshot after cloning');
+    assert.deepEqual(liveSurfaces(cloned), ['monitor', 'monitor', 'monitor']);
+
+    // The originals stop, the clones still show the screen.
+    const t1 = await meet.evalMain(`(() => { const t = Date.now(); stopPresent(); return t; })()`);
+    await waitFor(() => lastSnap(t1), 2000, 'snapshot after stopPresent');
+    await sleep(600); // a few track polls: nothing must drop the clones
+    assert.deepEqual(liveSurfaces(await lastSnap(t1)), ['monitor', 'monitor']);
+
+    const t2 = await meet.evalMain(`(() => { const t = Date.now(); window.__clones.forEach((c) => c.stop()); return t; })()`);
+    const done = await waitFor(
+      async () => (await rec(meet)).find((m) => m.type === 'share/snapshot' && m.at >= t2 && m.data.tracks.every((t) => !t.live)),
+      2000,
+      'snapshot without live tracks'
+    );
+    assert.ok(done.at - t2 <= 1000, `took ${done.at - t2} ms`);
   });
 
   test("Meet's errors pass through unchanged; pending goes back to 0", async () => {
