@@ -186,6 +186,39 @@ describe('callDetector', () => {
     assert.equal(d.inCall(), false);
   });
 
+  test('a clock that starts at 0: the missing time counts from 0', () => {
+    const { d, s } = mk();
+    s.t = 0;
+    d.onPc(pc(1));
+    d.onPc(pc(0)); // missing since t = 0
+    s.t = 2500;
+    d.tick();
+    assert.deepEqual(s.events, ['joined', 'left']);
+  });
+
+  test('without now the clock is monotonic performance.now(), not Date.now()', () => {
+    const realDateNow = Date.now;
+    const realPerfNow = performance.now;
+    let perf = 1000;
+    try {
+      Date.now = () => 1e15; // a wall clock that jumped must not matter
+      performance.now = () => perf;
+      const d = BC.callDetector.create({ queryLeaveButton: () => false, confirmLeftMs: 2500 });
+      d.onPc(pc(1));
+      d.onPc(pc(0));
+      Date.now = () => 2e15;
+      perf += 2499;
+      d.tick();
+      assert.equal(d.inCall(), true);
+      perf += 1;
+      d.tick();
+      assert.equal(d.inCall(), false);
+    } finally {
+      Date.now = realDateNow;
+      performance.now = realPerfNow;
+    }
+  });
+
   test('the default leave-button selector matches Meet\'s button in English and Russian', () => {
     const sel = BC.callDetector.LEAVE_SELECTOR;
     for (const needle of ['Leave call', 'Покинуть', 'Выйти из звонка']) assert.ok(sel.includes(needle), needle);

@@ -120,6 +120,7 @@ describe('page panel', () => {
   });
 
   test('reminder: visible with its text and a cross, gone after timeoutMs (300), onClose not called', async () => {
+    const t0 = Date.now();
     await pp(`showReminder({ text: 'Turn on the assistant.', timeoutMs: 300, onClose: window.__onClose('reminder-close') })`);
     const v = await view();
     assert.equal(v.shown, true);
@@ -129,13 +130,39 @@ describe('page panel', () => {
     assert.deepEqual(v.buttons.map((x) => x.label), ['×']);
     assert.deepEqual(await pp('current()'), { kind: 'reminder', text: 'Turn on the assistant.', visible: true });
     await waitFor(async () => !(await view()).shown, 2000, 'reminder disappears');
-    const t0 = Date.now();
+    const gone = Date.now() - t0;
+    assert.ok(gone >= 250 && gone < 1000, `reminder gone after ${gone} ms, expected ~300`);
     const v2 = await view();
     assert.equal(v2.kind, null);
     assert.equal(v2.boxes, 0);
     assert.deepEqual(await pp('current()'), { kind: null, text: null, visible: false });
     assert.deepEqual(await events(), []); // the timeout is not the cross
-    assert.ok(Date.now() - t0 < 1000);
+  });
+
+  test('a hidden reminder is not lost: its timeout runs only while it is on screen, in full after suppression', async () => {
+    await pp(`showReminder({ text: 'Turn on', timeoutMs: 300 })`);
+    await pp('setSuppressed(true)');
+    await sleep(700); // well past the timeout while hidden
+    assert.deepEqual(await pp('current()'), { kind: 'reminder', text: 'Turn on', visible: false });
+    const t0 = Date.now();
+    await pp('setSuppressed(false)');
+    assert.equal((await view()).text, 'Turn on ×');
+    await waitFor(async () => !(await view()).shown, 2000, 'reminder disappears after suppression');
+    const gone = Date.now() - t0;
+    assert.ok(gone >= 250 && gone < 1000, `reminder gone after ${gone} ms, expected ~300`);
+    assert.deepEqual(await pp('current()'), { kind: null, text: null, visible: false });
+  });
+
+  test('setSuppressed with the same value does not rebuild the panel: a click in progress is not lost', async () => {
+    await pp(`showOffer({ kind: 'closed', text: 'Offer', actionLabel: 'Show hints', onAction() {} })`);
+    const same = await meet.evalIso(`(() => {
+      const root = document.getElementById('${HOST_ID}').shadowRoot;
+      const btn = root.querySelector('.action');
+      window.__pp.p.setSuppressed(false);
+      return root.querySelector('.action') === btn;
+    })()`);
+    assert.equal(same, true);
+    await pp('hide()');
   });
 
   test('reminder stays up before the timeout', async () => {

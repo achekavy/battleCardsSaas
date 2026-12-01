@@ -46,7 +46,7 @@
     let host = null;
     let root = null;
     let mounting = null;
-    let msg = null; // { kind, text, actionLabel?, onAction?, onClose? }
+    let msg = null; // { kind, text, timeoutMs?, actionLabel?, onAction?, onClose? }
     let suppressed = false;
     let timer = null;
 
@@ -87,18 +87,32 @@
       root.append(box);
     }
 
-    function clear() {
+    function stopTimer() {
       clearTimeout(timer);
       timer = null;
-      msg = null;
-      render();
+    }
+
+    // The reminder's timeout runs only while it is on screen: a hidden message is not lost
+    // and gets its full time after the share ends.
+    function syncTimer() {
+      if (!isVisible() || !msg.timeoutMs) return stopTimer();
+      if (timer) return;
+      const mine = msg;
+      timer = setTimeout(() => {
+        timer = null;
+        if (msg === mine) clear();
+      }, msg.timeoutMs);
     }
 
     function set(next) {
-      clearTimeout(timer);
-      timer = null;
+      stopTimer();
       msg = next;
       render();
+      syncTimer();
+    }
+
+    function clear() {
+      set(null);
     }
 
     return {
@@ -122,13 +136,7 @@
       },
       // onClose is called only for the cross, not for the timeout.
       showReminder({ text, timeoutMs, onClose } = {}) {
-        set({ kind: 'reminder', text, onClose });
-        if (typeof timeoutMs === 'number' && timeoutMs > 0) {
-          const mine = msg;
-          timer = setTimeout(() => {
-            if (msg === mine) clear();
-          }, timeoutMs);
-        }
+        set({ kind: 'reminder', text, onClose, timeoutMs: typeof timeoutMs === 'number' && timeoutMs > 0 ? timeoutMs : 0 });
       },
       showOffer({ kind, text, actionLabel, onAction } = {}) {
         set({ kind, text, actionLabel, onAction });
@@ -140,9 +148,12 @@
         clear();
       },
       // A suppressed panel shows nothing, not even a new message: it appears when suppression ends.
+      // The same value again changes nothing: rebuilding the buttons would lose a click in progress.
       setSuppressed(value) {
+        if (suppressed === !!value) return;
         suppressed = !!value;
         render();
+        syncTimer();
       },
       current: () => ({ kind: msg ? msg.kind : null, text: msg ? msg.text : null, visible: isVisible() }),
     };

@@ -19,13 +19,13 @@
 
   function create({ queryLeaveButton, now, confirmLeftMs } = {}) {
     const query = typeof queryLeaveButton === 'function' ? queryLeaveButton : defaultQueryLeaveButton;
-    const clock = typeof now === 'function' ? now : Date.now;
+    const clock = typeof now === 'function' ? now : () => performance.now(); // monotonic: the wall clock can jump
     const confirmMs = typeof confirmLeftMs === 'number' ? confirmLeftMs : BC.config.LEFT_CONFIRM_MS;
 
     let connected = 0;
     let leaveButton = false;
     let inCall = false;
-    let missingSince = 0; // when both signs were first missing; 0 — not missing
+    let missingSince = null; // when both signs were first missing; null — not missing
     const subscribers = new Set();
 
     function emit(name) {
@@ -41,17 +41,17 @@
     function update() {
       const sign = connected > 0 || leaveButton;
       if (sign) {
-        missingSince = 0;
+        missingSince = null;
         if (!inCall) {
           inCall = true;
           emit('onJoined');
         }
       } else if (inCall) {
         const t = clock();
-        if (!missingSince) missingSince = t;
+        if (missingSince === null) missingSince = t;
         if (t - missingSince >= confirmMs) {
           inCall = false;
-          missingSince = 0;
+          missingSince = null;
           emit('onLeft');
         }
       }
