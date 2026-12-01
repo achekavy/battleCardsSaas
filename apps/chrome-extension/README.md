@@ -21,10 +21,10 @@ test/
   unit/*.test.mjs     логика в Node
   e2e/                harness.mjs, fake-meet.html, demo-tab.html, *.test.mjs: настоящий Chrome;
                       privacy-*.test.mjs — проверки приватности (npm run test:privacy), помощники — privacy-helpers.mjs
-tools/                make-icons.mjs; pack.mjs появится в task 13
+tools/                make-icons.mjs, pack.mjs (архив для менеджеров)
 ```
 
-Сейчас часть файлов — заглушки (`BC.<имя> = {}`): их заполняют следующие task дизайна. Готовы: `contracts.js`, вся фоновая часть `background/` (+ `data/cardset.json`), `content/card-list.js`, `content/main-world.js`, `content/bridge.js`, `content/share-tracker.js`, `content/hint-window.js`, `content/page-panel.js`, `content/call-detector.js`, `content/controller.js`, меню значка `pages/popup.*`, памятка `pages/welcome.*` (открывается при установке, `reason: "install"`, и из меню), настройки `pages/options.*` (Test mode, журнал: Copy, Clear), общие стили страниц `pages/pages.css`.
+Сейчас часть файлов — заглушки (`BC.<имя> = {}`): их заполняют следующие task дизайна. Инструкция для менеджеров — `INSTALL.md`. Готовы: `contracts.js`, вся фоновая часть `background/` (+ `data/cardset.json`), `content/card-list.js`, `content/main-world.js`, `content/bridge.js`, `content/share-tracker.js`, `content/hint-window.js`, `content/page-panel.js`, `content/call-detector.js`, `content/controller.js`, меню значка `pages/popup.*`, памятка `pages/welcome.*` (открывается при установке, `reason: "install"`, и из меню), настройки `pages/options.*` (Test mode, журнал: Copy, Clear), общие стили страниц `pages/pages.css`.
 
 ## Правила кода
 
@@ -49,7 +49,9 @@ tools/                make-icons.mjs; pack.mjs появится в task 13
 | `npm run test:privacy` | Только проверки приватности (task 10) |
 | `npm run setup:chrome` | Скачивает Chrome for Testing в `.cache/chrome` |
 | `npm run icons` | Перерисовывает значки; только при смене значков |
-| `npm run pack` | Архив для менеджеров (task 13) |
+| `npm run pack` | Архив для менеджеров: `dist/bc-assistant-<версия из manifest>.zip` в корне репозитория |
+
+Архив: `tools/pack.mjs` кладёт содержимое `extension/` в папку `bc-assistant/` внутри `dist/bc-assistant-<версия>.zip` (корень репозитория, `dist/` в `.gitignore`, в git не попадает). Ключ `--out <папка>` — другая папка, для тестов. Только Mac: архив собирает `ditto`. Менеджерам отдают этот архив и `INSTALL.md`. Версию поднимают в `extension/manifest.json`.
 
 Установка для разработки: `chrome://extensions` → Developer mode → Load unpacked → папка `extension/`.
 
