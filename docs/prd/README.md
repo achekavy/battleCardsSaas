@@ -11,7 +11,7 @@
 | № | Задача (PRD) | Статус | Технический дизайн | Реализация |
 |---|---|---|---|---|
 | 1 | [Показ подсказки и скрытие при демонстрации](chrome-extension/01-hint-display.md) | Готов: приёмка на звонке на Mac пройдена 02.12.2026 ([технический дизайн](../design/01-hint-display.md), task 1–14, [журнал приёмки](../experiments/0002-prd1-acceptance-call.md)) | Opus 5.5 max | Opus 5.5 high; простые task — Sonnet 5.5 high, модель у каждого task в дизайне |
-| 2 | [Расшифровка звонка](chrome-extension/02-transcription.md) | Согласован | Opus 5.5 max | Opus 5.5 high |
+| 2 | [Расшифровка звонка](chrome-extension/02-transcription.md) | Согласован, [технический дизайн](../design/02-transcription.md) готов (task 1–13). Task 4 ждёт аккаунт Soniox | Opus 5.5 max | Opus 5.5 high; простые task — Sonnet 5.5 high, модель у каждого task в дизайне |
 | 3 | [Распознавание момента](chrome-extension/03-trigger.md) | Согласован | Opus 5.5 max | Opus 5.5 high |
 | 4 | Резервные движки: Deepgram, AssemblyAI, субтитры Meet | — | Opus 5.5 max | Opus 5.5 high |
 | 5 | Горячие клавиши | — | Opus 5.5 high | Sonnet 5.5 high — пробуем |
