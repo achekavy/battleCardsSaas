@@ -172,7 +172,7 @@
 
 | Конкурент | Как произносят | Что может написать движок | Не ловим: обычные слова |
 |---|---|---|---|
-| Mindbox | «МАЙНД-бокс», с акцентом — «МИНД-бокс» | mindbox, mind box, mine box, mint box, mean box | — |
+| Mindbox | «МАЙНД-бокс», с акцентом — «МИНД-бокс» | mindbox, mintbox, mind box, mine box, mint box, mean box | — |
 | Smartico | «СМАР-ти-ко» или «смар-ТИ-ко» | smartico, smart ico, smart eco, smart echo, smarty co, smartiko | smart, smarty |
 | Optimove | «ОП-ти-мув» | optimove, opti move, optimo | optimal, optimum, optima |
 

@@ -19,7 +19,7 @@ test('the real card set is valid and has 9 cards', () => {
 
 test('aliases and blocked words come from the epic table', () => {
   const byId = Object.fromEntries(real().competitors.map((c) => [c.id, c]));
-  assert.deepEqual(byId.mindbox.aliases, ['mindbox', 'mind box', 'mine box', 'mint box', 'mean box']);
+  assert.deepEqual(byId.mindbox.aliases, ['mindbox', 'mintbox', 'mind box', 'mine box', 'mint box', 'mean box']);
   assert.deepEqual(byId.mindbox.blocked, []);
   assert.deepEqual(byId.smartico.blocked, ['smart', 'smarty']);
   assert.deepEqual(byId.optimove.blocked, ['optimal', 'optimum', 'optima']);
