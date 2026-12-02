@@ -1,5 +1,6 @@
 // One track's connection to a speech engine: connect, send audio, reconnect, close gracefully.
-// Knows nothing about a specific engine: it gets one with connect/startMessage/endMessage/classifyError/createParser.
+// Knows nothing about a specific engine: it gets one with connect/classifyConnectError/startMessage/endMessage/
+// classifyError/createParser.
 // Rules: docs/design/02-transcription.md, section "Соединение одной дорожки".
 (() => {
   'use strict';
@@ -34,9 +35,9 @@
 
     // idle → connecting → live; any failure → reconnecting (kept through retry attempts until open) or error;
     // stop() → stopped. "connecting" is only the first connection: retries stay "reconnecting".
-    // A connection proves itself with the engine's first answer without an error. Until then the track counts
-    // as down: `since` of "reconnecting" is when it went down, and the pauses keep growing. An engine may
-    // open the socket and only then send its error, so "open" alone proves nothing.
+    // A session proves itself when the engine says it began (parser `began`). Until then the track counts as
+    // down: `since` of "reconnecting" is when it went down, and the pauses keep growing. An engine may open the
+    // socket and only then send its error, so "open" alone proves nothing, and audio waits for `live`.
     let status = { state: 'idle', since: now() };
     let downSince = null; // when the track went down; null once a connection has proven itself
     let ws = null;
@@ -90,18 +91,41 @@
       }
     }
 
-    function connect() {
+    // Schedules the next attempt or gives up, by the engine's verdict {retry, error, minDelayMs?}.
+    function failOrRetry(verdict) {
+      if (!verdict.retry) {
+        clearUsageTimer();
+        setStatus('error', verdict.error);
+        return;
+      }
+      let delay = Math.min(C.RECONNECT_MIN_MS * 2 ** attempt, C.RECONNECT_MAX_MS);
+      if (verdict.minDelayMs) delay = Math.max(delay, verdict.minDelayMs);
+      attempt += 1;
+      if (downSince === null) downSince = now();
+      setStatus('reconnecting', verdict.error, downSince);
+      retryTimer = timers.setTimeout(connect, delay);
+    }
+
+    async function connect() {
       retryTimer = null;
       if (stopPromise) return;
       let s;
       try {
-        s = engine.connect(credentials, WebSocketImpl);
+        s = await engine.connect(credentials, WebSocketImpl);
       } catch (e) {
-        // The constructor rejects the credentials themselves (e.g. a stray character in the key): a retry
-        // will not help. Its message quotes the key, so only the error name goes to the log.
-        log('track/connect-failed', { track, name: String(e && e.name) });
-        clearUsageTimer();
-        setStatus('error', 'bad_key');
+        if (stopPromise) return; // stop() came while the engine was preparing the connection
+        // Only the kind and the HTTP status go to the log: the text of an exception may quote a key or a token.
+        log('track/connect-failed', { track, kind: String((e && e.kind) ?? 'unknown'), status: e && e.status });
+        failOrRetry(engine.classifyConnectError(e));
+        return;
+      }
+      if (stopPromise) {
+        // stop() came while the engine was preparing the connection: nobody will use this socket.
+        try {
+          s.close(1000);
+        } catch {
+          // already closing
+        }
         return;
       }
       ws = s;
@@ -109,8 +133,8 @@
       s.onopen = () => {
         if (ws !== s) return;
         log('track/open', { track, attempt });
-        s.send(engine.startMessage(cfg));
-        setStatus('live');
+        const first = engine.startMessage(cfg);
+        if (first !== null) s.send(first);
       };
       s.onmessage = (ev) => {
         if (ws === s) onFrame(ev.data);
@@ -136,15 +160,18 @@
         return;
       }
       if (out.error) {
-        log('track/engine-error', { track, code: out.error.code, type: out.error.type });
+        log('track/engine-error', { track, code: out.error.code, text: out.error.text });
         dropSocket();
         connectionEnded(out.error);
         return;
       }
-      attempt = 0;
-      downSince = null;
+      if (out.began) {
+        attempt = 0;
+        downSince = null;
+        setStatus('live');
+      }
       if (parser) deliver(out);
-      if (out.finished && stopping) finishStop();
+      if (out.terminated && stopping) finishStop();
     }
 
     // The connection is gone. frame: the engine's error, or null for a drop without one.
@@ -154,18 +181,7 @@
         finishStop();
         return;
       }
-      const verdict = engine.classifyError(frame);
-      if (!verdict.retry) {
-        clearUsageTimer();
-        setStatus('error', verdict.error);
-        return;
-      }
-      let delay = Math.min(C.RECONNECT_MIN_MS * 2 ** attempt, C.RECONNECT_MAX_MS);
-      if (verdict.minDelayMs) delay = Math.max(delay, verdict.minDelayMs);
-      attempt += 1;
-      if (downSince === null) downSince = now();
-      setStatus('reconnecting', verdict.error, downSince);
-      retryTimer = timers.setTimeout(connect, delay);
+      failOrRetry(engine.classifyError(frame));
     }
 
     function clearUsageTimer() {

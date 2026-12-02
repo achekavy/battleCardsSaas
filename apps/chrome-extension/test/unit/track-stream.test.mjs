@@ -7,35 +7,68 @@ import { createFakeWebSocket } from '../helpers/fake-websocket.mjs';
 
 const BC = loadScripts([
   'extension/shared/contracts.js',
-  'extension/offscreen/soniox.js',
+  'extension/offscreen/assemblyai.js',
   'extension/offscreen/track-stream.js',
 ]);
 const { check } = BC.contracts;
 
 const KEY = 'test-key';
-const URL = 'wss://soniox.test/transcribe';
+const TOKEN = 'temp-token-xyz';
 const T0 = 1_000_000;
 
-// Soniox responses, written by hand: https://docs.soniox.com/api-reference/stt/websocket-api
-const tok = (text, start_ms, end_ms, is_final = false) => ({ text, start_ms, end_ms, confidence: 0.9, is_final });
-const fin = (text, start_ms, end_ms) => tok(text, start_ms, end_ms, true);
-const END = { text: '<end>', is_final: true };
-const res = (tokens, extra = {}) => ({ tokens, final_audio_proc_ms: 0, total_audio_proc_ms: 0, ...extra });
-const errorFrame = (code, type) => ({ tokens: [], error_code: code, error_type: type, error_message: 'x' });
+// AssemblyAI messages, written by hand: https://www.assemblyai.com/docs/streaming/message-sequence.md
+const begin = { type: 'Begin', id: 's1', expires_at: 1 };
+const termination = { type: 'Termination', audio_duration_seconds: 1 };
+const w = (text, start, end, word_is_final = false) => ({ text, start, end, confidence: 0.9, word_is_final });
+const turn = (turn_order, transcript, words, end_of_turn = false) => ({
+  type: 'Turn',
+  turn_order,
+  transcript,
+  words,
+  end_of_turn,
+  turn_is_formatted: end_of_turn,
+  end_of_turn_confidence: 0.9,
+});
+const errorFrame = (error_code, error) => ({ type: 'Error', error_code, error });
 
-const chunk = () => new Int16Array(1600); // 100 ms at 16 kHz
+const chunk = () => new Int16Array(800); // 50 ms at 16 kHz
 
-// One track with the real Soniox engine, a fake WebSocket and mocked timers; every callback is recorded.
+const okToken = () => ({ ok: true, status: 200, json: async () => ({ token: TOKEN, expires_in_seconds: 60 }) });
+
+// One track with the real AssemblyAI engine, a fake WebSocket, a fake fetch and mocked timers.
+// Opening a connection takes microtasks (the token request): use `settle()` / `go()` before `ws()`.
 function setup(t, track = 'lead', overrides = {}) {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: T0 });
   const WS = createFakeWebSocket();
   const events = []; // [kind, payload] in call order
   const logs = [];
+  const fetches = []; // [url, init]
+  const net = { fetch: async () => okToken() }; // a test replaces `net.fetch` to change the token answer
+  const engine = {
+    ...BC.assemblyai,
+    connect: (credentials, WebSocketImpl) =>
+      BC.assemblyai.connect(
+        credentials,
+        WebSocketImpl,
+        (url, init) => {
+          fetches.push([url, init]);
+          return net.fetch(url, init);
+        },
+      ),
+  };
   const stream = BC.trackStream.create({
     track,
-    engine: BC.soniox,
-    credentials: { url: URL, apiKey: KEY },
-    cfg: { model: BC.config.SONIOX_MODEL, terms: ['Optimove'], endpointDelayMs: BC.config.ENDPOINT_DELAY_MS },
+    engine,
+    credentials: {
+      url: 'wss://aai.test/v3/ws',
+      tokenUrl: 'https://aai.test/token',
+      model: BC.config.ASSEMBLYAI_MODEL,
+      mode: BC.config.ASSEMBLYAI_MODE,
+      maxSessionSeconds: BC.config.ASSEMBLYAI_MAX_SESSION_S,
+      apiKey: KEY,
+      terms: ['Optimove'],
+    },
+    cfg: {},
     WebSocketImpl: WS,
     onSegment: (s) => events.push(['segment', s]),
     onUtteranceEnd: (u) => events.push(['end', u]),
@@ -46,71 +79,112 @@ function setup(t, track = 'lead', overrides = {}) {
   });
   const ws = () => WS.instances.at(-1);
   const of = (kind) => events.filter((e) => e[0] === kind).map((e) => e[1]);
-  return { stream, WS, ws, events, logs, of, tick: (ms) => t.mock.timers.tick(ms) };
+  // Moves mocked time, then lets the token request and fake close events finish.
+  const go = async (ms) => {
+    t.mock.timers.tick(ms);
+    await settle();
+  };
+  return { stream, WS, ws, events, logs, fetches, net, of, go, tick: (ms) => t.mock.timers.tick(ms) };
 }
 
-// Lets queued microtasks (fake close events, stop() promise) run; mocked timers do not affect them.
+// Lets queued microtasks (token request, fake close events, stop() promise) run; mocked timers do not affect them.
 const settle = () => new Promise((r) => setImmediate(r));
 
-test('start() connects with the key in protocols; open sends the start message first and goes live', (t) => {
-  const { stream, WS, ws, of } = setup(t);
+// start() and a session that has begun.
+async function startLive(ctx) {
+  ctx.stream.start();
+  await settle();
+  ctx.ws().open();
+  ctx.ws().message(begin);
+}
+
+// Pause before the next attempt: ticks until a new socket appears.
+async function nextPause(WS, go) {
+  const n = WS.instances.length;
+  let ms = 0;
+  while (WS.instances.length === n && ms < 60_000) {
+    await go(100);
+    ms += 100;
+  }
+  return ms;
+}
+
+const noSecrets = (logs) => {
+  for (const [type, data] of logs) {
+    const s = JSON.stringify([type, data]);
+    assert.ok(!s.includes(KEY), `${type} leaks the key`);
+    assert.ok(!s.includes(TOKEN), `${type} leaks the token`);
+  }
+};
+
+test('start() takes a token, opens the session; Begin (not open) makes the track live', async (t) => {
+  const ctx = setup(t);
+  const { stream, WS, ws, of, fetches, go } = ctx;
   stream.start();
-  assert.equal(WS.instances.length, 1);
-  assert.equal(ws().url, URL);
-  assert.deepEqual(ws().protocols, ['soniox-api-key', KEY]);
   assert.equal(stream.status().state, 'connecting');
   assert.deepEqual(of('status'), [{ state: 'connecting', since: T0 }]);
+  await settle();
+  assert.equal(fetches.length, 1);
+  assert.equal(WS.instances.length, 1);
+  assert.match(ws().url, /^wss:\/\/aai\.test\/v3\/ws\?/);
+  assert.equal(new URL(ws().url).searchParams.get('token'), TOKEN);
 
-  t.mock.timers.tick(200);
+  await go(200);
   ws().open();
-  assert.equal(ws().sent.length, 1);
-  const start = JSON.parse(ws().sent[0]);
-  assert.equal(start.model, BC.config.SONIOX_MODEL);
-  assert.deepEqual(start.context, { terms: ['Optimove'] });
-  assert.equal(start.max_endpoint_delay_ms, BC.config.ENDPOINT_DELAY_MS);
-  assert.deepEqual(stream.status(), { state: 'live', since: T0 + 200 });
-  for (const s of of('status')) assert.deepEqual(check.TranscriberStatus({ ...s, engine: 'soniox' }), []);
+  assert.deepEqual(ws().sent, [], 'AssemblyAI gets its settings in the address: nothing is sent on open');
+  assert.equal(stream.status().state, 'connecting', 'open alone proves nothing');
+
+  await go(50);
+  ws().message(begin);
+  assert.deepEqual(stream.status(), { state: 'live', since: T0 + 250 });
+  for (const s of of('status')) assert.deepEqual(check.TranscriberStatus({ ...s, engine: 'assemblyai' }), []);
 });
 
-test('audio goes out only while live; audioSeconds counts only what was sent', (t) => {
-  const { stream, ws, tick } = setup(t);
+test('audio goes out only while live; audioSeconds counts only what was sent', async (t) => {
+  const ctx = setup(t);
+  const { stream, ws, go } = ctx;
   stream.start();
+  await settle();
   stream.pushAudio(chunk()); // connecting
-  assert.equal(stream.audioSeconds(), 0);
   ws().open();
+  stream.pushAudio(chunk()); // open, but no Begin yet
+  assert.equal(stream.audioSeconds(), 0);
+  assert.deepEqual(ws().audioFrames, []);
+
+  ws().message(begin);
   stream.pushAudio(chunk());
   stream.pushAudio(chunk());
   assert.equal(ws().audioFrames.length, 2);
-  assert.equal(ws().audioFrames[0].length, 1600);
-  assert.equal(stream.audioSeconds(), 0.2);
+  assert.equal(ws().audioFrames[0].length, 800);
+  assert.equal(stream.audioSeconds(), 0.1);
 
   ws().fail();
   assert.equal(stream.status().state, 'reconnecting');
   stream.pushAudio(chunk()); // reconnecting: dropped, not buffered
-  tick(500);
-  stream.pushAudio(chunk()); // retry attempt, not open yet: dropped
+  await go(500);
+  stream.pushAudio(chunk()); // retry attempt, no Begin yet: dropped
   ws().open();
   assert.deepEqual(ws().audioFrames, []);
+  ws().message(begin);
   stream.pushAudio(chunk());
   assert.equal(ws().audioFrames.length, 1);
-  assert.equal(stream.audioSeconds(), 0.3);
+  assert.equal(stream.audioSeconds(), 0.15);
 });
 
-test('a drop without an error frame retries after 500, 1000, 2000, 4000, 5000, 5000 ms and stays reconnecting', (t) => {
-  const { stream, WS, ws, tick, of } = setup(t);
-  stream.start();
-  ws().open();
-  ws().message(res([])); // the engine answered: the connection works
-  tick(1000);
+test('a drop without an error frame retries after 500, 1000, 2000, 4000, 5000, 5000 ms and stays reconnecting', async (t) => {
+  const ctx = setup(t);
+  const { stream, WS, ws, go, of } = ctx;
+  await startLive(ctx);
+  await go(1000);
   ws().fail();
   const downSince = T0 + 1000;
   assert.deepEqual(stream.status(), { state: 'reconnecting', error: 'network', since: downSince });
 
   for (const delay of [500, 1000, 2000, 4000, 5000, 5000]) {
     const n = WS.instances.length;
-    tick(delay - 1);
+    await go(delay - 1);
     assert.equal(WS.instances.length, n, `no attempt before ${delay} ms`);
-    tick(1);
+    await go(1);
     assert.equal(WS.instances.length, n + 1, `attempt after ${delay} ms`);
     // While the attempt is in flight the track is still down: `since` keeps the start of the outage.
     assert.deepEqual(stream.status(), { state: 'reconnecting', error: 'network', since: downSince });
@@ -123,76 +197,121 @@ test('a drop without an error frame retries after 500, 1000, 2000, 4000, 5000, 5
   );
 });
 
-// Pause before the next attempt: ticks until a new socket appears.
-function nextPause(WS, tick) {
-  const n = WS.instances.length;
-  let ms = 0;
-  while (WS.instances.length === n && ms < 60_000) {
-    tick(100);
-    ms += 100;
-  }
-  return ms;
-}
-
-test('open alone does not reset the pauses; the first answer without an error does', (t) => {
-  const { stream, WS, ws, tick } = setup(t);
+test('open alone does not reset the pauses; Begin does', async (t) => {
+  const ctx = setup(t);
+  const { stream, WS, ws, go } = ctx;
   stream.start();
+  await settle();
   ws().fail();
-  assert.equal(nextPause(WS, tick), 500);
+  assert.equal(await nextPause(WS, go), 500);
   ws().fail();
-  assert.equal(nextPause(WS, tick), 1000);
-  ws().open(); // the engine accepts the socket, then refuses: 503
-  assert.equal(stream.status().state, 'live');
-  ws().message(errorFrame(503, 'service_unavailable'));
-  assert.equal(nextPause(WS, tick), 2000, 'still backing off');
+  assert.equal(await nextPause(WS, go), 1000);
+  ws().open(); // the engine accepts the socket, then refuses
+  assert.equal(stream.status().state, 'reconnecting');
+  ws().message(errorFrame(1011, 'Internal error'));
+  assert.equal(await nextPause(WS, go), 2000, 'still backing off');
   ws().open();
-  ws().message(res([])); // a real answer
+  ws().message(begin); // a real session
   ws().serverClose(1001);
-  assert.equal(nextPause(WS, tick), 500, 'pauses start again');
+  assert.equal(await nextPause(WS, go), 500, 'pauses start again');
 });
 
-test('an engine that accepts and refuses in a loop: `since` keeps the start of the outage', (t) => {
-  const { stream, WS, ws, tick, of } = setup(t);
+test('an engine that accepts and refuses in a loop: `since` keeps the start of the outage', async (t) => {
+  const ctx = setup(t);
+  const { stream, WS, ws, go, of } = ctx;
   stream.start();
+  await settle();
   const pauses = [];
   for (let i = 0; i < 4; i++) {
-    tick(300);
+    await go(300);
     ws().open();
-    ws().message(errorFrame(503, 'service_unavailable'));
-    pauses.push(nextPause(WS, tick));
+    ws().message(errorFrame(1011, 'Internal error'));
+    pauses.push(await nextPause(WS, go));
   }
   assert.deepEqual(pauses, [500, 1000, 2000, 4000]);
   // Down since start(): the Meet tab can say "not hearing" after STATUS_GRACE_MS.
-  const reconnecting = of('status').filter((s) => s.state === 'reconnecting');
-  assert.equal(reconnecting.length, 4);
-  for (const s of reconnecting) assert.deepEqual(s, { state: 'reconnecting', error: 'other', since: T0 });
+  // The status does not flap: no `live` without Begin, so one `reconnecting` for the whole loop.
+  assert.deepEqual(
+    of('status').map((s) => [s.state, s.error, s.since]),
+    [
+      ['connecting', undefined, T0],
+      ['reconnecting', 'other', T0],
+    ],
+  );
 });
 
-test('connecting → reconnecting keeps `since` of the start', (t) => {
-  const { stream, ws, tick } = setup(t);
+test('connecting → reconnecting keeps `since` of the start', async (t) => {
+  const { stream, ws, go } = setup(t);
   stream.start();
-  tick(4000);
+  await settle();
+  await go(4000);
   ws().fail();
   assert.deepEqual(stream.status(), { state: 'reconnecting', error: 'network', since: T0 });
 });
 
-test('the WebSocket constructor rejects the key: error/bad_key, no retries, the key is not logged', (t) => {
-  let attempts = 0;
-  // Chrome quotes the subprotocol in its message.
-  function Throwing(url, protocols) {
-    attempts += 1;
-    const e = new Error(`Failed to construct 'WebSocket': The subprotocol '${protocols[1]}' is invalid.`);
-    e.name = 'SyntaxError';
-    throw e;
-  }
-  const { stream, tick, logs, of } = setup(t, 'lead', { WebSocketImpl: Throwing });
+test('token refused with 404 → error/bad_key, no WebSocket, no retries, usage timer stopped', async (t) => {
+  const { stream, WS, net, go, of, logs } = setup(t);
+  net.fetch = async () => ({ ok: false, status: 404, json: async () => ({ detail: 'Invalid API key' }) });
   stream.start();
+  await settle();
   assert.deepEqual(stream.status(), { state: 'error', error: 'bad_key', since: T0 });
-  tick(60_000);
-  assert.equal(attempts, 1);
-  assert.deepEqual(of('usage'), [], 'usage timer stopped');
-  assert.ok(logs.some((l) => l[0] === 'track/connect-failed'));
-  for (const [type, data] of logs) assert.ok(!JSON.stringify([type, data]).includes(KEY), `${type} leaks the key`);
+  await go(60_000);
+  assert.equal(WS.instances.length, 0);
+  assert.deepEqual(of('usage'), []);
+  assert.deepEqual(
+    logs.filter((l) => l[0] === 'track/connect-failed').map((l) => l[1]),
+    [{ track: 'lead', kind: 'http', status: 404 }],
+  );
+  noSecrets(logs);
+});
+
+test('a key Chrome would reject in a header → error/bad_key without a request', async (t) => {
+  const { stream, fetches } = setup(t, 'lead', {
+    credentials: { url: 'wss://aai.test/v3/ws', tokenUrl: 'https://aai.test/token', apiKey: 'ключ с пробелом' },
+  });
+  stream.start();
+  await settle();
+  assert.equal(stream.status().error, 'bad_key');
+  assert.equal(fetches.length, 0);
+});
+
+test('token request: network error → reconnecting/network, pauses 500, 1000, 2000 ms, every attempt asks for a new token', async (t) => {
+  const { stream, fetches, net, go } = setup(t);
+  net.fetch = async () => {
+    throw new TypeError('Failed to fetch');
+  };
+  stream.start();
+  await settle();
+  assert.deepEqual(stream.status(), { state: 'reconnecting', error: 'network', since: T0 });
+  for (const [i, delay] of [500, 1000, 2000].entries()) {
+    assert.equal(fetches.length, i + 1);
+    await go(delay - 1);
+    assert.equal(fetches.length, i + 1, `no attempt before ${delay} ms`);
+    await go(1);
+    assert.equal(fetches.length, i + 2, `attempt after ${delay} ms`);
+  }
+  assert.equal(stream.status().state, 'reconnecting');
+});
+
+test('token request: HTTP 503 → reconnecting/other; 429 → the first pause is at least RATE_LIMIT_PAUSE_MS', async (t) => {
+  const a = setup(t);
+  a.net.fetch = async () => ({ ok: false, status: 503, json: async () => ({}) });
+  a.stream.start();
+  await settle();
+  assert.deepEqual(a.stream.status(), { state: 'reconnecting', error: 'other', since: T0 });
+  await a.go(500);
+  assert.equal(a.fetches.length, 2);
+});
+
+test('token request: HTTP 429 → the first pause is at least RATE_LIMIT_PAUSE_MS', async (t) => {
+  const { stream, fetches, net, go } = setup(t);
+  net.fetch = async () => ({ ok: false, status: 429, json: async () => ({}) });
+  stream.start();
+  await settle();
+  await go(BC.config.RATE_LIMIT_PAUSE_MS - 1);
+  assert.equal(fetches.length, 1);
+  await go(1);
+  assert.equal(fetches.length, 2);
 });
 
 test('stop() called from onStatus("reconnecting") leaves no retry behind', async (t) => {
@@ -204,24 +323,48 @@ test('stop() called from onStatus("reconnecting") leaves no retry behind', async
   });
   stream = ctx.stream;
   stream.start();
+  await settle();
   ctx.ws().fail();
   await stream.stop();
-  ctx.tick(60_000);
+  await ctx.go(60_000);
   assert.equal(ctx.WS.instances.length, 1);
   assert.equal(stream.status().state, 'stopped');
 });
 
-test('stop() whose end message fails: audio pushed right after is dropped without a throw', async (t) => {
-  const { stream, ws } = setup(t);
+test('stop() during the token request: no connection is left, even when the token arrives later', async (t) => {
+  const { stream, WS, ws, net, go, of } = setup(t);
+  let release;
+  net.fetch = () => new Promise((resolve) => (release = () => resolve(okToken())));
   stream.start();
-  ws().open();
-  ws().send = () => {
+  await settle();
+  await stream.stop();
+  assert.equal(stream.status().state, 'stopped');
+
+  release();
+  await settle();
+  assert.equal(WS.instances.length, 1, 'the engine opened a socket for the late token');
+  assert.ok(ws().closedByClient, 'and track-stream closed it');
+  ws().open(); // a late open changes nothing
+  ws().message(begin);
+  assert.equal(stream.status().state, 'stopped');
+  await go(60_000);
+  assert.equal(WS.instances.length, 1);
+  assert.deepEqual(
+    of('status').map((s) => s.state),
+    ['connecting', 'stopped'],
+  );
+});
+
+test('stop() whose end message fails: audio pushed right after is dropped without a throw', async (t) => {
+  const ctx = setup(t);
+  await startLive(ctx);
+  ctx.ws().send = () => {
     throw new Error('send failed');
   };
-  const done = stream.stop();
-  assert.doesNotThrow(() => stream.pushAudio(chunk()));
+  const done = ctx.stream.stop();
+  assert.doesNotThrow(() => ctx.stream.pushAudio(chunk()));
   await done;
-  assert.equal(stream.status().state, 'stopped');
+  assert.equal(ctx.stream.status().state, 'stopped');
 });
 
 test('a throwing onUsage still ends stop() in "stopped"', async (t) => {
@@ -231,187 +374,202 @@ test('a throwing onUsage still ends stop() in "stopped"', async (t) => {
     },
   });
   stream.start();
+  await settle();
   await assert.rejects(stream.stop(), /usage failed/);
   assert.equal(stream.status().state, 'stopped');
 });
 
-test('401 right after open → error/bad_key, no retries, socket closed', (t) => {
-  const { stream, WS, ws, tick, of } = setup(t);
+test('1008 Invalid API key right after open → error/bad_key, no retries, socket closed', async (t) => {
+  const { stream, WS, ws, go, of } = setup(t);
   stream.start();
+  await settle();
   ws().open();
-  tick(50);
-  ws().message(errorFrame(401, 'unauthenticated'));
+  await go(50);
+  ws().message(errorFrame(1008, 'Unauthorized Connection: Invalid API key'));
   assert.deepEqual(stream.status(), { state: 'error', error: 'bad_key', since: T0 + 50 });
   assert.ok(ws().closedByClient, 'we close the socket ourselves');
-  tick(60_000);
+  await go(60_000);
   assert.equal(WS.instances.length, 1);
   assert.deepEqual(of('segment'), []);
 });
 
-test('402 → error/no_funds without retries', (t) => {
-  const { stream, WS, ws, tick } = setup(t);
+test('1008 Insufficient funds → error/no_funds without retries', async (t) => {
+  const { stream, WS, ws, go } = setup(t);
   stream.start();
+  await settle();
   ws().open();
-  ws().message(errorFrame(402, 'organization_balance_exhausted'));
-  ws().serverClose(1000);
+  ws().message(errorFrame(1008, 'Unauthorized Connection: Insufficient funds'));
+  ws().serverClose(1008);
   assert.deepEqual(stream.status().error, 'no_funds');
   assert.equal(stream.status().state, 'error');
-  tick(60_000);
+  await go(60_000);
   assert.equal(WS.instances.length, 1);
 });
 
-test('503 → reconnecting/other and a retry after 500 ms', (t) => {
-  const { stream, WS, ws, tick } = setup(t);
+test('1011 → reconnecting/other and a retry after 500 ms', async (t) => {
+  const { stream, WS, ws, go } = setup(t);
   stream.start();
+  await settle();
   ws().open();
-  ws().message(errorFrame(503, 'service_unavailable'));
+  ws().message(errorFrame(1011, 'Internal server error'));
   assert.equal(stream.status().state, 'reconnecting');
   assert.equal(stream.status().error, 'other');
-  tick(500);
+  await go(500);
   assert.equal(WS.instances.length, 2);
 });
 
-test('429 → the first pause is at least 5000 ms', (t) => {
-  const { stream, WS, ws, tick } = setup(t);
+test('1008 Too many concurrent sessions → the first pause is at least RATE_LIMIT_PAUSE_MS', async (t) => {
+  const { stream, WS, ws, go } = setup(t);
   stream.start();
+  await settle();
   ws().open();
-  ws().message(errorFrame(429, 'too_many_requests'));
+  ws().message(errorFrame(1008, 'Too many concurrent sessions'));
   assert.equal(stream.status().state, 'reconnecting');
-  tick(4999);
+  await go(BC.config.RATE_LIMIT_PAUSE_MS - 1);
   assert.equal(WS.instances.length, 1);
-  tick(1);
+  await go(1);
   assert.equal(WS.instances.length, 2);
 });
 
-test('error changes during an outage are reported, `since` stays', (t) => {
-  const { stream, ws, tick, of } = setup(t);
+test('an error that needs no retry from us (3006) → error/other', async (t) => {
+  const { stream, WS, ws, go } = setup(t);
   stream.start();
-  ws().fail();
-  tick(500);
+  await settle();
   ws().open();
-  ws().message(errorFrame(503, 'service_unavailable'));
-  // open makes it live for a moment, but the engine never answered: the outage goes on from start()
+  ws().message(errorFrame(3006, 'Invalid message'));
+  assert.deepEqual(stream.status(), { state: 'error', error: 'other', since: T0 });
+  await go(60_000);
+  assert.equal(WS.instances.length, 1);
+});
+
+test('error changes during an outage are reported, `since` stays', async (t) => {
+  const { stream, ws, go, of } = setup(t);
+  stream.start();
+  await settle();
+  ws().fail();
+  await go(500);
+  ws().open();
+  ws().message(errorFrame(1011, 'Internal server error'));
+  // The session never began: the outage goes on from start(), and the track was never live.
   const st = of('status').map((s) => [s.state, s.error, s.since]);
   assert.deepEqual(st, [
     ['connecting', undefined, T0],
     ['reconnecting', 'network', T0],
-    ['live', undefined, T0 + 500],
     ['reconnecting', 'other', T0],
   ]);
-  tick(1000);
+  await go(1000);
   ws().fail(); // same state, different error
   assert.deepEqual(stream.status(), { state: 'reconnecting', error: 'network', since: T0 });
 });
 
-test('stop() when live: empty text frame, "finished" closes, draft becomes final, onUsage, stopped', async (t) => {
-  const { stream, ws, of, events } = setup(t);
-  stream.start();
-  ws().open();
+test('stop() when live: Terminate, Termination closes, the draft becomes final, onUsage, stopped', async (t) => {
+  const ctx = setup(t);
+  const { stream, ws, of, events } = ctx;
+  await startLive(ctx);
   stream.pushAudio(chunk());
   stream.pushAudio(chunk());
-  ws().message(res([tok('Optimove', 0, 150)]));
+  ws().message(turn(0, 'Optimove', [w('Optimove', 0, 150)]));
   const socket = ws();
 
   const done = stream.stop();
-  assert.equal(socket.sent.at(-1), '', 'end-of-stream frame');
+  assert.equal(socket.sent.at(-1), JSON.stringify({ type: 'Terminate' }));
   stream.pushAudio(chunk()); // after stop: not sent
   assert.equal(socket.audioFrames.length, 2);
   assert.equal(stream.status().state, 'live', 'still waiting for the last words');
 
-  socket.message(res([], { finished: true }));
+  socket.message(termination);
   await done;
   assert.ok(socket.closedByClient);
   assert.equal(stream.status().state, 'stopped');
 
-  const segs = of('segment');
   assert.deepEqual(
-    segs.map((s) => [s.text, s.isFinal]),
+    of('segment').map((s) => [s.text, s.isFinal]),
     [
       ['Optimove', false],
       ['Optimove', true],
     ],
   );
   assert.equal(of('end').length, 1);
-  assert.deepEqual(of('usage'), [0.2]);
+  assert.deepEqual(of('usage'), [0.1]);
   // Usage comes before the final "stopped".
   assert.deepEqual(events.at(-1), ['status', { state: 'stopped', since: T0 }]);
   assert.equal(stream.stop(), done, 'second stop() returns the same promise');
 });
 
 test('stop() when live without an answer closes after STOP_WAIT_MS', async (t) => {
-  const { stream, WS, ws, tick, of } = setup(t);
-  stream.start();
-  ws().open();
+  const ctx = setup(t);
+  const { stream, WS, ws, go, of } = ctx;
+  await startLive(ctx);
   const socket = ws();
   let resolved = false;
   stream.stop().then(() => (resolved = true));
-  tick(BC.config.STOP_WAIT_MS - 1);
-  await settle();
+  await go(BC.config.STOP_WAIT_MS - 1);
   assert.equal(resolved, false);
   assert.equal(socket.closedByClient, null);
-  tick(1);
-  await settle();
+  await go(1);
   assert.equal(resolved, true);
   assert.ok(socket.closedByClient);
   assert.equal(stream.status().state, 'stopped');
   assert.deepEqual(of('usage'), [0]);
-  tick(60_000);
+  await go(60_000);
   assert.equal(WS.instances.length, 1, 'no reconnect after stop()');
 });
 
 test('stop() when live: the server closing first also ends the stop, without a reconnect', async (t) => {
-  const { stream, WS, ws, tick } = setup(t);
-  stream.start();
-  ws().open();
-  const done = stream.stop();
-  ws().serverClose(1000);
+  const ctx = setup(t);
+  await startLive(ctx);
+  const done = ctx.stream.stop();
+  ctx.ws().serverClose(1000);
   await done;
-  assert.equal(stream.status().state, 'stopped');
-  tick(60_000);
-  assert.equal(WS.instances.length, 1);
+  assert.equal(ctx.stream.status().state, 'stopped');
+  await ctx.go(60_000);
+  assert.equal(ctx.WS.instances.length, 1);
 });
 
 test('stop() when reconnecting: the timer is cleared, no new connections', async (t) => {
-  const { stream, WS, ws, tick, of } = setup(t);
-  stream.start();
-  ws().open();
-  ws().fail();
-  assert.equal(stream.status().state, 'reconnecting');
-  await stream.stop();
-  assert.equal(stream.status().state, 'stopped');
-  tick(60_000);
-  assert.equal(WS.instances.length, 1);
-  assert.deepEqual(of('usage'), [0]);
+  const ctx = setup(t);
+  await startLive(ctx);
+  ctx.ws().fail();
+  assert.equal(ctx.stream.status().state, 'reconnecting');
+  await ctx.stream.stop();
+  assert.equal(ctx.stream.status().state, 'stopped');
+  await ctx.go(60_000);
+  assert.equal(ctx.WS.instances.length, 1);
+  assert.deepEqual(ctx.of('usage'), [0]);
 });
 
 test('stop() when connecting: the socket is closed, no reconnect', async (t) => {
-  const { stream, WS, ws, tick } = setup(t);
+  const { stream, WS, ws, go } = setup(t);
   stream.start();
+  await settle();
   const socket = ws();
   await stream.stop();
   assert.ok(socket.closedByClient);
   assert.equal(stream.status().state, 'stopped');
   socket.open(); // a late open after stop changes nothing
   assert.equal(socket.sent.length, 0);
-  tick(60_000);
+  await go(60_000);
   assert.equal(WS.instances.length, 1);
 });
 
-test('"finals + <end> + draft" in one response: final, UtteranceEnd, then the new draft', (t) => {
-  const { stream, ws, events, logs } = setup(t, 'rep');
-  stream.start();
-  ws().open();
-  stream.pushAudio(chunk());
-  ws().message(res([fin('Optimove', 0, 300), fin(' is', 300, 450), END, tok('cheaper', 600, 900)]));
+test('a turn closes: final, UtteranceEnd, then the next turn is a new draft', async (t) => {
+  const ctx = setup(t, 'rep');
+  const { ws, events, logs } = ctx;
+  await startLive(ctx);
+  ctx.stream.pushAudio(chunk());
+  ws().message(turn(0, 'Optimove is', [w('Optimove', 0, 300), w('is', 300, 450)]));
+  ws().message(turn(0, 'Optimove is.', [w('Optimove', 0, 300, true), w('is.', 300, 450, true)], true));
+  ws().message(turn(1, 'cheaper', [w('cheaper', 600, 900)]));
   const kinds = events.filter((e) => e[0] !== 'status').map((e) => [e[0], e[1].text ?? null, e[1].isFinal ?? null]);
   assert.deepEqual(kinds, [
-    ['segment', 'Optimove is', true],
+    ['segment', 'Optimove is', false],
+    ['segment', 'Optimove is.', true],
     ['end', null, null],
     ['segment', 'cheaper', false],
   ]);
   const finals = logs.filter((l) => l[0] === 'transcript/final').map((l) => l[1]);
   assert.equal(finals.length, 1);
-  assert.equal(finals[0].text, 'Optimove is');
+  assert.equal(finals[0].text, 'Optimove is.');
   assert.equal(finals[0].track, 'rep');
   for (const [kind, payload] of events) {
     if (kind === 'segment') assert.deepEqual(check.TranscriptSegment(payload), []);
@@ -419,85 +577,88 @@ test('"finals + <end> + draft" in one response: final, UtteranceEnd, then the ne
   }
 });
 
-test('time: wall0 is the first sent chunk minus one chunk; each connection starts its own count', (t) => {
-  const { stream, ws, tick, of } = setup(t);
-  stream.start();
-  ws().open();
-  tick(1000);
-  stream.pushAudio(chunk()); // wall0 = T0 + 1000 - 100
-  ws().message(res([tok('Hi', 100, 300)]));
-  assert.equal(of('segment')[0].startMs, T0 + 1000);
-  assert.equal(of('segment')[0].endMs, T0 + 1200);
+test('time: wall0 is the first sent chunk minus one chunk; each session starts its own count', async (t) => {
+  const ctx = setup(t);
+  const { stream, ws, go, of } = ctx;
+  await startLive(ctx);
+  await go(1000);
+  stream.pushAudio(chunk()); // wall0 = T0 + 1000 - 50
+  ws().message(turn(0, 'Hi', [w('Hi', 100, 300)]));
+  assert.equal(of('segment')[0].startMs, T0 + 950 + 100);
+  assert.equal(of('segment')[0].endMs, T0 + 950 + 300);
 
   ws().fail();
-  tick(500);
+  await go(500);
   ws().open();
-  tick(4500);
-  stream.pushAudio(chunk()); // new wall0 = T0 + 6000 - 100
-  ws().message(res([tok('Again', 100, 200)]));
-  assert.equal(of('segment').at(-1).startMs, T0 + 6000);
+  ws().message(begin);
+  await go(4500);
+  stream.pushAudio(chunk()); // new wall0 = T0 + 6000 - 50
+  ws().message(turn(0, 'Again', [w('Again', 100, 200)]));
+  assert.equal(of('segment').at(-1).startMs, T0 + 5950 + 100);
 });
 
-test('an error frame before any audio is still read; nothing else from it is delivered', (t) => {
-  const { stream, ws, of } = setup(t);
-  stream.start();
-  ws().open();
-  ws().message(res([tok('ghost', 0, 100)])); // no audio sent yet: ignored
-  ws().message(errorFrame(401, 'unauthenticated'));
+test('an error frame before any audio is still read; a Turn before any audio is not delivered', async (t) => {
+  const ctx = setup(t);
+  const { stream, ws, of } = ctx;
+  await startLive(ctx);
+  ws().message(turn(0, 'ghost', [w('ghost', 0, 100)])); // no audio sent yet: ignored
+  ws().message(errorFrame(1008, 'Unauthorized Connection: Invalid API key'));
   assert.equal(stream.status().error, 'bad_key');
   assert.deepEqual(of('segment'), []);
 });
 
-test('a drop closes the phrase: the draft becomes final with its UtteranceEnd', (t) => {
-  const { stream, ws, of } = setup(t);
-  stream.start();
-  ws().open();
-  stream.pushAudio(chunk());
-  ws().message(res([tok('we use Mindbox', 0, 900)]));
-  ws().fail();
+test('a drop closes the phrase: the draft becomes final with its UtteranceEnd', async (t) => {
+  const ctx = setup(t);
+  await startLive(ctx);
+  ctx.stream.pushAudio(chunk());
+  ctx.ws().message(turn(0, 'we use Mindbox', [w('we', 0, 100), w('use', 100, 400), w('Mindbox', 400, 900)]));
+  ctx.ws().fail();
   assert.deepEqual(
-    of('segment').map((s) => [s.text, s.isFinal]),
+    ctx.of('segment').map((s) => [s.text, s.isFinal]),
     [
       ['we use Mindbox', false],
       ['we use Mindbox', true],
     ],
   );
-  assert.equal(of('end').length, 1);
+  assert.equal(ctx.of('end').length, 1);
 });
 
 test('onUsage every USAGE_EVERY_MS with the running total, and none after stop()', async (t) => {
-  const { stream, ws, tick, of } = setup(t);
-  stream.start();
-  ws().open();
-  for (let i = 0; i < 5; i++) stream.pushAudio(chunk());
-  tick(BC.config.USAGE_EVERY_MS);
+  const ctx = setup(t);
+  const { stream, ws, go, of } = ctx;
+  await startLive(ctx);
+  for (let i = 0; i < 4; i++) stream.pushAudio(chunk());
+  await go(BC.config.USAGE_EVERY_MS);
   stream.pushAudio(chunk());
-  tick(BC.config.USAGE_EVERY_MS);
-  assert.deepEqual(of('usage'), [0.5, 0.6]);
+  await go(BC.config.USAGE_EVERY_MS);
+  assert.deepEqual(of('usage'), [0.2, 0.25]);
   ws().serverClose(1000);
   await stream.stop(); // reconnecting
-  tick(BC.config.USAGE_EVERY_MS * 3);
-  assert.deepEqual(of('usage'), [0.5, 0.6, 0.6]);
+  await go(BC.config.USAGE_EVERY_MS * 3);
+  assert.deepEqual(of('usage'), [0.2, 0.25, 0.25]);
 });
 
-test('the key never reaches the log', async (t) => {
-  const { stream, ws, tick, logs } = setup(t);
+test('neither the key nor the token reaches the log', async (t) => {
+  const ctx = setup(t);
+  const { stream, ws, go, logs, net } = ctx;
   stream.start();
+  await settle();
   ws().fail();
-  tick(500);
+  await go(500);
   ws().open();
+  ws().message(begin);
   stream.pushAudio(chunk());
-  ws().message(res([fin('Optimove', 0, 300), END]));
-  ws().message(errorFrame(503, 'service_unavailable'));
-  tick(1000);
-  ws().open();
-  ws().message(errorFrame(401, 'unauthenticated'));
+  ws().message(turn(0, 'Optimove', [w('Optimove', 0, 300, true)], true));
+  ws().message(errorFrame(1011, 'Internal server error'));
+  await go(1000);
+  net.fetch = async () => ({ ok: false, status: 404, json: async () => ({}) });
+  await go(60_000);
   await stream.stop();
   assert.ok(logs.length > 5, 'something was logged');
-  for (const [type, data] of logs) assert.ok(!JSON.stringify([type, data]).includes(KEY), `${type} leaks the key`);
+  noSecrets(logs);
 });
 
-test('track-stream.js knows nothing about Soniox', () => {
+test('track-stream.js knows nothing about a specific engine', () => {
   const src = readFileSync(resolve(ROOT, 'extension/offscreen/track-stream.js'), 'utf8');
-  assert.doesNotMatch(src, /soniox/i);
+  assert.doesNotMatch(src, /soniox|assemblyai/i);
 });

@@ -24,9 +24,9 @@ test('architecture examples pass the checks', () => {
   assert.deepEqual(check.SessionState({ state: 'off', stopReason: 'time_limit' }), []);
 });
 
-const SEGMENT = { track: 'lead', text: 'Optimove is cheaper', isFinal: false, startMs: 0, endMs: 900, receivedAt: 1, engine: 'soniox' };
-const STATUS = { state: 'live', engine: 'soniox', since: 1 };
-const USAGE = { callId: 'c1', engine: 'soniox', track: 'rep', audioSeconds: 12.5 };
+const SEGMENT = { track: 'lead', text: 'Optimove is cheaper', isFinal: false, startMs: 0, endMs: 900, receivedAt: 1, engine: 'assemblyai' };
+const STATUS = { state: 'live', engine: 'assemblyai', since: 1 };
+const USAGE = { callId: 'c1', engine: 'assemblyai', track: 'rep', audioSeconds: 12.5 };
 
 test('PRD 2 architecture examples pass the checks', () => {
   assert.deepEqual(check.TranscriptSegment(SEGMENT), []);
@@ -152,13 +152,18 @@ test('config constants', () => {
     STREAM_ID_WAIT_MS: 5000,
     STOP_WAIT_MS: 1500,
     ASR_SAMPLE_RATE: 16000,
-    AUDIO_CHUNK_MS: 100,
+    AUDIO_CHUNK_MS: 50,
     RECONNECT_MIN_MS: 500,
     RECONNECT_MAX_MS: 5000,
     USAGE_EVERY_MS: 10000,
-    ENDPOINT_DELAY_MS: 1000,
-    SONIOX_URL: 'wss://stt-rt.soniox.com/transcribe-websocket',
-    SONIOX_MODEL: 'stt-rt-v6',
+    ASSEMBLYAI_URL: 'wss://streaming.assemblyai.com/v3/ws',
+    ASSEMBLYAI_TOKEN_URL: 'https://token.assemblyai.com/v1/token',
+    ASSEMBLYAI_MODEL: 'assemblyai-stt-3-7-realtime',
+    ASSEMBLYAI_MODE: 'min_latency',
+    ASSEMBLYAI_TOKEN_TTL_S: 60,
+    ASSEMBLYAI_MAX_SESSION_S: 7500,
+    TOKEN_TIMEOUT_MS: 10000,
+    RATE_LIMIT_PAUSE_MS: 15000,
   });
   // a call page like /abc-defg-hij, not the Meet start page
   assert.equal(BC.config.MEETING_PATH.test('/abc-defg-hij'), true);
