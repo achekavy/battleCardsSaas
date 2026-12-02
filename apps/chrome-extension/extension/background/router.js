@@ -28,13 +28,29 @@
   // The settings page opens in a tab (options_page), so it is told apart by its address, not by sender.tab.
   const isOptionsPage = (sender) => (sender?.url || '').split(/[?#]/)[0] === chrome.runtime.getURL('pages/options.html');
 
+  // The hidden page (offscreen document) has no tab, so its own address is the only mark.
+  const isOffscreenPage = (sender) =>
+    sender?.tab === undefined && (sender?.url || '').split(/[?#]/)[0] === chrome.runtime.getURL('offscreen/offscreen.html');
+
   function logContext(sender) {
     if (isOptionsPage(sender)) return 'options';
+    if (isOffscreenPage(sender)) return 'offscreen';
     return sender?.tab ? 'page' : 'popup';
   }
 
   function log(type, data) {
     BC.diagLog.append([{ t: Date.now(), type, data }], 'sw');
+  }
+
+  function onlyFromOffscreen(sender, type) {
+    if (!isOffscreenPage(sender)) throw new Error(`${type} is accepted only from the hidden page`);
+  }
+
+  // Checks a transcript message and passes it on; errors become the answer's error.
+  function accepted(type, payload) {
+    const errors = BC.transcript.accept(type, payload);
+    if (errors.length) throw new Error(errors.join('; '));
+    return { ok: true };
   }
 
   // Sends a ShowCard to the session tab. The same call is used by recognition in PRD 3.
@@ -83,9 +99,17 @@
       const fromMeet = typeof sender?.tab?.id === 'number' && originOf(sender.url) === MEET_ORIGIN;
       return BC.session.stop(p.reason, fromMeet ? { tabId: sender.tab.id } : {});
     },
+    // The key itself never leaves the storage: the menu only needs to know that it is there.
     async [BC.MSG.SESSION_GET]() {
       const s = await BC.session.get();
-      return { session: BC.session.publicState(), tabId: s.state === 'on' ? s.tabId : null };
+      const { transcriber } = await chrome.storage.session.get('transcriber');
+      const { assemblyaiKey } = await chrome.storage.local.get('assemblyaiKey');
+      return {
+        session: BC.session.publicState(),
+        tabId: s.state === 'on' ? s.tabId : null,
+        transcriber: transcriber ?? null,
+        hasKey: typeof assemblyaiKey === 'string' && assemblyaiKey.length > 0,
+      };
     },
     async [BC.MSG.CARDSET_GET]() {
       return BC.cardset.load();
@@ -99,6 +123,20 @@
     },
     async [BC.MSG.TEST_SHOW_CARDS](p) {
       await BC.testMenu.showCards({ cardIds: p.cardIds, delayMs: p.delayMs });
+      return { ok: true };
+    },
+    // From the hidden page only (PRD 2, "Каталог сообщений"). Text goes to subscribers and the test-mode feed, never to the log.
+    async [BC.MSG.TRANSCRIPT_SEGMENT](p, sender) {
+      onlyFromOffscreen(sender, BC.MSG.TRANSCRIPT_SEGMENT);
+      return accepted(BC.MSG.TRANSCRIPT_SEGMENT, p);
+    },
+    async [BC.MSG.UTTERANCE_END](p, sender) {
+      onlyFromOffscreen(sender, BC.MSG.UTTERANCE_END);
+      return accepted(BC.MSG.UTTERANCE_END, p);
+    },
+    async [BC.MSG.USAGE_RECORD](p, sender) {
+      onlyFromOffscreen(sender, BC.MSG.USAGE_RECORD);
+      if (!(await BC.usage.apply(p))) log('UsageRecord/other-call', p);
       return { ok: true };
     },
     async [BC.MSG.LOG_APPEND](p, sender) {
@@ -150,6 +188,7 @@
   // registered in its first run.
   function start() {
     chrome.runtime.onMessage.addListener(onMessage);
+    chrome.runtime.onConnect.addListener((port) => BC.transcript.onLiveConnect(port)); // the live feed port (PRD 2)
     chrome.tabs.onRemoved.addListener(onTabRemoved);
     chrome.tabs.onUpdated.addListener(onTabUpdated);
     chrome.runtime.onInstalled.addListener(onInstalled);

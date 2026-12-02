@@ -17,7 +17,7 @@ const send = (type, payload = {}) =>
   ext.eval(`chrome.runtime.sendMessage(${JSON.stringify({ to: 'sw', type, payload })})`);
 
 test('session/get from a plugin page: off', async () => {
-  assert.deepEqual(await send('session/get'), { session: { state: 'off' }, tabId: null });
+  assert.deepEqual(await send('session/get'), { session: { state: 'off' }, tabId: null, transcriber: null, hasKey: false });
 });
 
 test('cardset/get gives 9 cards', async () => {
@@ -33,7 +33,7 @@ test('toolbar icon title: BC assistant: off', async () => {
 test('session/start from a plugin page is refused', async () => {
   const r = await send('session/start', { pageId: 'p1' });
   assert.equal(r.ok, false);
-  assert.deepEqual(await send('session/get'), { session: { state: 'off' }, tabId: null });
+  assert.deepEqual(await send('session/get'), { session: { state: 'off' }, tabId: null, transcriber: null, hasKey: false });
 });
 
 test('the icon switches to on and back (paths resolve)', async () => {

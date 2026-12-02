@@ -1,7 +1,7 @@
 // Message routing: "Конверт" and "Каталог сообщений PRD 1" in docs/design/01-hint-display.md.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServiceWorker, meetSender, extPageSender, NO_RESPONSE, settle } from '../helpers/fake-chrome.mjs';
+import { startServiceWorker, meetSender, extPageSender, offscreenSender, NO_RESPONSE, settle } from '../helpers/fake-chrome.mjs';
 
 const sw = (type, payload = {}) => ({ to: 'sw', type, payload });
 const showCards = (fake) => fake.callsTo('tabs.sendMessage').filter(([, m]) => m.type === 'ShowCard');
@@ -70,10 +70,10 @@ test('cardset/get gives the card set with 9 cards', async () => {
 
 test('session/get: off, then on with the session tab', async () => {
   const { fake } = startServiceWorker();
-  assert.deepEqual(await fake.dispatch(sw('session/get'), extPageSender('popup')), { session: { state: 'off' }, tabId: null });
+  assert.deepEqual(await fake.dispatch(sw('session/get'), extPageSender('popup')), { session: { state: 'off' }, tabId: null, transcriber: null, hasKey: false });
   const on = await fake.dispatch(sw('session/start', { pageId: 'p1' }), meetSender(7));
   assert.equal(on.state, 'on');
-  assert.deepEqual(await fake.dispatch(sw('session/get'), extPageSender('popup')), { session: on, tabId: 7 });
+  assert.deepEqual(await fake.dispatch(sw('session/get'), extPageSender('popup')), { session: on, tabId: 7, transcriber: null, hasKey: false });
 });
 
 test('session/start is accepted only from the main frame of a Meet tab', async () => {
@@ -99,6 +99,8 @@ test('page/hello answers the state of this page', async () => {
   assert.deepEqual(await fake.dispatch(sw('session/get'), extPageSender('popup')), {
     session: { state: 'off', stopReason: 'call_ended' },
     tabId: null,
+    transcriber: null,
+    hasKey: false,
   });
   assert.equal((await fake.dispatch(sw('page/hello', { pageId: 'p1' }), extPageSender('popup'))).ok, false);
 });
@@ -138,7 +140,7 @@ test('a failed session init is retried by the next message', async () => {
   });
   await settle();
   assert.ok(failed);
-  assert.deepEqual(await fake.dispatch(sw('session/get'), extPageSender('popup')), { session: { state: 'off' }, tabId: null });
+  assert.deepEqual(await fake.dispatch(sw('session/get'), extPageSender('popup')), { session: { state: 'off' }, tabId: null, transcriber: null, hasKey: false });
 });
 
 test('ShowCard goes only when the session is on, only to the session tab, frameId 0', async () => {
@@ -235,4 +237,72 @@ test('diagLog accepts the offscreen context and still rejects unknown ones', asy
   BC.diagLog.append([{ t: 2, type: 'audio', data: {} }], 'worker');
   await BC.diagLog.flush();
   assert.deepEqual(await BC.diagLog.read(), [{ t: 1, type: 'audio', data: {}, ctx: 'offscreen' }]);
+});
+
+test('log/append from the hidden page gets the offscreen context', async () => {
+  const { BC, fake } = startServiceWorker({ storage: { local: new Map([['testMode', true]]), session: new Map() } });
+  await fake.dispatch(sw('log/append', { entries: [{ t: 5, type: 'track/state', data: {} }] }), offscreenSender);
+  await BC.diagLog.flush();
+  assert.equal((await BC.diagLog.read()).at(-1).ctx, 'offscreen');
+});
+
+test('the live-feed port listener is registered synchronously in start()', () => {
+  const { fake } = startServiceWorker();
+  assert.equal(fake.chrome.runtime.onConnect.listeners.length, 1);
+});
+
+// PRD 2, "Каталог сообщений": transcript and usage messages come only from the hidden page (no tab, its own address).
+test('TranscriptSegment, UtteranceEnd and UsageRecord are rejected from anywhere but the hidden page', async () => {
+  const { BC, fake } = startServiceWorker();
+  const heard = [];
+  BC.transcript.subscribe((type) => heard.push(type));
+  const segment = { track: 'lead', text: 'hi', isFinal: false, startMs: 0, endMs: 100, receivedAt: 1, engine: 'assemblyai' };
+  const messages = [
+    ['TranscriptSegment', segment],
+    ['UtteranceEnd', { track: 'lead', at: 5 }],
+    ['UsageRecord', { callId: 'c1', engine: 'assemblyai', track: 'lead', audioSeconds: 10 }],
+  ];
+  for (const sender of [meetSender(7), extPageSender('popup'), { ...offscreenSender, tab: { id: 3 } }]) {
+    for (const [type, payload] of messages) {
+      const r = await fake.dispatch(sw(type, payload), sender);
+      assert.equal(r.ok, false);
+      assert.match(r.error, /only from the hidden page/);
+    }
+  }
+  assert.deepEqual(heard, []);
+  assert.deepEqual(await fake.dispatch(sw('TranscriptSegment', segment), offscreenSender), { ok: true });
+  assert.deepEqual(await fake.dispatch(sw('UtteranceEnd', { track: 'lead', at: 5 }), offscreenSender), { ok: true });
+  assert.deepEqual(heard, ['TranscriptSegment', 'UtteranceEnd']);
+});
+
+test('a broken TranscriptSegment from the hidden page gets an error and reaches nobody', async () => {
+  const { BC, fake } = startServiceWorker();
+  const heard = [];
+  BC.transcript.subscribe((type) => heard.push(type));
+  const r = await fake.dispatch(sw('TranscriptSegment', { track: 'mic', text: 'hi' }), offscreenSender);
+  assert.equal(r.ok, false);
+  assert.match(r.error, /track must be one of lead \| rep/);
+  assert.deepEqual(heard, []);
+});
+
+test('UsageRecord from the hidden page counts for the current call; another call is only logged', async () => {
+  const { BC, fake } = startServiceWorker({ storage: { local: new Map([['testMode', true]]), session: new Map() } });
+  await BC.usage.startCall({ callId: 'c1', startedAt: Date.now() });
+  assert.deepEqual(await fake.dispatch(sw('UsageRecord', { callId: 'c1', engine: 'assemblyai', track: 'lead', audioSeconds: 10 }), offscreenSender), { ok: true });
+  assert.deepEqual(await fake.dispatch(sw('UsageRecord', { callId: 'c2', engine: 'assemblyai', track: 'lead', audioSeconds: 99 }), offscreenSender), { ok: true });
+  assert.equal((await BC.usage.read()).month.byEngine.assemblyai.lead, 10);
+  await BC.diagLog.flush();
+  const last = (await BC.diagLog.read()).at(-1);
+  assert.equal(last.type, 'UsageRecord/other-call');
+  assert.equal(last.ctx, 'sw');
+});
+
+test('session/get says whether the key is saved and gives the transcriber status, never the key', async () => {
+  const transcriber = { state: 'live', engine: 'assemblyai', since: 1 };
+  const { fake } = startServiceWorker({
+    storage: { local: new Map([['assemblyaiKey', 'test-key']]), session: new Map([['transcriber', transcriber]]) },
+  });
+  const r = await fake.dispatch(sw('session/get'), extPageSender('popup'));
+  assert.deepEqual(r, { session: { state: 'off' }, tabId: null, transcriber, hasKey: true });
+  assert.ok(!JSON.stringify(r).includes('test-key'));
 });

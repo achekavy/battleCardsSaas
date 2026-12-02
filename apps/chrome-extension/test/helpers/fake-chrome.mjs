@@ -82,12 +82,14 @@ export function createFakeChrome(opts = {}) {
   }
 
   const onMessage = makeEvent();
+  const onConnect = makeEvent();
 
   const chrome = {
     runtime: {
       id: EXT_ID,
       getURL: (p) => `${EXT_ORIGIN}/${String(p).replace(/^\//, '')}`,
       onMessage,
+      onConnect,
       onInstalled: makeEvent(),
     },
     storage: { local: makeArea('local'), session: makeArea('session'), onChanged: onStorageChanged },
@@ -134,6 +136,32 @@ export function createFakeChrome(opts = {}) {
         if (!keepOpen && !answered) done(NO_RESPONSE);
       });
     },
+    // Opens a port from `sender` as runtime.connect does; returns the port the service worker gets.
+    connect(name, sender) {
+      const port = {
+        name,
+        sender,
+        disconnected: false,
+        posted: [],
+        onMessage: makeEvent(),
+        onDisconnect: makeEvent(),
+        postMessage(message) {
+          if (port.disconnected) throw new Error('Attempting to use a disconnected port object');
+          port.posted.push(structuredClone(message));
+        },
+        // As in Chrome: the other end gets onDisconnect, this side only stops using the port.
+        disconnect() {
+          port.disconnected = true;
+        },
+      };
+      onConnect.fire(port);
+      return port;
+    },
+    // The page closed its end: the service worker's onDisconnect fires.
+    closePage(port) {
+      port.disconnected = true;
+      port.onDisconnect.fire();
+    },
   };
 }
 
@@ -159,6 +187,8 @@ export const meetSender = (tabId, path = '/abc-defg-hij') => ({
   tab: { id: tabId, url: `https://meet.google.com${path}` },
 });
 export const extPageSender = (page) => ({ id: EXT_ID, url: `${EXT_ORIGIN}/pages/${page}.html`, origin: EXT_ORIGIN });
+// The hidden page: an extension page without a tab.
+export const offscreenSender = { id: EXT_ID, url: `${EXT_ORIGIN}/offscreen/offscreen.html`, origin: EXT_ORIGIN };
 
 const SW_FILES = [
   'extension/shared/contracts.js',
@@ -166,6 +196,8 @@ const SW_FILES = [
   'extension/background/session.js',
   'extension/background/diag-log.js',
   'extension/background/test-menu.js',
+  'extension/background/transcript.js',
+  'extension/background/usage.js',
   'extension/background/router.js',
 ];
 
