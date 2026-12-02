@@ -117,6 +117,12 @@
       }
       const at = now();
       const tokens = Array.isArray(res.tokens) ? res.tokens : [];
+      // The last answer to the end of stream carries no tokens; it must not erase the draft
+      // that flush() is about to turn into a final.
+      if (res.finished && tokens.length === 0) {
+        out.finished = true;
+        return out;
+      }
       for (const t of tokens) {
         if (isNum(t.start_ms) && !firstSeen.has(t.start_ms)) firstSeen.set(t.start_ms, at);
       }

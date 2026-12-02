@@ -215,6 +215,20 @@ test('error response → error, no segments; finished response → finished', ()
   assert.equal(parser.flush().segments[0].text, 'Hi');
 });
 
+test('an empty finished response keeps the draft, so flush() turns it into a final', () => {
+  const { parser } = makeParser();
+  parser.feed(res([fin('we use', 0, 400), tok(' Mindbox', 400, 900)]));
+  const done = parser.feed(res([], { finished: true }));
+  assert.equal(done.finished, true);
+  assert.deepEqual(done.segments, [], 'no empty draft');
+  const out = parser.flush();
+  assert.deepEqual(
+    out.segments.map((s) => [s.text, s.isFinal]),
+    [['we use Mindbox', true]],
+  );
+  assert.equal(out.utteranceEnds.length, 1);
+});
+
 test('classifyError follows the "Ошибки Soniox" table', () => {
   const c = soniox.classifyError;
   assert.deepEqual(c({ code: 401, type: 'unauthenticated' }), { retry: false, error: 'bad_key' });

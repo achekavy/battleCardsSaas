@@ -17,14 +17,14 @@ extension/            то, что грузит Chrome и что уходит в
   data/               cardset.json: набор карточек (CardSet), его проверяет BC.cardset.validate
   icons/              bc-on-*.png, bc-off-*.png (рисует tools/make-icons.mjs, PNG в git)
 test/
-  helpers/            load-scripts.mjs (грузит скрипты плагина в Node), fake-chrome.mjs (поддельный chrome.*)
+  helpers/            load-scripts.mjs (грузит скрипты плагина в Node), fake-chrome.mjs (поддельный chrome.*), fake-websocket.mjs
   unit/*.test.mjs     логика в Node
   e2e/                harness.mjs, fake-meet.html, demo-tab.html, *.test.mjs: настоящий Chrome;
                       privacy-*.test.mjs — проверки приватности (npm run test:privacy), помощники — privacy-helpers.mjs
 tools/                make-icons.mjs, pack.mjs (архив для менеджеров)
 ```
 
-PRD 2 (расшифровка звонка) в работе: [технический дизайн](../../docs/design/02-transcription.md), прогресс — в его разделе «Прогресс». Готово: task 1 — сообщения, проверки и константы PRD 2 в `contracts.js` (`BC.TO.OFFSCREEN`, `BC.MSG.*`, `check.TranscriptSegment/UtteranceEnd/TranscriberStatus/UsageRecord`, константы расшифровки в `BC.config`), разрешения `offscreen`, `tabCapture`, `activeTab`, `alarms`, допустимый контекст журнала `offscreen` (назначать его записям скрытой страницы будет `router.js`, task 6), `BC.session.onChange(fn)`. Task 2 — `offscreen/soniox.js` (`BC.soniox`): протокол Soniox без сети и таймеров — подключение, стартовое сообщение, классы ошибок, разбор ответов во фразы.
+PRD 2 (расшифровка звонка) в работе: [технический дизайн](../../docs/design/02-transcription.md), прогресс — в его разделе «Прогресс». Готово: task 1 — сообщения, проверки и константы PRD 2 в `contracts.js` (`BC.TO.OFFSCREEN`, `BC.MSG.*`, `check.TranscriptSegment/UtteranceEnd/TranscriberStatus/UsageRecord`, константы расшифровки в `BC.config`), разрешения `offscreen`, `tabCapture`, `activeTab`, `alarms`, допустимый контекст журнала `offscreen` (назначать его записям скрытой страницы будет `router.js`, task 6), `BC.session.onChange(fn)`. Task 2 — `offscreen/soniox.js` (`BC.soniox`): протокол Soniox без сети и таймеров — подключение, стартовое сообщение, классы ошибок, разбор ответов во фразы. Task 3 — `offscreen/track-stream.js` (`BC.trackStream.create`): соединение одной дорожки без знания движка — подключение, звук, переподключение, аккуратное закрытие; поддельный WebSocket для тестов — `test/helpers/fake-websocket.mjs` (`createFakeWebSocket()`).
 
 Заглушек нет: PRD 1 готов целиком (task 1–14). Инструкция для менеджеров — `INSTALL.md`. Части: `contracts.js`, вся фоновая часть `background/` (+ `data/cardset.json`), `content/card-list.js`, `content/main-world.js`, `content/bridge.js`, `content/share-tracker.js`, `content/hint-window.js`, `content/page-panel.js`, `content/call-detector.js`, `content/controller.js`, меню значка `pages/popup.*`, памятка `pages/welcome.*` (открывается при установке, `reason: "install"`, и из меню), настройки `pages/options.*` (Test mode, журнал: Copy, Clear), общие стили страниц `pages/pages.css`.
 
