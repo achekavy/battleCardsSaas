@@ -52,7 +52,7 @@ PRD 2 (расшифровка звонка) в работе: [техническ
 | `npm run setup:chrome` | Скачивает Chrome for Testing в `.cache/chrome` |
 | `npm run icons` | Перерисовывает значки; только при смене значков |
 | `npm run pack` | Архив для менеджеров: `dist/bc-assistant-<версия из manifest>.zip` в корне репозитория |
-| `node --env-file=<путь к .env> tools/assemblyai-check.mjs` | Проверка AssemblyAI на настоящем сервисе (то же — `npm run check:assemblyai`, если ключ уже в окружении). Ключ — переменная `ASSEMBLYAI_API_KEY` из файла `.env` вне git. Платная: три сессии по ~3 минуты звука, не запускать в цикле. Цифры — в «Прогрессе» дизайна PRD 2, task 4б |
+| `node --env-file="$HOME/.config/battlecards/assemblyai.env" tools/assemblyai-check.mjs` | Проверка AssemblyAI на настоящем сервисе (то же — `npm run check:assemblyai`, если ключ уже в окружении). Ключ — переменная `ASSEMBLYAI_API_KEY` в файле `~/.config/battlecards/assemblyai.env`, вне репозитория. Запускать вне песочницы: `say` в ней не пишет звук. Платная: три сессии по ~3 минуты звука, не запускать в цикле. Цифры — в «Прогрессе» дизайна PRD 2, task 4б |
 
 Архив: `tools/pack.mjs` кладёт содержимое `extension/` в папку `bc-assistant/` внутри `dist/bc-assistant-<версия>.zip` (корень репозитория, `dist/` в `.gitignore`, в git не попадает). Ключ `--out <папка>` — другая папка, для тестов. Только Mac: архив собирает `ditto`. Менеджерам отдают этот архив и `INSTALL.md`. Версию поднимают в `extension/manifest.json`.
 
