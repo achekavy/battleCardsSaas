@@ -8,6 +8,7 @@
     "test:privacy": "node --test --test-concurrency=1 \"test/e2e/privacy-*.test.mjs\"",
     "setup:chrome": "npx --yes @puppeteer/browsers install chrome@stable --path .cache/chrome",
     "icons": "node tools/make-icons.mjs",
+    "check:assemblyai": "node tools/assemblyai-check.mjs",
     "pack": "node tools/pack.mjs"
   }
 }
