@@ -5,7 +5,7 @@
   const BC = (globalThis.BC = globalThis.BC || {});
 
   const FLUSH_MS = 250;
-  const CONTEXTS = ['page', 'popup', 'options', 'sw'];
+  const CONTEXTS = ['page', 'popup', 'options', 'sw', 'offscreen'];
 
   let pending = [];
   let timer = null;

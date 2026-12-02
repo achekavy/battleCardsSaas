@@ -12,6 +12,7 @@
   let current = OFF;
   let initP = null;
   let queue = Promise.resolve();
+  const listeners = [];
 
   // Runs changes one at a time: two messages must not read the same old state and overwrite each other.
   function serial(fn) {
@@ -57,10 +58,24 @@
     }
   }
 
+  // Calls every listener without waiting for it. A listener error must not break the session queue.
+  function emitChange() {
+    const full = { ...current };
+    for (const fn of listeners) {
+      try {
+        Promise.resolve(fn(publicState(full), full)).catch((e) => console.error('BC session: onChange listener failed', e));
+      } catch (e) {
+        console.error('BC session: onChange listener failed', e);
+      }
+    }
+  }
+
+  // Only real changes are saved (callers return early when nothing changes), so every save is announced.
   async function save(next) {
     await chrome.storage.session.set({ [KEY]: next });
     current = next;
     await updateIcon();
+    emitChange();
   }
 
   // A stored session in a wrong format counts as off. An 'on' session needs its call and tab.
@@ -165,5 +180,10 @@
     onTabRemoved: endInTab,
     onTabLeftMeet: endInTab,
     publicState: () => publicState(),
+    // fn(publicState, full) runs after every saved state change (turn on, turn off with any reason).
+    onChange(fn) {
+      if (typeof fn !== 'function') throw new Error('onChange needs a function');
+      listeners.push(fn);
+    },
   };
 })();

@@ -164,3 +164,67 @@ test('publicState() has only SessionState fields, no tabId or pageId', async () 
   assert.deepEqual(Object.keys(s).sort(), ['callId', 'startedAt', 'state']);
   assert.deepEqual(BC.contracts.check.SessionState(s), []);
 });
+
+test('onChange: turn on gives one call with the public state and the full state', async () => {
+  const { BC } = startServiceWorker();
+  const calls = [];
+  BC.session.onChange((pub, full) => calls.push([pub, full]));
+  const s = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0][0], s);
+  assert.equal(calls[0][0].state, 'on');
+  assert.deepEqual(calls[0][1], { ...s, tabId: 7, pageId: 'p1' });
+});
+
+test('onChange: turn off with time_limit gives a call with stopReason', async () => {
+  const { BC } = startServiceWorker();
+  await BC.session.start({ tabId: 7, pageId: 'p1' });
+  const calls = [];
+  BC.session.onChange((pub) => calls.push(pub));
+  await BC.session.stop('time_limit');
+  assert.deepEqual(calls, [{ state: 'off', stopReason: 'time_limit' }]);
+});
+
+test('onChange: no call when nothing changed', async () => {
+  const { BC } = startServiceWorker();
+  await BC.session.start({ tabId: 7, pageId: 'p1' });
+  const calls = [];
+  BC.session.onChange((pub) => calls.push(pub));
+  await BC.session.start({ tabId: 7, pageId: 'p1' }); // same tab and page
+  assert.equal(calls.length, 0);
+  await BC.session.stop('user');
+  assert.equal(calls.length, 1);
+  await BC.session.stop('user'); // already off
+  assert.equal(calls.length, 1);
+});
+
+test('onChange: a failing listener (throws or rejects) does not break the next turn-on', async () => {
+  const { BC } = startServiceWorker();
+  const errors = [];
+  const origError = console.error;
+  console.error = (...a) => errors.push(a);
+  try {
+    const calls = [];
+    BC.session.onChange(() => {
+      throw new Error('sync boom');
+    });
+    BC.session.onChange(() => Promise.reject(new Error('async boom')));
+    BC.session.onChange((pub) => calls.push(pub.state));
+    await BC.session.start({ tabId: 7, pageId: 'p1' });
+    await BC.session.stop('user');
+    const again = await BC.session.start({ tabId: 7, pageId: 'p1' });
+    await settle();
+    assert.equal(again.state, 'on');
+    assert.deepEqual(calls, ['on', 'off', 'on']);
+    assert.equal(errors.length, 6);
+  } finally {
+    console.error = origError;
+  }
+});
+
+test('onChange: the session does not wait for a slow listener', async () => {
+  const { BC } = startServiceWorker();
+  BC.session.onChange(() => new Promise(() => {})); // never resolves
+  const s = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  assert.equal(s.state, 'on');
+});

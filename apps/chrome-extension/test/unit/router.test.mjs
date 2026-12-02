@@ -227,3 +227,12 @@ test('the log keeps the last LOG_LIMIT entries', async () => {
   assert.equal(log[0].t, 5);
   assert.equal(log.at(-1).t, n - 1);
 });
+
+test('diagLog accepts the offscreen context and still rejects unknown ones', async () => {
+  const { BC, fake } = startServiceWorker();
+  await fake.chrome.storage.local.set({ testMode: true });
+  BC.diagLog.append([{ t: 1, type: 'audio', data: {} }], 'offscreen');
+  BC.diagLog.append([{ t: 2, type: 'audio', data: {} }], 'worker');
+  await BC.diagLog.flush();
+  assert.deepEqual(await BC.diagLog.read(), [{ t: 1, type: 'audio', data: {}, ctx: 'offscreen' }]);
+});

@@ -4,8 +4,8 @@
   'use strict';
   const BC = (globalThis.BC = globalThis.BC || {});
 
-  // Who handles a message: the service worker or the content script of the Meet tab.
-  BC.TO = { SW: 'sw', PAGE: 'page' };
+  // Who handles a message: the service worker, the content script of the Meet tab or the offscreen document.
+  BC.TO = { SW: 'sw', PAGE: 'page', OFFSCREEN: 'offscreen' };
 
   // Message `type` values. Data agreements are named like the agreement itself.
   BC.MSG = {
@@ -24,6 +24,17 @@
     LOG_APPEND: 'log/append',
     LOG_CLEAR: 'log/clear',
     TRANSCRIBER_STATUS: 'TranscriberStatus',
+    // PRD 2: audio and transcription
+    AUDIO_STREAM_ID: 'audio/stream-id',
+    MIC_STATE: 'mic/state',
+    MIC_PERMISSION: 'mic/permission',
+    AUDIO_START: 'audio/start',
+    AUDIO_MIC: 'audio/mic',
+    AUDIO_STOP: 'audio/stop',
+    TRANSCRIPT_SEGMENT: 'TranscriptSegment',
+    UTTERANCE_END: 'UtteranceEnd',
+    USAGE_RECORD: 'UsageRecord',
+    AUDIO_ENDED: 'audio/ended',
   };
 
   BC.msg = (to, type, payload = {}) => ({ to, type, payload });
@@ -35,6 +46,10 @@
   const CARD_ACTIONS = ['collapsed', 'expanded'];
   const SESSION_STATES = ['off', 'on'];
   const STOP_REASONS = ['user', 'call_ended', 'time_limit', 'error'];
+  const TRACKS = ['lead', 'rep'];
+  const ENGINES = ['soniox', 'deepgram', 'assemblyai', 'meet-captions'];
+  const TRANSCRIBER_STATES = ['connecting', 'live', 'reconnecting', 'error', 'stopped'];
+  const TRANSCRIBER_ERRORS = ['bad_key', 'no_funds', 'network', 'other'];
 
   const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
   const isStr = (v) => typeof v === 'string' && v.length > 0;
@@ -56,6 +71,15 @@
     const v = obj[field];
     if (v === undefined && optional) return;
     if (!isNum(v)) errors.push(`${field} must be a number`);
+  }
+
+  function checkBoolean(errors, obj, field) {
+    if (typeof obj[field] !== 'boolean') errors.push(`${field} must be a boolean`);
+  }
+
+  // Finite number >= 0.
+  function checkNonNegative(errors, obj, field) {
+    if (!isNum(obj[field]) || obj[field] < 0) errors.push(`${field} must be a number >= 0`);
   }
 
   const check = {
@@ -99,6 +123,44 @@
       checkOneOf(errors, o, 'stopReason', STOP_REASONS, true);
       return errors;
     },
+    TranscriptSegment(o) {
+      if (!isObj(o)) return ['TranscriptSegment must be an object'];
+      const errors = [];
+      checkOneOf(errors, o, 'track', TRACKS);
+      // text may be empty: an engine can close a phrase without words
+      if (typeof o.text !== 'string') errors.push('text must be a string');
+      checkBoolean(errors, o, 'isFinal');
+      checkNumber(errors, o, 'startMs');
+      checkNumber(errors, o, 'endMs');
+      checkNumber(errors, o, 'receivedAt');
+      checkOneOf(errors, o, 'engine', ENGINES);
+      return errors;
+    },
+    UtteranceEnd(o) {
+      if (!isObj(o)) return ['UtteranceEnd must be an object'];
+      const errors = [];
+      checkOneOf(errors, o, 'track', TRACKS);
+      checkNumber(errors, o, 'at');
+      return errors;
+    },
+    TranscriberStatus(o) {
+      if (!isObj(o)) return ['TranscriberStatus must be an object'];
+      const errors = [];
+      checkOneOf(errors, o, 'state', TRANSCRIBER_STATES);
+      checkOneOf(errors, o, 'error', TRANSCRIBER_ERRORS, true);
+      checkString(errors, o, 'engine');
+      checkNumber(errors, o, 'since');
+      return errors;
+    },
+    UsageRecord(o) {
+      if (!isObj(o)) return ['UsageRecord must be an object'];
+      const errors = [];
+      checkString(errors, o, 'callId');
+      checkString(errors, o, 'engine');
+      checkOneOf(errors, o, 'track', TRACKS);
+      checkNonNegative(errors, o, 'audioSeconds');
+      return errors;
+    },
   };
 
   BC.contracts = {
@@ -131,5 +193,19 @@
     CARD_BODY_MAX_LINES: 5,
     // A Meet call page, as in the 0001 experiment: /abc-defg-hij. Used by the Meet tab and the menu.
     MEETING_PATH: /^\/[a-z]{3,4}-[a-z]{3,4}-[a-z]{3,4}/,
+    // PRD 2: audio and transcription. Design: docs/design/02-transcription.md, "Константы".
+    SESSION_LIMIT_MS: 7200000,
+    TEST_SESSION_LIMIT_MS: 120000,
+    STATUS_GRACE_MS: 5000,
+    STREAM_ID_WAIT_MS: 5000,
+    STOP_WAIT_MS: 1500,
+    ASR_SAMPLE_RATE: 16000,
+    AUDIO_CHUNK_MS: 100,
+    RECONNECT_MIN_MS: 500,
+    RECONNECT_MAX_MS: 5000,
+    USAGE_EVERY_MS: 10000,
+    ENDPOINT_DELAY_MS: 1000,
+    SONIOX_URL: 'wss://stt-rt.soniox.com/transcribe-websocket',
+    SONIOX_MODEL: 'stt-rt-v6',
   };
 })();

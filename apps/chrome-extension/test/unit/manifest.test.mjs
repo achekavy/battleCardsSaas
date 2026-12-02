@@ -65,8 +65,8 @@ test('isolated content scripts: contracts.js first, controller.js last', () => {
   assert.equal(cs.js.at(-1), 'content/controller.js');
 });
 
-test('permissions are exactly storage and Meet', () => {
-  assert.deepEqual(manifest.permissions, ['storage']);
+test('permissions are exactly the PRD 2 set and Meet', () => {
+  assert.deepEqual(manifest.permissions, ['storage', 'offscreen', 'tabCapture', 'activeTab', 'alarms']);
   assert.deepEqual(manifest.host_permissions, ['https://meet.google.com/*']);
   assert.equal(manifest.optional_permissions, undefined);
   assert.equal(manifest.manifest_version, 3);

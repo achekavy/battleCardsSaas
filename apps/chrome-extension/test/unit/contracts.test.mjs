@@ -24,6 +24,65 @@ test('architecture examples pass the checks', () => {
   assert.deepEqual(check.SessionState({ state: 'off', stopReason: 'time_limit' }), []);
 });
 
+const SEGMENT = { track: 'lead', text: 'Optimove is cheaper', isFinal: false, startMs: 0, endMs: 900, receivedAt: 1, engine: 'soniox' };
+const STATUS = { state: 'live', engine: 'soniox', since: 1 };
+const USAGE = { callId: 'c1', engine: 'soniox', track: 'rep', audioSeconds: 12.5 };
+
+test('PRD 2 architecture examples pass the checks', () => {
+  assert.deepEqual(check.TranscriptSegment(SEGMENT), []);
+  assert.deepEqual(check.TranscriptSegment({ ...SEGMENT, track: 'rep', isFinal: true, engine: 'meet-captions' }), []);
+  assert.deepEqual(check.UtteranceEnd({ track: 'rep', at: 5 }), []);
+  assert.deepEqual(check.TranscriberStatus(STATUS), []);
+  for (const state of ['connecting', 'live', 'reconnecting', 'error', 'stopped']) {
+    assert.deepEqual(check.TranscriberStatus({ ...STATUS, state }), []);
+  }
+  for (const error of ['bad_key', 'no_funds', 'network', 'other']) {
+    assert.deepEqual(check.TranscriberStatus({ ...STATUS, state: 'error', error }), []);
+  }
+  assert.deepEqual(check.UsageRecord(USAGE), []);
+  assert.deepEqual(check.UsageRecord({ ...USAGE, audioSeconds: 0 }), []);
+});
+
+test('PRD 2 broken objects give errors', () => {
+  assert.notDeepEqual(check.TranscriptSegment({ ...SEGMENT, track: 'both' }), []);
+  assert.notDeepEqual(check.TranscriptSegment({ ...SEGMENT, isFinal: 'yes' }), []);
+  assert.notDeepEqual(check.TranscriptSegment({ ...SEGMENT, engine: 'whisper' }), []);
+  assert.notDeepEqual(check.TranscriptSegment({ ...SEGMENT, text: undefined }), []);
+  assert.notDeepEqual(check.TranscriptSegment({ ...SEGMENT, startMs: '0' }), []);
+  assert.notDeepEqual(check.TranscriptSegment({ ...SEGMENT, receivedAt: undefined }), []);
+  assert.notDeepEqual(check.UtteranceEnd({ track: 'both', at: 5 }), []);
+  assert.notDeepEqual(check.UtteranceEnd({ track: 'lead' }), []);
+  assert.notDeepEqual(check.TranscriberStatus({ ...STATUS, state: 'dead' }), []);
+  assert.notDeepEqual(check.TranscriberStatus({ ...STATUS, error: 'oops' }), []);
+  assert.notDeepEqual(check.TranscriberStatus({ ...STATUS, since: undefined }), []);
+  assert.notDeepEqual(check.TranscriberStatus({ ...STATUS, engine: '' }), []);
+  assert.notDeepEqual(check.UsageRecord({ ...USAGE, audioSeconds: -1 }), []);
+  assert.notDeepEqual(check.UsageRecord({ ...USAGE, audioSeconds: NaN }), []);
+  assert.notDeepEqual(check.UsageRecord({ ...USAGE, audioSeconds: '3' }), []);
+  assert.notDeepEqual(check.UsageRecord({ ...USAGE, track: 'both' }), []);
+  assert.notDeepEqual(check.UsageRecord({ ...USAGE, callId: undefined }), []);
+});
+
+test('PRD 2 message names and constants match the design', () => {
+  assert.equal(BC.TO.OFFSCREEN, 'offscreen');
+  assert.deepEqual(
+    [BC.MSG.AUDIO_STREAM_ID, BC.MSG.MIC_STATE, BC.MSG.MIC_PERMISSION, BC.MSG.AUDIO_START, BC.MSG.AUDIO_MIC, BC.MSG.AUDIO_STOP, BC.MSG.AUDIO_ENDED],
+    ['audio/stream-id', 'mic/state', 'mic/permission', 'audio/start', 'audio/mic', 'audio/stop', 'audio/ended'],
+  );
+  assert.deepEqual(
+    [BC.MSG.TRANSCRIPT_SEGMENT, BC.MSG.UTTERANCE_END, BC.MSG.USAGE_RECORD],
+    ['TranscriptSegment', 'UtteranceEnd', 'UsageRecord'],
+  );
+  const c = BC.config;
+  assert.deepEqual(
+    [c.SESSION_LIMIT_MS, c.TEST_SESSION_LIMIT_MS, c.STATUS_GRACE_MS, c.STREAM_ID_WAIT_MS, c.STOP_WAIT_MS, c.ASR_SAMPLE_RATE, c.AUDIO_CHUNK_MS],
+    [7200000, 120000, 5000, 5000, 1500, 16000, 100],
+  );
+  assert.deepEqual([c.RECONNECT_MIN_MS, c.RECONNECT_MAX_MS, c.USAGE_EVERY_MS, c.ENDPOINT_DELAY_MS], [500, 5000, 10000, 1000]);
+  assert.equal(c.SONIOX_URL, 'wss://stt-rt.soniox.com/transcribe-websocket');
+  assert.equal(c.SONIOX_MODEL, 'stt-rt-v6');
+});
+
 test('broken objects give errors', () => {
   assert.notDeepEqual(check.ShowCard({ cardId: 'a.price', source: 'x', at: 1 }), []);
   assert.notDeepEqual(check.ShowCard({ source: 'test', at: 1 }), []); // cardId missing
@@ -77,8 +136,8 @@ test('topics and labels', () => {
   assert.deepEqual(BC.contracts.TOPIC_LABELS, { price: 'Price', integrations: 'Integrations', feature: 'Feature', summary: 'Summary' });
 });
 
-test('config constants', () => {
-  assert.deepEqual(BC.config, {
+test('config constants of PRD 1 are unchanged (PRD 2 constants: see the test below)', () => {
+  const prd1 = {
     WINDOW_WIDTH: 400,
     WINDOW_HEIGHT: 460,
     MAX_EXPANDED: 2,
@@ -93,7 +152,8 @@ test('config constants', () => {
     CARD_BODY_MAX: 400,
     CARD_BODY_MAX_LINES: 5,
     MEETING_PATH: /^\/[a-z]{3,4}-[a-z]{3,4}-[a-z]{3,4}/,
-  });
+  };
+  assert.deepEqual(Object.fromEntries(Object.keys(prd1).map((k) => [k, BC.config[k]])), prd1);
   // a call page like /abc-defg-hij, not the Meet start page
   assert.equal(BC.config.MEETING_PATH.test('/abc-defg-hij'), true);
   assert.equal(BC.config.MEETING_PATH.test('/'), false);
