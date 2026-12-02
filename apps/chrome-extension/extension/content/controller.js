@@ -1,8 +1,9 @@
 // Wires the parts together in the Meet tab: start, messages from the menu and the service worker,
 // session, cards, manager actions, reminder, leaving the call (task 9); privacy (task 10): what happens
-// on each ShareState, the gate, the hidden hints counter, offers after a share, the plugin going away.
+// on each ShareState, the gate, the hidden hints counter, offers after a share, the plugin going away;
+// the microphone of the call (PRD 2, task 8: mic/state to the service worker, details to the journal).
 // Rules: docs/design/01-hint-display.md, "Сеанс", "Список карточек", "Плашка на странице Meet",
-// "Что делает плагин при каждом ShareState", "Гейт".
+// "Что делает плагин при каждом ShareState", "Гейт"; docs/design/02-transcription.md, "Микрофон Meet (перехват)".
 // Privacy code never waits for the service worker: after a plugin update it is gone, the window is not.
 (() => {
   'use strict';
@@ -102,6 +103,7 @@
     onHookLost: whileAlive(tracker.onHookLost),
     onGateRequest: whileAlive(onGateRequest),
     onCallPc: whileAlive(callDetector.onPc),
+    onMicState: whileAlive(onMicState),
   });
 
   const isOn = () => session.state === 'on';
@@ -394,6 +396,15 @@
   }
 
   tracker.subscribe(whileAlive(onShareState));
+
+  // --- microphone of the call: {sending, label} to the service worker, all details to the journal ---
+
+  function onMicState(d) {
+    if (typeof d.sending !== 'boolean') return;
+    const label = typeof d.label === 'string' ? d.label : '';
+    log('mic/state', { sending: d.sending, label, detail: d.detail });
+    send(BC.MSG.MIC_STATE, { sending: d.sending, label }).catch(() => {});
+  }
 
   // --- the plugin was updated or turned off ---
 

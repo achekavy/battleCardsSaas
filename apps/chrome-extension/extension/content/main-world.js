@@ -4,6 +4,7 @@
 //   window is closed, so the first frames Meet sends cannot contain it. Tab pictures are never held.
 // - Self-check: reports once if someone replaced the wrapper.
 // - Top frame only: RTCPeerConnection states, a language independent "in a call" signal.
+// - Top frame only: is Meet sending the microphone (mic/state), read from its audio tracks and senders.
 // Messages: docs/design/01-hint-display.md, "Перехват ↔ контент-скрипт". Lives in Meet's world:
 // no BC, no chrome.*, no globals except the hidden run-once flag. Wrappers never throw their own errors.
 (() => {
@@ -255,10 +256,10 @@
   // ---------------------------------------------------------------------------
   // Call state: RTCPeerConnection, top frame only
   // ---------------------------------------------------------------------------
+  const pcs = new Set(); // open RTCPeerConnections of the call, for the microphone poll
   let pcHooked = false;
   if (IS_TOP && typeof window.RTCPeerConnection === 'function') {
     const OrigPC = window.RTCPeerConnection;
-    const pcs = new Set();
     let lastKey = '';
     let pcTimer = null;
     const reportPcs = () => {
@@ -309,6 +310,95 @@
     } catch (_) {
       /* not hooked: main/ready says so */
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Microphone (top frame): is Meet sending the microphone to the call?
+  // Sending = a live, enabled audio sender in an open connection AND a live, enabled Meet microphone track.
+  // Both must hold: Meet may keep the track but stop sending it (replaceTrack(null)), or disable it.
+  // ---------------------------------------------------------------------------
+  const MIC_POLL_MS = 500;
+  const micRefs = new Set(); // WeakRef to each audio track Meet got from getUserMedia and to its clone()s
+
+  function isMicTrack(track) {
+    try {
+      for (const ref of micRefs) if (ref.deref() === track) return true;
+    } catch (_) {
+      /* ignore */
+    }
+    return false;
+  }
+
+  function rememberMic(track) {
+    try {
+      if (track && track.kind === 'audio' && !isMicTrack(track)) micRefs.add(new WeakRef(track));
+    } catch (_) {
+      /* ignore */
+    }
+  }
+
+  let micKey = null; // last posted state: mic/state goes only on a change
+
+  function micPoll() {
+    try {
+      const mics = [];
+      let label = '';
+      for (const ref of micRefs) {
+        const t = ref.deref();
+        if (!t) {
+          micRefs.delete(ref);
+          continue;
+        }
+        mics.push({ enabled: t.enabled, readyState: t.readyState });
+        if (!label && t.enabled && t.readyState === 'live') label = t.label || '';
+      }
+      const senders = [];
+      for (const pc of pcs) {
+        if (pc.connectionState === 'closed' || pc.signalingState === 'closed') {
+          pcs.delete(pc);
+          continue;
+        }
+        for (const sender of pc.getSenders()) {
+          const t = sender.track;
+          if (!t || t.kind !== 'audio') continue;
+          senders.push({ enabled: t.enabled, readyState: t.readyState, isMeetMic: isMicTrack(t) });
+        }
+      }
+      const sending =
+        senders.some((s) => s.enabled && s.readyState === 'live') && mics.some((m) => m.enabled && m.readyState === 'live');
+      const key = `${sending}|${label}`;
+      if (key === micKey) return;
+      micKey = key;
+      post('mic/state', { sending, label, detail: { senders, mics } });
+    } catch (_) {
+      /* ignore */
+    }
+  }
+
+  if (IS_TOP) {
+    // The same stream goes back to Meet: only the audio tracks are noted on the way.
+    const origGetUserMedia = MD && MD.prototype && MD.prototype.getUserMedia;
+    if (typeof origGetUserMedia === 'function') {
+      MD.prototype.getUserMedia = function getUserMedia(...args) {
+        return origGetUserMedia.apply(this, args).then((stream) => {
+          try {
+            stream.getAudioTracks().forEach(rememberMic);
+          } catch (_) {
+            /* ignore */
+          }
+          return stream;
+        });
+      };
+    }
+    if (MST && MST.prototype && typeof MST.prototype.clone === 'function') {
+      const origMicTrackClone = MST.prototype.clone;
+      MST.prototype.clone = function clone(...args) {
+        const copy = origMicTrackClone.apply(this, args);
+        if (isMicTrack(this)) rememberMic(copy);
+        return copy;
+      };
+    }
+    setInterval(micPoll, MIC_POLL_MS);
   }
 
   // ---------------------------------------------------------------------------

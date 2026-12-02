@@ -64,10 +64,13 @@
         });
       };
 
-      // "In a call": camera/microphone in use and a connected peer connection (loopback).
+      // "In a call": the microphone is sent over a connected peer connection (loopback).
+      // Microphone controls for the tests: track.enabled (muted) and sender.replaceTrack(null) (dropped).
+      window.__mic = null;
+      window.__micSender = null;
       (async () => {
         try {
-          window.__media = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+          window.__mic = (await navigator.mediaDevices.getUserMedia({ audio: true })).getAudioTracks()[0];
         } catch (e) {
           out(`getUserMedia error ${e.name}`);
         }
@@ -76,12 +79,21 @@
         a.onicecandidate = (e) => e.candidate && b.addIceCandidate(e.candidate);
         b.onicecandidate = (e) => e.candidate && a.addIceCandidate(e.candidate);
         a.createDataChannel('x');
+        if (window.__mic) window.__micSender = a.addTrack(window.__mic);
         await a.setLocalDescription(await a.createOffer());
         await b.setRemoteDescription(a.localDescription);
         await b.setLocalDescription(await b.createAnswer());
         await a.setRemoteDescription(b.localDescription);
         window.__pcs = [a, b];
       })();
+
+      window.muteMic = () => {
+        if (window.__mic) window.__mic.enabled = false;
+      };
+      window.unmuteMic = () => {
+        if (window.__mic) window.__mic.enabled = true;
+      };
+      window.dropMic = () => window.__micSender && window.__micSender.replaceTrack(null);
 
       window.leaveCall = () => {
         (window.__pcs || []).forEach((pc) => pc.close());

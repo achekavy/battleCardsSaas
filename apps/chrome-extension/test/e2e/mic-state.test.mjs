@@ -1,0 +1,100 @@
+// Task 8: the microphone of Meet's call (main-world.js → controller.js → service worker) in the fake Meet tab.
+// The fake Meet sends its microphone over a loopback connection; the test mutes, unmutes, drops and leaves.
+import { after, before, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { launch } from './harness.mjs';
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function waitFor(fn, timeoutMs, what) {
+  const t0 = Date.now();
+  for (;;) {
+    const v = await fn();
+    if (v) return v;
+    if (Date.now() - t0 > timeoutMs) throw new Error(`timeout: ${what}`);
+    await sleep(50);
+  }
+}
+
+const LABEL = 'Fake Default Audio Input';
+
+describe('microphone of the call', () => {
+  let b;
+  let meet;
+
+  // The last mic/state the service worker received: {sending, label}, or null.
+  const last = () => b.evalSW('globalThis.__micSeen.at(-1) ?? null');
+  // Waits until the last mic/state says `sending`; `label` is checked only when given.
+  const waitState = (sending, label, timeoutMs, what) =>
+    waitFor(
+      async () => {
+        const l = await last();
+        return l && l.sending === sending && (label === undefined || l.label === label) ? l : null;
+      },
+      timeoutMs,
+      what
+    );
+
+  before(async () => {
+    b = await launch();
+    await b.setTestMode(true);
+    // Listener first: the page's first mic/state (before the call) must not be missed.
+    await b.evalSW(`(() => {
+      globalThis.__micSeen = [];
+      chrome.runtime.onMessage.addListener((m) => {
+        if (m && m.type === 'mic/state') __micSeen.push(m.payload);
+      });
+      return true;
+    })()`);
+    meet = await b.openMeet();
+  });
+
+  after(async () => {
+    await b?.close();
+  });
+
+  test('in a call: the service worker hears sending with the Meet microphone label', async () => {
+    await waitFor(
+      () => meet.evalMain(`(window.__pcs || []).some((pc) => pc.connectionState === 'connected')`),
+      10000,
+      'fake Meet call connected'
+    );
+    await waitState(true, LABEL, 5000, 'mic/state sending: true');
+  });
+
+  test('mute, unmute, drop: sending follows within 1 s; the page keeps the same track', async () => {
+    await meet.evalMain('muteMic()');
+    await waitState(false, '', 1500, 'muted: sending false, no label');
+
+    await meet.evalMain('unmuteMic()');
+    await waitState(true, LABEL, 1500, 'unmuted: sending true');
+    // The call's sender still has the track the page got from getUserMedia: the page is unchanged.
+    assert.equal(await meet.evalMain('__micSender.track === __mic && __mic.readyState === "live"'), true);
+
+    await meet.evalMain('dropMic()');
+    await waitState(false, LABEL, 1500, 'dropped: sending false, track still live');
+  });
+
+  test('leaving the call: sending false', async () => {
+    await meet.evalMain('leaveCall()');
+    await waitState(false, undefined, 3000, 'after leaveCall(): sending false');
+  });
+
+  test('journal (test mode) keeps the details: raw signals, one of them marks Meet’s microphone', async () => {
+    const entries = await waitFor(
+      async () => {
+        const e = (await b.diagLog()).filter((x) => x.type === 'mic/state');
+        return e.some((x) => x.data?.sending === true) ? e : null;
+      },
+      3000,
+      'mic/state in the journal'
+    );
+    for (const e of entries) {
+      assert.equal(typeof e.data.sending, 'boolean');
+      assert.ok(Array.isArray(e.data.detail.senders), 'detail.senders');
+      assert.ok(Array.isArray(e.data.detail.mics), 'detail.mics');
+    }
+    const inCall = entries.find((x) => x.data.sending === true);
+    assert.equal(inCall.data.detail.senders.some((s) => s.isMeetMic === true), true, JSON.stringify(inCall.data.detail));
+  });
+});

@@ -29,7 +29,7 @@
   }
 
   // handlers: onReady(frameKey, {frame, hooks}), onSnapshot(frameKey, data),
-  // onGateRequest(frameKey, {id, surface}, reply), onHookLost(frameKey), onCallPc(data).
+  // onGateRequest(frameKey, {id, surface}, reply), onHookLost(frameKey), onCallPc(data), onMicState(data).
   function create(handlers = {}) {
     let started = false;
 
@@ -68,6 +68,9 @@
           break;
         case 'call/pc':
           if (isTop) call(handlers.onCallPc, data);
+          break;
+        case 'mic/state':
+          if (isTop) call(handlers.onMicState, data);
           break;
         default:
           break;
