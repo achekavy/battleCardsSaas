@@ -93,6 +93,7 @@ export function createFakeChrome(opts = {}) {
     storage: { local: makeArea('local'), session: makeArea('session'), onChanged: onStorageChanged },
     tabs: {
       onRemoved: makeEvent(),
+      onUpdated: makeEvent(),
       // Tests replace this to simulate a tab's answer or a missing receiver (throw).
       reply: async () => ({ ok: true }),
       async sendMessage(tabId, message, options) {

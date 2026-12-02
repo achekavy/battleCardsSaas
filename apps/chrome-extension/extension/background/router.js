@@ -130,6 +130,14 @@
     BC.session.onTabRemoved(tabId).catch((e) => console.error('BC router: tab removed', e));
   }
 
+  // A tab loaded a page that is not Meet. Chrome hides the address of sites outside host_permissions,
+  // so no address means "not Meet" too. A new Meet page in the tab is handled by its page/hello.
+  function onTabUpdated(tabId, changeInfo, tab) {
+    if (!changeInfo?.status && !changeInfo?.url) return;
+    if (originOf(tab?.url ?? changeInfo.url) === MEET_ORIGIN) return;
+    BC.session.onTabLeftMeet(tabId).catch((e) => console.error('BC router: tab left Meet', e));
+  }
+
   // The welcome page opens right after the first install only, not after an update or a Chrome update.
   function onInstalled(details) {
     if (details?.reason !== 'install') return;
@@ -143,6 +151,7 @@
   function start() {
     chrome.runtime.onMessage.addListener(onMessage);
     chrome.tabs.onRemoved.addListener(onTabRemoved);
+    chrome.tabs.onUpdated.addListener(onTabUpdated);
     chrome.runtime.onInstalled.addListener(onInstalled);
     BC.session.init().catch((e) => console.error('BC router: session init failed', e));
   }

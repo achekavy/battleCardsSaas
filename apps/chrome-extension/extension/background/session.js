@@ -148,7 +148,8 @@
     });
   }
 
-  function onTabRemoved(tabId) {
+  // The session tab is gone, or it left Meet for another site: no Meet page says hello there.
+  function endInTab(tabId) {
     return serial(async () => {
       await init();
       if (current.state === 'on' && current.tabId === tabId) await stopNow('call_ended', { notify: false });
@@ -161,7 +162,8 @@
     stop,
     get,
     onPageHello,
-    onTabRemoved,
+    onTabRemoved: endInTab,
+    onTabLeftMeet: endInTab,
     publicState: () => publicState(),
   };
 })();

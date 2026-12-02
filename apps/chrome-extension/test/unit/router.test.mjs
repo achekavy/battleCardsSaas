@@ -11,7 +11,26 @@ test('listeners are registered synchronously in start()', () => {
   const { fake } = startServiceWorker();
   assert.equal(fake.chrome.runtime.onMessage.listeners.length, 1);
   assert.equal(fake.chrome.tabs.onRemoved.listeners.length, 1);
+  assert.equal(fake.chrome.tabs.onUpdated.listeners.length, 1);
   assert.equal(fake.chrome.runtime.onInstalled.listeners.length, 1);
+});
+
+// "Сеанс": navigation to another page in the session tab ends the call. A site without a content
+// script sends no page/hello; Chrome hides its address (no host permission), so tab.url is absent.
+test('the session tab leaves Meet for another site -> off (call_ended); Meet pages and other tabs do not', async () => {
+  const { BC, fake } = startServiceWorker();
+  await fake.dispatch(sw('session/start', { pageId: 'p1' }), meetSender(7));
+  const fire = (tabId, changeInfo, tab) => fake.chrome.tabs.onUpdated.fire(tabId, changeInfo, { id: tabId, ...tab });
+  const meetUrl = 'https://meet.google.com/abc-defg-hij';
+  fire(7, { title: 'Meet' }, {}); // no status, no url: not a navigation
+  fire(7, { status: 'loading' }, { url: meetUrl }); // a new Meet page: its page/hello decides
+  fire(7, { status: 'complete', url: 'https://meet.google.com/xyz-abcd-efg' }, { url: 'https://meet.google.com/xyz-abcd-efg' });
+  fire(8, { status: 'complete' }, {}); // another tab
+  await settle();
+  assert.equal((await BC.session.get()).state, 'on');
+  fire(7, { status: 'loading' }, {}); // Chrome hid the address: not Meet
+  await settle();
+  assert.deepEqual(BC.session.publicState(), { state: 'off', stopReason: 'call_ended' });
 });
 
 test('welcome page opens on install only, not on update', async () => {

@@ -329,6 +329,16 @@ describe('session flow', () => {
     }
   });
 
+  // Last: the Meet tab leaves Meet. Chrome hides the address of a site outside host_permissions,
+  // and that site sends no page/hello: only tabs.onUpdated can notice it.
+  test('the Meet tab goes to another site -> the session is off (call_ended)', async () => {
+    await turnOn();
+    assert.equal((await session()).state, 'on');
+    await meet.evalMain(`(location.href = 'https://demo.bc-hints.test/', true)`);
+    await waitFor(async () => (await session()).state === 'off', 5000, 'session off after leaving Meet');
+    assert.equal((await session()).stopReason, 'call_ended');
+  });
+
   test('no plugin errors', () => {
     assert.deepEqual(b.problems, []);
   });

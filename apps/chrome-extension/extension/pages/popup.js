@@ -56,11 +56,13 @@
     }
   }
 
-  // Where Go to Meet tab leads: the session tab, otherwise the first Meet call tab. Not the active tab.
+  // Where Go to Meet tab leads: the session tab if a call is open there, otherwise the first Meet
+  // call tab. Not the active tab.
   async function callTab(sessionTabId, activeTabId) {
     if (sessionTabId != null && sessionTabId !== activeTabId) {
       try {
-        return await chrome.tabs.get(sessionTabId);
+        const tab = await chrome.tabs.get(sessionTabId);
+        if (isCall(tab.url)) return tab;
       } catch {
         // the tab is gone: fall back to any call tab
       }
