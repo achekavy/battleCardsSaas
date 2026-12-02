@@ -58,12 +58,15 @@
     }
   }
 
-  // Calls every listener without waiting for it. A listener error must not break the session queue.
-  function emitChange() {
-    const full = { ...current };
+  // Calls every listener without waiting for it, in the order of the changes: a listener that needs
+  // its work done one at a time queues it itself. A listener error must not break the session queue.
+  // Each listener gets its own copies, so one listener cannot change what the next one sees.
+  function emitChange(prev) {
     for (const fn of listeners) {
       try {
-        Promise.resolve(fn(publicState(full), full)).catch((e) => console.error('BC session: onChange listener failed', e));
+        Promise.resolve(fn(publicState(current), { ...current }, { ...prev })).catch((e) =>
+          console.error('BC session: onChange listener failed', e),
+        );
       } catch (e) {
         console.error('BC session: onChange listener failed', e);
       }
@@ -73,9 +76,10 @@
   // Only real changes are saved (callers return early when nothing changes), so every save is announced.
   async function save(next) {
     await chrome.storage.session.set({ [KEY]: next });
+    const prev = current;
     current = next;
     await updateIcon();
-    emitChange();
+    emitChange(prev);
   }
 
   // A stored session in a wrong format counts as off. An 'on' session needs its call and tab.
@@ -180,7 +184,9 @@
     onTabRemoved: endInTab,
     onTabLeftMeet: endInTab,
     publicState: () => publicState(),
-    // fn(publicState, full) runs after every saved state change (turn on, turn off with any reason).
+    // fn(publicState, full, prev) runs after every saved state change (turn on, turn off with any reason).
+    // full and prev are the stored states after and before the change, with tabId and pageId:
+    // on turn off, prev says which tab and call ended.
     onChange(fn) {
       if (typeof fn !== 'function') throw new Error('onChange needs a function');
       listeners.push(fn);

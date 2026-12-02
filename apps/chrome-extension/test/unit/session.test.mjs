@@ -228,3 +228,41 @@ test('onChange: the session does not wait for a slow listener', async () => {
   const s = await BC.session.start({ tabId: 7, pageId: 'p1' });
   assert.equal(s.state, 'on');
 });
+
+test('onChange: turn off gives the ended tab and call in prev', async () => {
+  const { BC } = startServiceWorker();
+  const on = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  const calls = [];
+  BC.session.onChange((pub, full, prev) => calls.push({ pub, full, prev }));
+  await BC.session.stop('user');
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].full, { state: 'off', stopReason: 'user' });
+  assert.deepEqual(calls[0].prev, { ...on, tabId: 7, pageId: 'p1' });
+});
+
+test('onChange: turn on in another tab gives off for the old tab, then on for the new one', async () => {
+  const { BC } = startServiceWorker();
+  const first = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  const calls = [];
+  BC.session.onChange((pub, full, prev) => calls.push([pub.state, full.tabId, prev.tabId, prev.callId]));
+  const second = await BC.session.start({ tabId: 8, pageId: 'p2' });
+  assert.notEqual(second.callId, first.callId);
+  assert.deepEqual(calls, [
+    ['off', undefined, 7, first.callId],
+    ['on', 8, undefined, undefined],
+  ]);
+});
+
+test('onChange: a listener that changes its arguments does not change what the next one sees', async () => {
+  const { BC } = startServiceWorker();
+  BC.session.onChange((pub, full, prev) => {
+    pub.state = 'x';
+    delete full.tabId;
+    prev.state = 'x';
+  });
+  const seen = [];
+  BC.session.onChange((pub, full, prev) => seen.push([pub.state, full.tabId, prev.state]));
+  await BC.session.start({ tabId: 7, pageId: 'p1' });
+  assert.deepEqual(seen, [['on', 7, 'off']]);
+  assert.equal((await BC.session.get()).tabId, 7);
+});

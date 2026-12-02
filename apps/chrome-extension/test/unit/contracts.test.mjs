@@ -63,7 +63,7 @@ test('PRD 2 broken objects give errors', () => {
   assert.notDeepEqual(check.UsageRecord({ ...USAGE, callId: undefined }), []);
 });
 
-test('PRD 2 message names and constants match the design', () => {
+test('PRD 2 message names match the design', () => {
   assert.equal(BC.TO.OFFSCREEN, 'offscreen');
   assert.deepEqual(
     [BC.MSG.AUDIO_STREAM_ID, BC.MSG.MIC_STATE, BC.MSG.MIC_PERMISSION, BC.MSG.AUDIO_START, BC.MSG.AUDIO_MIC, BC.MSG.AUDIO_STOP, BC.MSG.AUDIO_ENDED],
@@ -73,14 +73,6 @@ test('PRD 2 message names and constants match the design', () => {
     [BC.MSG.TRANSCRIPT_SEGMENT, BC.MSG.UTTERANCE_END, BC.MSG.USAGE_RECORD],
     ['TranscriptSegment', 'UtteranceEnd', 'UsageRecord'],
   );
-  const c = BC.config;
-  assert.deepEqual(
-    [c.SESSION_LIMIT_MS, c.TEST_SESSION_LIMIT_MS, c.STATUS_GRACE_MS, c.STREAM_ID_WAIT_MS, c.STOP_WAIT_MS, c.ASR_SAMPLE_RATE, c.AUDIO_CHUNK_MS],
-    [7200000, 120000, 5000, 5000, 1500, 16000, 100],
-  );
-  assert.deepEqual([c.RECONNECT_MIN_MS, c.RECONNECT_MAX_MS, c.USAGE_EVERY_MS, c.ENDPOINT_DELAY_MS], [500, 5000, 10000, 1000]);
-  assert.equal(c.SONIOX_URL, 'wss://stt-rt.soniox.com/transcribe-websocket');
-  assert.equal(c.SONIOX_MODEL, 'stt-rt-v6');
 });
 
 test('broken objects give errors', () => {
@@ -136,8 +128,9 @@ test('topics and labels', () => {
   assert.deepEqual(BC.contracts.TOPIC_LABELS, { price: 'Price', integrations: 'Integrations', feature: 'Feature', summary: 'Summary' });
 });
 
-test('config constants of PRD 1 are unchanged (PRD 2 constants: see the test below)', () => {
-  const prd1 = {
+// The whole BC.config: a missing, extra or misspelled key fails here. PRD 1 values must not change.
+test('config constants', () => {
+  assert.deepEqual(BC.config, {
     WINDOW_WIDTH: 400,
     WINDOW_HEIGHT: 460,
     MAX_EXPANDED: 2,
@@ -152,8 +145,21 @@ test('config constants of PRD 1 are unchanged (PRD 2 constants: see the test bel
     CARD_BODY_MAX: 400,
     CARD_BODY_MAX_LINES: 5,
     MEETING_PATH: /^\/[a-z]{3,4}-[a-z]{3,4}-[a-z]{3,4}/,
-  };
-  assert.deepEqual(Object.fromEntries(Object.keys(prd1).map((k) => [k, BC.config[k]])), prd1);
+    // PRD 2, docs/design/02-transcription.md, "Константы"
+    SESSION_LIMIT_MS: 7200000,
+    TEST_SESSION_LIMIT_MS: 120000,
+    STATUS_GRACE_MS: 5000,
+    STREAM_ID_WAIT_MS: 5000,
+    STOP_WAIT_MS: 1500,
+    ASR_SAMPLE_RATE: 16000,
+    AUDIO_CHUNK_MS: 100,
+    RECONNECT_MIN_MS: 500,
+    RECONNECT_MAX_MS: 5000,
+    USAGE_EVERY_MS: 10000,
+    ENDPOINT_DELAY_MS: 1000,
+    SONIOX_URL: 'wss://stt-rt.soniox.com/transcribe-websocket',
+    SONIOX_MODEL: 'stt-rt-v6',
+  });
   // a call page like /abc-defg-hij, not the Meet start page
   assert.equal(BC.config.MEETING_PATH.test('/abc-defg-hij'), true);
   assert.equal(BC.config.MEETING_PATH.test('/'), false);
