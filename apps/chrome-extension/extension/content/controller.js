@@ -1,9 +1,11 @@
 // Wires the parts together in the Meet tab: start, messages from the menu and the service worker,
 // session, cards, manager actions, reminder, leaving the call (task 9); privacy (task 10): what happens
 // on each ShareState, the gate, the hidden hints counter, offers after a share, the plugin going away;
-// the microphone of the call (PRD 2, task 8: mic/state to the service worker, details to the journal).
+// the microphone of the call (PRD 2, task 8: mic/state to the service worker, details to the journal);
+// transcription status and the "assistant turned off" notice (PRD 2, task 9).
 // Rules: docs/design/01-hint-display.md, "Сеанс", "Список карточек", "Плашка на странице Meet",
-// "Что делает плагин при каждом ShareState", "Гейт"; docs/design/02-transcription.md, "Микрофон Meet (перехват)".
+// "Что делает плагин при каждом ShareState", "Гейт"; docs/design/02-transcription.md, "Микрофон Meet (перехват)",
+// "Статус расшифровки во вкладке Meet".
 // Privacy code never waits for the service worker: after a plugin update it is gone, the window is not.
 (() => {
   'use strict';
@@ -16,6 +18,13 @@
     failed: 'The hint window needs one more click.',
     card: 'New hint. The hint window is closed.',
     showHints: 'Show hints',
+    // The assistant turned off by itself (PRD 2, "Тексты интерфейса").
+    stoppedLimit: 'The assistant turned off: 2 hours have passed. Turn it on again if the call is still going.',
+    stoppedKey:
+      'The assistant turned off: the AssemblyAI key is wrong. Enter a new key in BC Settings, then turn it on again.',
+    stoppedFunds:
+      'The assistant turned off: the AssemblyAI account is out of funds. Ask whoever gave you the key to top it up.',
+    stoppedOther: 'The assistant turned off: speech recognition stopped working. Turn it on again.',
     afterShare(n) {
       const hidden = n === 0 ? 'hints were hidden' : n === 1 ? '1 hint was hidden' : `${n} hints were hidden`;
       return `While you were sharing your screen, ${hidden}. Share a tab instead — then only you see hints.`;
@@ -24,6 +33,7 @@
   // Panel kinds of the offers to bring the window back.
   const OFFER = { closed: 'offer-closed', failed: 'offer-failed', card: 'offer-card', afterShare: 'offer-after-share' };
   const OFFER_KINDS = new Set(Object.values(OFFER));
+  const STOPPED_KIND = 'stopped'; // the notice of an assistant turned off by time limit or error
 
   const pageId = crypto.randomUUID();
   let session = { state: 'off' };
@@ -32,6 +42,8 @@
   let cardsP = null;
   let turnOnsPending = 0; // session/start sent, no answer yet
   let reminderSkipped = false; // the call was joined while a turn-on waited for its answer
+  let transcriber = null; // the last TranscriberStatus of the service worker: { state, error?, since }
+  let notHearing = false; // the window's header says "not hearing" now (see notHearingNow)
   // Hidden period: from leaving none/tab until coming back. { since, cardIds: Set, offer: boolean }:
   // offer — window/screen/unknown was seen or the window was closed for privacy, so a click is needed after.
   let hidden = null;
@@ -143,12 +155,49 @@
     const toCards = (ids) => ids.map((id) => cards.get(id)).filter(Boolean);
     hintWindow.render({
       mode: 'normal',
+      status: notHearing ? 'problem' : 'ok',
       tip: !tipDismissed,
       expanded: toCards(v.expanded),
       rows: toCards(v.rows),
       moreCount: v.moreCount,
       newestId: v.newestId,
     });
+  }
+
+  // --- transcription status (PRD 2) ---
+
+  // Connecting or reconnecting for longer than STATUS_GRACE_MS: the call is not being heard, the window says so.
+  // `since` of reconnecting is the start of the outage, so a short retry does not count.
+  function notHearingNow() {
+    if (!isOn() || !transcriber) return false;
+    const { state, since } = transcriber;
+    return (state === 'connecting' || state === 'reconnecting') && Date.now() - since > BC.config.STATUS_GRACE_MS;
+  }
+
+  // Called every second and on every status. Redraws only when the header really changes:
+  // a redraw in the middle of a click would lose it.
+  function refreshNotHearing() {
+    const now = notHearingNow();
+    if (now === notHearing) return;
+    notHearing = now;
+    render();
+  }
+
+  function onTranscriberStatus(p) {
+    // Not run through check.TranscriberStatus: the status from the offscreen page has no engine yet.
+    if (!p || typeof p !== 'object' || typeof p.state !== 'string' || typeof p.since !== 'number') return;
+    transcriber = p;
+    refreshNotHearing();
+  }
+
+  function stoppedText(stopReason) {
+    if (stopReason === 'time_limit') return TEXT.stoppedLimit;
+    if (stopReason !== 'error') return null;
+    // Text by the last error; no error, network or anything else: "other".
+    const e = transcriber && transcriber.error;
+    if (e === 'bad_key') return TEXT.stoppedKey;
+    if (e === 'no_funds') return TEXT.stoppedFunds;
+    return TEXT.stoppedOther;
   }
 
   // --- the panel ---
@@ -213,12 +262,16 @@
         if (hidden) hidden.cardIds.clear(); // a new session: earlier hidden cards are not in its list
       }
       pagePanel.hide('reminder');
+      pagePanel.hide(STOPPED_KIND);
       if (!cards) loadCards().then(render, () => {}); // the load at start failed: without it the window stays blank
     } else {
       session = s;
       hintWindow.close('off');
       cardList.reset();
       hideOffers();
+      // The service worker sends stopReason only to the tab that was on: a page loaded later gets plain "off".
+      const text = stoppedText(s.stopReason);
+      if (text) pagePanel.showNotice({ kind: STOPPED_KIND, text });
     }
     render();
   }
@@ -311,6 +364,9 @@
         return false;
       case BC.MSG.SESSION_STATE:
         applySession(p);
+        return false;
+      case BC.MSG.TRANSCRIBER_STATUS:
+        onTranscriberStatus(p);
         return false;
       case BC.MSG.SHOW_CARD:
         showCard(p).then(sendResponse, (e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
@@ -445,6 +501,7 @@
     setInterval(() => {
       tracker.tick();
       callDetector.tick();
+      refreshNotHearing();
     }, 1000),
     setInterval(checkAlive, BC.config.ALIVE_CHECK_MS)
   );

@@ -200,6 +200,19 @@ describe('page panel', () => {
     assert.deepEqual(await events(), [['action', true]]);
   });
 
+  test('notice: only the cross, no timeout, no action; the cross hides it and calls no callback', async () => {
+    await pp(`showNotice({ kind: 'stopped', text: 'The assistant turned off.' })`);
+    const v = await view();
+    assert.equal(v.kind, 'stopped');
+    assert.equal(v.text, 'The assistant turned off. ×');
+    assert.deepEqual(v.buttons.map((x) => x.label), ['×']);
+    await sleep(1500); // no timer: still on screen
+    assert.equal((await view()).shown, true);
+    await clickButton('×');
+    assert.equal((await view()).shown, false);
+    assert.deepEqual(await events(), []);
+  });
+
   test('the panel code never calls focus() and never sets HTML', async () => {
     const src = await readFile(new URL('../../extension/content/page-panel.js', import.meta.url), 'utf8');
     assert.equal(/\.focus\s*\(/.test(src), false);

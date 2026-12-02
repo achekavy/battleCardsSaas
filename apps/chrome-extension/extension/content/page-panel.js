@@ -141,6 +141,10 @@
       showOffer({ kind, text, actionLabel, onAction } = {}) {
         set({ kind, text, actionLabel, onAction });
       },
+      // Only the cross: no button, no timeout (the assistant turned off, PRD 2).
+      showNotice({ kind, text } = {}) {
+        set({ kind, text });
+      },
       // Without a kind: hides whatever is shown. With a kind: only a message of that kind.
       hide(kind) {
         if (!msg) return;

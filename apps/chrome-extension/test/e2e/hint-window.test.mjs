@@ -313,6 +313,28 @@ describe('hint window', () => {
     }
   });
 
+  test('status problem: header "Not hearing the call", yellow dot; back to ok: "Assistant is on", green dot', async () => {
+    // Task 9: the header reads the model's status; the dot colour comes from body[data-status] in the window's CSS.
+    const header = () =>
+      inPip(`return {
+        text: doc.querySelector('.hdr-text').textContent,
+        status: doc.body.dataset.status ?? null,
+        dot: getComputedStyle(doc.querySelector('.dot')).backgroundColor,
+      };`);
+    assert.equal(await openWithClick(), true);
+    await hw(`render(${JSON.stringify({ ...MODEL, status: 'problem' })})`);
+    assert.deepEqual(await header(), {
+      text: 'Not hearing the call. Reconnecting…',
+      status: 'problem',
+      dot: 'rgb(251, 188, 4)',
+    });
+    await hw(`render(${JSON.stringify({ ...MODEL, status: 'ok' })})`);
+    assert.deepEqual(await header(), { text: 'Assistant is on', status: 'ok', dot: 'rgb(52, 168, 83)' });
+    // Blank model: no status left on the body.
+    await hw('render({ mode: "blank" })');
+    assert.equal(await inPip(`return doc.body.dataset.mode + ' ' + (doc.body.dataset.status ?? 'none');`), 'blank none');
+  });
+
   test('source: no focus(), no HTML insertion', async () => {
     const src = await readFile(new URL('../../extension/content/hint-window.js', import.meta.url), 'utf8');
     assert.doesNotMatch(src, /\.focus\s*\(|innerHTML|outerHTML|insertAdjacentHTML|document\.write/);

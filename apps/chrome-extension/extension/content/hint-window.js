@@ -7,6 +7,7 @@
 
   const TITLE = 'BC hints';
   const HEADER_TEXT = 'Assistant is on';
+  const HEADER_PROBLEM = 'Not hearing the call. Reconnecting…'; // transcription is down for longer than STATUS_GRACE_MS
   const TIP_TEXT = 'Share a tab, not a window or your entire screen — then only you see hints.';
 
   const CSS = `
@@ -18,6 +19,7 @@
     .hdr { display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 12px; color: #bdc1c6;
       border-bottom: 1px solid #2f343b; position: sticky; top: 0; background: #1d2127; }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: #34a853; flex: none; }
+    body[data-status="problem"] .dot { background: #fbbc04; }
     .list { padding: 8px; display: flex; flex-direction: column; gap: 6px; }
     .tip { display: flex; align-items: flex-start; gap: 8px; background: #2b3038; border-radius: 6px; padding: 8px 10px; }
     .tip-text { flex: 1; }
@@ -187,12 +189,15 @@
       // Anything but an explicit 'normal' model is drawn blank.
       if (model.mode !== 'normal') {
         body.dataset.mode = 'blank';
+        delete body.dataset.status;
         body.replaceChildren();
         return;
       }
       body.dataset.mode = 'normal';
+      const problem = model.status === 'problem';
+      body.dataset.status = problem ? 'problem' : 'ok';
       const header = el(doc, 'div', 'hdr');
-      header.append(el(doc, 'span', 'dot'), el(doc, 'span', 'hdr-text', HEADER_TEXT));
+      header.append(el(doc, 'span', 'dot'), el(doc, 'span', 'hdr-text', problem ? HEADER_PROBLEM : HEADER_TEXT));
       const list = el(doc, 'div', 'list');
       if (model.tip) list.append(tipEl(doc));
       for (const card of model.expanded || []) list.append(cardEl(doc, card, card.id === model.newestId));
