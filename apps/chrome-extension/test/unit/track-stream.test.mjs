@@ -26,7 +26,7 @@ const errorFrame = (code, type) => ({ tokens: [], error_code: code, error_type: 
 const chunk = () => new Int16Array(1600); // 100 ms at 16 kHz
 
 // One track with the real Soniox engine, a fake WebSocket and mocked timers; every callback is recorded.
-function setup(t, track = 'lead') {
+function setup(t, track = 'lead', overrides = {}) {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: T0 });
   const WS = createFakeWebSocket();
   const events = []; // [kind, payload] in call order
@@ -42,6 +42,7 @@ function setup(t, track = 'lead') {
     onStatus: (s) => events.push(['status', s]),
     onUsage: (sec) => events.push(['usage', sec]),
     log: (type, data) => logs.push([type, data]),
+    ...overrides,
   });
   const ws = () => WS.instances.at(-1);
   const of = (kind) => events.filter((e) => e[0] === kind).map((e) => e[1]);
@@ -99,6 +100,7 @@ test('a drop without an error frame retries after 500, 1000, 2000, 4000, 5000, 5
   const { stream, WS, ws, tick, of } = setup(t);
   stream.start();
   ws().open();
+  ws().message(res([])); // the engine answered: the connection works
   tick(1000);
   ws().fail();
   const downSince = T0 + 1000;
@@ -121,23 +123,116 @@ test('a drop without an error frame retries after 500, 1000, 2000, 4000, 5000, 5
   );
 });
 
-test('after a successful open the pauses start again from 500 ms', (t) => {
+// Pause before the next attempt: ticks until a new socket appears.
+function nextPause(WS, tick) {
+  const n = WS.instances.length;
+  let ms = 0;
+  while (WS.instances.length === n && ms < 60_000) {
+    tick(100);
+    ms += 100;
+  }
+  return ms;
+}
+
+test('open alone does not reset the pauses; the first answer without an error does', (t) => {
   const { stream, WS, ws, tick } = setup(t);
   stream.start();
-  ws().fail(); // first connection fails: 500
-  tick(500);
-  ws().fail(); // 1000
-  tick(1000);
-  ws().fail(); // 2000
-  tick(2000);
-  ws().open();
+  ws().fail();
+  assert.equal(nextPause(WS, tick), 500);
+  ws().fail();
+  assert.equal(nextPause(WS, tick), 1000);
+  ws().open(); // the engine accepts the socket, then refuses: 503
   assert.equal(stream.status().state, 'live');
+  ws().message(errorFrame(503, 'service_unavailable'));
+  assert.equal(nextPause(WS, tick), 2000, 'still backing off');
+  ws().open();
+  ws().message(res([])); // a real answer
   ws().serverClose(1001);
-  const n = WS.instances.length;
-  tick(499);
-  assert.equal(WS.instances.length, n);
-  tick(1);
-  assert.equal(WS.instances.length, n + 1);
+  assert.equal(nextPause(WS, tick), 500, 'pauses start again');
+});
+
+test('an engine that accepts and refuses in a loop: `since` keeps the start of the outage', (t) => {
+  const { stream, WS, ws, tick, of } = setup(t);
+  stream.start();
+  const pauses = [];
+  for (let i = 0; i < 4; i++) {
+    tick(300);
+    ws().open();
+    ws().message(errorFrame(503, 'service_unavailable'));
+    pauses.push(nextPause(WS, tick));
+  }
+  assert.deepEqual(pauses, [500, 1000, 2000, 4000]);
+  // Down since start(): the Meet tab can say "not hearing" after STATUS_GRACE_MS.
+  const reconnecting = of('status').filter((s) => s.state === 'reconnecting');
+  assert.equal(reconnecting.length, 4);
+  for (const s of reconnecting) assert.deepEqual(s, { state: 'reconnecting', error: 'other', since: T0 });
+});
+
+test('connecting → reconnecting keeps `since` of the start', (t) => {
+  const { stream, ws, tick } = setup(t);
+  stream.start();
+  tick(4000);
+  ws().fail();
+  assert.deepEqual(stream.status(), { state: 'reconnecting', error: 'network', since: T0 });
+});
+
+test('the WebSocket constructor rejects the key: error/bad_key, no retries, the key is not logged', (t) => {
+  let attempts = 0;
+  // Chrome quotes the subprotocol in its message.
+  function Throwing(url, protocols) {
+    attempts += 1;
+    const e = new Error(`Failed to construct 'WebSocket': The subprotocol '${protocols[1]}' is invalid.`);
+    e.name = 'SyntaxError';
+    throw e;
+  }
+  const { stream, tick, logs, of } = setup(t, 'lead', { WebSocketImpl: Throwing });
+  stream.start();
+  assert.deepEqual(stream.status(), { state: 'error', error: 'bad_key', since: T0 });
+  tick(60_000);
+  assert.equal(attempts, 1);
+  assert.deepEqual(of('usage'), [], 'usage timer stopped');
+  assert.ok(logs.some((l) => l[0] === 'track/connect-failed'));
+  for (const [type, data] of logs) assert.ok(!JSON.stringify([type, data]).includes(KEY), `${type} leaks the key`);
+});
+
+test('stop() called from onStatus("reconnecting") leaves no retry behind', async (t) => {
+  let stream;
+  const ctx = setup(t, 'lead', {
+    onStatus: (s) => {
+      if (s.state === 'reconnecting') stream.stop();
+    },
+  });
+  stream = ctx.stream;
+  stream.start();
+  ctx.ws().fail();
+  await stream.stop();
+  ctx.tick(60_000);
+  assert.equal(ctx.WS.instances.length, 1);
+  assert.equal(stream.status().state, 'stopped');
+});
+
+test('stop() whose end message fails: audio pushed right after is dropped without a throw', async (t) => {
+  const { stream, ws } = setup(t);
+  stream.start();
+  ws().open();
+  ws().send = () => {
+    throw new Error('send failed');
+  };
+  const done = stream.stop();
+  assert.doesNotThrow(() => stream.pushAudio(chunk()));
+  await done;
+  assert.equal(stream.status().state, 'stopped');
+});
+
+test('a throwing onUsage still ends stop() in "stopped"', async (t) => {
+  const { stream } = setup(t, 'lead', {
+    onUsage: () => {
+      throw new Error('usage failed');
+    },
+  });
+  stream.start();
+  await assert.rejects(stream.stop(), /usage failed/);
+  assert.equal(stream.status().state, 'stopped');
 });
 
 test('401 right after open → error/bad_key, no retries, socket closed', (t) => {
@@ -195,17 +290,17 @@ test('error changes during an outage are reported, `since` stays', (t) => {
   tick(500);
   ws().open();
   ws().message(errorFrame(503, 'service_unavailable'));
-  // open made it live for a moment, so the outage restarts here
-  const st = of('status').map((s) => [s.state, s.error]);
+  // open makes it live for a moment, but the engine never answered: the outage goes on from start()
+  const st = of('status').map((s) => [s.state, s.error, s.since]);
   assert.deepEqual(st, [
-    ['connecting', undefined],
-    ['reconnecting', 'network'],
-    ['live', undefined],
-    ['reconnecting', 'other'],
+    ['connecting', undefined, T0],
+    ['reconnecting', 'network', T0],
+    ['live', undefined, T0 + 500],
+    ['reconnecting', 'other', T0],
   ]);
-  tick(500);
+  tick(1000);
   ws().fail(); // same state, different error
-  assert.deepEqual(stream.status(), { state: 'reconnecting', error: 'network', since: T0 + 500 });
+  assert.deepEqual(stream.status(), { state: 'reconnecting', error: 'network', since: T0 });
 });
 
 test('stop() when live: empty text frame, "finished" closes, draft becomes final, onUsage, stopped', async (t) => {

@@ -33,12 +33,15 @@
     const C = BC.config;
 
     // idle → connecting → live; any failure → reconnecting (kept through retry attempts until open) or error;
-    // stop() → stopped. "connecting" is only the first connection: retries stay "reconnecting",
-    // so `since` tells how long the track has been down.
+    // stop() → stopped. "connecting" is only the first connection: retries stay "reconnecting".
+    // A connection proves itself with the engine's first answer without an error. Until then the track counts
+    // as down: `since` of "reconnecting" is when it went down, and the pauses keep growing. An engine may
+    // open the socket and only then send its error, so "open" alone proves nothing.
     let status = { state: 'idle', since: now() };
+    let downSince = null; // when the track went down; null once a connection has proven itself
     let ws = null;
     let parser = null; // created with the first sent chunk, when wall0 is known
-    let attempt = 0; // failed attempts since the last successful open
+    let attempt = 0; // failed attempts since the last proven connection
     let retryTimer = null;
     let usageTimer = null;
     let sentSamples = 0;
@@ -47,9 +50,8 @@
 
     const audioSeconds = () => sentSamples / C.ASR_SAMPLE_RATE;
 
-    function setStatus(state, error) {
+    function setStatus(state, error, since = state === status.state ? status.since : now()) {
       if (state === status.state && error === status.error) return;
-      const since = state === status.state ? status.since : now();
       status = error ? { state, error, since } : { state, since };
       log('track/state', { track, ...status });
       onStatus({ ...status });
@@ -90,12 +92,16 @@
 
     function connect() {
       retryTimer = null;
+      if (stopPromise) return;
       let s;
       try {
         s = engine.connect(credentials, WebSocketImpl);
       } catch (e) {
-        log('track/connect-failed', { track, message: String(e && e.message) });
-        connectionEnded(null);
+        // The constructor rejects the credentials themselves (e.g. a stray character in the key): a retry
+        // will not help. Its message quotes the key, so only the error name goes to the log.
+        log('track/connect-failed', { track, name: String(e && e.name) });
+        clearUsageTimer();
+        setStatus('error', 'bad_key');
         return;
       }
       ws = s;
@@ -104,7 +110,6 @@
         if (ws !== s) return;
         log('track/open', { track, attempt });
         s.send(engine.startMessage(cfg));
-        attempt = 0;
         setStatus('live');
       };
       s.onmessage = (ev) => {
@@ -136,6 +141,8 @@
         connectionEnded(out.error);
         return;
       }
+      attempt = 0;
+      downSince = null;
       if (parser) deliver(out);
       if (out.finished && stopping) finishStop();
     }
@@ -156,7 +163,8 @@
       let delay = Math.min(C.RECONNECT_MIN_MS * 2 ** attempt, C.RECONNECT_MAX_MS);
       if (verdict.minDelayMs) delay = Math.max(delay, verdict.minDelayMs);
       attempt += 1;
-      setStatus('reconnecting', verdict.error);
+      if (downSince === null) downSince = now();
+      setStatus('reconnecting', verdict.error, downSince);
       retryTimer = timers.setTimeout(connect, delay);
     }
 
@@ -168,13 +176,14 @@
     function start() {
       if (status.state !== 'idle') return;
       setStatus('connecting');
+      downSince = status.since;
       usageTimer = timers.setInterval(() => onUsage(audioSeconds()), C.USAGE_EVERY_MS);
       connect();
     }
 
     // int16: one chunk of 16-bit mono PCM. Sent only while live; otherwise dropped (decision 2).
     function pushAudio(int16) {
-      if (status.state !== 'live' || stopping) return;
+      if (status.state !== 'live' || !ws || stopPromise) return;
       if (!parser) {
         const wall0 = now() - C.AUDIO_CHUNK_MS;
         parser = engine.createParser({ track, wall0, now });
@@ -212,8 +221,11 @@
         dropSocket();
         resolve();
       }).then(() => {
-        onUsage(audioSeconds());
-        setStatus('stopped');
+        try {
+          onUsage(audioSeconds());
+        } finally {
+          setStatus('stopped');
+        }
       });
       return stopPromise;
     }
