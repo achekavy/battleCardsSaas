@@ -48,6 +48,17 @@ test('every <script src> of the pages exists', () => {
   }
 });
 
+test('offscreen.html loads its scripts in order, contracts.js first; the worklet file exists', () => {
+  const html = readFileSync(join(EXT, 'offscreen/offscreen.html'), 'utf8');
+  const srcs = [...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(
+    srcs.map((s) => s.split('/').pop()),
+    ['contracts.js', 'assemblyai.js', 'track-stream.js', 'audio.js', 'offscreen.js']
+  );
+  for (const src of srcs) assert.ok(existsSync(resolve(EXT, 'offscreen', src)), `missing ${src}`);
+  assert.ok(exists('offscreen/pcm-worklet.js'));
+});
+
 test('main-world.js runs in the page world at document start in all frames', () => {
   const cs = manifest.content_scripts.find((c) => c.js.includes('content/main-world.js'));
   assert.ok(cs);

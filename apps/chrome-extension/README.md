@@ -15,9 +15,12 @@ extension/            то, что грузит Chrome и что уходит в
                       call-detector, card-list, hint-window, page-panel, controller
   pages/              popup, options, welcome (HTML)
   data/               cardset.json: набор карточек (CardSet), его проверяет BC.cardset.validate
+  offscreen/          скрытая страница (PRD 2, task 5): offscreen.html, offscreen.js (сообщения, две дорожки, статус, счётчик),
+                      audio.js (звук вкладки и микрофона → куски PCM), pcm-worklet.js (AudioWorklet), assemblyai.js и track-stream.js (расшифровка)
   icons/              bc-on-*.png, bc-off-*.png (рисует tools/make-icons.mjs, PNG в git)
 test/
-  helpers/            load-scripts.mjs (грузит скрипты плагина в Node), fake-chrome.mjs (поддельный chrome.*), fake-websocket.mjs
+  helpers/            load-scripts.mjs (грузит скрипты плагина в Node), fake-chrome.mjs (поддельный chrome.*), fake-websocket.mjs,
+                      fake-assemblyai.mjs (поддельный AssemblyAI на localhost: токен и сессия, для e2e)
   unit/*.test.mjs     логика в Node
   e2e/                harness.mjs, fake-meet.html, demo-tab.html, *.test.mjs: настоящий Chrome;
                       privacy-*.test.mjs — проверки приватности (npm run test:privacy), помощники — privacy-helpers.mjs

@@ -205,8 +205,10 @@ const PICKER_FLAGS = {
   tab: ['--auto-select-tab-capture-source-by-title=BC Demo Tab'],
 };
 
-export async function launch({ picker = null } = {}) {
-  const br = await startBrowser({ flags: PICKER_FLAGS[picker] || [] });
+// fakeMediaUi: microphone and camera allowed without a prompt, for pages that open a microphone (the hidden page).
+export async function launch({ picker = null, fakeMediaUi = false } = {}) {
+  const flags = [...(PICKER_FLAGS[picker] || []), ...(fakeMediaUi ? ['--use-fake-ui-for-media-stream'] : [])];
+  const br = await startBrowser({ flags });
   try {
     return await withPlugin(br);
   } catch (e) {
