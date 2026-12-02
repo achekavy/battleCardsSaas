@@ -145,7 +145,8 @@
   // feed/flush return:
   //   segments      — TranscriptSegment[] (drafts and finals, in order)
   //   utteranceEnds — UtteranceEnd[]
-  //   finals        — {track, text, startMs, endMs, lagMs}[]: one per final segment, for the "transcript/final" log record
+  //   finals        — {track, text, startMs, endMs, lagMs}[]: one per final segment, for the "transcript/final" log record;
+  //                   lagMs: median of the turn's messages, each (arrival − (wall0 + end of its last word))
   //   error?        — {code, text} from an Error response
   //   began?        — true on Begin; terminated? — true on Termination
   // A final's i-th entry matches utteranceEnds[i] and finals[i].
@@ -155,7 +156,15 @@
     let text = ''; // transcript of the open turn, as of the last Turn
     let lastText = ''; // text of the last draft sent for the open turn
     const closed = new Set(); // turn_order values already closed: later Turns with them are ignored
-    const firstSeen = new Map(); // `${turn_order}:${start}` → when the word first arrived
+    let draftLags = []; // lag of each message of the open turn, see noteLag
+
+    // Lag of one message: its arrival minus the end of its last word, on the audio clock. Words are not matched
+    // across messages: the engine moves word start times between drafts, so per-word matching measured ~2 s of
+    // lag that was not there (docs/design/02-transcription.md, "Задержка").
+    function noteLag(at, ws) {
+      const ends = ws.filter((w) => isNum(w.end)).map((w) => w.end);
+      if (ends.length) draftLags.push(at - (wall0 + Math.max(...ends)));
+    }
 
     function segment(ws, txt, isFinal, at) {
       const timed = ws.filter((w) => isNum(w.start) && isNum(w.end));
@@ -175,14 +184,11 @@
       if (order === null) return;
       if (text) {
         const seg = segment(words, text, true, at);
-        const lags = words
-          .filter((w) => isNum(w.start) && isNum(w.end) && firstSeen.has(`${order}:${w.start}`))
-          .map((w) => firstSeen.get(`${order}:${w.start}`) - (wall0 + w.end));
         out.segments.push(seg);
         out.utteranceEnds.push({ track, at });
-        out.finals.push({ track, text, startMs: seg.startMs, endMs: seg.endMs, lagMs: median(lags) });
+        out.finals.push({ track, text, startMs: seg.startMs, endMs: seg.endMs, lagMs: median(draftLags) });
       }
-      for (const k of [...firstSeen.keys()]) if (k.startsWith(`${order}:`)) firstSeen.delete(k);
+      draftLags = [];
       closed.add(order);
       order = null;
       words = [];
@@ -220,14 +226,12 @@
       words = Array.isArray(res.words) ? res.words : [];
       const transcript = typeof res.transcript === 'string' ? res.transcript : words.map((w) => w.text).join(' ');
       text = transcript.trim();
-      for (const w of words) {
-        const key = `${turn}:${w.start}`;
-        if (isNum(w.start) && !firstSeen.has(key)) firstSeen.set(key, at);
-      }
 
       if (res.end_of_turn === true) {
+        noteLag(at, words);
         closeTurn(at, out);
       } else if (text !== lastText) {
+        noteLag(at, words);
         out.segments.push(segment(words, text, false, at));
         lastText = text;
       }

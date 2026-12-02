@@ -378,27 +378,33 @@ test('parser: startMs and endMs come from the words; with no words both are now(
   assert.equal(bare.segments[0].endMs, 13_000);
 });
 
-test('parser: lagMs is the median over words of (first seen − (wall0 + end)), computed by hand', () => {
+test('parser: lagMs is the median over the turn\'s messages of (arrival − (wall0 + end of the last word)), by hand', () => {
   // Words A 0–300, B 300–600, C 600–900; wall0 = 10 000.
-  //   A and B first seen at 10 500: lags 10 500 − 10 300 = 200 and 10 500 − 10 600 = −100.
-  //   C first seen at 11 000:       lag  11 000 − 10 900 = 100.
-  // Median of {200, −100, 100} = 100.
+  //   draft 1 at 10 800, last end 600: lag 200.
+  //   draft 2 at 11 000, last end 900: lag 100.
+  //   final at 11 200,   last end 900: lag 300.
+  // Median of {200, 100, 300} = 200.
   const { parser, clock } = makeParser();
-  clock.t = 10_500;
+  clock.t = 10_800;
   parser.feed(turn(0, 'A B', [w('A', 0, 300), w('B', 300, 600)]));
   clock.t = 11_000;
   parser.feed(turn(0, 'A B C', [w('A', 0, 300), w('B', 300, 600), w('C', 600, 900)]));
   clock.t = 11_200;
   const out = parser.feed(turn(0, 'A B C.', [w('A', 0, 300, true), w('B', 300, 600, true), w('C.', 600, 900, true)], true));
-  assert.equal(out.finals[0].lagMs, 100);
+  assert.equal(out.finals[0].lagMs, 200);
 
-  // Two words: the median is the mean of {200, −100} = 50.
+  // Two messages: the median is the mean of {200, 400} = 300.
   const two = makeParser();
-  two.clock.t = 10_500;
+  two.clock.t = 10_800;
   two.parser.feed(turn(0, 'A B', [w('A', 0, 300), w('B', 300, 600)]));
-  assert.equal(two.parser.feed(turn(0, 'A B', [w('A', 0, 300, true), w('B', 300, 600, true)], true)).finals[0].lagMs, 50);
+  two.clock.t = 11_000;
+  assert.equal(two.parser.feed(turn(0, 'A B', [w('A', 0, 300, true), w('B', 300, 600, true)], true)).finals[0].lagMs, 300);
 
-  // The same word start in another turn is another word.
+  // A final without timed words has no lag: null, not NaN.
+  const bare = makeParser();
+  assert.equal(bare.parser.feed(turn(0, 'D', [], true)).finals[0].lagMs, null);
+
+  // A new turn starts its own list: only its own message counts.
   clock.t = 20_000;
   const next = parser.feed(turn(1, 'D', [w('D', 0, 300)], true));
   assert.equal(next.finals[0].lagMs, 20_000 - (WALL0 + 300));
