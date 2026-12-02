@@ -108,6 +108,39 @@ test('one response can close a phrase and start the next one', () => {
   assert.equal(out.utteranceEnds.length, 1);
 });
 
+test('the i-th final segment, utteranceEnds[i] and finals[i] belong to the same phrase', () => {
+  // track-stream sends each UtteranceEnd right after its final, before the next draft: the order comes from the index.
+  const { parser, clock } = makeParser();
+  clock.t = 12_000;
+  const out = parser.feed(res([fin('Yes', 0, 300), END, fin(' No', 1000, 1300), END, tok('So', 2000, 2200)]));
+  assertValid(out);
+  const finalSegs = out.segments.filter((s) => s.isFinal);
+  assert.deepEqual(
+    finalSegs.map((s) => s.text),
+    ['Yes', 'No'],
+  );
+  assert.equal(out.utteranceEnds.length, finalSegs.length);
+  assert.deepEqual(
+    out.finals.map((f) => [f.text, f.startMs, f.endMs]),
+    finalSegs.map((s) => [s.text, s.startMs, s.endMs]),
+  );
+  assert.deepEqual(out.finals.map((f) => f.endMs), [WALL0 + 300, WALL0 + 1300]);
+});
+
+test('drafts that disappear give a draft with empty text', () => {
+  // Soniox: non-final tokens "may change, disappear, or be replaced"; each response carries the current drafts.
+  const { parser } = makeParser();
+  assert.equal(parser.feed(res([tok('Um', 0, 200)])).segments[0].text, 'Um');
+  const out = parser.feed(res([]));
+  assertValid(out);
+  assert.deepEqual(
+    out.segments.map((s) => [s.text, s.isFinal]),
+    [['', false]],
+  );
+  assert.deepEqual(parser.feed(res([])).segments, []);
+  assert.deepEqual(parser.flush(), { segments: [], utteranceEnds: [], finals: [] });
+});
+
 test('startMs and endMs are wall0 + token times; lagMs is the median by the injected clock', () => {
   const { parser, clock } = makeParser();
   clock.t = 10_900; // Opti: 10900 − 10300 = 600, move: 10900 − 10600 = 300
@@ -174,7 +207,7 @@ test('error response → error, no segments; finished response → finished', ()
   assert.deepEqual(err.segments, []);
   assert.deepEqual(err.utteranceEnds, []);
 
-  // Before {finished: true} Soniox finalizes the remaining tokens; the finished response has no tokens.
+  // The finished response has no tokens; finals that came without <end> are given by flush().
   assert.equal(parser.feed(res([fin('Hi', 0, 200)])).finished, undefined);
   const done = parser.feed(res([], { finished: true }));
   assert.equal(done.finished, true);
