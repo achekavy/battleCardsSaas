@@ -206,18 +206,23 @@ const PICKER_FLAGS = {
 };
 
 // fakeMediaUi: microphone and camera allowed without a prompt, for pages that open a microphone (the hidden page).
-export async function launch({ picker = null, fakeMediaUi = false } = {}) {
-  const flags = [...(PICKER_FLAGS[picker] || []), ...(fakeMediaUi ? ['--use-fake-ui-for-media-stream'] : [])];
+// audio: recording on (PRD 2): Chrome's fake microphone stands in for the sound; without it the recording stays off.
+export async function launch({ picker = null, fakeMediaUi = false, audio = false } = {}) {
+  const flags = [
+    ...(PICKER_FLAGS[picker] || []),
+    ...(fakeMediaUi || audio ? ['--use-fake-ui-for-media-stream'] : []),
+    ...(audio ? ['--use-fake-device-for-media-stream'] : []),
+  ];
   const br = await startBrowser({ flags });
   try {
-    return await withPlugin(br);
+    return await withPlugin(br, { audio });
   } catch (e) {
     await br.close(); // otherwise Chrome keeps running and node --test never exits
     throw e;
   }
 }
 
-async function withPlugin(br) {
+async function withPlugin(br, { audio }) {
   const { send, evalIn } = br;
 
   // Errors and exceptions in plugin contexts (service worker, plugin pages, isolated and page-world plugin code).
@@ -285,6 +290,8 @@ async function withPlugin(br) {
   }
 
   const evalSW = (expr) => evalIn(swS, expr);
+  // Recording stays off unless the test asked for it: PRD 1 checks turn on without a key and without sound.
+  await evalSW(`chrome.storage.local.set({ devAudioOff: ${audio ? 'false' : 'true'} })`);
 
   // Opens a page whose requests are answered from PAGES; resolves after the load event.
   async function openPage(url, kind) {

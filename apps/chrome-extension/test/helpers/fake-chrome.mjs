@@ -83,6 +83,11 @@ export function createFakeChrome(opts = {}) {
 
   const onMessage = makeEvent();
   const onConnect = makeEvent();
+  // The hidden page, as Chrome keeps it: one at a time. opts.offscreenOpen: a page left open before the start.
+  const offscreen = { open: !!opts.offscreenOpen };
+  const offscreenUrl = `${EXT_ORIGIN}/offscreen/offscreen.html`;
+  const scheduled = new Map(); // chrome.alarms: name -> info
+  const onAlarm = makeEvent();
 
   const chrome = {
     runtime: {
@@ -91,6 +96,42 @@ export function createFakeChrome(opts = {}) {
       onMessage,
       onConnect,
       onInstalled: makeEvent(),
+      // Tests replace this to answer the hidden page's messages (audio/start, audio/stop, ...).
+      offscreenReply: async () => ({ ok: true, usage: [] }),
+      // As in Chrome: no hidden page means no receiver.
+      async sendMessage(message) {
+        record('runtime.sendMessage', message);
+        if (!offscreen.open) throw new Error('Could not establish connection. Receiving end does not exist.');
+        return chrome.runtime.offscreenReply(message);
+      },
+      async getContexts(filter = {}) {
+        record('runtime.getContexts', filter);
+        const urlOk = !filter.documentUrls || filter.documentUrls.includes(offscreenUrl);
+        return offscreen.open && urlOk ? [{ contextType: 'OFFSCREEN_DOCUMENT' }] : [];
+      },
+    },
+    offscreen: {
+      async createDocument(options) {
+        record('offscreen.createDocument', options);
+        if (offscreen.open) throw new Error('Only a single offscreen document may be created.');
+        offscreen.open = true;
+      },
+      async closeDocument() {
+        record('offscreen.closeDocument');
+        if (!offscreen.open) throw new Error('No offscreen document to close.');
+        offscreen.open = false;
+      },
+    },
+    alarms: {
+      onAlarm,
+      async create(name, info) {
+        record('alarms.create', name, info);
+        scheduled.set(name, info);
+      },
+      async clear(name) {
+        record('alarms.clear', name);
+        return scheduled.delete(name);
+      },
     },
     storage: { local: makeArea('local'), session: makeArea('session'), onChanged: onStorageChanged },
     tabs: {
@@ -121,6 +162,8 @@ export function createFakeChrome(opts = {}) {
     chrome,
     calls,
     stores,
+    offscreenState: offscreen,
+    scheduledAlarms: scheduled,
     // Calls only, by api name.
     callsTo: (api) => calls.filter((c) => c.api === api).map((c) => c.args),
     // Delivers a message like runtime.onMessage does; resolves to the answer or NO_RESPONSE.
@@ -198,15 +241,16 @@ const SW_FILES = [
   'extension/background/test-menu.js',
   'extension/background/transcript.js',
   'extension/background/usage.js',
+  'extension/background/audio-control.js',
   'extension/background/router.js',
 ];
 
 // Loads the service worker files fresh, like sw.js does, and starts the router.
 // Pass `fake.stores` of an earlier run to simulate a service worker restart with the same storage.
 // `beforeStart(fake)` runs before the router starts, e.g. to make a chrome.* call fail.
-export function startServiceWorker({ storage, beforeStart } = {}) {
+export function startServiceWorker({ storage, beforeStart, offscreenOpen } = {}) {
   delete globalThis.BC;
-  const fake = installFakeChrome({ storage });
+  const fake = installFakeChrome({ storage, offscreenOpen });
   const BC = loadScripts(SW_FILES);
   beforeStart?.(fake);
   BC.router.start();

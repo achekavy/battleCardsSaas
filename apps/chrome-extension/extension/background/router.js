@@ -32,6 +32,9 @@
   const isOffscreenPage = (sender) =>
     sender?.tab === undefined && (sender?.url || '').split(/[?#]/)[0] === chrome.runtime.getURL('offscreen/offscreen.html');
 
+  // Pages of the plugin: no tab (the menu) or a tab with the plugin's own address. Meet tabs are neither.
+  const isPluginSender = (sender) => sender?.tab === undefined || (sender.url || '').startsWith(chrome.runtime.getURL(''));
+
   function logContext(sender) {
     if (isOptionsPage(sender)) return 'options';
     if (isOffscreenPage(sender)) return 'offscreen';
@@ -139,6 +142,36 @@
       if (!(await BC.usage.apply(p))) log('UsageRecord/other-call', p);
       return { ok: true };
     },
+    // Status of the hidden page: checked, passed on to subscribers, then to the session (PRD 2, "Фоновая часть").
+    async [BC.MSG.TRANSCRIBER_STATUS](p, sender) {
+      onlyFromOffscreen(sender, BC.MSG.TRANSCRIBER_STATUS);
+      accepted(BC.MSG.TRANSCRIBER_STATUS, p);
+      await BC.audioControl.onTranscriberStatus(p);
+      return { ok: true };
+    },
+    async [BC.MSG.AUDIO_ENDED](p, sender) {
+      onlyFromOffscreen(sender, BC.MSG.AUDIO_ENDED);
+      await BC.audioControl.onAudioEnded(p);
+      return { ok: true };
+    },
+    // The stream id of a Meet tab, sent by the menu before its session/start (PRD 2, "Каталог сообщений").
+    async [BC.MSG.AUDIO_STREAM_ID](p, sender) {
+      if (!isPluginSender(sender)) throw new Error('audio/stream-id is accepted only from plugin pages');
+      await BC.audioControl.onStreamId(p);
+      return { ok: true };
+    },
+    // The microphone of a Meet tab: its main frame only, any Meet tab (see audio-control.js).
+    async [BC.MSG.MIC_STATE](p, sender) {
+      const tabId = meetTabId(sender);
+      if (tabId === null) throw new Error('mic/state is accepted only from the main frame of a Meet tab');
+      await BC.audioControl.onMicState(tabId, p);
+      return { ok: true };
+    },
+    async [BC.MSG.MIC_PERMISSION](p, sender) {
+      if (!isPluginSender(sender)) throw new Error('mic/permission is accepted only from plugin pages');
+      await BC.audioControl.onMicPermission(p.state);
+      return { ok: true };
+    },
     async [BC.MSG.LOG_APPEND](p, sender) {
       BC.diagLog.append(p.entries, logContext(sender));
       return { ok: true };
@@ -192,7 +225,9 @@
     chrome.tabs.onRemoved.addListener(onTabRemoved);
     chrome.tabs.onUpdated.addListener(onTabUpdated);
     chrome.runtime.onInstalled.addListener(onInstalled);
+    chrome.alarms.onAlarm.addListener((alarm) => BC.audioControl.onAlarm(alarm).catch((e) => console.error('BC router: alarm', e)));
     BC.session.init().catch((e) => console.error('BC router: session init failed', e));
+    BC.audioControl.init(); // after the session's init call: its listener must exist before any session change
   }
 
   BC.router = { start, deliverShowCard };

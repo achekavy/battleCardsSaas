@@ -50,7 +50,7 @@ describe('hidden page: audio, tracks, status, usage', () => {
       apiKey: 'test-key',
       terms: TERMS,
     };
-    b = await launch({ fakeMediaUi: true });
+    b = await launch({ audio: true });
     await b.setTestMode(true); // the diagnostic log keeps entries only in test mode: the checks below read it
     await b.evalSW(`(() => {
       globalThis.__sent = [];
