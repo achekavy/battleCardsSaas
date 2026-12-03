@@ -142,11 +142,13 @@
       if (!(await BC.usage.apply(p))) log('UsageRecord/other-call', p);
       return { ok: true };
     },
-    // Status of the hidden page: checked, passed on to subscribers, then to the session (PRD 2, "Фоновая часть").
+    // Status of the hidden page: checked, given to the session, and only if it belongs to the call that is on,
+    // passed on to subscribers (PRD 2, "Фоновая часть"): they must not see a status the Meet tab never got.
     async [BC.MSG.TRANSCRIBER_STATUS](p, sender) {
       onlyFromOffscreen(sender, BC.MSG.TRANSCRIBER_STATUS);
-      accepted(BC.MSG.TRANSCRIBER_STATUS, p);
-      await BC.audioControl.onTranscriberStatus(p);
+      const errors = BC.contracts.check.TranscriberStatus(p);
+      if (errors.length) throw new Error(errors.join('; '));
+      if (await BC.audioControl.onTranscriberStatus(p)) accepted(BC.MSG.TRANSCRIBER_STATUS, p);
       return { ok: true };
     },
     async [BC.MSG.AUDIO_ENDED](p, sender) {

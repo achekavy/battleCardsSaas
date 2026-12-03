@@ -29,7 +29,9 @@
     toSW(BC.MSG.LOG_APPEND, { entries: [{ t: Date.now(), type, data }] });
   }
 
-  // Sends TranscriberStatus when the state or the error changes. `since` is when the state last changed.
+  // Sends TranscriberStatus when the state or the error changes. `since` comes from the worst track when the
+  // state changes: for "reconnecting" that is the start of the outage, not the moment it stopped being
+  // "connecting" — otherwise a slow first connection would restart the "not hearing" countdown in the Meet tab.
   function publishStatus(s) {
     if (s.closing) return;
     const open = Object.values(s.tracks)
@@ -42,7 +44,7 @@
     s.statusKey = key;
     if (worst.state !== s.state) {
       s.state = worst.state;
-      s.since = Date.now();
+      s.since = worst.since ?? Date.now();
     }
     const payload = { state: worst.state, engine: ENGINE, since: s.since };
     if (worst.error) payload.error = worst.error;
@@ -84,7 +86,7 @@
     // The microphone ended by itself: tell the service worker and close the track. It opens again on the next mic/state.
     mic.onEnded(() => {
       if (session !== s || !s.rep || s.rep.track !== track) return;
-      toSW(BC.MSG.AUDIO_ENDED, { track: 'rep', why: 'track ended' });
+      toSW(BC.MSG.AUDIO_ENDED, { callId: s.callId, track: 'rep', why: 'track ended' });
       serial(() => closeRep(s));
     });
     log('mic/sending', { sending: true, found: mic.found });
@@ -138,7 +140,7 @@
       return { ok: false, error: String((e && e.name) || 'lead') };
     }
     s.lead.onEnded(() => {
-      if (session === s) toSW(BC.MSG.AUDIO_ENDED, { track: 'lead', why: 'track ended' });
+      if (session === s) toSW(BC.MSG.AUDIO_ENDED, { callId: s.callId, track: 'lead', why: 'track ended' });
     });
     log('audio/start', { callId: s.callId, lead: p.lead.kind });
     s.tracks.lead.start();

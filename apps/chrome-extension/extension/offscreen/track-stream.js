@@ -143,7 +143,7 @@
         if (ws !== s) return;
         log('track/close', { track, code: ev && ev.code });
         ws = null;
-        connectionEnded(null);
+        connectionEnded(closeFrame(ev));
       };
       s.onerror = () => {}; // a close event follows
     }
@@ -172,6 +172,16 @@
       }
       if (parser) deliver(out);
       if (out.terminated && stopping) finishStop();
+    }
+
+    // A close with an engine error code but no error frame before it (the engine could not send the frame):
+    // the code and the close reason stand in for the frame. Other closes (1000, 1005, 1006…) are a drop: null.
+    function closeFrame(ev) {
+      const code = ev && ev.code;
+      if (code !== 1008 && code !== 1011 && !(code >= 3000 && code <= 3999)) return null;
+      const frame = { code, text: String(ev.reason || '') };
+      log('track/engine-error', { track, code: frame.code, text: frame.text });
+      return frame;
     }
 
     // The connection is gone. frame: the engine's error, or null for a drop without one.

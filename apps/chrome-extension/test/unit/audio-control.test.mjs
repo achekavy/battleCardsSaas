@@ -232,15 +232,73 @@ test('a late status after the stop is not sent to the tab', async () => {
   assert.equal(tabStatuses(fake).length, before);
 });
 
+// A quick turn off and on: messages of the earlier call's page may still be in the queue after the new call began.
+test('a status or audio/ended from an earlier call does not touch the call that is on now', async () => {
+  const { BC, fake } = setup();
+  const subscribed = [];
+  BC.transcript.subscribe((type, p) => subscribed.push([type, p]));
+  await menuStream(fake, { tabId: TAB, streamId: STREAM });
+  await turnOn(fake);
+  await until(() => ofType(fake, 'audio/start').length === 1, 'first audio/start');
+  const first = await BC.session.get();
+  await turnOff(fake);
+  await new Promise((r) => setTimeout(r, 5)); // the next call starts on a later clock tick
+  await menuStream(fake, { tabId: TAB, streamId: STREAM });
+  await turnOn(fake);
+  await until(() => ofType(fake, 'audio/start').length === 2, 'second audio/start');
+  const second = await BC.session.get();
+  assert.notEqual(second.callId, first.callId);
+  const before = tabStatuses(fake).length;
+
+  const stale = { state: 'error', error: 'other', engine: 'assemblyai', since: second.startedAt - 1 };
+  await fake.dispatch(sw('TranscriberStatus', stale), offscreenSender);
+  await fake.dispatch(sw('audio/ended', { callId: first.callId, track: 'lead', why: 'track ended' }), offscreenSender);
+  await settle();
+  assert.equal(BC.session.publicState().state, 'on');
+  assert.equal(tabStatuses(fake).length, before, 'nothing went to the tab');
+  assert.deepEqual(subscribed, [], 'nothing went to subscribers');
+
+  const live = { state: 'live', engine: 'assemblyai', since: second.startedAt };
+  await fake.dispatch(sw('TranscriberStatus', live), offscreenSender);
+  await until(() => tabStatuses(fake).length === before + 1, 'the status of this call reaches the tab');
+  assert.deepEqual(subscribed, [['TranscriberStatus', live]]);
+  await turnOff(fake);
+});
+
+test('audio/ended without callId is refused', async () => {
+  const { fake } = setup();
+  const r = await fake.dispatch(sw('audio/ended', { track: 'lead', why: 'track ended' }), offscreenSender);
+  assert.equal(r.ok, false);
+});
+
+// The hidden page waits up to STOP_WAIT_MS for the engine itself, so its answer may come later than that.
+test('turn off: an answer to audio/stop later than STOP_WAIT_MS still counts its usage', async () => {
+  const { BC, fake } = setup();
+  BC.config.STOP_WAIT_MS = 200;
+  const callOf = () => ofType(fake, 'audio/start').at(-1)?.payload.callId;
+  fake.chrome.runtime.offscreenReply = async (m) => {
+    if (m.type !== 'audio/stop') return { ok: true, usage: [] };
+    await new Promise((r) => setTimeout(r, 300)); // the engine took the whole STOP_WAIT_MS and a bit more
+    return { ok: true, usage: [{ callId: callOf(), engine: 'assemblyai', track: 'lead', audioSeconds: 7 }] };
+  };
+  await menuStream(fake, { tabId: TAB, streamId: STREAM });
+  await turnOn(fake);
+  await until(() => ofType(fake, 'audio/start').length === 1, 'audio/start');
+  await turnOff(fake);
+  await until(() => fake.offscreenState.open === false, 'page closed');
+  assert.equal((await BC.usage.read()).month.byEngine.assemblyai?.lead, 7);
+});
+
 test('the lead track ended: stop with error; the manager track ended: the session goes on', async () => {
   const { BC, fake } = setup();
   await menuStream(fake, { tabId: TAB, streamId: STREAM });
   await turnOn(fake);
   await until(() => ofType(fake, 'audio/start').length === 1, 'audio/start');
-  await fake.dispatch(sw('audio/ended', { track: 'rep', why: 'track ended' }), offscreenSender);
+  const callId = (await BC.session.get()).callId;
+  await fake.dispatch(sw('audio/ended', { callId, track: 'rep', why: 'track ended' }), offscreenSender);
   await settle();
   assert.equal(BC.session.publicState().state, 'on');
-  await fake.dispatch(sw('audio/ended', { track: 'lead', why: 'track ended' }), offscreenSender);
+  await fake.dispatch(sw('audio/ended', { callId, track: 'lead', why: 'track ended' }), offscreenSender);
   await until(async () => (await BC.session.get()).state === 'off', 'session off');
   assert.equal(BC.session.publicState().stopReason, 'error');
   assert.equal(tabStatuses(fake).at(-1).error, 'other');

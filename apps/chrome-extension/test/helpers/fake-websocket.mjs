@@ -53,9 +53,9 @@ export function createFakeWebSocket() {
       this.onmessage?.({ data: typeof data === 'string' ? data : JSON.stringify(data) });
     }
 
-    serverClose(code = 1000) {
+    serverClose(code = 1000, reason = '') {
       this.readyState = FakeWebSocket.CLOSED;
-      this.onclose?.({ code, reason: '', wasClean: true });
+      this.onclose?.({ code, reason, wasClean: true });
     }
 
     // Network failure: error event, then close 1006.

@@ -406,6 +406,34 @@ test('1008 Insufficient funds → error/no_funds without retries', async (t) => 
   assert.equal(WS.instances.length, 1);
 });
 
+// AssemblyAI puts the error text into the close reason only when it could not send the Error frame
+// ("Ошибки AssemblyAI"): the close code and reason are read like a frame.
+test('a close 1008 "Insufficient funds" without an error frame → error/no_funds without retries', async (t) => {
+  const ctx = setup(t);
+  await startLive(ctx);
+  ctx.ws().serverClose(1008, 'Unauthorized Connection: Insufficient funds');
+  assert.equal(ctx.stream.status().state, 'error');
+  assert.equal(ctx.stream.status().error, 'no_funds');
+  await ctx.go(60_000);
+  assert.equal(ctx.WS.instances.length, 1);
+});
+
+test('a close 3008 without an error frame → error/other without retries', async (t) => {
+  const ctx = setup(t);
+  await startLive(ctx);
+  ctx.ws().serverClose(3008, 'Session Expired: Maximum session duration exceeded');
+  assert.deepEqual([ctx.stream.status().state, ctx.stream.status().error], ['error', 'other']);
+  await ctx.go(60_000);
+  assert.equal(ctx.WS.instances.length, 1);
+});
+
+test('a close 1000 from the server without Terminate is a drop: reconnecting/network', async (t) => {
+  const ctx = setup(t);
+  await startLive(ctx);
+  ctx.ws().serverClose(1000);
+  assert.deepEqual([ctx.stream.status().state, ctx.stream.status().error], ['reconnecting', 'network']);
+});
+
 test('1011 → reconnecting/other and a retry after 500 ms', async (t) => {
   const { stream, WS, ws, go } = setup(t);
   stream.start();

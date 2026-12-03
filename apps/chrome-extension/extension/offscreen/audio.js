@@ -59,11 +59,19 @@
     const stopChunks = toChunks(await engineFor(stream), stream, onChunk);
 
     // The tab's audio goes to the speakers too, so the manager hears the lead. A device is not played back.
+    // If that fails, the capture stops: a failed start must not keep the tab captured.
     let play = null;
     if (lead.kind === 'tab') {
-      play = new AudioContext();
-      play.createMediaStreamSource(stream).connect(play.destination);
-      await play.resume().catch(() => {});
+      try {
+        play = new AudioContext();
+        play.createMediaStreamSource(stream).connect(play.destination);
+        await play.resume().catch(() => {});
+      } catch (e) {
+        stopChunks();
+        stopStream(stream);
+        if (play) play.close().catch(() => {});
+        throw e;
+      }
     }
 
     const endedListeners = [];

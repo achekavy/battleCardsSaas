@@ -193,22 +193,26 @@
 
   // --- messages from the hidden page ---
 
+  // Resolves to true if the status belongs to the call that is on now. A late status after the stop is
+  // dropped: the stop has the last word. So is one from an earlier call still in the queue after a quick
+  // turn off and on: its state began before this call started (both clocks are this computer's).
   function onTranscriberStatus(status) {
     return serial(async () => {
       const s = await BC.session.get();
-      if (s.state !== 'on') return; // a late status after the stop: the stop has the last word
+      if (s.state !== 'on' || status.since < s.startedAt) return false;
       await publishStatus(s.tabId, status);
       if (status.state === 'error') await BC.session.stop('error', { tabId: s.tabId });
+      return true;
     });
   }
 
   function onAudioEnded(p) {
-    if (!isObj(p) || !TRACKS.includes(p.track)) throw new Error('bad audio/ended');
-    log('audio/ended', { track: p.track, why: p.why });
+    if (!isObj(p) || !isStr(p.callId) || !TRACKS.includes(p.track)) throw new Error('bad audio/ended');
+    log('audio/ended', { callId: p.callId, track: p.track, why: p.why });
     return serial(async () => {
       if (p.track !== 'lead') return; // the manager's microphone reopens on the next mic/state
       const s = await BC.session.get();
-      if (s.state !== 'on') return;
+      if (s.state !== 'on' || s.callId !== p.callId) return; // an earlier call's page: not this call's audio
       await publishStatus(s.tabId, { state: 'error', error: 'other', engine: ENGINE, since: Date.now() });
       await BC.session.stop('error', { tabId: s.tabId });
     });
@@ -276,10 +280,13 @@
     }
   }
 
-  // The stop waits for the hidden page's last words, but not longer than STOP_WAIT_MS.
+  // The stop waits for the hidden page's last words and usage. The page itself waits up to STOP_WAIT_MS for the
+  // engine, and audio/stop may queue there behind a closing microphone track (another STOP_WAIT_MS): so twice
+  // that, plus a margin for closing the sound. Waiting only STOP_WAIT_MS would close the page before it answers.
   async function turnOff(prev) {
     if (await devAudioOff()) return;
-    const reply = await withTimeout(sendOffscreen(BC.MSG.AUDIO_STOP, {}).catch(() => null), BC.config.STOP_WAIT_MS);
+    const wait = 2 * BC.config.STOP_WAIT_MS + 500;
+    const reply = await withTimeout(sendOffscreen(BC.MSG.AUDIO_STOP, {}).catch(() => null), wait);
     for (const record of reply?.usage ?? []) await applyUsage(record);
     await closeOffscreen();
     await chrome.alarms.clear(LIMIT_ALARM);

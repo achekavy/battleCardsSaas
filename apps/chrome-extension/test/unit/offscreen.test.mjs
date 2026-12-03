@@ -1,0 +1,65 @@
+// Hidden page status (PRD 2, "Скрытая страница"): the call's TranscriberStatus from its tracks.
+// Tracks and audio are stubs here; the real page runs in test/e2e/offscreen.test.mjs.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadScripts } from '../helpers/load-scripts.mjs';
+
+delete globalThis.BC;
+let listener = null;
+const sent = [];
+globalThis.chrome = {
+  runtime: {
+    onMessage: { addListener: (fn) => (listener = fn) },
+    sendMessage: async (m) => sent.push(m),
+  },
+};
+const BC = loadScripts(['extension/shared/contracts.js']);
+
+// Stub tracks: the test sets each one's status and calls its onStatus, as track-stream would.
+const tracks = {};
+BC.trackStream = {
+  create: ({ track, onStatus }) => {
+    const t = { st: { state: 'idle', since: 0 }, start() {}, stop: async () => {}, audioSeconds: () => 0 };
+    t.status = () => ({ ...t.st });
+    t.set = (st) => {
+      t.st = st;
+      onStatus(st);
+    };
+    tracks[track] = t;
+    return t;
+  },
+};
+BC.audio = {
+  startLead: async () => ({ stop() {}, onEnded() {} }),
+  startMic: async () => ({ stop() {}, onEnded() {}, found: true }),
+  close: async () => {},
+};
+loadScripts(['extension/offscreen/offscreen.js']);
+
+const send = (type, payload) =>
+  new Promise((resolve) => listener({ to: 'offscreen', type, payload }, {}, resolve));
+const statuses = () => sent.filter((m) => m.type === 'TranscriberStatus').map((m) => m.payload);
+
+test('a slow first connection: "reconnecting" keeps `since` of the start, so "not hearing" is not delayed', async () => {
+  const reply = await send('audio/start', {
+    callId: 'c1',
+    lead: { kind: 'device' },
+    mic: { sending: false, label: '' },
+    engine: {},
+  });
+  assert.equal(reply.ok, true);
+  // The token request hung for TOKEN_TIMEOUT_MS: the track stays down since its start (T0 = 1000).
+  tracks.lead.set({ state: 'connecting', since: 1000 });
+  tracks.lead.set({ state: 'reconnecting', error: 'network', since: 1000 });
+  assert.deepEqual(statuses(), [
+    { state: 'connecting', engine: 'assemblyai', since: 1000 },
+    { state: 'reconnecting', engine: 'assemblyai', since: 1000, error: 'network' },
+  ]);
+  // Live, then a drop: the new outage starts with the drop.
+  tracks.lead.set({ state: 'live', since: 20_000 });
+  tracks.lead.set({ state: 'reconnecting', error: 'network', since: 30_000 });
+  assert.deepEqual(statuses().slice(2), [
+    { state: 'live', engine: 'assemblyai', since: 20_000 },
+    { state: 'reconnecting', engine: 'assemblyai', since: 30_000, error: 'network' },
+  ]);
+});
