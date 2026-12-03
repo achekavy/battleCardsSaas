@@ -13,7 +13,7 @@
 | 1 | [Показ подсказки и скрытие при демонстрации](chrome-extension/01-hint-display.md) | Готов: приёмка на звонке на Mac пройдена 02.12.2026 ([технический дизайн](../design/01-hint-display.md), task 1–14, [журнал приёмки](../experiments/0002-prd1-acceptance-call.md)) | Opus 5.5 max | Opus 5.5 high; простые task — Sonnet 5.5 high, модель у каждого task в дизайне |
 | 2 | [Расшифровка звонка](chrome-extension/02-transcription.md) | Согласован, [технический дизайн](../design/02-transcription.md) выполнен (task 1–12, 03.12.2026, архив 0.2.0). Движок — AssemblyAI (решение владельца, 02.12.2026). Ждёт приёмки на звонке | Opus 5.5 max | Task 5, 8, 10 — Sonnet 5.5 high; task 7 — Opus 5.5 high; task 4, 6, 9, 11 — локальная модель → Haiku 5.5 high → Sonnet 5.5 high; проверка кода — Opus 5.5 high после task 7, после task 10 и в task 12 |
 | 3 | [Распознавание момента](chrome-extension/03-trigger.md) | Согласован | Opus 5.5 max | Opus 5.5 high |
-| 4 | Резервные движки: Deepgram, AssemblyAI, субтитры Meet | — | Opus 5.5 max | Opus 5.5 high |
+| 4 | Резервные движки: Deepgram, Soniox, субтитры Meet | — | Opus 5.5 max | Opus 5.5 high |
 | 5 | Горячие клавиши | — | Opus 5.5 high | Sonnet 5.5 high — пробуем |
 
 Архитектура плагина и договорённости между частями — [docs/design/00-architecture.md](../design/00-architecture.md).
