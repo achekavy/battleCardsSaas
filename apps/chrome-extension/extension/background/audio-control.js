@@ -58,11 +58,9 @@
     return (await chrome.storage.local.get('testMode')).testMode === true;
   }
 
-  // The test-mode limit from the settings applies only in test mode.
+  // The test-mode limit from the settings applies only in test mode (the rule is shared with the notices).
   async function limitMs() {
-    const { testSessionLimitMs } = await chrome.storage.local.get('testSessionLimitMs');
-    const useTest = Number.isFinite(testSessionLimitMs) && (await testMode());
-    return useTest ? testSessionLimitMs : BC.config.SESSION_LIMIT_MS;
+    return BC.contracts.sessionLimitMs(await chrome.storage.local.get(['testMode', 'testSessionLimitMs']));
   }
 
   function sendOffscreen(type, payload) {

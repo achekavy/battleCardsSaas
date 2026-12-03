@@ -23,7 +23,8 @@
     otherTab: 'The assistant is on in another Meet tab.',
     noKey: 'Add your AssemblyAI key in Settings to use the assistant.',
     // The same lines as the notice on the Meet page (controller.js, PRD 2 "Тексты интерфейса").
-    stoppedLimit: 'The assistant turned off: 2 hours have passed. Turn it on again if the call is still going.',
+    stoppedLimit: (ms) =>
+      `The assistant turned off: ${BC.contracts.limitPassed(ms)}. Turn it on again if the call is still going.`,
     stoppedKey:
       'The assistant turned off: the AssemblyAI key is wrong. Enter a new key in BC Settings, then turn it on again.',
     stoppedFunds:
@@ -91,8 +92,11 @@
 
   // Why the assistant turned off by itself last time: the same text as on the Meet page's notice.
   // Null for a stop by the manager or any other reason.
-  function lastStopText(session, transcriber) {
-    if (session?.stopReason === 'time_limit') return TEXT.stoppedLimit;
+  async function lastStopText(session, transcriber) {
+    if (session?.stopReason === 'time_limit') {
+      const settings = await chrome.storage.local.get(['testMode', 'testSessionLimitMs']);
+      return TEXT.stoppedLimit(BC.contracts.sessionLimitMs(settings));
+    }
     if (session?.stopReason !== 'error') return null;
     const e = transcriber?.error;
     if (e === 'bad_key') return TEXT.stoppedKey;
@@ -124,7 +128,7 @@
       return { state: canShow ? 'on-closed' : 'on', text: TEXT.on, buttons, tab, on };
     }
     if (sw?.hasKey === false) return { state: 'no-key', text: TEXT.noKey, buttons: [btn('Settings', openSettings, true)], tab, on };
-    const reason = lastStopText(sw?.session, sw?.transcriber);
+    const reason = await lastStopText(sw?.session, sw?.transcriber);
     return { state: 'off', text: TEXT.off, reason, buttons: [btn('Turn on', () => turnOn(tab.id), true)], tab, on };
   }
 

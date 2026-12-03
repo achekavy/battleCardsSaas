@@ -169,6 +169,15 @@
     SHARE_STATES,
     // Hints are visible only when nothing is shared or a browser tab is shared.
     hintsVisible: (state) => state === 'none' || state === 'tab',
+    // The call limit in force: the test limit from the settings only in test mode, and only once it is set.
+    sessionLimitMs: ({ testMode, testSessionLimitMs } = {}) =>
+      testMode === true && Number.isFinite(testSessionLimitMs) ? testSessionLimitMs : BC.config.SESSION_LIMIT_MS,
+    // The limit as the notices say it: "2 hours have passed", "2 minutes have passed", "1 minute has passed".
+    limitPassed(ms) {
+      const [n, unit] =
+        ms % 3600000 === 0 ? [ms / 3600000, 'hour'] : ms % 60000 === 0 ? [ms / 60000, 'minute'] : [Math.round(ms / 1000), 'second'];
+      return `${n} ${unit}${n === 1 ? ' has' : 's have'} passed`;
+    },
     makeShowCard({ cardId, source, reason }) {
       const showCard = { cardId, source, at: Date.now() };
       if (reason !== undefined) showCard.reason = reason;

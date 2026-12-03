@@ -19,7 +19,8 @@
     card: 'New hint. The hint window is closed.',
     showHints: 'Show hints',
     // The assistant turned off by itself (PRD 2, "Тексты интерфейса").
-    stoppedLimit: 'The assistant turned off: 2 hours have passed. Turn it on again if the call is still going.',
+    stoppedLimit: (ms) =>
+      `The assistant turned off: ${BC.contracts.limitPassed(ms)}. Turn it on again if the call is still going.`,
     stoppedKey:
       'The assistant turned off: the AssemblyAI key is wrong. Enter a new key in BC Settings, then turn it on again.',
     stoppedFunds:
@@ -190,8 +191,18 @@
     refreshNotHearing();
   }
 
-  function stoppedText(stopReason) {
-    if (stopReason === 'time_limit') return TEXT.stoppedLimit;
+  // The limit's text needs the settings (the test limit), read the same way as the service worker does.
+  async function limitInForce() {
+    try {
+      return BC.contracts.sessionLimitMs(await chrome.storage.local.get(['testMode', 'testSessionLimitMs']));
+    } catch (_) {
+      checkAlive(); // plugin updated?
+      return BC.config.SESSION_LIMIT_MS;
+    }
+  }
+
+  async function stoppedText(stopReason) {
+    if (stopReason === 'time_limit') return TEXT.stoppedLimit(await limitInForce());
     if (stopReason !== 'error') return null;
     // Text by the last error; no error, network or anything else: "other".
     const e = transcriber && transcriber.error;
@@ -270,8 +281,10 @@
       cardList.reset();
       hideOffers();
       // The service worker sends stopReason only to the tab that was on: a page loaded later gets plain "off".
-      const text = stoppedText(s.stopReason);
-      if (text) pagePanel.showNotice({ kind: STOPPED_KIND, text });
+      stoppedText(s.stopReason).then((text) => {
+        // The text waits for the settings: show it only if no newer session state came in meanwhile.
+        if (text && session === s) pagePanel.showNotice({ kind: STOPPED_KIND, text });
+      });
     }
     render();
   }

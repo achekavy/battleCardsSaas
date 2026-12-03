@@ -170,3 +170,20 @@ test('config constants', () => {
   assert.equal(BC.config.MEETING_PATH.test('/'), false);
   assert.equal(BC.config.MEETING_PATH.test('/landing'), false);
 });
+
+test('the call limit: the test limit only in test mode and only once set', () => {
+  const { sessionLimitMs } = BC.contracts;
+  assert.equal(sessionLimitMs({}), 7200000);
+  assert.equal(sessionLimitMs({ testMode: false, testSessionLimitMs: 30000 }), 7200000);
+  assert.equal(sessionLimitMs({ testMode: true }), 7200000, 'test mode without a set limit: the real one');
+  assert.equal(sessionLimitMs({ testMode: true, testSessionLimitMs: 120000 }), 120000);
+});
+
+test('the limit phrase for the notices', () => {
+  const { limitPassed } = BC.contracts;
+  assert.equal(limitPassed(7200000), '2 hours have passed');
+  assert.equal(limitPassed(3600000), '1 hour has passed');
+  assert.equal(limitPassed(120000), '2 minutes have passed');
+  assert.equal(limitPassed(60000), '1 minute has passed');
+  assert.equal(limitPassed(90000), '90 seconds have passed');
+});

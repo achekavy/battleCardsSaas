@@ -322,6 +322,20 @@ describe('toolbar menu', () => {
     await ext.close();
   });
 
+  test('test mode with a 2-minute test limit: the line says 2 minutes', async () => {
+    await b.evalSW(`chrome.storage.local.set({ testMode: true, testSessionLimitMs: 120000 })`);
+    try {
+      console.log(`# Turn on opened the window by: ${await b.turnOn(meet)}`);
+      await b.evalSW(`BC.session.stop('time_limit', { tabId: ${meetId} })`);
+      const ext = await openMenu();
+      const m = await menuFor(ext, { id: meetId, url: MEET_URL });
+      assert.equal(m.reason, LIMIT_NOTE.replace('2 hours', '2 minutes'));
+      await ext.close();
+    } finally {
+      await b.evalSW(`chrome.storage.local.remove('testSessionLimitMs')`);
+    }
+  });
+
   test('stopped by a wrong key: the same text as on the Meet page', async () => {
     console.log(`# Turn on opened the window by: ${await b.turnOn(meet)}`);
     await b.evalSW(
