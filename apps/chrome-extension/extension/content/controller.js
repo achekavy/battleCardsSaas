@@ -185,8 +185,8 @@
   }
 
   function onTranscriberStatus(p) {
-    // Not run through check.TranscriberStatus: the status from the offscreen page has no engine yet.
-    if (!p || typeof p !== 'object' || typeof p.state !== 'string' || typeof p.since !== 'number') return;
+    // Everything the service worker sends here has the engine and passed the same check on the way in.
+    if (BC.contracts.check.TranscriberStatus(p).length) return;
     transcriber = p;
     refreshNotHearing();
   }
@@ -271,6 +271,7 @@
         // The state comes both as the session/start answer and as a message.
         cardList.reset();
         if (hidden) hidden.cardIds.clear(); // a new session: earlier hidden cards are not in its list
+        transcriber = null; // the status of an earlier call must not say "not hearing" about this one
       }
       pagePanel.hide('reminder');
       pagePanel.hide(STOPPED_KIND);

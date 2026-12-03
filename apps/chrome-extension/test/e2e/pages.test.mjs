@@ -157,10 +157,21 @@ describe('welcome, settings, log', () => {
   test('switching test mode off stops the log', async () => {
     await opts(`document.getElementById('test-mode').click()`);
     await waitFor(() => b.evalSW(`chrome.storage.local.get('testMode').then((r) => r.testMode === false)`), 3000, 'testMode off');
+    // Strict, mic/state included: with test mode off nothing may be added, whatever the type. An entry that came
+    // before the switch (a real mic change of an earlier call tab) is not this test's business, so compare with it.
+    await b.evalSW(`BC.diagLog.flush()`);
+    const before = await b.diagLog();
     const meet = await b.openMeet();
     await b.turnOn(meet);
+    // The call's microphone state did reach the service worker while the log was off: the test is not vacuous.
+    await waitFor(
+      () => b.evalSW(`chrome.storage.session.get('micByTab').then((r) => Object.values(r.micByTab || {}).some((m) => m.sending === true))`),
+      8000,
+      'mic state of the new call'
+    );
     await sleep(1200);
-    assert.equal(await quietLength(), 0);
+    await b.evalSW(`BC.diagLog.flush()`);
+    assert.deepEqual(await b.diagLog(), before);
     await b.evalSW(`BC.session.stop('user')`);
     await ext.close();
   });

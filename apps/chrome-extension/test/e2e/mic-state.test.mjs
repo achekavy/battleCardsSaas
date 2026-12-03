@@ -75,6 +75,20 @@ describe('microphone of the call', () => {
     await waitState(false, LABEL, 1500, 'dropped: sending false, track still live');
   });
 
+  test('the wrapper passes getUserMedia through: a refusal reaches the page as the same error, a grant as a normal stream', async () => {
+    // {} asks for nothing: the browser rejects with TypeError. The wrapper must not swallow or change it.
+    assert.equal(await meet.evalMain(`navigator.mediaDevices.getUserMedia({}).then(() => 'resolved', (e) => e.name)`), 'TypeError');
+    // A grant: a real MediaStream with exactly the one live audio track asked for.
+    assert.equal(
+      await meet.evalMain(`navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => {
+        const ok = s instanceof MediaStream && s.getTracks().length === 1 && s.getAudioTracks()[0].readyState === 'live';
+        s.getTracks().forEach((t) => t.stop());
+        return ok;
+      })`),
+      true
+    );
+  });
+
   test('leaving the call: sending false', async () => {
     await meet.evalMain('leaveCall()');
     await waitState(false, undefined, 3000, 'after leaveCall(): sending false');

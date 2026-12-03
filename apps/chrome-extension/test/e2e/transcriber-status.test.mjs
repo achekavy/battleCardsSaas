@@ -103,6 +103,23 @@ describe('transcription status in the Meet tab', () => {
     assert.notEqual((await panel()).kind, 'stopped');
   });
 
+  test('a bad status of the call that ended does not follow into the next call', async () => {
+    // The old call is "not hearing" for 10 s. It is turned off with no "stopped" status in between
+    // (a quick off and on: the service worker's stop is still waiting for the hidden page).
+    await sendStatus({ state: 'reconnecting', since: NOW() - 10000, engine: 'assemblyai' });
+    await waitHeader('Not hearing the call. Reconnecting…', 3000);
+    await turnOff('user');
+    await turnOnAgain();
+    await sleep(1500); // longer than the once-a-second check
+    assert.deepEqual(await header(), { text: 'Assistant is on', status: 'ok' });
+  });
+
+  test('a status that breaks the contract is ignored (no engine): the header stays normal', async () => {
+    await sendStatus({ state: 'reconnecting', since: NOW() - 10000 });
+    await sleep(1500);
+    assert.deepEqual(await header(), { text: 'Assistant is on', status: 'ok' });
+  });
+
   test('error bad_key: the notice says the key is wrong', async () => {
     await sendStatus({ state: 'error', error: 'bad_key', since: NOW(), engine: 'assemblyai' });
     await turnOff('error');
