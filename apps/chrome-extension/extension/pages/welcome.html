@@ -8,6 +8,14 @@
 </head>
 <body class="page">
 <h1>BC assistant: how to avoid awkward moments</h1>
+
+<section class="before">
+  <h2>Before your first call</h2>
+  <p>1. Allow the microphone: <span id="mic-state" class="note"></span></p>
+  <p class="buttons"><button id="mic-allow" type="button" class="primary">Allow microphone</button></p>
+  <p>2. Add the AssemblyAI key: BC menu → Settings.</p>
+</section>
+
 <ol id="rules" class="rules">
   <li>Share a tab, not a window or your entire screen. Then only you see hints.</li>
   <li>When you share a window or your entire screen, hints hide. That's by design.</li>
@@ -16,6 +24,10 @@
   <li>While the hint window is open, Meet's small video window won't appear. Meet's "Picture-in-picture" menu item closes the hint window — you can bring it back with one click.</li>
   <li>Hints hide only when you share through Meet. If you share your screen with another app (Zoom, Loom, a screen recorder), close the hint window first.</li>
   <li>Works only with Google Meet in Chrome on a Mac.</li>
+  <li>Use headphones: without them the assistant may mix up who is speaking.</li>
 </ol>
+<script src="../shared/contracts.js"></script>
+<script src="mic-permission.js"></script>
+<script src="welcome.js"></script>
 </body>
 </html>

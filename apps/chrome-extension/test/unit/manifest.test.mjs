@@ -38,7 +38,8 @@ test('every importScripts file of sw.js exists', () => {
 });
 
 test('every <script src> of the pages exists', () => {
-  for (const page of ['pages/popup.html', 'pages/options.html', 'pages/welcome.html']) {
+  const pages = ['pages/popup.html', 'pages/options.html', 'pages/welcome.html', 'pages/mic.html', 'pages/live.html'];
+  for (const page of pages) {
     const html = readFileSync(join(EXT, page), 'utf8');
     for (const m of html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) {
       const src = m[1];

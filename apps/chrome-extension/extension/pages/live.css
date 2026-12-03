@@ -1,0 +1,20 @@
+/* Live transcript page. Shared styles are in pages.css. */
+body.live {
+  max-width: 900px;
+}
+.lines {
+  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  margin-top: 12px;
+}
+.line {
+  margin-bottom: 4px;
+}
+.line.draft {
+  color: #9aa0a6;
+}
+.who {
+  font-weight: 600;
+}
+.lag {
+  color: #5f6368;
+}

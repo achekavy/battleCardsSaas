@@ -39,16 +39,19 @@ describe('welcome, settings, log', () => {
     assert.equal((await tabs()).filter((u) => u === url).length, 1);
   });
 
-  test('welcome page: the title and 7 rules', async () => {
+  test('welcome page: the title, the microphone step and 8 rules', async () => {
     const page = await b.openExtPage('pages/welcome.html');
     try {
       assert.equal(await page.eval(`document.title`), 'BC assistant: how to avoid awkward moments');
       assert.equal(await page.eval(`document.querySelector('h1').textContent`), 'BC assistant: how to avoid awkward moments');
       const rules = await page.eval(`[...document.querySelectorAll('ol > li')].map((li) => li.textContent)`);
-      assert.equal(rules.length, 7);
+      assert.equal(rules.length, 8);
+      assert.equal(await page.eval(`document.querySelector('#mic-allow').textContent`), 'Allow microphone');
+      assert.equal(await page.eval(`document.querySelector('.before h2').textContent`), 'Before your first call');
       assert.match(rules[0], /^Share a tab, not a window or your entire screen\./);
       assert.match(rules[2], /click the BC icon in the Chrome toolbar, then Turn on\.$/);
       assert.match(rules[6], /^Works only with Google Meet in Chrome on a Mac\.$/);
+      assert.equal(rules[7], 'Use headphones: without them the assistant may mix up who is speaking.');
     } finally {
       await page.close();
     }
@@ -176,7 +179,71 @@ describe('welcome, settings, log', () => {
     await ext.close();
   });
 
+  test('settings: the key is saved without spaces at the ends; the page shows only its last 4 characters', async () => {
+    ext = await b.openExtPage('pages/options.html', { newWindow: true });
+    await waitFor(() => opts(`!document.getElementById('test-mode').disabled`), 5000, 'settings loaded');
+    await opts(`document.getElementById('key').value = '  test-key-abcd  '; document.getElementById('key-save').click()`);
+    await waitFor(() => b.evalSW(`chrome.storage.local.get('assemblyaiKey').then((r) => r.assemblyaiKey === 'test-key-abcd')`), 3000, 'key saved');
+    // The page shows the saved key a moment later, when its storage listener has run.
+    await waitFor(() => opts(`document.getElementById('key-saved').textContent === 'Saved. Ends with …abcd'`), 3000, 'key shown as saved');
+    assert.equal(await opts(`document.getElementById('key').value`), '');
+    assert.doesNotMatch(await opts(`document.body.innerText`), /test-key/);
+  });
+
+  test('settings: a key with a space inside or Cyrillic is not saved', async () => {
+    for (const bad of ['test key', 'тест-ключ-abcd']) {
+      await opts(`document.getElementById('key').value = ${JSON.stringify(bad)}; document.getElementById('key-save').click()`);
+      await waitFor(() => opts(`document.getElementById('key-error').textContent === 'Key has unexpected characters.'`), 3000, 'error shown');
+      assert.equal(await b.evalSW(`chrome.storage.local.get('assemblyaiKey').then((r) => r.assemblyaiKey)`), 'test-key-abcd');
+    }
+  });
+
+  test('settings: the minutes show the stored usage: seconds turned into minutes with one decimal', async () => {
+    const ym = await opts(`(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); })()`);
+    const name = await opts(`new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' })`);
+    await b.evalSW(`chrome.storage.local.set({
+      usage: {
+        lastCall: { callId: 'c1', startedAt: Date.now(), byEngine: { assemblyai: { lead: 750, rep: 660 } } },
+        month: { ym: ${JSON.stringify(ym)}, byEngine: { assemblyai: { lead: 13800, rep: 11400 } } },
+      },
+    })`);
+    await waitFor(() => opts(`document.getElementById('usage-last').textContent === 'Last call: Lead 12.5 · Manager 11.0'`), 3000, 'last call shown');
+    assert.equal(await opts(`document.getElementById('usage-month').textContent`), `${name}: Lead 230.0 · Manager 190.0`);
+  });
+
+  test('settings: the test limit shows only in test mode and stores the choice', async () => {
+    assert.equal(await opts(`document.getElementById('test-limit-section').hidden`), true);
+    await opts(`document.getElementById('test-mode').click()`);
+    await waitFor(() => opts(`document.getElementById('test-limit-section').hidden === false`), 3000, 'limit shown');
+    assert.deepEqual(await opts(`[...document.getElementById('test-limit').options].map((o) => o.textContent)`), ['2 hours', '2 minutes']);
+    await opts(`document.getElementById('test-limit').value = '120000'; document.getElementById('test-limit').dispatchEvent(new Event('change'))`);
+    await waitFor(() => b.evalSW(`chrome.storage.local.get('testSessionLimitMs').then((r) => r.testSessionLimitMs === 120000)`), 3000, 'limit stored');
+    // Back to the state the rest of the suite expects: test mode off, no key, no usage, the normal limit.
+    await opts(`document.getElementById('test-mode').click()`);
+    await waitFor(() => opts(`document.getElementById('test-limit-section').hidden === true`), 3000, 'limit hidden again');
+    await b.evalSW(`chrome.storage.local.remove(['assemblyaiKey', 'usage', 'testSessionLimitMs'])`);
+    await ext.close();
+  });
+
   test('no errors in plugin contexts', () => {
     assert.deepEqual(b.problems, []);
+  });
+});
+
+describe('microphone page: asks at once and says Done', () => {
+  test('mic.html with the microphone allowed: Done', async () => {
+    const b = await launch({ fakeMediaUi: true });
+    try {
+      const page = await b.openExtPage('pages/mic.html');
+      try {
+        await waitFor(() => page.eval(`document.getElementById('status').textContent`).then((t) => t === 'Done. You can go back to your call.'), 8000, 'Done shown');
+        assert.equal(await page.eval(`document.getElementById('allow').hidden`), true);
+      } finally {
+        await page.close();
+      }
+      assert.deepEqual(b.problems, []);
+    } finally {
+      await b.close();
+    }
   });
 });

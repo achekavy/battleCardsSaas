@@ -15,6 +15,15 @@ For Chrome on a Mac. Takes about 5 minutes.
 
 Check: open a Google Meet call, click the BC icon. The menu says what to do next.
 
+## Before your first call
+
+1. On the "how to avoid awkward moments" tab, click **Allow microphone**. Chrome asks: choose **Allow while visiting the site**. The assistant hears you only with the microphone allowed.
+2. Enter the AssemblyAI key. You get it in the letter from the owner. Click the BC icon → **Settings**, paste the key into **AssemblyAI key** and click **Save**. The page then shows the last 4 characters of the key.
+
+**Don't forward the key to anyone.** The key is paid for from one shared account. If it leaks, tell the owner: they replace it.
+
+Use headphones on calls: without them the assistant may mix up who is speaking.
+
 ## Update
 
 1. Replace the folder: delete the old `bc-assistant` in your home folder and move the new one to the same place, with the same name.

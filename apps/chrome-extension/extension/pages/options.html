@@ -10,11 +10,42 @@
 <h1>BC assistant: Settings</h1>
 
 <section>
+  <h2>AssemblyAI key</h2>
+  <form id="key-form" class="key-form">
+    <input id="key" type="password" autocomplete="off" spellcheck="false" aria-label="AssemblyAI key">
+    <button id="key-save" type="submit" class="primary">Save</button>
+  </form>
+  <p id="key-error" class="note warn" role="alert"></p>
+  <p id="key-saved" class="note" role="status"></p>
+</section>
+
+<section>
+  <h2>Microphone</h2>
+  <p>Microphone: <span id="mic-state"></span></p>
+  <div class="buttons">
+    <button id="mic-allow" type="button">Allow microphone</button>
+  </div>
+</section>
+
+<section>
+  <h2>AssemblyAI minutes</h2>
+  <p id="usage-last" class="note"></p>
+  <p id="usage-month" class="note"></p>
+</section>
+
+<section id="test-limit-section" hidden>
+  <label class="field">
+    <span>Session limit for testing</span>
+    <select id="test-limit"></select>
+  </label>
+</section>
+
+<section>
   <label class="switch">
     <input id="test-mode" type="checkbox" disabled>
     <span>Test mode</span>
   </label>
-  <p class="note">Test hints in the BC menu and a diagnostic log. Managers don't need it.</p>
+  <p class="note">Test hints in the BC menu, a live transcript and a diagnostic log. Managers don't need it.</p>
 </section>
 
 <section>
@@ -31,6 +62,7 @@
   <span id="version" class="version"></span>
 </footer>
 <script src="../shared/contracts.js"></script>
+<script src="mic-permission.js"></script>
 <script src="options.js"></script>
 </body>
 </html>

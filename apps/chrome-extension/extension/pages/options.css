@@ -12,6 +12,28 @@ section {
 .note {
   margin: 4px 0 0;
 }
+.warn {
+  color: #c5221f;
+}
+.key-form {
+  display: flex;
+  gap: 6px;
+}
+#key {
+  flex: 1;
+  font: inherit;
+  padding: 4px 8px;
+  border: 1px solid #dadce0;
+  border-radius: 6px;
+}
+.field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+p {
+  margin: 4px 0;
+}
 #log {
   box-sizing: border-box;
   width: 100%;
