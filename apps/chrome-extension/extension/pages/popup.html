@@ -9,6 +9,7 @@
 <body>
 <h1>BC assistant</h1>
 <p id="status" class="status"></p>
+<p id="reason" class="status warn" hidden></p>
 <div id="actions" class="buttons"></div>
 
 <section id="test" hidden>
@@ -24,9 +25,11 @@
 <footer>
   <button id="guide" type="button" class="link">How to avoid awkward moments</button>
   <button id="settings" type="button" class="link">Settings</button>
+  <button id="live" type="button" class="link" hidden>Live transcript</button>
   <span id="version" class="version"></span>
 </footer>
 <script src="../shared/contracts.js"></script>
+<script src="mic-permission.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>

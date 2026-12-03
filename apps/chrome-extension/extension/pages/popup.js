@@ -21,6 +21,14 @@
     off: 'Assistant is off.',
     on: 'Assistant is on.',
     otherTab: 'The assistant is on in another Meet tab.',
+    noKey: 'Add your AssemblyAI key in Settings to use the assistant.',
+    // The same lines as the notice on the Meet page (controller.js, PRD 2 "Тексты интерфейса").
+    stoppedLimit: 'The assistant turned off: 2 hours have passed. Turn it on again if the call is still going.',
+    stoppedKey:
+      'The assistant turned off: the AssemblyAI key is wrong. Enter a new key in BC Settings, then turn it on again.',
+    stoppedFunds:
+      'The assistant turned off: the AssemblyAI account is out of funds. Ask whoever gave you the key to top it up.',
+    stoppedOther: 'The assistant turned off: speech recognition stopped working. Turn it on again.',
   };
 
   const $ = (id) => document.getElementById(id);
@@ -81,6 +89,17 @@
     return { state: 'broken', text: TEXT.broken, buttons, tab, on };
   }
 
+  // Why the assistant turned off by itself last time: the same text as on the Meet page's notice.
+  // Null for a stop by the manager or any other reason.
+  function lastStopText(session, transcriber) {
+    if (session?.stopReason === 'time_limit') return TEXT.stoppedLimit;
+    if (session?.stopReason !== 'error') return null;
+    const e = transcriber?.error;
+    if (e === 'bad_key') return TEXT.stoppedKey;
+    if (e === 'no_funds') return TEXT.stoppedFunds;
+    return TEXT.stoppedOther;
+  }
+
   async function load(tab) {
     if (!tab) tab = (await chrome.tabs.query({ active: true, currentWindow: true }))[0] || null;
     const st = tab && isMeet(tab.url) ? await pageStatus(tab.id) : null;
@@ -104,7 +123,9 @@
       if (canShow) buttons.unshift(btn('Show hint window', () => showWindow(tab.id), true));
       return { state: canShow ? 'on-closed' : 'on', text: TEXT.on, buttons, tab, on };
     }
-    return { state: 'off', text: TEXT.off, buttons: [btn('Turn on', () => turnOn(tab.id), true)], tab, on };
+    if (sw?.hasKey === false) return { state: 'no-key', text: TEXT.noKey, buttons: [btn('Settings', openSettings, true)], tab, on };
+    const reason = lastStopText(sw?.session, sw?.transcriber);
+    return { state: 'off', text: TEXT.off, reason, buttons: [btn('Turn on', () => turnOn(tab.id), true)], tab, on };
   }
 
   function draw(next) {
@@ -113,6 +134,8 @@
     const status = $('status');
     status.textContent = view.text;
     status.classList.toggle('warn', view.state === 'reload' || view.state === 'broken');
+    $('reason').textContent = view.reason || '';
+    $('reason').hidden = !view.reason;
     $('actions').replaceChildren(
       ...view.buttons.map((b) => {
         const el = document.createElement('button');
@@ -138,7 +161,8 @@
   // --- actions ---
 
   // `sent` is the promise of a command that carried the click. Resolves with the tab's answer (null if none).
-  async function afterClickCommand(sent, tabId) {
+  // `onOk` runs when the tab said ok, before the menu closes.
+  async function afterClickCommand(sent, tabId, onOk = null) {
     let res = null;
     try {
       res = (await sent) ?? null;
@@ -146,6 +170,7 @@
       res = null;
     }
     if (res?.ok) {
+      if (onOk) await onOk();
       window.close();
     } else if (res?.reason === 'tracking') {
       refreshes++; // a refresh still in flight must not draw over this
@@ -156,9 +181,41 @@
     return res;
   }
 
+  // The tab's stream id for the recording (tabCapture). Needs the click too: called in the click handler.
+  // Resolves with {streamId} or {error}: never rejects.
+  function takeStreamId(tabId) {
+    let got;
+    try {
+      got = chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }).then((streamId) => ({ streamId }));
+    } catch (e) {
+      got = Promise.reject(e);
+    }
+    return got.catch((e) => ({ error: String(e?.message || e || 'tabCapture failed') }));
+  }
+
+  // The microphone is needed by the call; without it the assistant hears only the Meet side (PRD 2).
+  async function micGranted() {
+    try {
+      return (await BC.micPermission.state()) === 'granted';
+    } catch {
+      return false;
+    }
+  }
+
+  // Turn on: session/turn-on and the stream id go out first thing in the click, with no await before them.
+  // Then the stream id goes to the service worker; if the tab said ok, the microphone is checked and the menu closes.
   function turnOn(tabId) {
     const sent = chrome.tabs.sendMessage(tabId, BC.msg(BC.TO.PAGE, BC.MSG.SESSION_TURN_ON), { frameId: 0 });
-    return afterClickCommand(sent, tabId);
+    const streamSent = takeStreamId(tabId).then((sid) =>
+      toSW(BC.MSG.AUDIO_STREAM_ID, { tabId, ...sid }).catch(() => null)
+    );
+    return afterClickCommand(sent, tabId, async () => {
+      await streamSent;
+      if (await micGranted()) return;
+      await chrome.tabs
+        .create({ url: chrome.runtime.getURL(`pages/mic.html?tab=${tabId}`) })
+        .catch((e) => console.error('BC popup: could not open the microphone page', e));
+    });
   }
 
   function showWindow(tabId) {
@@ -187,6 +244,10 @@
     window.close();
   }
 
+  function openSettings() {
+    chrome.runtime.openOptionsPage().then(() => window.close());
+  }
+
   // --- test hints: only in test mode ---
 
   function sendCards(cardIds, delayMs) {
@@ -209,6 +270,7 @@
   async function loadTestHints() {
     const { testMode } = await chrome.storage.local.get('testMode');
     if (testMode !== true) return;
+    $('live').hidden = false;
     const set = await toSW(BC.MSG.CARDSET_GET);
     if (!Array.isArray(set?.cards)) throw new Error(`no card set: ${set?.error || 'empty answer'}`);
     const names = new Map(set.competitors.map((c) => [c.id, c.name]));
@@ -234,8 +296,9 @@
   $('guide').addEventListener('click', () => {
     chrome.tabs.create({ url: chrome.runtime.getURL('pages/welcome.html') }).then(() => window.close());
   });
-  $('settings').addEventListener('click', () => {
-    chrome.runtime.openOptionsPage().then(() => window.close());
+  $('settings').addEventListener('click', openSettings);
+  $('live').addEventListener('click', () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL('pages/live.html') }).then(() => window.close());
   });
   $('version').textContent = `v${chrome.runtime.getManifest().version}`;
   setTestEnabled(false);
