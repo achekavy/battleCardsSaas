@@ -148,15 +148,17 @@
     return { ok: true };
   }
 
-  // Closes both tracks gracefully, stops the sound, returns the final usage of each track.
+  // Stops the sound, closes both tracks gracefully, returns the final usage of each track.
+  // The capture stops first, before waiting for the engine: a tab still captured makes the menu's next
+  // getMediaStreamId fail, so a quick Turn off → Turn on would end with an error. Sound after stop() is dropped anyway.
   async function stopCall() {
     const s = session;
     if (!s) return [];
     session = null;
     s.closing = true;
-    await Promise.all(Object.values(s.tracks).map((t) => t.stop()));
     if (s.rep) s.rep.mic.stop();
     s.lead.stop();
+    await Promise.all(Object.values(s.tracks).map((t) => t.stop()));
     await BC.audio.close();
     log('audio/stop', { callId: s.callId });
     return Object.values(s.usage);

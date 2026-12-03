@@ -1,7 +1,10 @@
 // Task 12: welcome page, settings page, diagnostic log. One browser; each step starts from the previous state.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { launch } from './harness.mjs';
+
+const VERSION = JSON.parse(readFileSync(new URL('../../extension/manifest.json', import.meta.url), 'utf8')).version;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -63,7 +66,7 @@ describe('welcome, settings, log', () => {
     assert.equal(await opts(`document.getElementById('test-mode').checked`), false);
     assert.equal(await opts(`document.getElementById('log-count').textContent`), '0');
     assert.equal(await opts(`document.getElementById('log').readOnly`), true);
-    assert.equal(await opts(`document.getElementById('version').textContent`), 'BC assistant v0.1.0');
+    assert.equal(await opts(`document.getElementById('version').textContent`), `BC assistant v${VERSION}`);
   });
 
   test('without test mode the log does not grow', async () => {

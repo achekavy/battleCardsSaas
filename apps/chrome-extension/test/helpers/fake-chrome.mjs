@@ -87,6 +87,7 @@ export function createFakeChrome(opts = {}) {
   const offscreen = { open: !!opts.offscreenOpen };
   const offscreenUrl = `${EXT_ORIGIN}/offscreen/offscreen.html`;
   const scheduled = new Map(); // chrome.alarms: name -> info
+  const closedTabs = new Set(); // tab ids for which tabs.get fails, as for a closed tab
   const onAlarm = makeEvent();
 
   const chrome = {
@@ -147,6 +148,11 @@ export function createFakeChrome(opts = {}) {
         record('tabs.create', props);
         return { id: 999, ...props };
       },
+      async get(tabId) {
+        record('tabs.get', tabId);
+        if (closedTabs.has(tabId)) throw new Error(`No tab with id: ${tabId}.`);
+        return { id: tabId };
+      },
     },
     action: {
       async setIcon(details) {
@@ -164,6 +170,7 @@ export function createFakeChrome(opts = {}) {
     stores,
     offscreenState: offscreen,
     scheduledAlarms: scheduled,
+    closedTabs,
     // Calls only, by api name.
     callsTo: (api) => calls.filter((c) => c.api === api).map((c) => c.args),
     // Delivers a message like runtime.onMessage does; resolves to the answer or NO_RESPONSE.

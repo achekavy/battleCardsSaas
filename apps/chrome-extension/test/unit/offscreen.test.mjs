@@ -16,10 +16,18 @@ globalThis.chrome = {
 const BC = loadScripts(['extension/shared/contracts.js']);
 
 // Stub tracks: the test sets each one's status and calls its onStatus, as track-stream would.
+// `events` records stops in order; `stopGate` (when set) holds every track's stop() until resolved.
 const tracks = {};
+const events = [];
+let stopGate = null;
 BC.trackStream = {
   create: ({ track, onStatus }) => {
-    const t = { st: { state: 'idle', since: 0 }, start() {}, stop: async () => {}, audioSeconds: () => 0 };
+    const t = { st: { state: 'idle', since: 0 }, start() {}, audioSeconds: () => 0 };
+    t.stop = async () => {
+      events.push(`${track}:stop`);
+      if (stopGate) await stopGate;
+      events.push(`${track}:stopped`);
+    };
     t.status = () => ({ ...t.st });
     t.set = (st) => {
       t.st = st;
@@ -30,8 +38,8 @@ BC.trackStream = {
   },
 };
 BC.audio = {
-  startLead: async () => ({ stop() {}, onEnded() {} }),
-  startMic: async () => ({ stop() {}, onEnded() {}, found: true }),
+  startLead: async () => ({ stop: () => events.push('capture:lead'), onEnded() {} }),
+  startMic: async () => ({ stop: () => events.push('capture:mic'), onEnded() {}, found: true }),
   close: async () => {},
 };
 loadScripts(['extension/offscreen/offscreen.js']);
@@ -62,4 +70,27 @@ test('a slow first connection: "reconnecting" keeps `since` of the start, so "no
     { state: 'live', engine: 'assemblyai', since: 20_000 },
     { state: 'reconnecting', engine: 'assemblyai', since: 30_000, error: 'network' },
   ]);
+});
+
+test('audio/stop frees the capture before waiting for the engine: a quick Turn on can capture the tab again', async () => {
+  await send('audio/stop', {}); // the call of the test above, if any
+  const reply = await send('audio/start', {
+    callId: 'c2',
+    lead: { kind: 'device' },
+    mic: { sending: true, label: '' },
+    engine: {},
+  });
+  assert.equal(reply.ok, true);
+  events.length = 0;
+  let release;
+  stopGate = new Promise((r) => (release = r));
+  const stopped = send('audio/stop', {});
+  await new Promise((r) => setTimeout(r, 20));
+  // The engine has not answered yet (Termination can take up to STOP_WAIT_MS), but the sound is already off.
+  assert.deepEqual(events.slice().sort(), ['capture:lead', 'capture:mic', 'lead:stop', 'rep:stop']);
+  release();
+  const done = await stopped;
+  stopGate = null;
+  assert.equal(done.ok, true);
+  assert.deepEqual(events.slice(4).sort(), ['lead:stopped', 'rep:stopped']);
 });

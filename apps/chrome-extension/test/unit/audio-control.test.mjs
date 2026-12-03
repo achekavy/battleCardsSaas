@@ -304,6 +304,24 @@ test('the lead track ended: stop with error; the manager track ended: the sessio
   assert.equal(tabStatuses(fake).at(-1).error, 'other');
 });
 
+test('the Meet tab was closed: its capture ended, but the call ended (call_ended), not an error', async () => {
+  const { BC, fake } = setup();
+  await menuStream(fake, { tabId: TAB, streamId: STREAM });
+  await turnOn(fake);
+  await until(() => ofType(fake, 'audio/start').length === 1, 'audio/start');
+  const callId = (await BC.session.get()).callId;
+  // The capture's "ended" reaches the worker before tabs.onRemoved does.
+  fake.closedTabs.add(TAB);
+  await fake.dispatch(sw('audio/ended', { callId, track: 'lead', why: 'track ended' }), offscreenSender);
+  await settle();
+  assert.equal(BC.session.publicState().state, 'on');
+  assert.equal(tabStatuses(fake).some((st) => st.state === 'error'), false);
+  fake.chrome.tabs.onRemoved.fire(TAB, { windowId: 1, isWindowClosing: false });
+  await until(async () => (await BC.session.get()).state === 'off', 'session off');
+  assert.equal(BC.session.publicState().stopReason, 'call_ended');
+  await until(() => fake.offscreenState.open === false, 'page closed');
+});
+
 test('mic state of another tab is ignored; of the session tab goes to the hidden page', async () => {
   const { fake } = setup();
   await menuStream(fake, { tabId: TAB, streamId: STREAM });

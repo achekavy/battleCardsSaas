@@ -10,6 +10,7 @@
     <button id="leave" aria-label="Leave call">Leave call</button>
     <button id="present">Present (tab)</button>
     <button id="presentScreen">Present (screen)</button>
+    <button id="presentAudio">Present (with audio)</button>
     <button id="meetpip">Meet: open picture-in-picture</button>
     <input id="typing" placeholder="type here" />
     <div id="out"></div>
@@ -48,6 +49,8 @@
         present({ video: true, preferCurrentTab: true, selfBrowserSurface: 'include' })
       );
       document.getElementById('presentScreen').addEventListener('click', () => present({ video: true }));
+      // Like a tab shared with its sound: the picture and the tab's audio (sent by sendShareAudio()).
+      document.getElementById('presentAudio').addEventListener('click', () => present({ video: true, audio: true }));
       window.stopPresent = () => {
         window.__streams.forEach((s) => s.getTracks().forEach((t) => t.stop()));
         window.__streams = [];
@@ -94,6 +97,14 @@
         if (window.__mic) window.__mic.enabled = true;
       };
       window.dropMic = () => window.__micSender && window.__micSender.replaceTrack(null);
+      window.restoreMic = () => window.__micSender && window.__micSender.replaceTrack(window.__mic);
+      // The shared tab's audio goes to the call as its own sender, as Meet does with "Also share tab audio".
+      window.sendShareAudio = () => {
+        const track = window.__streams.at(-1)?.getAudioTracks()[0];
+        if (!track) return false;
+        window.__pcs[0].addTrack(track);
+        return true;
+      };
 
       window.leaveCall = () => {
         (window.__pcs || []).forEach((pc) => pc.close());

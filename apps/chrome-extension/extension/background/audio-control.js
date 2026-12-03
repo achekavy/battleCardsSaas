@@ -109,6 +109,13 @@
     }
   }
 
+  function tabExists(tabId) {
+    return chrome.tabs.get(tabId).then(
+      () => true,
+      () => false
+    );
+  }
+
   async function stillOn(callId) {
     const s = await BC.session.get();
     return s.state === 'on' && s.callId === callId;
@@ -211,6 +218,9 @@
       if (p.track !== 'lead') return; // the manager's microphone reopens on the next mic/state
       const s = await BC.session.get();
       if (s.state !== 'on' || s.callId !== p.callId) return; // an earlier call's page: not this call's audio
+      // Closing the Meet tab ends its capture too. That is the end of the call, and tabs.onRemoved stops the
+      // session with call_ended; an error here would tell the manager that speech recognition broke.
+      if (!(await tabExists(s.tabId))) return;
       await publishStatus(s.tabId, { state: 'error', error: 'other', engine: ENGINE, since: Date.now() });
       await BC.session.stop('error', { tabId: s.tabId });
     });

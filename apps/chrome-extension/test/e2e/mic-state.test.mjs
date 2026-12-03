@@ -112,3 +112,55 @@ describe('microphone of the call', () => {
     assert.equal(inCall.data.detail.senders.some((s) => s.isMeetMic === true), true, JSON.stringify(inCall.data.detail));
   });
 });
+
+// The shared tab's audio is sent to the call too, but it is not the manager's microphone (main-world.js).
+describe('microphone of the call while a tab is shared with its sound', () => {
+  let b;
+  let meet;
+  const last = () => b.evalSW('globalThis.__micSeen.at(-1) ?? null');
+
+  before(async () => {
+    b = await launch({ picker: 'tab' });
+    await b.evalSW(`(() => {
+      globalThis.__micSeen = [];
+      chrome.runtime.onMessage.addListener((m) => {
+        if (m && m.type === 'mic/state') __micSeen.push(m.payload);
+      });
+      return true;
+    })()`);
+    meet = await b.openMeet();
+    await b.openDemo(); // the tab the picker selects
+    await b.evalSW(`chrome.tabs.update(${await meet.tabId()}, { active: true }).then(() => true)`);
+  });
+
+  after(async () => {
+    await b?.close();
+  });
+
+  test('the microphone is off in Meet: the shared tab’s audio does not make it "sending"', async () => {
+    await waitFor(
+      () => meet.evalMain(`(window.__pcs || []).some((pc) => pc.connectionState === 'connected')`),
+      10000,
+      'fake Meet call connected'
+    );
+    await waitFor(async () => (await last())?.sending === true, 5000, 'sending: true in the call');
+
+    await meet.evalMain('dropMic()'); // the microphone track stays live and enabled, Meet stops sending it
+    await waitFor(async () => (await last())?.sending === false, 1500, 'dropped: sending false');
+
+    await meet.clickSelector('#presentAudio');
+    await waitFor(() => meet.evalMain('window.__presentedAt !== null'), 10000, 'tab shared');
+    assert.equal(await meet.evalMain('sendShareAudio()'), true, 'the shared tab has an audio track');
+    // The call now sends a live, enabled audio track: the tab's sound.
+    assert.equal(
+      await meet.evalMain(`__pcs[0].getSenders().some((s) => s.track && s.track.kind === 'audio' && s.track.readyState === 'live' && s.track.enabled)`),
+      true
+    );
+    await sleep(1500); // three polls
+    assert.equal((await last()).sending, false, JSON.stringify(await last()));
+
+    // The microphone goes back to the call: sending again, so the poll is alive and the check above is not empty.
+    await meet.evalMain('restoreMic()');
+    await waitFor(async () => (await last())?.sending === true, 1500, 'restored: sending true');
+  });
+});

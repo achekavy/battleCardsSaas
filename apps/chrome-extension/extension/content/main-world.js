@@ -152,6 +152,11 @@
           } catch (_) {
             /* hold */
           }
+          try {
+            if (IS_TOP) stream.getAudioTracks().forEach(rememberShareAudio);
+          } catch (_) {
+            /* ignore: the microphone poll only */
+          }
           pending--;
           if (!gateSurface) {
             postSnapshot();
@@ -316,25 +321,35 @@
   // Microphone (top frame): is Meet sending the microphone to the call?
   // Sending = a live, enabled audio sender in an open connection AND a live, enabled Meet microphone track.
   // Both must hold: Meet may keep the track but stop sending it (replaceTrack(null)), or disable it.
+  // The audio of a shared tab (getDisplayMedia) is not the microphone: its sender does not count, or a muted
+  // manager who shares a tab with sound would be heard.
   // ---------------------------------------------------------------------------
   const MIC_POLL_MS = 500;
   const micRefs = new Set(); // WeakRef to each audio track Meet got from getUserMedia and to its clone()s
+  const shareAudioRefs = new Set(); // WeakRef to each audio track from getDisplayMedia and to its clone()s
 
-  function isMicTrack(track) {
+  function hasRef(refs, track) {
     try {
-      for (const ref of micRefs) if (ref.deref() === track) return true;
+      for (const ref of refs) if (ref.deref() === track) return true;
     } catch (_) {
       /* ignore */
     }
     return false;
   }
 
-  function rememberMic(track) {
+  function addRef(refs, track) {
     try {
-      if (track && track.kind === 'audio' && !isMicTrack(track)) micRefs.add(new WeakRef(track));
+      if (track && track.kind === 'audio' && !hasRef(refs, track)) refs.add(new WeakRef(track));
     } catch (_) {
       /* ignore */
     }
+  }
+
+  const isMicTrack = (track) => hasRef(micRefs, track);
+  const rememberMic = (track) => addRef(micRefs, track);
+  const isShareAudio = (track) => hasRef(shareAudioRefs, track);
+  function rememberShareAudio(track) {
+    addRef(shareAudioRefs, track);
   }
 
   let micKey = null; // last posted state: mic/state goes only on a change
@@ -361,11 +376,12 @@
         for (const sender of pc.getSenders()) {
           const t = sender.track;
           if (!t || t.kind !== 'audio') continue;
-          senders.push({ enabled: t.enabled, readyState: t.readyState, isMeetMic: isMicTrack(t) });
+          senders.push({ enabled: t.enabled, readyState: t.readyState, isMeetMic: isMicTrack(t), isShare: isShareAudio(t) });
         }
       }
       const sending =
-        senders.some((s) => s.enabled && s.readyState === 'live') && mics.some((m) => m.enabled && m.readyState === 'live');
+        senders.some((s) => s.enabled && s.readyState === 'live' && !s.isShare) &&
+        mics.some((m) => m.enabled && m.readyState === 'live');
       const key = `${sending}|${label}`;
       if (key === micKey) return;
       micKey = key;
@@ -395,6 +411,7 @@
       MST.prototype.clone = function clone(...args) {
         const copy = origMicTrackClone.apply(this, args);
         if (isMicTrack(this)) rememberMic(copy);
+        if (isShareAudio(this)) rememberShareAudio(copy);
         return copy;
       };
     }
