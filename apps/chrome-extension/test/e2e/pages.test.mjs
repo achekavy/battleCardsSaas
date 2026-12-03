@@ -21,6 +21,9 @@ describe('welcome, settings, log', () => {
 
   const opts = (expr) => ext.eval(expr);
   const logLength = () => b.diagLog().then((l) => l.length);
+  // Entries except the microphone state of a live call: the call's page writes those on its own time
+  // (a real change of the microphone), so the quiet checks below do not count them. A test checks them itself.
+  const quietLength = () => b.diagLog().then((l) => l.filter((e) => e.type !== 'mic/state').length);
 
   before(async () => {
     b = await launch({ picker: 'screen' });
@@ -112,15 +115,26 @@ describe('welcome, settings, log', () => {
     assert.equal(await opts(`document.getElementById('log-note').textContent`), 'Copied.');
   });
 
+  test('in test mode the microphone of a call goes into the log', async () => {
+    const meet = await b.openMeet();
+    const tabId = await meet.tabId();
+    await b.turnOn(meet);
+    const entry = await waitFor(async () => (await b.diagLog()).find((e) => e.type === 'mic/state' && e.data.sending === true) || null, 8000, 'mic/state in the log');
+    assert.equal(entry.ctx, 'page');
+    assert.equal(typeof entry.data.label, 'string');
+    await b.evalSW(`BC.session.stop('user')`);
+    await b.evalSW(`chrome.tabs.remove(${tabId})`);
+  });
+
   test('Clear empties the log, even while the service worker is writing it', async () => {
     // A batch is still waiting in the service worker (written once per 250 ms) when Clear is clicked:
     // it must not bring the old entries back or land after the clear.
     assert.ok((await logLength()) > 0);
     await b.evalSW(`BC.diagLog.append([{ t: Date.now(), type: 'pending-before-clear', data: {} }], 'sw')`);
     await opts(`document.getElementById('log-clear').click()`);
-    await waitFor(async () => (await logLength()) === 0, 3000, 'log cleared');
+    await waitFor(async () => (await quietLength()) === 0, 3000, 'log cleared');
     await sleep(800); // longer than the service worker's batch delay
-    assert.equal(await logLength(), 0);
+    assert.equal(await quietLength(), 0);
     await waitFor(() => opts(`document.getElementById('log-count').textContent === '0' && document.getElementById('log').value === ''`), 3000, 'page cleared');
     assert.equal(await opts(`document.getElementById('log-note').textContent`), 'Cleared.');
     assert.equal(await opts(`document.getElementById('log-unit').textContent`), 'events');
@@ -128,7 +142,7 @@ describe('welcome, settings, log', () => {
     await waitFor(() => opts(`document.getElementById('log-count').textContent === '1'`), 3000, 'one entry');
     assert.equal(await opts(`document.getElementById('log-unit').textContent`), 'event');
     await opts(`document.getElementById('log-clear').click()`);
-    await waitFor(async () => (await logLength()) === 0, 3000, 'log cleared again');
+    await waitFor(async () => (await quietLength()) === 0, 3000, 'log cleared again');
   });
 
   test('a failed save puts the switch back', async () => {
@@ -146,7 +160,7 @@ describe('welcome, settings, log', () => {
     const meet = await b.openMeet();
     await b.turnOn(meet);
     await sleep(1200);
-    assert.equal(await logLength(), 0);
+    assert.equal(await quietLength(), 0);
     await b.evalSW(`BC.session.stop('user')`);
     await ext.close();
   });
