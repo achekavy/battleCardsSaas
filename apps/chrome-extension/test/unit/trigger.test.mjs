@@ -164,16 +164,84 @@ test('outside test mode the journal stays empty, the card still goes out', async
   assert.deepEqual(await BC.diagLog.read(), []);
 });
 
-test('two phrases in a row send their cards in the order of the phrases', async () => {
+// The Meet tab holds the answer to the first ShowCard until release() is called.
+function holdFirstCard(fake) {
+  let release;
+  const gate = new Promise((r) => (release = r));
+  let held = false;
+  fake.chrome.tabs.reply = async (tabId, message) => {
+    if (message.type === 'ShowCard' && !held) {
+      held = true;
+      await gate;
+    }
+    return { ok: true };
+  };
+  return () => release();
+}
+
+test('two phrases in a row: the second card waits until the window has taken the first', async () => {
   const { fake } = await startCall();
-  await Promise.all([
-    finalSeg(fake, 'lead', 'Optimove is cheaper than you.'),
-    utteranceEnd(fake, 'lead', T),
-    finalSeg(fake, 'lead', 'Mindbox has loyalty.'),
-    utteranceEnd(fake, 'lead', T + 5000),
-  ]);
+  const release = holdFirstCard(fake);
+  await finalSeg(fake, 'lead', 'Optimove is cheaper than you.');
+  await utteranceEnd(fake, 'lead', T);
+  await finalSeg(fake, 'lead', 'Mindbox has loyalty.');
+  await utteranceEnd(fake, 'lead', T + 5000);
+  await settle();
+  assert.deepEqual(shown(fake).map((c) => c.cardId), ['optimove.price']); // the window has not answered yet
+
+  release();
   await settle();
   assert.deepEqual(shown(fake).map((c) => c.cardId), ['optimove.price', 'mindbox.feature']);
+});
+
+test('a phrase still waiting in the queue when the session changes does not reach the new call', async () => {
+  const { fake } = await startCall();
+  const release = holdFirstCard(fake);
+  await finalSeg(fake, 'lead', 'Optimove is cheaper than you.');
+  await utteranceEnd(fake, 'lead', T);
+  await finalSeg(fake, 'lead', 'Smartico is cheaper than you.');
+  await utteranceEnd(fake, 'lead', T + 1000); // waits behind the first card
+  await settle();
+
+  await fake.dispatch(sw('session/stop', { reason: 'user' }), meetSender(7));
+  await fake.dispatch(sw('session/start', { pageId: 'p2' }), meetSender(8));
+  release();
+  await settle();
+  assert.deepEqual(shown(fake).map((c) => c.cardId), ['optimove.price']);
+});
+
+test('a half-said phrase of the old call is forgotten when the session changes', async () => {
+  const { fake } = await startCall();
+  await finalSeg(fake, 'lead', 'Optimove is');
+  await fake.dispatch(sw('session/stop', { reason: 'user' }), meetSender(7));
+  await fake.dispatch(sw('session/start', { pageId: 'p2' }), meetSender(7));
+  await finalSeg(fake, 'lead', 'cheaper than you.');
+  await utteranceEnd(fake, 'lead', T);
+  await settle();
+  assert.deepEqual(shown(fake), []); // no competitor in the new call's phrase
+});
+
+test('a card the window did not take is logged as not_delivered', async () => {
+  const { BC, fake } = await startCall({ testMode: true });
+  fake.chrome.tabs.reply = async () => ({ ok: false });
+  await finalSeg(fake, 'lead', 'Optimove is cheaper than you.');
+  await utteranceEnd(fake, 'lead', T);
+  await settle();
+  const [entry] = await decisions(BC);
+  assert.deepEqual(entry.data.cards, [{ cardId: 'optimove.price', result: 'not_delivered' }]);
+  assert.equal(typeof entry.data.lagMs, 'number'); // the card was sent, the window refused it
+});
+
+test('a collapsed card the manager expanded again comes back without waiting 2 minutes', async () => {
+  const { fake } = await startCall();
+  await finalSeg(fake, 'lead', 'Optimove is cheaper than you.');
+  await utteranceEnd(fake, 'lead', T);
+  await collapse(fake, 'optimove.price', T + 1000);
+  await fake.dispatch(sw('CardUserEvent', { cardId: 'optimove.price', action: 'expanded', at: T + 2000 }), meetSender(7));
+  await finalSeg(fake, 'lead', 'Optimove is cheaper than you.');
+  await utteranceEnd(fake, 'lead', T + 60000);
+  await settle();
+  assert.equal(shown(fake).length, 2);
 });
 
 test('a card set that does not load is logged, the phrase is skipped, the next phrase tries again', async () => {
@@ -182,21 +250,24 @@ test('a card set that does not load is logged, the phrase is skipped, the next p
   const realFetch = globalThis.fetch;
   let broken = true;
   globalThis.fetch = async (url) => (broken ? { ok: false, status: 500 } : realFetch(url));
-  await fake.dispatch(sw('session/start', { pageId: 'p1' }), meetSender(7));
+  try {
+    await fake.dispatch(sw('session/start', { pageId: 'p1' }), meetSender(7));
 
-  await finalSeg(fake, 'lead', 'Optimove is cheaper than you.');
-  await utteranceEnd(fake, 'lead', T);
-  await settle();
-  const errors = (await BC.diagLog.read()).filter((e) => e.type === 'trigger/error');
-  assert.equal(errors.length, 1);
-  assert.match(errors[0].data.error, /HTTP 500/);
-  assert.deepEqual(shown(fake), []);
+    await finalSeg(fake, 'lead', 'Optimove is cheaper than you.');
+    await utteranceEnd(fake, 'lead', T);
+    await settle();
+    const errors = (await BC.diagLog.read()).filter((e) => e.type === 'trigger/error');
+    assert.equal(errors.length, 1);
+    assert.match(errors[0].data.error, /HTTP 500/);
+    assert.deepEqual(shown(fake), []);
 
-  broken = false;
-  await finalSeg(fake, 'lead', 'Smartico is cheaper than you.');
-  await utteranceEnd(fake, 'lead', T + 5000);
-  await until(() => shown(fake).length === 1);
-  assert.equal(shown(fake)[0].cardId, 'smartico.price');
-  assert.equal(shown(fake)[0].reason.phrase, 'Smartico is cheaper than you.');
-  globalThis.fetch = realFetch;
+    broken = false;
+    await finalSeg(fake, 'lead', 'Smartico is cheaper than you.');
+    await utteranceEnd(fake, 'lead', T + 5000);
+    await until(() => shown(fake).length === 1);
+    assert.equal(shown(fake)[0].cardId, 'smartico.price');
+    assert.equal(shown(fake)[0].reason.phrase, 'Smartico is cheaper than you.');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

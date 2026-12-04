@@ -10,6 +10,8 @@
   let engine = null;
   // Decisions, card sends and resets run one at a time, in the order the events came.
   let queue = Promise.resolve();
+  // Grows with every session change. A phrase queued before the change belongs to the old call: it is dropped.
+  let generation = 0;
 
   function enqueue(job) {
     queue = queue.then(job).catch((e) => console.error('BC trigger: step failed', e));
@@ -78,7 +80,8 @@
         .trim();
       if (text === '') return;
       const endMs = items[items.length - 1].endMs;
-      enqueue(() => decide({ track: payload.track, text, at: payload.at, endMs }));
+      const gen = generation;
+      enqueue(() => (gen === generation ? decide({ track: payload.track, text, at: payload.at, endMs }) : undefined));
     }
   }
 
@@ -92,6 +95,7 @@
 
   // Any change of the session (on, off, replaced call) forgets the phrases and the mentions of the old call.
   function onSessionChange() {
+    generation += 1;
     pending = { lead: [], rep: [] };
     enqueue(async () => {
       if (engine) engine.reset();
