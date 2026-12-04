@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "BC assistant",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Battlecard hints for Google Meet calls. Pilot build.",
   "minimum_chrome_version": "130",
   "permissions": ["storage", "offscreen", "tabCapture", "activeTab", "alarms"],

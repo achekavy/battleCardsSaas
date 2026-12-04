@@ -12,6 +12,10 @@
   let queue = Promise.resolve();
   // Grows with every session change. A phrase queued before the change belongs to the old call: it is dropped.
   let generation = 0;
+  // Final segments said before the session that is on now are dropped: after a stop or a switch to another call
+  // the hidden page still sends the old call's last words (audio-control.js, turnOff). Infinity: the session is off.
+  // 0 until the first change: after a restart of the worker mid-call the phrases of the call that is on are kept.
+  let since = 0;
 
   function enqueue(job) {
     queue = queue.then(job).catch((e) => console.error('BC trigger: step failed', e));
@@ -33,7 +37,8 @@
   }
 
   // One finished phrase of a track. The text is the phrase as heard; it goes to the journal and to ShowCard only.
-  async function decide({ track, text, at, endMs }) {
+  // gen: the session generation the phrase belongs to; no card is sent once the session has changed.
+  async function decide({ track, text, at, endMs }, gen) {
     const eng = await engineOrLog();
     if (!eng) return;
     const decision = eng.phrase({ track, text, at });
@@ -44,6 +49,10 @@
     for (const card of decision.cards) {
       if (card.skip) {
         cards.push({ cardId: card.cardId, result: card.skip });
+        continue;
+      }
+      if (gen !== generation) {
+        cards.push({ cardId: card.cardId, result: 'not_delivered' }); // the session changed while the cards went out
         continue;
       }
       if (sentAt === null) sentAt = Date.now();
@@ -68,7 +77,7 @@
 
   function onTranscript(type, payload) {
     if (type === BC.MSG.TRANSCRIPT_SEGMENT) {
-      if (payload.isFinal) pending[payload.track].push({ text: payload.text, endMs: payload.endMs });
+      if (payload.isFinal && payload.endMs >= since) pending[payload.track].push({ text: payload.text, endMs: payload.endMs });
       return; // drafts are ignored: only final segments make a phrase
     }
     if (type === BC.MSG.UTTERANCE_END) {
@@ -81,7 +90,7 @@
       if (text === '') return;
       const endMs = items[items.length - 1].endMs;
       const gen = generation;
-      enqueue(() => (gen === generation ? decide({ track: payload.track, text, at: payload.at, endMs }) : undefined));
+      enqueue(() => (gen === generation ? decide({ track: payload.track, text, at: payload.at, endMs }, gen) : undefined));
     }
   }
 
@@ -94,8 +103,9 @@
   }
 
   // Any change of the session (on, off, replaced call) forgets the phrases and the mentions of the old call.
-  function onSessionChange() {
+  function onSessionChange(_publicState, full) {
     generation += 1;
+    since = full.state === 'on' ? full.startedAt : Infinity;
     pending = { lead: [], rep: [] };
     enqueue(async () => {
       if (engine) engine.reset();

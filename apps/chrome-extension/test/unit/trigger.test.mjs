@@ -271,3 +271,54 @@ test('a card set that does not load is logged, the phrase is skipped, the next p
     globalThis.fetch = realFetch;
   }
 });
+
+// The hidden page of the old call sends its last words after the session has changed (audio-control.js, turnOff):
+// words said before the session that is on now belong to the old call.
+const lateFinal = (fake, text, endMs) => fake.dispatch(sw('TranscriptSegment', segment('lead', text, true, endMs)), offscreenSender);
+
+test('the old call’s last words that come after a switch to a new call show nothing there and are not its context', async () => {
+  const { BC, fake } = await startCall({ testMode: true });
+  await fake.dispatch(sw('session/stop', { reason: 'user' }), meetSender(7));
+  await fake.dispatch(sw('session/start', { pageId: 'p2' }), meetSender(8));
+  const { startedAt } = await BC.session.get();
+
+  await lateFinal(fake, 'Optimove is cheaper than you.', startedAt - 300); // said in the old call
+  await utteranceEnd(fake, 'lead', T);
+  await finalSeg(fake, 'lead', 'Our price is higher.'); // the new call: Optimove was not named in it
+  await utteranceEnd(fake, 'lead', T + 5000);
+  await settle();
+  assert.deepEqual(shown(fake), []);
+  const all = await decisions(BC);
+  assert.deepEqual(all.map((e) => e.data.phrase), ['Our price is higher.']);
+  assert.equal(all[0].data.none, 'no_competitor');
+});
+
+test('the last words after a stop make no decision', async () => {
+  const { BC, fake } = await startCall({ testMode: true });
+  await fake.dispatch(sw('session/stop', { reason: 'user' }), meetSender(7));
+  await lateFinal(fake, 'Optimove is cheaper than you.', Date.now() - 300);
+  await utteranceEnd(fake, 'lead', T);
+  await settle();
+  assert.deepEqual(shown(fake), []);
+  assert.deepEqual(await decisions(BC), []);
+});
+
+test('a session change while a phrase’s cards go out keeps the rest of them out of the new call', async () => {
+  const { BC, fake } = await startCall({ testMode: true });
+  const release = holdFirstCard(fake);
+  await finalSeg(fake, 'lead', 'Optimove price and API?'); // two cards: price, then integrations
+  await utteranceEnd(fake, 'lead', T);
+  await settle();
+  assert.deepEqual(shown(fake).map((c) => c.cardId), ['optimove.price']); // the window holds its answer
+
+  await fake.dispatch(sw('session/stop', { reason: 'user' }), meetSender(7));
+  await fake.dispatch(sw('session/start', { pageId: 'p2' }), meetSender(8));
+  release();
+  await settle();
+  assert.deepEqual(shown(fake).map((c) => c.cardId), ['optimove.price']);
+  const [entry] = await decisions(BC);
+  assert.deepEqual(entry.data.cards, [
+    { cardId: 'optimove.price', result: 'shown' },
+    { cardId: 'optimove.integrations', result: 'not_delivered' },
+  ]);
+});
