@@ -94,6 +94,8 @@
             competitorsOut = named.map((n) => ({ id: n.id, from: 'phrase', word: n.word }));
             candidates = [];
             for (const n of named) {
+              // Re-insert, not just update: equal times keep the Map order, which must be the phrase order (decision 9).
+              mentions.delete(n.id);
               mentions.set(n.id, at);
               const own = topicCards(n.id);
               candidates.push(...(own.length > 0 ? own : [cardRef(n.id, 'summary')]));

@@ -67,7 +67,7 @@ test('normalize: no words gives an empty string', () => {
   assert.equal(normalize('  ?! ... '), '');
 });
 
-test('a two-word alias is found; smart, optimal, aim and mindful are not', () => {
+test('a two-word alias is found; smart, optimal and mindful are not (aim: next test)', () => {
   const eng = engine();
   const mind = lead(eng, 'We use Mind box today', T);
   assert.deepEqual(mind.competitors, [{ id: 'mindbox', from: 'phrase', word: 'mind box' }]);
@@ -169,6 +169,13 @@ test('two competitors in the window: the older one first', () => {
   assert.deepEqual(shown(lead(eng, 'It is cheaper', T + 8000)), ['mindbox.price', 'smartico.price']);
 });
 
+test('two competitors named in one phrase, then in the window: phrase order, whatever was named before', () => {
+  const eng = engine();
+  lead(eng, 'We looked at Mind box', T - 60000);
+  lead(eng, 'We also talked to Smartico and Mind box', T - 10000);
+  assert.deepEqual(shown(lead(eng, 'Is it cheaper?', T)), ['smartico.price', 'mindbox.price']);
+});
+
 test('a collapsed card does not come back for 2 minutes; 119 999 ms is still blocked, 120 000 ms is not', () => {
   const eng = engine();
   eng.cardEvent({ cardId: 'optimove.price', action: 'collapsed', at: T });
@@ -216,4 +223,11 @@ test('word is as written in the card set; the decision has the agreed shape', ()
     topics: [{ topic: 'price', word: 'cheaper' }],
     cards: [{ cardId: 'optimove.price', competitorId: 'optimove', topic: 'price' }],
   });
+  // A word whose written form differs from its normalized form: 'AI', not 'ai'.
+  assert.deepEqual(lead(engine(), 'Optimove has ai', T).topics, [{ topic: 'feature', competitorId: 'optimove', word: 'AI' }]);
+});
+
+test('word is the dictionary word that comes first in the phrase, not first in the dictionary', () => {
+  // Dictionary order: price, cheaper, cost. Phrase order: cost, price.
+  assert.deepEqual(lead(engine(), 'Optimove cost and price', T).topics, [{ topic: 'price', word: 'cost' }]);
 });
