@@ -17,6 +17,9 @@ const HEADER = '| № | Кто | Что было до | Фраза | Ожида�
 const WHO = { 'Лид': 'lead', 'Менеджер': 'rep' };
 const TOPICS = { 'Цена': 'price', 'Интеграции': 'integrations', 'Фича': 'feature', 'Кратко': 'summary' };
 const MIN_MATCHED = 90;
+// Phrases that do not match today: the lead retells in own words (design spike, task 3).
+// Any other mismatch fails the test, so a dictionary change cannot quietly break a phrase that works.
+const KNOWN_MISSES = [31, 73, 74, 75, 76, 77, 78, 79];
 
 const T = 1000000; // the moment the phrase is heard
 // "Что было до", by phrase number. Every other row has «—» in the PRD and no history.
@@ -47,7 +50,7 @@ function readRows() {
     if (/^\|\s*-{3,}/.test(line)) continue; // separator row
     const cells = line.slice(1, line.lastIndexOf('|')).split('|').map((s) => s.trim());
     const [num, who, before, phrase, expected] = cells;
-    if (cells.length !== 5 || !/^\d+$/.test(num) || !(who in WHO)) {
+    if (cells.length !== 5 || !/^\d+$/.test(num) || !Object.hasOwn(WHO, who)) {
       throw new Error(`PRD row is not understood: ${line}`);
     }
     rows.push({
@@ -79,7 +82,7 @@ function expectedCards(text, n) {
 
 // Runs one phrase on a new engine: the history first, then the phrase. Returns the cards that are sent.
 function run(row) {
-  if (row.before !== '—' && !(row.n in BEFORE)) {
+  if (row.before !== '—' && !Object.hasOwn(BEFORE, row.n)) {
     throw new Error(`row ${row.n}: "Что было до" is not «—», but the test has no history for it`);
   }
   const engine = BC.recognizer.create(CARDSET);
@@ -103,6 +106,10 @@ test('the PRD table is read as 100 phrases in order', () => {
   assert.deepEqual(rows[0].expected, ['optimove.price']);
   assert.deepEqual(rows[56].expected, ['optimove.summary', 'smartico.summary']); // 57
   assert.deepEqual(rows[81].expected, []); // 82: Optimove was named 40 s ago, outside the window
+  // History in the test only for rows that have it in the PRD: renumbering must not move it to another phrase.
+  for (const n of Object.keys(BEFORE)) {
+    assert.notEqual(rows[n - 1].before, '—', `row ${n}: the test has history, but "Что было до" is «—»`);
+  }
 });
 
 test('PRD 3 phrase set: at least 90 of 100 phrases give the expected cards', (t) => {
@@ -123,4 +130,6 @@ test('PRD 3 phrase set: at least 90 of 100 phrases give the expected cards', (t)
     matched >= MIN_MATCHED && extra.length === 0,
     `matched ${matched} of 100 (need ${MIN_MATCHED}, and no cards where none expected). Mismatches:\n${mismatches.join('\n')}`,
   );
+  const newMisses = results.filter((r) => !r.ok && !KNOWN_MISSES.includes(r.n)).map((r) => r.n);
+  assert.deepEqual(newMisses, [], `phrases that matched before do not match now. Mismatches:\n${mismatches.join('\n')}`);
 });
