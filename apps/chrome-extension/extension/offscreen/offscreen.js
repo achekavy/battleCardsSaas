@@ -148,16 +148,26 @@
     return { ok: true };
   }
 
+  // Ends the call's sound now, without waiting for the engine: a tab still captured makes the menu's next
+  // getMediaStreamId fail, so a quick Turn off → Turn on would end with an error. Sound after stop() is dropped
+  // anyway. Safe to call twice (each capture stops once); a failing capture does not keep the other one going.
+  function stopCapture(s) {
+    for (const capture of [s.rep && s.rep.mic, s.lead]) {
+      try {
+        if (capture) capture.stop();
+      } catch (_) {
+        /* the rest of the stop goes on */
+      }
+    }
+  }
+
   // Stops the sound, closes both tracks gracefully, returns the final usage of each track.
-  // The capture stops first, before waiting for the engine: a tab still captured makes the menu's next
-  // getMediaStreamId fail, so a quick Turn off → Turn on would end with an error. Sound after stop() is dropped anyway.
   async function stopCall() {
     const s = session;
     if (!s) return [];
     session = null;
     s.closing = true;
-    if (s.rep) s.rep.mic.stop();
-    s.lead.stop();
+    stopCapture(s);
     await Promise.all(Object.values(s.tracks).map((t) => t.stop()));
     await BC.audio.close();
     log('audio/stop', { callId: s.callId });
@@ -181,6 +191,9 @@
       sendResponse({ ok: false, error: `unknown type ${JSON.stringify(msg.type)}` });
       return false;
     }
+    // audio/stop may wait in the queue behind a closing microphone track (up to STOP_WAIT_MS): the capture
+    // stops at once, the rest of the stop waits its turn.
+    if (msg.type === BC.MSG.AUDIO_STOP && session) stopCapture(session);
     serial(() => handler(isObj(msg.payload) ? msg.payload : {})).then(sendResponse, (e) =>
       sendResponse({ ok: false, error: String((e && e.message) || e) })
     );

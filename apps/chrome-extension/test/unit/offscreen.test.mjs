@@ -37,9 +37,17 @@ BC.trackStream = {
     return t;
   },
 };
+// A capture's stop() acts once, as in audio.js.
+const once = (event) => {
+  let done = false;
+  return () => {
+    if (!done) events.push(event);
+    done = true;
+  };
+};
 BC.audio = {
-  startLead: async () => ({ stop: () => events.push('capture:lead'), onEnded() {} }),
-  startMic: async () => ({ stop: () => events.push('capture:mic'), onEnded() {}, found: true }),
+  startLead: async () => ({ stop: once('capture:lead'), onEnded() {} }),
+  startMic: async () => ({ stop: once('capture:mic'), onEnded() {}, found: true }),
   close: async () => {},
 };
 loadScripts(['extension/offscreen/offscreen.js']);
@@ -93,4 +101,29 @@ test('audio/stop frees the capture before waiting for the engine: a quick Turn o
   stopGate = null;
   assert.equal(done.ok, true);
   assert.deepEqual(events.slice(4).sort(), ['lead:stopped', 'rep:stopped']);
+});
+
+test('audio/stop queued behind a closing microphone still frees the capture at once', async () => {
+  await send('audio/stop', {}); // the call of the tests above, if any
+  const reply = await send('audio/start', {
+    callId: 'c3',
+    lead: { kind: 'device' },
+    mic: { sending: true, label: '' },
+    engine: {},
+  });
+  assert.equal(reply.ok, true);
+  events.length = 0;
+  let release;
+  stopGate = new Promise((r) => (release = r));
+  // The manager mutes in Meet: the microphone track waits for the engine's last words (up to STOP_WAIT_MS)...
+  const muted = send('audio/mic', { sending: false, label: '' });
+  await new Promise((r) => setTimeout(r, 20));
+  // ...and Turn off comes meanwhile: its stop queues behind the mute, but the tab's capture ends now.
+  const stopped = send('audio/stop', {});
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(events.includes('capture:lead'), `capture still on: ${events.join(', ')}`);
+  release();
+  assert.equal((await muted).ok, true);
+  assert.equal((await stopped).ok, true);
+  stopGate = null;
 });

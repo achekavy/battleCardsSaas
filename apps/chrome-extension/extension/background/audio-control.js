@@ -218,9 +218,13 @@
       if (p.track !== 'lead') return; // the manager's microphone reopens on the next mic/state
       const s = await BC.session.get();
       if (s.state !== 'on' || s.callId !== p.callId) return; // an earlier call's page: not this call's audio
-      // Closing the Meet tab ends its capture too. That is the end of the call, and tabs.onRemoved stops the
-      // session with call_ended; an error here would tell the manager that speech recognition broke.
-      if (!(await tabExists(s.tabId))) return;
+      // Closing the Meet tab ends its capture too. That is the end of the call (call_ended), not an error that
+      // would tell the manager speech recognition broke. Stopped here, not left to tabs.onRemoved: it may come
+      // later or, for a replaced tab, not at all. A second stop by tabs.onRemoved does nothing.
+      if (!(await tabExists(s.tabId))) {
+        await BC.session.stop('call_ended', { tabId: s.tabId });
+        return;
+      }
       await publishStatus(s.tabId, { state: 'error', error: 'other', engine: ENGINE, since: Date.now() });
       await BC.session.stop('error', { tabId: s.tabId });
     });

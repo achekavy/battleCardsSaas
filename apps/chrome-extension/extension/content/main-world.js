@@ -367,6 +367,7 @@
         mics.push({ enabled: t.enabled, readyState: t.readyState });
         if (!label && t.enabled && t.readyState === 'live') label = t.label || '';
       }
+      for (const ref of shareAudioRefs) if (!ref.deref()) shareAudioRefs.delete(ref);
       const senders = [];
       for (const pc of pcs) {
         if (pc.connectionState === 'closed' || pc.signalingState === 'closed') {
