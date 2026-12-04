@@ -13,7 +13,17 @@
         "mean box"
       ],
       "blocked": [],
-      "featureKeywords": []
+      "featureKeywords": [
+        "loyalty",
+        "points",
+        "tier",
+        "tiers",
+        "reward",
+        "rewards",
+        "cashback",
+        "bonus",
+        "bonuses"
+      ]
     },
     {
       "id": "smartico",
@@ -30,7 +40,20 @@
         "smart",
         "smarty"
       ],
-      "featureKeywords": []
+      "featureKeywords": [
+        "gamification",
+        "gamified",
+        "missions",
+        "tournament",
+        "tournaments",
+        "leaderboard",
+        "leaderboards",
+        "badge",
+        "badges",
+        "mini game",
+        "mini games",
+        "minigames"
+      ]
     },
     {
       "id": "optimove",
@@ -45,14 +68,81 @@
         "optimum",
         "optima"
       ],
-      "featureKeywords": []
+      "featureKeywords": [
+        "AI",
+        "machine learning",
+        "predictive",
+        "optimize automatically",
+        "optimizes automatically"
+      ]
     }
   ],
   "topicKeywords": {
-    "price": [],
-    "integrations": []
+    "price": [
+      "price",
+      "prices",
+      "priced",
+      "pricing",
+      "pricey",
+      "pricier",
+      "cost",
+      "costs",
+      "costly",
+      "cheap",
+      "cheaper",
+      "cheapest",
+      "expensive",
+      "budget",
+      "budgets",
+      "pay",
+      "pays",
+      "paying",
+      "paid",
+      "discount",
+      "discounts",
+      "quote",
+      "quotes",
+      "quoted",
+      "charge for",
+      "charges",
+      "charged",
+      "fee",
+      "fees"
+    ],
+    "integrations": [
+      "integrate",
+      "integrates",
+      "integrated",
+      "integrating",
+      "integration",
+      "integrations",
+      "api",
+      "apis",
+      "connect",
+      "connects",
+      "connected",
+      "connecting",
+      "connector",
+      "connectors",
+      "sync",
+      "syncs",
+      "synced",
+      "syncing",
+      "webhook",
+      "webhooks",
+      "plug",
+      "plugs",
+      "plugged"
+    ]
   },
   "cards": [
+    {
+      "id": "mindbox.summary",
+      "competitorId": "mindbox",
+      "topic": "summary",
+      "title": "\"We're also looking at Mindbox\"",
+      "body": "Placeholder text. Mindbox is built for retail and e-commerce: ask how they plan to cover player-specific scenarios. Name the two strengths of our product that matter most for their goals. Offer a side-by-side comparison after the call."
+    },
     {
       "id": "mindbox.price",
       "competitorId": "mindbox",
@@ -75,6 +165,13 @@
       "body": "Placeholder text. Ask which loyalty mechanics they run today: points, tiers or cashback. Show how the same program works in our product and what it takes to move it over. Offer to review their current program after the call."
     },
     {
+      "id": "smartico.summary",
+      "competitorId": "smartico",
+      "topic": "summary",
+      "title": "\"We're also looking at Smartico\"",
+      "body": "Placeholder text. Smartico is strongest in gamification: ask whether gamification is their main goal or one of several. Show what we cover beyond it: segmentation, campaigns, analytics. Offer a side-by-side comparison after the call."
+    },
+    {
       "id": "smartico.price",
       "competitorId": "smartico",
       "topic": "price",
@@ -94,6 +191,13 @@
       "topic": "feature",
       "title": "\"Smartico has gamification\"",
       "body": "Placeholder text. Ask which mechanics they plan to launch first. Show the closest scenario in our product. If gamification is the main goal, agree on a pilot with one mechanic and a clear metric."
+    },
+    {
+      "id": "optimove.summary",
+      "competitorId": "optimove",
+      "topic": "summary",
+      "title": "\"We're also looking at Optimove\"",
+      "body": "Placeholder text. Optimove is a large platform with a long onboarding: ask how fast they need the first campaigns live. Name our typical launch time and who does the setup. Offer a side-by-side comparison after the call."
     },
     {
       "id": "optimove.price",

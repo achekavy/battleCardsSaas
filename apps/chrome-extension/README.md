@@ -31,6 +31,8 @@ PRD 2 (расшифровка звонка) в работе: [техническ
 
 Заглушек нет: PRD 1 готов целиком (task 1–14). Инструкция для менеджеров — `INSTALL.md`. Части: `contracts.js`, вся фоновая часть `background/` (+ `data/cardset.json`), `content/card-list.js`, `content/main-world.js`, `content/bridge.js`, `content/share-tracker.js`, `content/hint-window.js`, `content/page-panel.js`, `content/call-detector.js`, `content/controller.js`, меню значка `pages/popup.*`, памятка `pages/welcome.*` (открывается при установке, `reason: "install"`, и из меню), настройки `pages/options.*` (Test mode, журнал: Copy, Clear), общие стили страниц `pages/pages.css`.
 
+PRD 3 (распознавание момента) в работе: [технический дизайн](../../docs/design/03-trigger.md), прогресс — в его разделе «Прогресс». Готово: task 1 — словари `topicKeywords` и `featureKeywords` и три карточки «Кратко» (`*.summary`) в `data/cardset.json`; карточек 12, у каждого конкурента первой идёт «Кратко». Проверка — `test/unit/cardset.test.mjs`, `test/e2e/popup.test.mjs`.
+
 ## Правила кода
 
 - Файлы в `extension/` — обычные скрипты, без `import`/`export`. Каждый файл: `(() => { 'use strict'; const BC = (globalThis.BC = globalThis.BC || {}); … BC.имя = {…}; })();`.

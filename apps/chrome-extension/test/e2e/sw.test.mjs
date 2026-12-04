@@ -20,9 +20,9 @@ test('session/get from a plugin page: off', async () => {
   assert.deepEqual(await send('session/get'), { session: { state: 'off' }, tabId: null, transcriber: null, hasKey: false });
 });
 
-test('cardset/get gives 9 cards', async () => {
+test('cardset/get gives 12 cards', async () => {
   const set = await send('cardset/get');
-  assert.equal(set.cards.length, 9);
+  assert.equal(set.cards.length, 12);
   assert.equal(set.companyId, 'own');
 });
 

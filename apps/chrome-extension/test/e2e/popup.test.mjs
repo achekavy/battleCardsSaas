@@ -231,7 +231,7 @@ describe('toolbar menu', () => {
     await b.evalSW(`chrome.tabs.remove(${otherId})`);
   });
 
-  test('test mode: 9 cards, two pairs and Live transcript, disabled while off', async () => {
+  test('test mode: 12 cards, two pairs and Live transcript, disabled while off', async () => {
     await b.setTestMode(true);
     await b.evalSW(`BC.session.stop('user')`);
     const ext = await openMenu();
@@ -246,17 +246,20 @@ describe('toolbar menu', () => {
       live: document.getElementById('live').hidden,
     })`);
     assert.deepEqual(t.rows, [
+      'Mindbox · Summary',
       'Mindbox · Price',
       'Mindbox · Integrations',
       'Mindbox · Feature',
+      'Smartico · Summary',
       'Smartico · Price',
       'Smartico · Integrations',
       'Smartico · Feature',
+      'Optimove · Summary',
       'Optimove · Price',
       'Optimove · Integrations',
       'Optimove · Feature',
     ]);
-    assert.deepEqual(t.cardButtons, Array(9).fill(['Show', 'In 5 s']).flat());
+    assert.deepEqual(t.cardButtons, Array(12).fill(['Show', 'In 5 s']).flat());
     assert.deepEqual(t.pairs, ['Two at once', 'Two in 5 s']);
     assert.equal(t.disabled, true, 'buttons are disabled while the assistant is off');
     assert.equal(t.note, 'Turn the assistant on to test hints.');

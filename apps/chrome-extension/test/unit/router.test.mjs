@@ -61,11 +61,11 @@ test('unknown type gets {ok: false, error}', async () => {
   assert.equal((await fake.dispatch(sw('toString'), extPageSender('popup'))).ok, false);
 });
 
-test('cardset/get gives the card set with 9 cards', async () => {
+test('cardset/get gives the card set with 12 cards', async () => {
   const { fake } = startServiceWorker();
   const set = await fake.dispatch(sw('cardset/get'), meetSender(7));
   assert.equal(set.companyId, 'own');
-  assert.equal(set.cards.length, 9);
+  assert.equal(set.cards.length, 12);
 });
 
 test('session/get: off, then on with the session tab', async () => {
