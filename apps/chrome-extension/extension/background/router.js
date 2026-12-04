@@ -57,8 +57,10 @@
   }
 
   // Sends a ShowCard to the session tab. The same call is used by recognition in PRD 3.
-  // Returns true if the tab got it; false if the session is off, the command is invalid or the tab did not answer ok.
-  async function deliverShowCard(showCard) {
+  // callId: send only if the session on is this call (recognition passes the call the phrase was said in).
+  // Returns true if the tab got it; false if the session is off or another call, the command is invalid
+  // or the tab did not answer ok.
+  async function deliverShowCard(showCard, { callId } = {}) {
     const errors = BC.contracts.check.ShowCard(showCard);
     if (errors.length) {
       log('ShowCard/invalid', { errors });
@@ -67,6 +69,10 @@
     const s = await BC.session.get();
     if (s.state !== 'on') {
       log('ShowCard/dropped', { cardId: showCard.cardId, source: showCard.source, why: 'session off' });
+      return false;
+    }
+    if (callId !== undefined && s.callId !== callId) {
+      log('ShowCard/dropped', { cardId: showCard.cardId, source: showCard.source, why: 'another call' });
       return false;
     }
     try {

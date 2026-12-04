@@ -322,3 +322,32 @@ test('a session change while a phrase’s cards go out keeps the rest of them ou
     { cardId: 'optimove.integrations', result: 'not_delivered' },
   ]);
 });
+
+// The session saves a change before it announces it. A phrase decided in between must not reach the new call:
+// the router reads the session after the change, so it would send the old call's card to the new tab.
+test('a phrase of the old call decided while a start in another tab is being saved shows nothing in the new call', async () => {
+  const { BC, fake } = await startCall({ testMode: true });
+  const area = fake.chrome.storage.session;
+  const realSet = area.set;
+  let release;
+  const gate = new Promise((r) => (release = r));
+  area.set = async (items) => {
+    await gate; // the start in tab 8 is queued and has not announced the change yet
+    return realSet.call(area, items);
+  };
+  const started = fake.dispatch(sw('session/start', { pageId: 'p2' }), meetSender(8));
+  await settle();
+
+  await finalSeg(fake, 'lead', 'Optimove is cheaper than you.'); // said in the call of tab 7
+  await utteranceEnd(fake, 'lead', T);
+  await settle();
+  area.set = realSet;
+  release();
+  await started;
+  await settle();
+
+  assert.equal((await BC.session.get()).tabId, 8);
+  assert.deepEqual(shown(fake), []);
+  const [entry] = await decisions(BC);
+  assert.deepEqual(entry.data.cards, [{ cardId: 'optimove.price', result: 'not_delivered' }]);
+});

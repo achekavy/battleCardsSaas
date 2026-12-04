@@ -37,12 +37,17 @@
   }
 
   // One finished phrase of a track. The text is the phrase as heard; it goes to the journal and to ShowCard only.
-  // gen: the session generation the phrase belongs to; no card is sent once the session has changed.
+  // gen: the session generation the phrase belongs to; no card goes to another call.
   async function decide({ track, text, at, endMs }, gen) {
     const eng = await engineOrLog();
     if (!eng) return;
     const decision = eng.phrase({ track, text, at });
     if (!decision) return; // not the lead, or no words: nothing to show, nothing to log
+
+    // The call the phrase was said in. session.get() waits for the session changes already queued, and each
+    // announces itself before it ends, so `generation` is up to date here. The router then sends only to this call.
+    const session = await BC.session.get();
+    const callId = gen === generation && session.state === 'on' ? session.callId : null;
 
     let sentAt = null; // Date.now() before the first card goes out; stays null when no card is sent
     const cards = [];
@@ -51,14 +56,11 @@
         cards.push({ cardId: card.cardId, result: card.skip });
         continue;
       }
-      if (gen !== generation) {
-        cards.push({ cardId: card.cardId, result: 'not_delivered' }); // the session changed while the cards went out
-        continue;
-      }
       if (sentAt === null) sentAt = Date.now();
       const reason = { phrase: text, competitorId: card.competitorId, topic: card.topic };
       const shown = await BC.router.deliverShowCard(
         BC.contracts.makeShowCard({ cardId: card.cardId, source: 'trigger', reason }),
+        { callId },
       );
       cards.push({ cardId: card.cardId, result: shown ? 'shown' : 'not_delivered' });
     }
