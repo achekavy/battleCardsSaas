@@ -221,5 +221,8 @@
     ASSEMBLYAI_MAX_SESSION_S: 7500,
     TOKEN_TIMEOUT_MS: 10000,
     RATE_LIMIT_PAUSE_MS: 15000,
+    // PRD 3: trigger. Design: docs/design/03-trigger.md, "Константы".
+    TRIGGER_CONTEXT_MS: 30000,
+    TRIGGER_COLLAPSE_MS: 120000,
   };
 })();

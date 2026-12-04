@@ -164,6 +164,9 @@ test('config constants', () => {
     ASSEMBLYAI_MAX_SESSION_S: 7500,
     TOKEN_TIMEOUT_MS: 10000,
     RATE_LIMIT_PAUSE_MS: 15000,
+    // PRD 3, docs/design/03-trigger.md, "Константы"
+    TRIGGER_CONTEXT_MS: 30000,
+    TRIGGER_COLLAPSE_MS: 120000,
   });
   // a call page like /abc-defg-hij, not the Meet start page
   assert.equal(BC.config.MEETING_PATH.test('/abc-defg-hij'), true);

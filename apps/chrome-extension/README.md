@@ -10,7 +10,7 @@
 extension/            то, что грузит Chrome и что уходит в архив
   manifest.json
   shared/contracts.js конверт, имена сообщений, проверки договорённостей, BC.config
-  background/         service worker: sw.js, cardset, session, router, test-menu, diag-log
+  background/         service worker: sw.js, cardset, session, router, test-menu, diag-log, recognizer.js (PRD 3: правила распознавания, без chrome.*; task 2)
   content/            вкладка Meet: main-world (мир страницы), bridge, share-tracker,
                       call-detector, card-list, hint-window, page-panel, controller
   pages/              popup, options, welcome (HTML), mic (HTML, mic.js: microphone page), live (HTML, live.js, live.css: live transcript, test mode)
