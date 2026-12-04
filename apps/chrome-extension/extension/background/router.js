@@ -117,11 +117,11 @@
     async [BC.MSG.CARDSET_GET]() {
       return BC.cardset.load();
     },
-    // Recognition subscribes in PRD 3; for now the event only goes to the log.
     async [BC.MSG.CARD_USER_EVENT](p) {
       const errors = BC.contracts.check.CardUserEvent(p);
       if (errors.length) throw new Error(errors.join('; '));
       log('CardUserEvent', p);
+      BC.trigger.onCardUserEvent(p);
       return { ok: true };
     },
     async [BC.MSG.TEST_SHOW_CARDS](p) {
@@ -230,6 +230,7 @@
     chrome.alarms.onAlarm.addListener((alarm) => BC.audioControl.onAlarm(alarm).catch((e) => console.error('BC router: alarm', e)));
     BC.session.init().catch((e) => console.error('BC router: session init failed', e));
     BC.audioControl.init(); // after the session's init call: its listener must exist before any session change
+    BC.trigger.start(); // PRD 3: subscribes to the transcript and the session
   }
 
   BC.router = { start, deliverShowCard };

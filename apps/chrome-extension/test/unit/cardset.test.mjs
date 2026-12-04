@@ -4,7 +4,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loadScripts, ROOT } from '../helpers/load-scripts.mjs';
 
-const BC = loadScripts(['extension/shared/contracts.js', 'extension/background/cardset.js']);
+const BC = loadScripts([
+  'extension/shared/contracts.js',
+  'extension/background/cardset.js',
+  'extension/background/recognizer.js',
+]);
 const FILE = resolve(ROOT, 'extension/data/cardset.json');
 const real = () => JSON.parse(readFileSync(FILE, 'utf8'));
 
@@ -25,21 +29,55 @@ test('each competitor has four cards in order: summary, price, integrations, fea
   }
 });
 
-test('dictionaries are filled in and have no repeats', () => {
+// Normalized like the recognizer compares them: "AI" and "ai", "mini-game" and "mini game" are one word.
+// One set for all dictionaries: a word in two of them would give cards on two topics at once.
+test('dictionaries are filled in and have no repeats, after normalize, across all of them', () => {
   const set = real();
   const lists = {
     'topicKeywords.price': set.topicKeywords.price,
     'topicKeywords.integrations': set.topicKeywords.integrations,
   };
   for (const c of set.competitors) lists[`${c.id}.featureKeywords`] = c.featureKeywords;
+  const seen = new Map();
   for (const [name, words] of Object.entries(lists)) {
     assert.ok(words.length > 0, `${name} is empty`);
-    const seen = new Set();
     for (const w of words) {
-      assert.ok(!seen.has(w), `${name}: "${w}" is repeated`);
-      seen.add(w);
+      const norm = BC.recognizer.normalize(w);
+      assert.ok(!seen.has(norm), `${name}: "${w}" repeats "${seen.get(norm)}"`);
+      seen.set(norm, `${name}: ${w}`);
     }
   }
+});
+
+// Exactly the lists and texts of the design, section «Словари и карточки «Кратко»». Words are added
+// only in task 3 and only by its rules: change the design first, then this test.
+test('dictionaries and summary cards are exactly as in the design', () => {
+  const set = real();
+  assert.deepEqual(set.topicKeywords, {
+    price: ['price', 'prices', 'priced', 'pricing', 'pricey', 'pricier', 'cost', 'costs', 'costly', 'cheap', 'cheaper', 'cheapest', 'expensive', 'budget', 'budgets', 'pay', 'pays', 'paying', 'paid', 'discount', 'discounts', 'quote', 'quotes', 'quoted', 'charge for', 'charges', 'charged', 'fee', 'fees'],
+    integrations: ['integrate', 'integrates', 'integrated', 'integrating', 'integration', 'integrations', 'api', 'apis', 'connect', 'connects', 'connected', 'connecting', 'connector', 'connectors', 'sync', 'syncs', 'synced', 'syncing', 'webhook', 'webhooks', 'plug', 'plugs', 'plugged'],
+  });
+  const byId = Object.fromEntries(set.competitors.map((c) => [c.id, c]));
+  assert.deepEqual(byId.mindbox.featureKeywords, ['loyalty', 'points', 'tier', 'tiers', 'reward', 'rewards', 'cashback', 'bonus', 'bonuses']);
+  assert.deepEqual(byId.smartico.featureKeywords, ['gamification', 'gamified', 'missions', 'tournament', 'tournaments', 'leaderboard', 'leaderboards', 'badge', 'badges', 'mini game', 'mini games', 'minigames']);
+  assert.deepEqual(byId.optimove.featureKeywords, ['AI', 'machine learning', 'predictive', 'optimize automatically', 'optimizes automatically']);
+
+  const summary = (id) => set.cards.find((c) => c.id === `${id}.summary`);
+  assert.deepEqual(summary('mindbox'), {
+    id: 'mindbox.summary', competitorId: 'mindbox', topic: 'summary',
+    title: '"We\'re also looking at Mindbox"',
+    body: 'Placeholder text. Mindbox is built for retail and e-commerce: ask how they plan to cover player-specific scenarios. Name the two strengths of our product that matter most for their goals. Offer a side-by-side comparison after the call.',
+  });
+  assert.deepEqual(summary('smartico'), {
+    id: 'smartico.summary', competitorId: 'smartico', topic: 'summary',
+    title: '"We\'re also looking at Smartico"',
+    body: 'Placeholder text. Smartico is strongest in gamification: ask whether gamification is their main goal or one of several. Show what we cover beyond it: segmentation, campaigns, analytics. Offer a side-by-side comparison after the call.',
+  });
+  assert.deepEqual(summary('optimove'), {
+    id: 'optimove.summary', competitorId: 'optimove', topic: 'summary',
+    title: '"We\'re also looking at Optimove"',
+    body: 'Placeholder text. Optimove is a large platform with a long onboarding: ask how fast they need the first campaigns live. Name our typical launch time and who does the setup. Offer a side-by-side comparison after the call.',
+  });
 });
 
 test('aliases and blocked words come from the epic table', () => {
