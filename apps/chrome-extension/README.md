@@ -31,7 +31,7 @@ PRD 2 (расшифровка звонка) в работе: [техническ
 
 Заглушек нет: PRD 1 готов целиком (task 1–14). Инструкция для менеджеров — `INSTALL.md`. Части: `contracts.js`, вся фоновая часть `background/` (+ `data/cardset.json`), `content/card-list.js`, `content/main-world.js`, `content/bridge.js`, `content/share-tracker.js`, `content/hint-window.js`, `content/page-panel.js`, `content/call-detector.js`, `content/controller.js`, меню значка `pages/popup.*`, памятка `pages/welcome.*` (открывается при установке, `reason: "install"`, и из меню), настройки `pages/options.*` (Test mode, журнал: Copy, Clear), общие стили страниц `pages/pages.css`.
 
-PRD 3 (распознавание момента) в работе: [технический дизайн](../../docs/design/03-trigger.md), прогресс — в его разделе «Прогресс». Готово: task 1 — словари `topicKeywords` и `featureKeywords` и три карточки «Кратко» (`*.summary`) в `data/cardset.json`; карточек 12, у каждого конкурента первой идёт «Кратко». Проверка — `npm test` (словари и тексты «Кратко» закреплены в `test/unit/cardset.test.mjs`), `npm run test:e2e`: число и порядок карточек проверяют ещё `test/unit/router.test.mjs`, `test/e2e/popup.test.mjs`, `test/e2e/sw.test.mjs`.
+PRD 3 (распознавание момента) в работе: [технический дизайн](../../docs/design/03-trigger.md), прогресс — в его разделе «Прогресс». Готово: task 1 — словари `topicKeywords` и `featureKeywords` и три карточки «Кратко» (`*.summary`) в `data/cardset.json`; карточек 12, у каждого конкурента первой идёт «Кратко». Проверка — `npm test` (словари и тексты «Кратко» закреплены в `test/unit/cardset.test.mjs`), `npm run test:e2e`: число и порядок карточек проверяют ещё `test/unit/router.test.mjs`, `test/e2e/popup.test.mjs`, `test/e2e/sw.test.mjs`. Task 3 — набор из 100 фраз (`test/unit/trigger-phrases.test.mjs`, раздел «Тесты логики»).
 
 ## Правила кода
 
@@ -68,6 +68,8 @@ PRD 3 (распознавание момента) в работе: [технич
 `test/helpers/load-scripts.mjs`: `loadScripts(['extension/shared/contracts.js', …])` выполняет файлы плагина в процессе теста и возвращает `globalThis.BC`. Пути — от `apps/chrome-extension/`. `node --test` запускает каждый файл тестов в своём процессе, состояние между файлами не течёт.
 
 `test/helpers/fake-chrome.mjs` — поддельный `chrome.*` для фоновой части: хранилища в памяти, `tabs`, `action`; все вызовы пишутся в `calls`. `startServiceWorker({ storage })` грузит файлы фоновой части заново и запускает маршрутизатор. Если передать `fake.stores` прошлого запуска, получится «перезапуск» с тем же хранилищем. `beforeStart(fake)` вызывается до запуска маршрутизатора: например, чтобы вызов `chrome.*` упал. `fake.dispatch(msg, sender)` доставляет сообщение как `runtime.onMessage`; нет ответа — `NO_RESPONSE`. Отправители — `meetSender(tabId)`, `extPageSender('popup')`.
+
+`test/unit/trigger-phrases.test.mjs` (PRD 3, task 3) — набор из 100 фраз. Он читает таблицу из `docs/prd/chrome-extension/03-trigger-phrases.md` (копии фраз в тесте нет) и прогоняет каждую фразу через `BC.recognizer` с настоящим `data/cardset.json`. Только «Что было до» для фраз 81–88 задано в самом тесте. Проверка: совпало не меньше 90 фраз из 100, и ни в одной фразе, где ожидается «—», карточка не ушла. Сообщение при падении перечисляет все несовпавшие фразы. Фразы и ожидания меняются только вместе с PRD.
 
 ## Проверки в настоящем Chrome (`test/e2e/`)
 
