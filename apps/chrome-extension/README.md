@@ -23,7 +23,8 @@ test/
                       fake-assemblyai.mjs (поддельный AssemblyAI на localhost: токен и сессия, для e2e)
   unit/*.test.mjs     логика в Node
   e2e/                harness.mjs, fake-meet.html, demo-tab.html, *.test.mjs: настоящий Chrome;
-                      privacy-*.test.mjs — проверки приватности (npm run test:privacy), помощники — privacy-helpers.mjs
+                      privacy-*.test.mjs — проверки приватности (npm run test:privacy), помощники — privacy-helpers.mjs;
+                      privacy-presentation.test.mjs — режим показа (PRD 5, task 2)
 tools/                make-icons.mjs, pack.mjs (архив для менеджеров)
 ```
 
@@ -32,6 +33,8 @@ PRD 2 (расшифровка звонка) в работе: [техническ
 Заглушек нет: PRD 1 готов целиком (task 1–14). Инструкция для менеджеров — `INSTALL.md`. Части: `contracts.js`, вся фоновая часть `background/` (+ `data/cardset.json`), `content/card-list.js`, `content/main-world.js`, `content/bridge.js`, `content/share-tracker.js`, `content/hint-window.js`, `content/page-panel.js`, `content/call-detector.js`, `content/controller.js`, меню значка `pages/popup.*`, памятка `pages/welcome.*` (открывается при установке, `reason: "install"`, и из меню), настройки `pages/options.*` (Test mode, журнал: Copy, Clear), общие стили страниц `pages/pages.css`.
 
 PRD 3 (распознавание момента) сделан, ждёт приёмки на звонке: [технический дизайн](../../docs/design/03-trigger.md), прогресс — в его разделе «Прогресс». Готово: task 1 — словари `topicKeywords` и `featureKeywords` и три карточки «Кратко» (`*.summary`) в `data/cardset.json`; карточек 12, у каждого конкурента первой идёт «Кратко». Проверка — `npm test` (словари и тексты «Кратко» закреплены в `test/unit/cardset.test.mjs`), `npm run test:e2e`: число и порядок карточек проверяют ещё `test/unit/router.test.mjs`, `test/e2e/popup.test.mjs`, `test/e2e/sw.test.mjs`. Task 2 — `background/recognizer.js` (`BC.recognizer`): правила без `chrome.*` и без `Date.now()`; проверка — `test/unit/recognizer.test.mjs`. Task 4 — `background/trigger.js` (`BC.trigger`): финальные куски дорожки → фраза по `UtteranceEnd` → правила → `BC.router.deliverShowCard` с `source: "trigger"`; сворачивание от `CardUserEvent`; сброс при любом изменении сеанса (фраза, ждавшая в очереди, в новый сеанс не уходит); журнал `trigger/decision` (текст фразы — только в тестовом режиме); проверка — `test/unit/trigger.test.mjs`. Task 3 — набор из 100 фраз (`test/unit/trigger-phrases.test.mjs`, раздел «Тесты логики»). Task 5 — итоговая проверка кода: последние слова старого звонка (скрытая страница шлёт их уже после смены сеанса) отбрасываются — чистовик, сказанный до начала текущего сеанса или при выключенном, во фразу не попадает; карточки фразы, которые не успели уйти до смены сеанса, не отправляются (`not_delivered`). Версия 0.3.0.
+
+PRD 5 (режим показа) в работе: [технический дизайн](../../docs/design/05-presentation-mode.md), прогресс — в его разделе «Прогресс». Task 1 — признак режима в записи сеанса (`BC.session.setPresentation`, команда `session/presentation`, `SessionState.presentation`). Task 2 — вкладка Meet: в режиме показа подсказки разрешены при любом `ShareState`, гейт отвечает сразу (`closedWindow: false`), в окне полоса «Presentation mode», совета нет; переключение режима в середине звонка применяет правила приватности (`applyPrivacy`). Проверка — `test/e2e/privacy-presentation.test.mjs` (входит в `npm run test:privacy`).
 
 ## Правила кода
 

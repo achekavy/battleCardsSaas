@@ -9,6 +9,7 @@
   const HEADER_TEXT = 'Assistant is on';
   const HEADER_PROBLEM = 'Not hearing the call. Reconnecting…'; // transcription is down for longer than STATUS_GRACE_MS
   const TIP_TEXT = 'Share a tab, not a window or your entire screen — then only you see hints.';
+  const MODE_TEXT = 'Presentation mode: everyone sees hints'; // PRD 5: the bar on top of the window
 
   const CSS = `
     :root { color-scheme: dark; }
@@ -16,8 +17,10 @@
     body { background: #1d2127; color: #e8eaed; overflow-y: auto;
       font: 13px/1.35 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
     body[data-mode="blank"] { background: #4a4f57; }
+    .top { position: sticky; top: 0; background: #1d2127; }
+    .mode { background: #d93025; color: #fff; font-weight: 700; padding: 6px 10px; }
     .hdr { display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 12px; color: #bdc1c6;
-      border-bottom: 1px solid #2f343b; position: sticky; top: 0; background: #1d2127; }
+      border-bottom: 1px solid #2f343b; }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: #34a853; flex: none; }
     body[data-status="problem"] .dot { background: #fbbc04; }
     .list { padding: 8px; display: flex; flex-direction: column; gap: 6px; }
@@ -196,8 +199,12 @@
       body.dataset.mode = 'normal';
       const problem = model.status === 'problem';
       body.dataset.status = problem ? 'problem' : 'ok';
+      // The mode bar and the header stick to the top together.
+      const top = el(doc, 'div', 'top');
+      if (model.presentation) top.append(el(doc, 'div', 'mode', MODE_TEXT));
       const header = el(doc, 'div', 'hdr');
       header.append(el(doc, 'span', 'dot'), el(doc, 'span', 'hdr-text', problem ? HEADER_PROBLEM : HEADER_TEXT));
+      top.append(header);
       const list = el(doc, 'div', 'list');
       if (model.tip) list.append(tipEl(doc));
       for (const card of model.expanded || []) list.append(cardEl(doc, card, card.id === model.newestId));
@@ -207,7 +214,7 @@
         more.addEventListener('click', () => call(onShowAll));
         list.append(more);
       }
-      body.replaceChildren(header, list);
+      body.replaceChildren(top, list);
     }
 
     function tipEl(doc) {

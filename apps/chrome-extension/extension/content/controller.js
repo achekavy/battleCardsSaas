@@ -5,7 +5,8 @@
 // transcription status and the "assistant turned off" notice (PRD 2, task 9).
 // Rules: docs/design/01-hint-display.md, "Сеанс", "Список карточек", "Плашка на странице Meet",
 // "Что делает плагин при каждом ShareState", "Гейт"; docs/design/02-transcription.md, "Микрофон Meet (перехват)",
-// "Статус расшифровки во вкладке Meet".
+// "Статус расшифровки во вкладке Meet"; docs/design/05-presentation-mode.md, "Что меняется во вкладке Meet"
+// (presentation mode, PRD 5 task 2: hints allowed at any ShareState, the gate answers at once).
 // Privacy code never waits for the service worker: after a plugin update it is gone, the window is not.
 (() => {
   'use strict';
@@ -120,8 +121,11 @@
   });
 
   const isOn = () => session.state === 'on';
-  // Hints may be on screen only when tracking works and nothing but a tab is shared.
-  const hintsAllowed = () => tracker.isReliable() && BC.contracts.hintsVisible(tracker.current().state);
+  // Presentation mode (PRD 5): the manager shows the entire screen on purpose, hints are for everyone.
+  const presenting = () => isOn() && session.presentation === true;
+  // Hints may be on screen only when tracking works and nothing but a tab is shared, or in presentation mode.
+  const hintsAllowed = () =>
+    presenting() || (tracker.isReliable() && BC.contracts.hintsVisible(tracker.current().state));
 
   // --- the card set ---
 
@@ -157,7 +161,8 @@
     hintWindow.render({
       mode: 'normal',
       status: notHearing ? 'problem' : 'ok',
-      tip: !tipDismissed,
+      presentation: presenting(),
+      tip: !tipDismissed && !presenting(), // the "share a tab" tip contradicts presentation mode
       expanded: toCards(v.expanded),
       rows: toCards(v.rows),
       moreCount: v.moreCount,
@@ -231,10 +236,13 @@
   // or the user activation is gone.
   function openWindow(reason) {
     if (!isOn() && reason !== 'turn-on') return { ok: false, reason: 'off' };
-    if (!tracker.isReliable()) return { ok: false, reason: 'tracking' };
-    if (!BC.contracts.hintsVisible(tracker.current().state)) {
-      if (reason === 'turn-on') offer(OFFER.failed, TEXT.failed); // shows up after the share
-      return { ok: false, reason: 'sharing' };
+    // Presentation mode: tracking and the share do not matter, the window opens (PRD 5).
+    if (!presenting()) {
+      if (!tracker.isReliable()) return { ok: false, reason: 'tracking' };
+      if (!BC.contracts.hintsVisible(tracker.current().state)) {
+        if (reason === 'turn-on') offer(OFFER.failed, TEXT.failed); // shows up after the share
+        return { ok: false, reason: 'sharing' };
+      }
     }
     if (hintWindow.isOpen()) {
       render();
@@ -243,7 +251,8 @@
     render(); // the model first: open() draws it into the new window
     hintWindow.open().then((opened) => {
       if (dead) return;
-      if (opened && closesWindow(tracker.current().state)) {
+      // A share started, or presentation mode ended, while the window was opening: close it now.
+      if (opened && !hintsAllowed() && closesWindow(tracker.current().state)) {
         // A share started while the window was opening (the ShareState rule and the gate close it too).
         hintWindow.close('privacy');
         markClosedForPrivacy();
@@ -266,6 +275,7 @@
     if (!s || BC.contracts.check.SessionState(s).length) return;
     if (s.state === 'on') {
       const isNew = !isOn() || s.callId !== session.callId;
+      const modeChanged = !isNew && (s.presentation === true) !== presenting();
       session = s;
       if (isNew) {
         // The state comes both as the session/start answer and as a message.
@@ -276,6 +286,12 @@
       pagePanel.hide('reminder');
       pagePanel.hide(STOPPED_KIND);
       if (!cards) loadCards().then(render, () => {}); // the load at start failed: without it the window stays blank
+      if (modeChanged) {
+        log('presentation', { on: presenting() });
+        applyPrivacy();
+        // Turned on while the window is closed: offer to bring it back (PRD 5, "Переходы").
+        if (presenting() && !hintWindow.isOpen()) offer(OFFER.closed, TEXT.closed);
+      }
     } else {
       session = s;
       hintWindow.close('off');
@@ -420,13 +436,15 @@
     if (hidden) hidden.offer = true;
   }
 
-  function onShareState(s) {
-    log('share', { state: s.state });
+  // The rules for the current ShareState and presentation mode. Called on a ShareState change and when the
+  // mode changes; reads the state itself, so it works the same for both.
+  function applyPrivacy() {
     const allowed = hintsAllowed();
     pagePanel.setSuppressed(!allowed);
     if (!allowed) {
+      const { state } = tracker.current();
       if (!hidden) hidden = { since: Date.now(), cardIds: new Set(), offer: false };
-      if (closesWindow(s.state)) {
+      if (closesWindow(state)) {
         hidden.offer = true;
         hintWindow.close('privacy');
       }
@@ -437,6 +455,8 @@
     if (!hidden) return;
     const period = hidden;
     hidden = null;
+    // Presentation mode ends the hidden period without a message: the hints were allowed all along (PRD 5).
+    if (presenting()) return;
     const n = period.cardIds.size;
     log('share/hidden', { ms: Date.now() - period.since, hiddenCards: n, offer: period.offer });
     if (!isOn() || hintWindow.isOpen()) return;
@@ -451,6 +471,12 @@
   // for ShareState: the request and the snapshot may come in any order. A window that is already
   // closing (Turn off, another frame's unknown) is still on screen until its pagehide: wait for it too.
   function onGateRequest(frameKey, { id, surface }, reply) {
+    if (presenting()) {
+      // Presentation mode: our window stays, the picture is not held (PRD 5).
+      reply({ closedWindow: false });
+      log('gate', { id, surface, waitedMs: 0, closedWindow: false, presentation: true });
+      return;
+    }
     if (!hintWindow.isShown()) {
       reply({ closedWindow: false });
       log('gate', { id, surface, waitedMs: 0, closedWindow: false });
@@ -465,7 +491,12 @@
     });
   }
 
-  tracker.subscribe(whileAlive(onShareState));
+  tracker.subscribe(
+    whileAlive((s) => {
+      log('share', { state: s.state });
+      applyPrivacy();
+    })
+  );
 
   // --- microphone of the call: {sending, label} to the service worker, all details to the journal ---
 
