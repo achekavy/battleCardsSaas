@@ -1,0 +1,338 @@
+[
+  {
+    "id": "customerio.summary.shortlist",
+    "topic": "summary",
+    "title": "\"We're also talking to Customer.io\"",
+    "leadSays": [
+      "We're also talking to Customer.io",
+      "Customer IO is the other option our dev lead likes",
+      "Our engineer keeps pushing customer dot io",
+      "What's the difference between you and Customer.io?",
+      "Is Retenso similar to Customer IO?",
+      "We trialed Customer.io last month",
+      "Customer.io is on the shortlist with you"
+    ],
+    "say": "Customer.io is great when developers own messaging. We're built for store marketers: ecommerce data arrives ready-made, and the team can launch campaigns without an engineer.",
+    "points": [
+      "Customer.io: event-driven messaging, API-first, about 7,000 companies, mostly SaaS",
+      "Retenso: built for mid-market online stores, native Shopify and Magento",
+      "Retenso: marketers launch campaigns without engineers"
+    ],
+    "ask": "Who would own the platform day to day, marketing or engineering?",
+    "sources": [
+      {
+        "url": "https://example.com/customerio-about",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      },
+      {
+        "url": "https://example.com/customerio-features",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "customerio.price.cheaper",
+    "topic": "price",
+    "title": "\"Customer.io is way cheaper\"",
+    "leadSays": [
+      "Customer.io is way cheaper than your Growth plan",
+      "Customer IO would cost us about a third of that",
+      "Why pay you more when customer dot io does email and SMS for less?",
+      "At 25,000 profiles Customer.io is half your price",
+      "Can you come down to Customer.io's level?",
+      "Customer.io's Essentials plan is dirt cheap next to yours"
+    ],
+    "say": "On paper they can be lower. But there's no loyalty or recommendations, sends and SMS cost extra, and someone has to build the data side.",
+    "points": [
+      "Customer.io Essentials: about $500/month at 25,000 profiles, about $1,500 at 100,000",
+      "Extra on Customer.io: email sends over the allowance, SMS and WhatsApp usage",
+      "Retenso: $799/month at 25,000, unlimited emails, loyalty included on Growth and Scale"
+    ],
+    "ask": "What would loyalty and recommendations cost you to add on top?",
+    "sources": [
+      {
+        "url": "https://example.com/customerio-pricing",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "customerio.price.billing-model",
+    "topic": "price",
+    "title": "\"Customer.io charges by profiles and sends, you by contacts\"",
+    "leadSays": [
+      "How do you count contacts? Customer.io counts every profile",
+      "Do unsubscribed people count toward your price like at Customer IO?",
+      "Customer.io charges extra when we send more emails, do you?",
+      "What happens to my bill if I send a ton in November?",
+      "We got a surprise overage bill from customer dot io",
+      "Is it all-in or usage-based like Customer.io?"
+    ],
+    "say": "We count contacts active in the past year, and emails are unlimited on every plan, so a big send month won't change your plan price.",
+    "points": [
+      "Customer.io: billed by profiles, including people who unsubscribed",
+      "Customer.io: email sends over the allowance billed extra; SMS and WhatsApp by usage",
+      "Retenso: contacts active in the last 12 months; unlimited emails; SMS and push at provider cost"
+    ],
+    "ask": "How much does your send volume swing between a normal month and Black Friday?",
+    "sources": [
+      {
+        "url": "https://example.com/customerio-pricing",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "customerio.price.dev-time",
+    "topic": "price",
+    "title": "\"Our developers can set up Customer.io, so it's basically free\"",
+    "leadSays": [
+      "Our developers can set up Customer.io, so it's basically free",
+      "We have an engineer on payroll anyway, Customer IO is enough",
+      "Dev time is already paid for, so Customer.io costs us just the subscription",
+      "We'd rather build the flows ourselves on customer dot io",
+      "Why pay for ready-made stuff if our team can code it on Customer.io?"
+    ],
+    "say": "Their subscription is the small part. The real cost is developer weeks to track events, build segments and loyalty, then maintain them. With us that's ready out of the box.",
+    "points": [
+      "Customer.io: typical launch 4–8 weeks, with developer work",
+      "Customer.io: no built-in loyalty, recommendations or ecommerce segments, so you build them",
+      "Retenso: Shopify live in about 3 days; ready-made ecommerce segments"
+    ],
+    "ask": "What else could your developers be building in those weeks?",
+    "sources": [
+      {
+        "url": "https://example.com/customerio-pricing",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      },
+      {
+        "url": "https://example.com/customerio-features",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "customerio.feature.warehouse-sync",
+    "topic": "feature",
+    "feature": "warehouse-sync",
+    "title": "\"Customer.io syncs with our data warehouse\"",
+    "leadSays": [
+      "Customer.io reads straight from our Snowflake",
+      "Our data team wants everything to flow through the warehouse like it does with Customer IO",
+      "Do you have a warehouse sync like customer dot io's?",
+      "We model our customers in Snowflake, can you use that?",
+      "Reverse ETL into Customer.io is a must for us"
+    ],
+    "say": "We're not a warehouse-first tool: there's no native Snowflake sync, only a daily BigQuery export and the API. If the warehouse is your source of truth, that's a real gap.",
+    "points": [
+      "Customer.io: native two-way warehouse sync, including Snowflake",
+      "Retenso: no native Snowflake; daily BigQuery export, REST API, webhooks",
+      "Retenso pulls orders and customers straight from Shopify or Magento"
+    ],
+    "ask": "Is the warehouse your source of truth for customers, or the store?",
+    "sources": [
+      {
+        "url": "https://example.com/customerio-integrations",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "customerio.feature.custom-events",
+    "topic": "feature",
+    "feature": "custom-events",
+    "title": "\"Customer.io triggers on any event we send\"",
+    "leadSays": [
+      "With Customer.io we can trigger anything off any custom event",
+      "Our product emits dozens of events, can you use them?",
+      "Customer IO gave us total flexibility on attributes",
+      "Can your flows run on our own custom data like customer dot io's?",
+      "We don't want canned segments, we want to define everything ourselves"
+    ],
+    "say": "We take custom events through the API and webhooks too. But orders and products already flow in from Shopify or Magento, so nobody has to code them first.",
+    "points": [
+      "Customer.io: any event or attribute can trigger a campaign, very flexible",
+      "Retenso: REST API, webhooks and Zapier for custom events; store data synced natively",
+      "Retenso ships ready-made ecommerce segments: VIP, lapsing, first-time buyers"
+    ],
+    "ask": "How many custom events do you really need beyond orders and browsing?",
+    "sources": [
+      {
+        "url": "https://example.com/customerio-features",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "customerio.feature.loyalty",
+    "topic": "feature",
+    "feature": "loyalty",
+    "title": "\"We'll build loyalty on Customer.io\"",
+    "leadSays": [
+      "We can do points on Customer.io with custom attributes",
+      "Customer IO has no loyalty, but our devs will wire one up",
+      "Does your loyalty beat what we'd hack together on customer dot io?",
+      "Do you have a loyalty program, since Customer.io doesn't?",
+      "We want tiers and referrals, how does that compare with a custom build on Customer.io?"
+    ],
+    "say": "You can build it, but then you maintain the rules forever. We ship points, tiers and referrals ready on Growth and Scale, so your team just configures them.",
+    "points": [
+      "Customer.io: no built-in loyalty program",
+      "Retenso: points, tiers and referrals built in on Growth and Scale"
+    ],
+    "ask": "Who would maintain the points rules when they change?",
+    "sources": [
+      {
+        "url": "https://example.com/customerio-features",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "customerio.integrations.shopify-api",
+    "topic": "integrations",
+    "title": "\"Customer.io connects to our store through the API\"",
+    "leadSays": [
+      "Customer.io hooks into our Shopify",
+      "How does your Shopify sync compare with Customer IO's?",
+      "We're on Magento, and customer dot io says we can use the API",
+      "Customer.io has a Shopify integration, so what's the point of you?",
+      "Our dev built the connection to Customer.io in a week",
+      "What does your Magento integration do that Customer.io's API doesn't?"
+    ],
+    "say": "Ours is a native two-way sync with both. Customer.io's Shopify covers customers and orders, and for Magento you build it yourself through the API.",
+    "points": [
+      "Retenso: native two-way Shopify and Magento sync of orders, products and customers",
+      "Customer.io: Shopify covers customers and orders; richer product and cart events need developer work; Magento through the API only",
+      "Retenso Shopify live in about 3 days, Magento in 2–3 weeks"
+    ],
+    "ask": "Which product details do you need in campaigns, like cart contents or categories?",
+    "sources": [
+      {
+        "url": "https://example.com/customerio-integrations",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "customerio.security.eu-sso",
+    "topic": "security",
+    "title": "\"Customer.io has EU hosting and SOC 2\"",
+    "leadSays": [
+      "Customer.io has an EU data center, do you?",
+      "Customer IO is SOC 2 Type II, what about you?",
+      "We need SSO, and customer dot io offers it",
+      "Our compliance team already approved Customer.io",
+      "Do you meet the same security bar as Customer.io?",
+      "Is your GDPR setup as clean as Customer IO's?"
+    ],
+    "say": "No gap there: SOC 2 Type II, a data processing agreement for GDPR, hosting in Frankfurt or the US, and SSO if you're on Scale.",
+    "points": [
+      "Retenso: SOC 2 Type II, GDPR, DPA, EU (Frankfurt) or US hosting, SSO on Scale",
+      "Customer.io: SOC 2 Type II, GDPR, EU and US data centers, SSO on Premium"
+    ],
+    "ask": "Do you need single sign-on for the whole team?",
+    "sources": [
+      {
+        "url": "https://example.com/customerio-security",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "customerio.implementation.developers",
+    "topic": "implementation",
+    "title": "\"Our developer will have Customer.io live in a month\"",
+    "leadSays": [
+      "Our engineer says Customer.io is about a month of work",
+      "How long will it take us with you compared to customer dot io?",
+      "Customer.io needs our devs for the event setup, what about you?",
+      "We can't spare engineers for a long integration project",
+      "We tried Customer IO and got stuck instrumenting events",
+      "If I switch from Customer.io, how fast can marketing go live without devs?"
+    ],
+    "say": "Marketing can run this without a developer. Shopify goes live in about three days and Magento in two to three weeks, because store data comes in ready-made.",
+    "points": [
+      "Customer.io: typical launch 4–8 weeks, developers send the events",
+      "Retenso: Shopify about 3 days, Magento 2–3 weeks",
+      "Pixel & Paws moved from Customer.io; a team of two now runs campaigns without engineers"
+    ],
+    "ask": "How many developer weeks could you spare for this?",
+    "sources": [
+      {
+        "url": "https://example.com/customerio-features",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      },
+      {
+        "url": "https://example.com/customerio-integrations",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "customerio.support.priority",
+    "topic": "support",
+    "title": "\"Customer.io gives us priority support and a Slack channel\"",
+    "leadSays": [
+      "Customer.io gives us a shared Slack channel, can you?",
+      "Customer IO answered our ticket in a day, how fast are you?",
+      "Support matters to our devs, and customer dot io is good",
+      "What do you offer besides email support?",
+      "Customer.io's priority support was a big plus",
+      "With Customer.io I talk to engineers, who do I talk to with you?"
+    ],
+    "say": "Fast replies aren't a premium feature with us: every plan gets chat and email with a first reply inside an hour on business days. No paid support tier to buy.",
+    "points": [
+      "Customer.io: email-only support on Essentials, replies in 1–2 business days; priority support and Slack channel from Premium",
+      "Retenso: chat and email 24/5, first reply within 1 hour on business days, no paid support tiers",
+      "Retenso: success manager on Growth and Scale, phone on Scale"
+    ],
+    "ask": "Do you expect to need help from the vendor, or will your developers handle it?",
+    "sources": [
+      {
+        "url": "https://example.com/customerio-support",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "customerio.reputation.tech-teams",
+    "topic": "reputation",
+    "title": "\"Customer.io is what tech companies use\"",
+    "leadSays": [
+      "Customer.io is what all the cool startups use",
+      "Our CTO already trusts Customer IO",
+      "Customer dot io has a big developer community, do you?",
+      "Which online stores run on you instead of Customer.io?",
+      "I've never heard of Retenso, but I know Customer.io from my last job"
+    ],
+    "say": "Product teams love them. We're built for online stores, around 180 of them, so the playbooks and examples come from retail, not SaaS.",
+    "points": [
+      "Customer.io: about 7,000 companies, mostly SaaS, media and marketplaces",
+      "Retenso: about 180 stores, mid-market ecommerce",
+      "Pixel & Paws (Shopify, 18k contacts) moved from Customer.io to Retenso"
+    ],
+    "ask": "Was your last experience with it at a store or a software company?",
+    "sources": [
+      {
+        "url": "https://example.com/customerio-about",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  }
+]

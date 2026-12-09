@@ -1,0 +1,352 @@
+[
+  {
+    "id": "mindbox.summary.shortlist",
+    "topic": "summary",
+    "title": "\"We're also talking to Mindbox\"",
+    "leadSays": [
+      "We're also talking to Mindbox",
+      "Mindbox is on our shortlist next to you",
+      "Have you ever run into Mindbox?",
+      "Our CMO wants us to compare you with Mindbox",
+      "We've got a demo with Mindbox on Tuesday",
+      "How are you different from Mindbox?",
+      "Mindbox is the other vendor in the running",
+      "We actually started with Mindbox and then found you guys"
+    ],
+    "say": "Good, they're a serious option. They shine with big retail chains and offline stores. We're built for online stores that want to launch in weeks, not months.",
+    "points": [
+      "Mindbox: omnichannel platform for retail chains, about 300 brands",
+      "Retenso: mid-market online stores, native Shopify and Magento",
+      "Mindbox onboarding takes 3–6 months; Retenso is about 3 days on Shopify, 2–3 weeks on Magento"
+    ],
+    "ask": "What made Mindbox land on your list in the first place?",
+    "sources": [
+      {
+        "url": "https://example.com/mindbox-customers",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      },
+      {
+        "url": "https://example.com/mindbox-support",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "mindbox.price.discount",
+    "topic": "price",
+    "title": "\"Mindbox offered us a discount\"",
+    "leadSays": [
+      "Mindbox just knocked twenty percent off their quote",
+      "They gave us a discount if we sign for two years",
+      "Mindbox came back with a better number after we pushed",
+      "Can you match the discount Mindbox offered?",
+      "We got a sweet deal from Mindbox at the end of the quarter",
+      "If Mindbox can discount, why can't you?"
+    ],
+    "say": "Good for you. Just compare the whole bill, because theirs comes with a setup fee and separate modules. With us there's no setup fee.",
+    "points": [
+      "Mindbox typical mid-market deal: from about $2,000/month, billed annually",
+      "Plus a one-time implementation fee of $15,000–30,000",
+      "Retenso: from $299/month, no setup fee"
+    ],
+    "ask": "Does their number include the implementation fee and the loyalty module?",
+    "sources": [
+      {
+        "url": "https://example.com/mindbox-pricing",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "mindbox.price.modules",
+    "topic": "price",
+    "title": "\"Mindbox charges per module, how do you charge?\"",
+    "leadSays": [
+      "Mindbox charges per module, how does your pricing work?",
+      "I don't get your pricing, with Mindbox we pay for loyalty separately",
+      "Is loyalty included or is it an add-on like at Mindbox?",
+      "Mindbox wants a yearly contract, are you the same?",
+      "We'd rather not lock in for a year like Mindbox wants",
+      "Does it cost extra to switch on recommendations, as it does with Mindbox?",
+      "What's the catch with your plans compared to Mindbox's quote?"
+    ],
+    "say": "It's simple: you pay by number of contacts, and loyalty comes with Growth and Scale. Billing is monthly; annual gets a discount. Try it free for two weeks.",
+    "points": [
+      "Mindbox: loyalty and recommendations are separate paid modules",
+      "Mindbox: annual contract only, no free trial",
+      "Retenso: priced by contacts, 14-day free trial, 15% off annual billing"
+    ],
+    "ask": "Which modules would you actually switch on in the first year?",
+    "sources": [
+      {
+        "url": "https://example.com/mindbox-pricing",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "mindbox.price.too-cheap",
+    "topic": "price",
+    "title": "\"Your price looks too low next to Mindbox\"",
+    "leadSays": [
+      "You're a fraction of what Mindbox quoted, what's missing?",
+      "That seems too good to be true compared to Mindbox",
+      "Why is Mindbox so much more expensive than you?",
+      "Is there a catch? Mindbox is nowhere near this price",
+      "What do we lose by picking the cheaper option over Mindbox?",
+      "Mindbox quoted us thousands a month and you're at a few hundred",
+      "Are you cutting corners somewhere compared to Mindbox?"
+    ],
+    "say": "Fair question. You lose what you don't need as an online store, like POS integration and a long custom project. The core ecommerce stuff is all there.",
+    "points": [
+      "Not in Retenso: POS integration, WhatsApp and Viber",
+      "Mindbox price includes a long custom onboarding project, 3–6 months",
+      "Same core: unified profiles, real-time segments, email, SMS and push"
+    ],
+    "ask": "Do you have physical stores or WhatsApp campaigns that must be covered?",
+    "sources": [
+      {
+        "url": "https://example.com/mindbox-pricing",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      },
+      {
+        "url": "https://example.com/mindbox-features",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "mindbox.feature.loyalty",
+    "topic": "feature",
+    "feature": "loyalty",
+    "title": "\"Mindbox's loyalty is more advanced\"",
+    "leadSays": [
+      "Mindbox has really deep loyalty logic",
+      "Does your loyalty program do tiers like Mindbox's?",
+      "Loyalty is our big thing and Mindbox seems stronger there",
+      "Mindbox's loyalty module looked more flexible",
+      "How does your loyalty compare with what Mindbox has?",
+      "We want a points and referral program, Mindbox showed us one"
+    ],
+    "say": "They're strong there, no argument. For an online store, our points, tiers and referrals cover what most need, and it's included in the Growth and Scale plans.",
+    "points": [
+      "Mindbox: deep loyalty logic, sold as a separate paid module",
+      "Retenso: points, tiers and referrals built in on Growth and Scale",
+      "Casa Lumen launched Retenso loyalty in the same month it moved from Mindbox"
+    ],
+    "ask": "What does your loyalty program need to do that points and tiers couldn't?",
+    "sources": [
+      {
+        "url": "https://example.com/mindbox-features",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      },
+      {
+        "url": "https://example.com/mindbox-pricing",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "mindbox.feature.whatsapp",
+    "topic": "feature",
+    "feature": "whatsapp-viber",
+    "title": "\"Mindbox does WhatsApp and Viber\"",
+    "leadSays": [
+      "Half our customers are on WhatsApp and Mindbox supports that",
+      "Do you do WhatsApp? Mindbox does, and Viber too",
+      "Mindbox can message people on Viber, can you?",
+      "We want WhatsApp campaigns, that's where Mindbox is ahead",
+      "Is WhatsApp on your roadmap? Mindbox already has it",
+      "Without WhatsApp you can't compete with Mindbox for us"
+    ],
+    "say": "Straight answer: we don't do WhatsApp today. We do email, SMS and push. Let's see how much of your revenue really comes from WhatsApp before it becomes a dealbreaker.",
+    "points": [
+      "Mindbox: WhatsApp and Viber on top of email, SMS and push",
+      "Retenso: email, SMS and push; no WhatsApp",
+      "Retenso SMS and push are billed at provider cost, no markup"
+    ],
+    "ask": "How many of your campaigns go out over WhatsApp today?",
+    "sources": [
+      {
+        "url": "https://example.com/mindbox-features",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "mindbox.feature.pos",
+    "topic": "feature",
+    "feature": "pos-offline",
+    "title": "\"We need to connect our physical stores, Mindbox does\"",
+    "leadSays": [
+      "We have a dozen shops and need cash register sales in the customer profile",
+      "Does it work with our POS? Mindbox has that",
+      "Mindbox ties offline purchases to the same customer, can you?",
+      "Our in-store sales are half the business, so Mindbox looks better",
+      "Can you pull in sales from our stores?",
+      "Offline matters to us, and that's where Mindbox is strong"
+    ],
+    "say": "That's honestly their home turf, we don't connect to POS systems. If most of your sales are in stores, Mindbox may fit better; if you're mostly online, we're quicker.",
+    "points": [
+      "Mindbox: POS and offline integration",
+      "Retenso: no POS integration; built for online stores on Shopify and Magento"
+    ],
+    "ask": "What share of your revenue comes through physical stores?",
+    "sources": [
+      {
+        "url": "https://example.com/mindbox-features",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "mindbox.integrations.shopify-magento",
+    "topic": "integrations",
+    "title": "\"Mindbox syncs with our Shopify or Magento\"",
+    "leadSays": [
+      "Mindbox syncs with our Shopify store",
+      "How does your Shopify connection compare to Mindbox's?",
+      "Mindbox said they'd hook into our Shopify during onboarding",
+      "We're on Magento and Mindbox says they can plug right in",
+      "Can you connect to Magento the way Mindbox does?",
+      "Is your Shopify integration an app or something custom like Mindbox's?"
+    ],
+    "say": "We're native on both Shopify and Magento, so it's an install, not a project. Ask them whether theirs is an app or something built for you during onboarding.",
+    "points": [
+      "Retenso: native Shopify and Magento, two-way sync of orders, products and customers",
+      "Mindbox: custom connector for Shopify, custom module for Magento, built during onboarding",
+      "Retenso Shopify stores go live in about 3 days"
+    ],
+    "ask": "Who on your team would maintain a custom connector?",
+    "sources": [
+      {
+        "url": "https://example.com/mindbox-integrations",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "mindbox.security.certification",
+    "topic": "security",
+    "title": "\"Mindbox is ISO 27001 certified\"",
+    "leadSays": [
+      "Our security team says Mindbox is ISO certified",
+      "Mindbox has ISO 27001, what do you have?",
+      "Do you have the same level of certification as Mindbox?",
+      "InfoSec won't approve anything without a certificate, and Mindbox has one",
+      "What's your security story compared to Mindbox?",
+      "Mindbox passed our security questionnaire, will you?"
+    ],
+    "say": "ISO is a good badge. We're audited to SOC 2 Type II and compliant with GDPR, so there's no gap on paper. I'll send the details to your security team.",
+    "points": [
+      "Retenso: SOC 2 Type II, GDPR, data processing agreement for every customer",
+      "Retenso hosting in the EU (Frankfurt) or the US, customer's choice",
+      "Mindbox: ISO 27001; no SOC 2 report published"
+    ],
+    "ask": "Which certification does your security team actually require?",
+    "sources": [
+      {
+        "url": "https://example.com/mindbox-security",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "mindbox.implementation.months",
+    "topic": "implementation",
+    "title": "\"Mindbox said onboarding takes a few months\"",
+    "leadSays": [
+      "Mindbox quoted us four months to go live",
+      "How fast can you launch compared with Mindbox's onboarding?",
+      "Mindbox needs a whole project team to get started",
+      "We can't wait half a year for Mindbox to set things up",
+      "Mindbox said our IT would have to be involved, what about you?",
+      "If we leave our current tool, how long does moving over take versus Mindbox?"
+    ],
+    "say": "Much faster: weeks, not months. Our team moves your profiles, segments and flows over, and an onboarding specialist stays with you for the first month.",
+    "points": [
+      "Mindbox: 3–6 months, with a paid onboarding project",
+      "Retenso: Shopify about 3 days, Magento 2–3 weeks",
+      "Migration of profiles, segments and flows is done by Retenso and included; onboarding specialist for the first 30 days"
+    ],
+    "ask": "When do you need your first triggered campaign running?",
+    "sources": [
+      {
+        "url": "https://example.com/mindbox-support",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      },
+      {
+        "url": "https://example.com/mindbox-pricing",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "mindbox.support.manager",
+    "topic": "support",
+    "title": "\"Mindbox gives us a dedicated manager\"",
+    "leadSays": [
+      "Mindbox gives us a dedicated account manager",
+      "Who's our contact if something breaks? Mindbox has a named person",
+      "With Mindbox we'd have a personal manager, do we get that with you?",
+      "Support was a big reason we liked Mindbox",
+      "We want someone we can call, and Mindbox offers that",
+      "What does support look like on your side compared with Mindbox?"
+    ],
+    "say": "On Growth and Scale you get a customer success manager too, and chat support replies within an hour on business days. Phone support comes with Scale.",
+    "points": [
+      "Retenso: customer success manager on Growth and Scale, phone on Scale, first reply within 1 hour on business days",
+      "Mindbox: dedicated manager on enterprise contracts; smaller customers wait 1–2 business days in a ticket queue",
+      "Retenso support is included, no paid support tiers"
+    ],
+    "ask": "How fast do you need an answer when something breaks mid-campaign?",
+    "sources": [
+      {
+        "url": "https://example.com/mindbox-support",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "mindbox.reputation.big-brands",
+    "topic": "reputation",
+    "title": "\"Mindbox works with all the big retailers\"",
+    "leadSays": [
+      "Mindbox has all the big retail names",
+      "Mindbox has about 300 brands, how many do you have?",
+      "Everyone in our industry seems to use Mindbox",
+      "Are you big enough? Mindbox is much more established",
+      "Which stores like us use you instead of Mindbox?",
+      "I haven't heard of Retenso, but Mindbox is everywhere"
+    ],
+    "say": "Big chains do like them. We're around 180 stores, mostly mid-market, so you'd be exactly the kind of customer we're built for. I can walk you through stores your size.",
+    "points": [
+      "Mindbox: about 300 brands, mostly retail chains and large ecommerce",
+      "Retenso: about 180 stores, mid-market",
+      "Casa Lumen (Magento, home decor, 85k contacts) moved from Mindbox to Retenso"
+    ],
+    "ask": "Which stores of your size would you want to hear from?",
+    "sources": [
+      {
+        "url": "https://example.com/mindbox-customers",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  }
+]

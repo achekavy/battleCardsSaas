@@ -1,0 +1,340 @@
+[
+  {
+    "id": "klaviyo.summary.shortlist",
+    "topic": "summary",
+    "title": "\"We're also looking at Klaviyo\"",
+    "leadSays": [
+      "We're also looking at Klaviyo",
+      "Our agency recommended Klaviyo",
+      "What do you do that Klaviyo doesn't?",
+      "We're on Klaviyo right now and checking alternatives",
+      "Klaviyo versus you, who's better for us?",
+      "Klaviyo's in the final two with you",
+      "Everybody keeps telling us to just go with Klaviyo"
+    ],
+    "say": "Klaviyo is a solid tool, especially for email. Where we differ is the rest of the program: loyalty built in, native Magento, and a team that handles your migration.",
+    "points": [
+      "Klaviyo: email and SMS first, about 150,000 brands, mostly Shopify",
+      "Retenso: unified profiles, loyalty and recommendations in one platform",
+      "Retenso migration of profiles, segments and flows is done by our team and included"
+    ],
+    "ask": "What would you want your next platform to do better than today's?",
+    "sources": [
+      {
+        "url": "https://example.com/klaviyo-about",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      },
+      {
+        "url": "https://example.com/klaviyo-features",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "klaviyo.price.cheaper",
+    "topic": "price",
+    "title": "\"Klaviyo is cheaper\"",
+    "leadSays": [
+      "Klaviyo came in cheaper than you",
+      "At our size Klaviyo costs less, so why pick you?",
+      "Your Growth plan costs more than Klaviyo for us",
+      "Can you beat Klaviyo's price?",
+      "Klaviyo's number was lower, no question",
+      "We pay Klaviyo way less than that today"
+    ],
+    "say": "At small sizes they can be cheaper, true. But once you add SMS credits and a loyalty app the gap shrinks, and at large lists we're lower.",
+    "points": [
+      "Klaviyo email plan: about $700/month at 25,000 profiles, about $2,100 at 100,000",
+      "Klaviyo SMS credits and a third-party loyalty app cost extra",
+      "Retenso: $799/month at 25,000, $1,900 at 100,000; loyalty included, SMS at provider cost"
+    ],
+    "ask": "How many contacts will you have a year from now?",
+    "sources": [
+      {
+        "url": "https://example.com/klaviyo-pricing",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "klaviyo.price.sms-credits",
+    "topic": "price",
+    "title": "\"Klaviyo sells SMS as credits, how do you do it?\"",
+    "leadSays": [
+      "How does your SMS billing work? Klaviyo uses credits",
+      "We burned through our Klaviyo SMS credits last Black Friday",
+      "Do I need to buy SMS credits from you like with Klaviyo?",
+      "Klaviyo's SMS pricing is confusing, is yours simpler?",
+      "What do you charge per text compared to Klaviyo?",
+      "I need one clear bill for email and SMS, and Klaviyo gives me two"
+    ],
+    "say": "SMS goes through at provider cost with no markup from us. Email sends are unlimited on every plan, so it's one plan price plus the texts you actually send.",
+    "points": [
+      "Klaviyo: SMS is a separate plan bought as credits; price per credit depends on the country",
+      "Retenso: SMS and push at provider cost, no markup",
+      "Retenso: unlimited email sends on every plan"
+    ],
+    "ask": "How many texts do you plan to send in a peak month?",
+    "sources": [
+      {
+        "url": "https://example.com/klaviyo-pricing",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "klaviyo.price.free-plan",
+    "topic": "price",
+    "title": "\"We'll start on Klaviyo's free plan\"",
+    "leadSays": [
+      "Klaviyo has a free plan, why not just start there?",
+      "We only have a few hundred subscribers, and Klaviyo is free for that",
+      "Is there any free tier with you?",
+      "We'll test Klaviyo for free first and come back to you",
+      "I don't want to pay anything until I see results",
+      "Klaviyo is free up to 250 profiles, what's your entry point?"
+    ],
+    "say": "Fair for a tiny list. We have a 14-day free trial, and migration is included if you move later, so you're not locked in either way.",
+    "points": [
+      "Klaviyo: free up to 250 profiles",
+      "Retenso: 14-day free trial; Starter is $299/month up to 5,000 contacts, no setup fee",
+      "Retenso migration of profiles, segments and flows is included"
+    ],
+    "ask": "What would you need to see in a trial to feel it's worth paying for?",
+    "sources": [
+      {
+        "url": "https://example.com/klaviyo-pricing",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "klaviyo.feature.loyalty",
+    "topic": "feature",
+    "feature": "loyalty",
+    "title": "\"Klaviyo plus a loyalty app does the job\"",
+    "leadSays": [
+      "We run a loyalty app on top of Klaviyo",
+      "Klaviyo integrates with loyalty apps, so we're covered",
+      "Does your loyalty work like the Klaviyo setup we already have?",
+      "We'd rather keep Klaviyo and bolt on a loyalty plugin",
+      "Why switch just for loyalty when Klaviyo has apps for it?"
+    ],
+    "say": "That works, but it means a second tool with its own fee. Ours lives inside the platform on Growth and Scale, so campaigns can use points and tiers directly.",
+    "points": [
+      "Klaviyo: no built-in loyalty; a third-party app with separate fees",
+      "Retenso: points, tiers and referrals built in on Growth and Scale"
+    ],
+    "ask": "What does the loyalty app cost you per month today?",
+    "sources": [
+      {
+        "url": "https://example.com/klaviyo-features",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      },
+      {
+        "url": "https://example.com/klaviyo-pricing",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "klaviyo.feature.predictive",
+    "topic": "feature",
+    "feature": "predictive-analytics",
+    "title": "\"Klaviyo predicts lifetime value and next order\"",
+    "leadSays": [
+      "Klaviyo shows predicted lifetime value per customer, do you?",
+      "I love that Klaviyo tells me when someone will order next",
+      "Do you have predictive analytics like Klaviyo?",
+      "Our growth lead lives in Klaviyo's predicted CLV",
+      "Can you forecast churn the way Klaviyo does?",
+      "Klaviyo's predictions are the main reason we'd stay"
+    ],
+    "say": "Honest answer: no predictions on our side. We give you real-time segments like VIP, lapsing and first-time buyers that trigger campaigns right away.",
+    "points": [
+      "Klaviyo: predicted lifetime value and next order date built in",
+      "Retenso: no predictive analytics; real-time segments including VIP, lapsing and first-time buyers"
+    ],
+    "ask": "Which campaigns do you run today off the predicted numbers?",
+    "sources": [
+      {
+        "url": "https://example.com/klaviyo-features",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "klaviyo.feature.recommendations",
+    "topic": "feature",
+    "feature": "product-recommendations",
+    "title": "\"Klaviyo recommends products in emails\"",
+    "leadSays": [
+      "Klaviyo gives us recommended products in our emails",
+      "How good are your product recs compared with Klaviyo's?",
+      "Our store lives on cross-sells, and Klaviyo handles that in flows",
+      "Are your recommendations only in email, like Klaviyo's?",
+      "Recommendations are a must for us, how do yours stack up against Klaviyo?"
+    ],
+    "say": "We do recommendations in emails and also on your site, so cross-sells don't stop at the inbox.",
+    "points": [
+      "Retenso: product recommendations in emails and on site",
+      "Klaviyo: product recommendations in email"
+    ],
+    "ask": "Where do your shoppers see cross-sells today?",
+    "sources": [
+      {
+        "url": "https://example.com/klaviyo-features",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "klaviyo.integrations.shopify-magento",
+    "topic": "integrations",
+    "title": "\"Klaviyo plugs into our store in one click\"",
+    "leadSays": [
+      "Klaviyo connects to Shopify in one click",
+      "Is your Shopify integration as deep as Klaviyo's?",
+      "Klaviyo pulls in every order and product detail automatically",
+      "We're on Magento, and Klaviyo says there's a plugin for it",
+      "Everything we use already plugs into Klaviyo",
+      "Klaviyo has hundreds of integrations, what do you connect to?"
+    ],
+    "say": "On Shopify we're native too, with two-way sync. On Magento we're native as well, while they lean on third-party connectors. Plus API, webhooks and Zapier for the rest.",
+    "points": [
+      "Retenso: native Shopify and Magento, REST API, webhooks, Zapier",
+      "Klaviyo: very deep Shopify, 300+ apps; Magento through a third-party connector",
+      "Retenso also syncs audiences to Meta and Google Ads, with a daily BigQuery export"
+    ],
+    "ask": "Which systems besides your store need to talk to the platform?",
+    "sources": [
+      {
+        "url": "https://example.com/klaviyo-integrations",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "klaviyo.security.hosting",
+    "topic": "security",
+    "title": "\"Klaviyo is SOC 2 and GDPR compliant\"",
+    "leadSays": [
+      "Our legal team checked Klaviyo's security and it passed",
+      "Are you GDPR compliant like Klaviyo?",
+      "Do you have SOC 2 like Klaviyo?",
+      "Klaviyo signed our DPA without any fuss, will you?",
+      "Where is the data stored with you? We need it in Europe",
+      "We're in Germany so privacy is a big deal, how do you compare with Klaviyo?"
+    ],
+    "say": "We're SOC 2 Type II and GDPR compliant too. You choose EU or US hosting; Klaviyo only offers the US.",
+    "points": [
+      "Retenso: SOC 2 Type II, GDPR, data processing agreement for every customer",
+      "Retenso hosting in the EU (Frankfurt) or the US",
+      "Klaviyo: SOC 2 Type II and GDPR; US-only hosting"
+    ],
+    "ask": "Does your legal team require customer data to stay in the EU?",
+    "sources": [
+      {
+        "url": "https://example.com/klaviyo-security",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "klaviyo.implementation.self-serve",
+    "topic": "implementation",
+    "title": "\"Klaviyo took an afternoon to set up\"",
+    "leadSays": [
+      "Klaviyo took us an afternoon to connect",
+      "We could be live on Klaviyo by Friday, can you match that?",
+      "Klaviyo is self-serve and I don't want a long onboarding",
+      "We have forty flows in Klaviyo, who rebuilds them if we move?",
+      "Setting up Klaviyo was a breeze, I'm nervous about switching",
+      "We don't have a developer, and Klaviyo needs none"
+    ],
+    "say": "Klaviyo is quick to start, agreed. We're about three days on Shopify, and our team moves your profiles, segments and flows, with a specialist beside you for a month.",
+    "points": [
+      "Klaviyo: self-serve setup; migration is on you, paid onboarding goes through partner agencies",
+      "Retenso: Shopify about 3 days, Magento 2–3 weeks",
+      "Retenso migrates profiles, segments and flows, included in the price"
+    ],
+    "ask": "Who on your team would rebuild the flows and segments?",
+    "sources": [
+      {
+        "url": "https://example.com/klaviyo-support",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      },
+      {
+        "url": "https://example.com/klaviyo-features",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "klaviyo.support.tiers",
+    "topic": "support",
+    "title": "\"Klaviyo has chat support\"",
+    "leadSays": [
+      "Klaviyo's chat support has been fast for us",
+      "What kind of support do I get with you compared to Klaviyo?",
+      "Klaviyo support dried up after the first two months",
+      "Do we get a real person on the account, or just a help center like Klaviyo?",
+      "We want to be able to pick up the phone",
+      "Support at Klaviyo is email only now, what's yours like?"
+    ],
+    "say": "No cutoff after two months with us. Chat and email are included on every plan, first reply within an hour, plus a success manager from Growth up.",
+    "points": [
+      "Klaviyo: chat and email on lower plans for the first 60 days, then email only; phone only on the top custom tier",
+      "Retenso: chat and email 24/5 on all plans, first reply within 1 hour on business days",
+      "Retenso: customer success manager on Growth and Scale, phone on Scale"
+    ],
+    "ask": "How much will you lean on support after the first month?",
+    "sources": [
+      {
+        "url": "https://example.com/klaviyo-support",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "klaviyo.reputation.default-choice",
+    "topic": "reputation",
+    "title": "\"Klaviyo is the default for ecommerce\"",
+    "leadSays": [
+      "Everyone in the Shopify world uses Klaviyo",
+      "Klaviyo has 150,000 customers, you look tiny next to that",
+      "Our agency only knows Klaviyo",
+      "Nobody gets fired for picking Klaviyo",
+      "I can hire a Klaviyo specialist in a day, who knows Retenso?",
+      "Why take a risk on a smaller vendor than Klaviyo?"
+    ],
+    "say": "Huge for a reason, no doubt. We're smaller, about 180 mid-market stores, and that's our whole focus. If it helps, I'll point you to stores like yours.",
+    "points": [
+      "Klaviyo: about 150,000 brands, mostly Shopify, large ecosystem of agencies and apps",
+      "Retenso: about 180 mid-market stores",
+      "Northwind Outdoor (Shopify, 40k contacts) moved from Klaviyo to Retenso"
+    ],
+    "ask": "Does your agency work only with one platform?",
+    "sources": [
+      {
+        "url": "https://example.com/klaviyo-about",
+        "checkedAt": "2026-12-09",
+        "kind": "public"
+      }
+    ]
+  }
+]
