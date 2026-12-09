@@ -167,6 +167,32 @@ describe('privacy: presentation mode', () => {
     );
   });
 
+  test('mode turned on during a hidden period: no "hidden N"; the closed window is offered back during the share', async () => {
+    await meet.clickSelector('#presentScreen');
+    await presentedAt(meet);
+    await waitNoWindow(meet); // mode off: the gate closed the window
+    await showCards(b, ['optimove.price']);
+    await waitFor(async () => (await meet.evalIso('BC.controller.cards()')).expanded.includes('optimove.price'), 3000, 'hidden card in the list');
+
+    const t0 = Date.now();
+    await setMode(true);
+    const offer = await waitPanel(meet, 'offer-closed');
+    assert.ok(offer.text.includes('The hint window was closed.'), offer.text);
+    const ended = await waitFor(
+      async () => (await log()).find((e) => e.ctx === 'page' && e.type === 'share/hidden' && e.t >= t0),
+      3000,
+      'share/hidden in the log'
+    );
+    assert.equal(ended.data.hiddenCards, 1);
+
+    await meet.evalMain('stopPresent()');
+    await sleep(1000);
+    const p = await meet.panel();
+    assert.ok(p.kind !== 'offer-after-share' && !p.text.includes('hidden'), JSON.stringify(p));
+    await meet.clickPanelButton('Show hints');
+    await waitBar(meet);
+  });
+
   test('tracking broken with the mode on: the window stays and gets cards; the mode off closes it', async () => {
     meet = await b.openMeet(); // a new tab: broken tracking would stay broken in the old one
     await turnOnWithWindow(b, meet);
@@ -211,6 +237,25 @@ describe('privacy: presentation mode', () => {
     await meet.evalMain('stopPresent()');
     const p = await waitPanel(meet, 'offer-after-share');
     assert.ok(p.text.startsWith(AFTER_SHARE('hints were hidden')), p.text);
+  });
+
+  test('the assistant turns off in the mode during the share: the panel stays hidden until the share ends', async () => {
+    await meet.clickPanelButton('Show hints');
+    await waitWinMode(meet, 'normal');
+    await setMode(true);
+    await waitBar(meet);
+    await meet.clickSelector('#presentScreen');
+    await presentedAt(meet);
+    assert.equal((await meet.pip()).ours, true, 'window open during presentation');
+
+    await b.evalSW(`BC.session.stop('time_limit')`);
+    await waitNoWindow(meet);
+    await sleep(1000); // the "turned off" notice waits for the settings
+    assert.equal((await meet.panel()).visible, false, 'nothing on the panel during the share');
+
+    await meet.evalMain('stopPresent()');
+    const p = await waitPanel(meet, 'stopped');
+    assert.ok(p.text.startsWith('The assistant turned off'), p.text);
   });
 
   test('no plugin errors', () => noProblems(b));

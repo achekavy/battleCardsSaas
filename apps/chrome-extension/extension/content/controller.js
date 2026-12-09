@@ -251,9 +251,9 @@
     render(); // the model first: open() draws it into the new window
     hintWindow.open().then((opened) => {
       if (dead) return;
-      // A share started, or presentation mode ended, while the window was opening: close it now.
+      // A share started, or presentation mode ended, while the window was opening: close it now
+      // (the ShareState rule and the gate close it too).
       if (opened && !hintsAllowed() && closesWindow(tracker.current().state)) {
-        // A share started while the window was opening (the ShareState rule and the gate close it too).
         hintWindow.close('privacy');
         markClosedForPrivacy();
         return;
@@ -273,9 +273,9 @@
 
   function applySession(s) {
     if (!s || BC.contracts.check.SessionState(s).length) return;
+    const wasPresenting = presenting();
     if (s.state === 'on') {
       const isNew = !isOn() || s.callId !== session.callId;
-      const modeChanged = !isNew && (s.presentation === true) !== presenting();
       session = s;
       if (isNew) {
         // The state comes both as the session/start answer and as a message.
@@ -286,12 +286,6 @@
       pagePanel.hide('reminder');
       pagePanel.hide(STOPPED_KIND);
       if (!cards) loadCards().then(render, () => {}); // the load at start failed: without it the window stays blank
-      if (modeChanged) {
-        log('presentation', { on: presenting() });
-        applyPrivacy();
-        // Turned on while the window is closed: offer to bring it back (PRD 5, "Переходы").
-        if (presenting() && !hintWindow.isOpen()) offer(OFFER.closed, TEXT.closed);
-      }
     } else {
       session = s;
       hintWindow.close('off');
@@ -302,6 +296,15 @@
         // The text waits for the settings: show it only if no newer session state came in meanwhile.
         if (text && session === s) pagePanel.showNotice({ kind: STOPPED_KIND, text });
       });
+    }
+    // The mode came or went: the switch in the menu, Turn off, a new call. Any of them during a share of a
+    // window or the screen must hide the panel and start a hidden period again (PRD 5, "Переходы").
+    if (presenting() !== wasPresenting) {
+      log('presentation', { on: presenting() });
+      const wasHidden = !!hidden;
+      applyPrivacy();
+      // Turned on during a hidden period with the window closed: offer to bring it back.
+      if (wasHidden && presenting() && !hintWindow.isOpen()) offer(OFFER.closed, TEXT.closed);
     }
     render();
   }
@@ -455,10 +458,10 @@
     if (!hidden) return;
     const period = hidden;
     hidden = null;
-    // Presentation mode ends the hidden period without a message: the hints were allowed all along (PRD 5).
-    if (presenting()) return;
     const n = period.cardIds.size;
     log('share/hidden', { ms: Date.now() - period.since, hiddenCards: n, offer: period.offer });
+    // Presentation mode ends the hidden period without a message: the hints are for everyone now (PRD 5).
+    if (presenting()) return;
     if (!isOn() || hintWindow.isOpen()) return;
     // After a window or the screen a click is always needed: Meet's own window took the place meanwhile.
     if (period.offer) offer(OFFER.afterShare, TEXT.afterShare(n));
