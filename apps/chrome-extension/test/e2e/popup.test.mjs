@@ -60,32 +60,47 @@ describe('toolbar menu', () => {
       return { checked: input.checked, disabled: input.disabled, note: block.querySelector('.note').textContent };
     })()`);
   // The service worker takes session/presentation only from the toolbar popup, which has no tab. This menu is
-  // a tab in the test, so the worker would refuse it: the test records the message instead, and then does
-  // what the worker does with an accepted one (BC.session.setPresentation). The real click path is checked on the call.
+  // a tab in the test, so the worker would refuse it: the test holds the message instead, does what the worker
+  // does with an accepted one (BC.session.setPresentation, the router's part is in router.test.mjs), and then
+  // gives the menu the worker's answer. The real click path is checked on the call.
   const recordPresentation = (ext) =>
     ext.eval(`(() => {
       const send = chrome.runtime.sendMessage;
       globalThis.__presentationSent = [];
       chrome.runtime.sendMessage = (message, ...rest) => {
         if (message?.type !== 'session/presentation') return send.call(chrome.runtime, message, ...rest);
-        globalThis.__presentationSent.push(message.payload);
-        return Promise.resolve(null);
+        return new Promise((answer) => globalThis.__presentationSent.push({ payload: message.payload, answer }));
       };
     })()`);
-  // Clicks the switch in the menu; the switch's message goes to the worker's side; then the menu draws the stored state.
-  async function toggleSwitch(ext, tab) {
+  // Clicks the switch in the menu like the manager. While the answer is held the switch is unavailable;
+  // after it the menu draws the stored state by itself. Resolves with the payload sent.
+  async function toggleSwitch(ext) {
     const before = await ext.eval(`globalThis.__presentationSent.length`);
     await ext.eval(`document.getElementById('presentation-on').click()`, { userGesture: true });
     await waitFor(() => ext.eval(`globalThis.__presentationSent.length`).then((n) => n > before), 3000, 'switch sent');
-    const sent = await ext.eval(`globalThis.__presentationSent.at(-1)`);
+    const sent = await ext.eval(`globalThis.__presentationSent.at(-1).payload`);
     const callId = (await b.evalSW('BC.session.get()')).callId;
     assert.equal(sent.callId, callId, 'the switch sends the id of this call');
     assert.equal(typeof sent.on, 'boolean');
-    await b.evalSW(`BC.session.setPresentation({ on: ${sent.on}, callId: ${JSON.stringify(callId)} })`);
-    await menuFor(ext, tab);
+    assert.equal((await switchState(ext)).disabled, true, 'the switch waits for the answer');
+    const state = await b.evalSW(`BC.session.setPresentation({ on: ${sent.on}, callId: ${JSON.stringify(callId)} })`);
+    await ext.eval(`globalThis.__presentationSent.at(-1).answer(${JSON.stringify(state)})`);
+    await waitFor(
+      async () => {
+        const s = await switchState(ext);
+        return s && !s.disabled && s.checked === sent.on;
+      },
+      3000,
+      'the menu draws the new state by itself'
+    );
     return sent;
   }
   const presentationOf = () => b.evalSW('BC.session.get()').then((s) => s.presentation);
+  // The share state the Meet tab sees now (its answer to page/status).
+  const shareState = () =>
+    b.evalSW(
+      `chrome.tabs.sendMessage(${meetId}, BC.msg(BC.TO.PAGE, BC.MSG.PAGE_STATUS), { frameId: 0 }).then((s) => s?.share?.state ?? null)`
+    );
   // Calls BC.popup.<fn>(tabId) like a click in the menu. On {ok: true} the menu closes itself,
   // so the answer may never come back: then null.
   async function clickCommand(ext, fn, tabId) {
@@ -273,13 +288,31 @@ describe('toolbar menu', () => {
     const ext = await openMenu();
     await menuFor(ext, tab);
     await recordPresentation(ext);
-    assert.equal((await toggleSwitch(ext, tab)).on, true);
+    assert.equal((await toggleSwitch(ext)).on, true);
     assert.equal(await presentationOf(), true);
     assert.equal((await switchState(ext)).checked, true);
     assert.equal((await shown(ext)).state, 'on', 'the menu is still open');
-    assert.equal((await toggleSwitch(ext, tab)).on, false);
+    assert.equal((await toggleSwitch(ext)).on, false);
     assert.equal(await presentationOf(), undefined, 'the field is gone, not false');
     assert.equal((await switchState(ext)).checked, false);
+    // The worker refuses (the router answers {ok: false}): the menu redraws the stored state by itself,
+    // the switch goes back, and the refusal is in the console.
+    const before = await ext.eval(`globalThis.__presentationSent.length`);
+    await ext.eval(`document.getElementById('presentation-on').click()`, { userGesture: true });
+    await waitFor(() => ext.eval(`globalThis.__presentationSent.length`).then((n) => n > before), 3000, 'switch sent');
+    await ext.eval(`globalThis.__presentationSent.at(-1).answer({ ok: false, error: 'refused in the test' })`);
+    await waitFor(
+      async () => {
+        const s = await switchState(ext);
+        return s && !s.disabled && s.checked === false;
+      },
+      3000,
+      'the switch goes back after a refusal'
+    );
+    assert.equal(await presentationOf(), undefined);
+    const isRefusal = (p) => p.includes('presentation switch refused') && p.includes('refused in the test');
+    await waitFor(() => b.problems.some(isRefusal), 3000, 'the refusal is logged');
+    b.problems.splice(b.problems.findIndex(isRefusal), 1); // expected here; the last test checks there are no others
     await ext.close();
   });
 
@@ -295,7 +328,7 @@ describe('toolbar menu', () => {
     assert.equal(off.state, 'on');
     assert.deepEqual(off.buttons, ['Turn off']);
     // with the mode on the window may be shown at any share state
-    await toggleSwitch(ext, tab);
+    await toggleSwitch(ext);
     const on = await shown(ext);
     assert.equal(on.state, 'on-closed');
     assert.deepEqual(on.buttons, ['Show hint window', 'Turn off']);
@@ -303,7 +336,11 @@ describe('toolbar menu', () => {
     console.log(`# Show hint window in presentation mode opened the window by: ${await windowOpenedBy('Show hint window')}`);
     assert.equal(await ourWindow(), true);
     await meet.evalMain('stopPresent()');
+    // the tab must see the share end before the mode goes off, or it would hide the window for the next tests
+    await waitFor(() => shareState().then((s) => s === 'none'), 3000, 'share ended in the tab');
     await b.evalSW(`BC.session.get().then((s) => BC.session.setPresentation({ on: false, callId: s.callId }))`);
+    await sleep(300);
+    assert.equal(await ourWindow(), true, 'the window stays after the share ended');
     await ext.close();
   });
 
@@ -378,6 +415,10 @@ describe('toolbar menu', () => {
   test('Turn off', async () => {
     const ext = await openMenu();
     await menuFor(ext, { id: meetId, url: MEET_URL });
+    // the mode is on before Turn off: the next Turn on must not inherit it
+    await b.evalSW(`BC.session.get().then((s) => BC.session.setPresentation({ on: true, callId: s.callId }))`);
+    assert.equal((await menuFor(ext, { id: meetId, url: MEET_URL })).state, 'on');
+    assert.equal((await switchState(ext)).checked, true);
     const state = await ext.eval('BC.popup.turnOff()');
     assert.equal(state, 'off');
     assert.equal((await b.evalSW('BC.session.get()')).state, 'off');
@@ -399,7 +440,13 @@ describe('toolbar menu', () => {
     assert.ok(url.endsWith(`/pages/mic.html?tab=${meetId}`), url);
     await waitFor(async () => (await b.evalSW('BC.session.get()')).state === 'on', 3000, 'session on');
     await b.evalSW(`chrome.tabs.remove(${micTab})`);
-    await ext.close();
+    // Turn on after Turn off with the mode on (previous test): the switch is back, not checked
+    await ext.close().catch(() => {}); // the menu may have closed itself after Turn on
+    assert.equal(await presentationOf(), undefined);
+    const again = await openMenu();
+    await menuFor(again, { id: meetId, url: MEET_URL });
+    assert.equal((await switchState(again))?.checked, false, 'a new session starts without the mode');
+    await again.close();
     await b.evalSW(`BC.session.stop('user')`);
   });
 
@@ -444,7 +491,7 @@ describe('toolbar menu', () => {
   test('tracking broken: the warning, Turn off while on, never Turn on', async () => {
     console.log(`# Turn on opened the window by: ${await b.turnOn(meet)}`);
     await meet.evalMain('breakHook()');
-    const ext = await openMenu();
+    let ext = await openMenu();
     // the interception notices the swap within a few seconds
     const m = await waitFor(async () => {
       const s = await menuFor(ext, { id: meetId, url: MEET_URL });
@@ -455,6 +502,25 @@ describe('toolbar menu', () => {
       "Hints are off on this page: the assistant can't watch screen sharing. Reload the Meet tab, then turn the assistant on."
     );
     assert.deepEqual(m.buttons, ['Reload Meet tab', 'Turn off']);
+    assert.equal((await switchState(ext))?.checked, false, 'the presentation switch is there while on (design 05, decision 11)');
+    // Presentation mode: the tab shows hints without tracking, so the menu offers the window, not Reload
+    // (Reload would end the session in the middle of a demo).
+    await b.evalSW(`BC.session.get().then((s) => BC.session.setPresentation({ on: true, callId: s.callId }))`);
+    const presenting = await menuFor(ext, { id: meetId, url: MEET_URL });
+    assert.equal(presenting.state, 'on-closed');
+    assert.equal(presenting.text, 'Assistant is on.');
+    assert.deepEqual(presenting.buttons, ['Show hint window', 'Turn off']);
+    assert.equal((await switchState(ext)).checked, true);
+    assert.equal(await clickSendsAtOnce(ext, 'Show hint window'), true);
+    console.log(`# Show hint window with broken tracking in presentation mode: ${await windowOpenedBy('Show hint window')}`);
+    // the mode off: the window goes, the warning is back
+    await b.evalSW(`BC.session.get().then((s) => BC.session.setPresentation({ on: false, callId: s.callId }))`);
+    await waitFor(async () => !(await meet.pip()).open, 3000, 'window closed when the mode went off');
+    await ext.close(); // Show hint window may have closed the menu
+    ext = await openMenu();
+    const back = await menuFor(ext, { id: meetId, url: MEET_URL });
+    assert.equal(back.state, 'broken');
+    assert.deepEqual(back.buttons, ['Reload Meet tab', 'Turn off']);
     assert.equal(await ext.eval('BC.popup.turnOff()'), 'broken');
     assert.equal((await b.evalSW('BC.session.get()')).state, 'off');
     assert.deepEqual((await shown(ext)).buttons, ['Reload Meet tab']);

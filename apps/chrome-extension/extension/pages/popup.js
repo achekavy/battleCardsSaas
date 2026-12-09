@@ -128,7 +128,9 @@
     }
     if (!st) return { state: 'reload', text: TEXT.reload, buttons: [btn('Reload Meet tab', () => reloadTab(tab.id), true)], tab, on };
     // "starting" for longer than RETRY_FOR_MS: the tab will call it broken itself, don't offer Turn on.
-    if (st.tracking !== 'ok') return brokenView(tab, on, presentation);
+    // In presentation mode the tab shows hints without tracking (PRD 5), so the menu does too: Reload
+    // would end the call's session in the middle of a demo.
+    if (st.tracking !== 'ok' && presentation?.on !== true) return brokenView(tab, on, presentation);
     if (on && sessionTabId !== tab.id) return { state: 'other-tab', text: TEXT.otherTab, buttons: [btn('Turn off', turnOff)], tab, on };
     if (on) {
       // In presentation mode the hint window may be shown whatever the share state is (PRD 5).
@@ -263,12 +265,19 @@
     presentationBusy = true;
     $('presentation-on').disabled = true;
     try {
-      await toSW(BC.MSG.SESSION_PRESENTATION, { on, callId });
+      // the router answers a refused command with {ok: false, error} instead of rejecting
+      const res = await toSW(BC.MSG.SESSION_PRESENTATION, { on, callId });
+      if (res?.ok === false) console.error('BC popup: presentation switch refused', res.error);
     } catch (e) {
       console.error('BC popup: presentation switch failed', e);
+    } finally {
+      presentationBusy = false;
     }
-    presentationBusy = false;
-    await refresh(view.tab);
+    try {
+      await refresh(view.tab);
+    } finally {
+      $('presentation-on').disabled = false; // even if refresh failed: the switch must not stay greyed out
+    }
   }
 
   async function reloadTab(tabId) {
@@ -329,7 +338,10 @@
     chrome.tabs.create({ url: chrome.runtime.getURL('pages/welcome.html') }).then(() => window.close());
   });
   $('presentation-on').addEventListener('change', (e) => {
-    if (view.presentation) setPresentation(e.target.checked, view.presentation.callId);
+    if (!view.presentation) return;
+    setPresentation(e.target.checked, view.presentation.callId).catch((err) =>
+      console.error('BC popup: refresh after the presentation switch failed', err)
+    );
   });
   $('settings').addEventListener('click', openSettings);
   $('live').addEventListener('click', () => {
