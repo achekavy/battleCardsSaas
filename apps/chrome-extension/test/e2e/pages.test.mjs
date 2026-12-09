@@ -42,19 +42,24 @@ describe('welcome, settings, log', () => {
     assert.equal((await tabs()).filter((u) => u === url).length, 1);
   });
 
-  test('welcome page: the title, the microphone step and 8 rules', async () => {
+  test('welcome page: the title, the microphone step and 9 rules', async () => {
     const page = await b.openExtPage('pages/welcome.html');
     try {
       assert.equal(await page.eval(`document.title`), 'BC assistant: how to avoid awkward moments');
       assert.equal(await page.eval(`document.querySelector('h1').textContent`), 'BC assistant: how to avoid awkward moments');
       const rules = await page.eval(`[...document.querySelectorAll('ol > li')].map((li) => li.textContent)`);
-      assert.equal(rules.length, 8);
+      assert.equal(rules.length, 9);
       assert.equal(await page.eval(`document.querySelector('#mic-allow').textContent`), 'Allow microphone');
       assert.equal(await page.eval(`document.querySelector('.before h2').textContent`), 'Before your first call');
       assert.match(rules[0], /^Share a tab, not a window or your entire screen\./);
       assert.match(rules[2], /click the BC icon in the Chrome toolbar, then Turn on\.$/);
       assert.match(rules[6], /^Works only with Google Meet in Chrome on a Mac\.$/);
       assert.equal(rules[7], 'Use headphones: without them the assistant may mix up who is speaking.');
+      // PRD 5, task 3: the presentation mode item is the last one
+      assert.equal(
+        rules[8],
+        'To show the assistant to colleagues or clients, turn on Presentation mode in the BC menu and share your entire screen. Viewers will see your real hints. Presentation mode turns off by itself at the end of the call.'
+      );
     } finally {
       await page.close();
     }

@@ -36,6 +36,7 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let view = { state: null, tab: null, on: false }; // what the menu shows now
   let refreshes = 0; // only the latest refresh() draws
+  let presentationBusy = false; // the switch waits for the service worker's answer
 
   function urlOf(s) {
     try {
@@ -84,10 +85,17 @@
 
   const btn = (label, onClick, primary = false) => ({ label, onClick, primary });
 
-  function brokenView(tab, on) {
+  function brokenView(tab, on, presentation = null) {
     const buttons = [btn('Reload Meet tab', () => reloadTab(tab.id), true)];
     if (on) buttons.push(btn('Turn off', turnOff));
-    return { state: 'broken', text: TEXT.broken, buttons, tab, on };
+    return { state: 'broken', text: TEXT.broken, buttons, tab, on, presentation };
+  }
+
+  // The presentation switch: only while the assistant is on in this tab (design 05, "Меню значка").
+  // Null otherwise, and the block stays hidden.
+  function presentationOf(sw, tabId) {
+    if (sw?.session?.state !== 'on' || sw.tabId !== tabId) return null;
+    return { callId: sw.session.callId, on: sw.session.presentation === true };
   }
 
   // Why the assistant turned off by itself last time: the same text as on the Meet page's notice.
@@ -110,6 +118,7 @@
     const sw = await toSW(BC.MSG.SESSION_GET).catch(() => null);
     const on = sw?.session?.state === 'on';
     const sessionTabId = on ? sw.tabId : null;
+    const presentation = presentationOf(sw, tab?.id);
 
     // Not a call: by the tab's own answer, or by the address if the tab did not answer.
     if (!tab || !isMeet(tab.url) || (st ? !st.meeting : !isCall(tab.url))) {
@@ -119,13 +128,14 @@
     }
     if (!st) return { state: 'reload', text: TEXT.reload, buttons: [btn('Reload Meet tab', () => reloadTab(tab.id), true)], tab, on };
     // "starting" for longer than RETRY_FOR_MS: the tab will call it broken itself, don't offer Turn on.
-    if (st.tracking !== 'ok') return brokenView(tab, on);
+    if (st.tracking !== 'ok') return brokenView(tab, on, presentation);
     if (on && sessionTabId !== tab.id) return { state: 'other-tab', text: TEXT.otherTab, buttons: [btn('Turn off', turnOff)], tab, on };
     if (on) {
-      const canShow = !st.windowOpen && BC.contracts.hintsVisible(st.share?.state);
+      // In presentation mode the hint window may be shown whatever the share state is (PRD 5).
+      const canShow = !st.windowOpen && (presentation?.on === true || BC.contracts.hintsVisible(st.share?.state));
       const buttons = [btn('Turn off', turnOff)];
       if (canShow) buttons.unshift(btn('Show hint window', () => showWindow(tab.id), true));
-      return { state: canShow ? 'on-closed' : 'on', text: TEXT.on, buttons, tab, on };
+      return { state: canShow ? 'on-closed' : 'on', text: TEXT.on, buttons, tab, on, presentation };
     }
     if (sw?.hasKey === false) return { state: 'no-key', text: TEXT.noKey, buttons: [btn('Settings', openSettings, true)], tab, on };
     const reason = await lastStopText(sw?.session, sw?.transcriber);
@@ -140,6 +150,9 @@
     status.classList.toggle('warn', view.state === 'reload' || view.state === 'broken');
     $('reason').textContent = view.reason || '';
     $('reason').hidden = !view.reason;
+    $('presentation').hidden = !view.presentation;
+    $('presentation-on').checked = view.presentation?.on === true;
+    $('presentation-on').disabled = presentationBusy;
     $('actions').replaceChildren(
       ...view.buttons.map((b) => {
         const el = document.createElement('button');
@@ -178,7 +191,8 @@
       window.close();
     } else if (res?.reason === 'tracking') {
       refreshes++; // a refresh still in flight must not draw over this
-      draw(brokenView(view.tab?.id === tabId ? view.tab : { id: tabId }, view.on));
+      const same = view.tab?.id === tabId;
+      draw(brokenView(same ? view.tab : { id: tabId }, view.on, same ? view.presentation : null));
     } else {
       await refresh(view.tab);
     }
@@ -243,6 +257,20 @@
     window.close();
   }
 
+  // Presentation mode: the switch goes to the service worker with the call's id; the menu stays open.
+  // The checkbox waits for the answer, then the menu shows the stored state.
+  async function setPresentation(on, callId) {
+    presentationBusy = true;
+    $('presentation-on').disabled = true;
+    try {
+      await toSW(BC.MSG.SESSION_PRESENTATION, { on, callId });
+    } catch (e) {
+      console.error('BC popup: presentation switch failed', e);
+    }
+    presentationBusy = false;
+    await refresh(view.tab);
+  }
+
   async function reloadTab(tabId) {
     await chrome.tabs.reload(tabId).catch(() => {});
     window.close();
@@ -299,6 +327,9 @@
   $('two-later').addEventListener('click', () => sendCards(TWO_LATER, LATER_MS));
   $('guide').addEventListener('click', () => {
     chrome.tabs.create({ url: chrome.runtime.getURL('pages/welcome.html') }).then(() => window.close());
+  });
+  $('presentation-on').addEventListener('change', (e) => {
+    if (view.presentation) setPresentation(e.target.checked, view.presentation.callId);
   });
   $('settings').addEventListener('click', openSettings);
   $('live').addEventListener('click', () => {
