@@ -36,7 +36,8 @@
   const isPluginSender = (sender) => sender?.tab === undefined || (sender.url || '').startsWith(chrome.runtime.getURL(''));
 
   // The menu page (pages/popup.html) has no tab.
-  const isPopupSender = (sender) => sender?.tab === undefined && (sender.url || '').startsWith(chrome.runtime.getURL('pages/popup.html'));
+  const isPopupSender = (sender) =>
+    sender?.tab === undefined && (sender?.url || '').split(/[?#]/)[0] === chrome.runtime.getURL('pages/popup.html');
 
   function logContext(sender) {
     if (isOptionsPage(sender)) return 'options';

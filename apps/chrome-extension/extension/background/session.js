@@ -26,7 +26,7 @@
     if (s.callId !== undefined) out.callId = s.callId;
     if (s.startedAt !== undefined) out.startedAt = s.startedAt;
     if (s.stopReason !== undefined) out.stopReason = s.stopReason;
-    if (s.presentation === true) out.presentation = true;
+    if (s.state === 'on' && s.presentation === true) out.presentation = true;
     return out;
   }
 
@@ -86,7 +86,7 @@
   // A stored session in a wrong format counts as off. An 'on' session needs its call and tab.
   function isValidStored(s) {
     if (!s || BC.contracts.check.SessionState(publicState(s)).length) return false;
-    if (s.state !== 'on') return true;
+    if (s.state !== 'on') return s.presentation === undefined;
     return (
       typeof s.callId === 'string' &&
       typeof s.startedAt === 'number' &&
@@ -151,14 +151,16 @@
   }
 
   // Toggle presentation mode. Only changes if the session is on and callId matches.
+  // Not through save(): no onChange (recognition keeps the call context) and no icon change.
   function setPresentation({ on, callId }) {
+    if (typeof on !== 'boolean') return Promise.reject(new Error('on must be a boolean'));
     return serial(async () => {
       await init();
       if (current.state !== 'on' || current.callId !== callId) return publicState();
-      const next = on ? { ...current, presentation: true } : { ...current };
       if (on === (current.presentation === true)) return publicState(); // no change
-      delete next.presentation; // ensure we don't store false
-      if (on) next.presentation = true;
+      // The field is stored only as true, never as false.
+      const { presentation, ...rest } = current;
+      const next = on ? { ...rest, presentation: true } : rest;
       await chrome.storage.session.set({ [KEY]: next });
       current = next;
       notifyTab(current.tabId, publicState());

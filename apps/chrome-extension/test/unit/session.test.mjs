@@ -375,3 +375,58 @@ test('setPresentation: bad stored presentation:value counts as off', async () =>
   await BC.session.init();
   assert.deepEqual(BC.session.publicState(), { state: 'off' });
 });
+
+// Every way the assistant turns off must take presentation mode with it.
+const endings = {
+  "stop('user')": (BC) => BC.session.stop('user'),
+  "stop('call_ended')": (BC) => BC.session.stop('call_ended'),
+  "stop('time_limit')": (BC) => BC.session.stop('time_limit'),
+  'onPageHello with a new pageId': (BC) => BC.session.onPageHello({ tabId: 7, pageId: 'p2' }),
+  onTabRemoved: (BC) => BC.session.onTabRemoved(7),
+  onTabLeftMeet: (BC) => BC.session.onTabLeftMeet(7),
+};
+for (const [name, end] of Object.entries(endings)) {
+  test(`setPresentation: mode is gone after ${name}, and a new start has no mode`, async () => {
+    const { BC, fake } = startServiceWorker();
+    const on = await BC.session.start({ tabId: 7, pageId: 'p1' });
+    await BC.session.setPresentation({ on: true, callId: on.callId });
+    await end(BC);
+    const stored = await BC.session.get();
+    assert.equal(stored.state, 'off');
+    assert.equal(stored.presentation, undefined);
+    assert.equal(fake.stores.session.get('session').presentation, undefined);
+    assert.equal(BC.session.publicState().presentation, undefined);
+    const again = await BC.session.start({ tabId: 7, pageId: 'p3' });
+    assert.equal(again.presentation, undefined);
+    assert.equal((await BC.session.get()).presentation, undefined);
+  });
+}
+
+test('setPresentation: the icon and its title do not change', async () => {
+  const { BC, fake } = startServiceWorker();
+  const on = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  const icons = fake.callsTo('action.setIcon').length;
+  const titles = fake.callsTo('action.setTitle').length;
+  await BC.session.setPresentation({ on: true, callId: on.callId });
+  await BC.session.setPresentation({ on: false, callId: on.callId });
+  assert.equal(fake.callsTo('action.setIcon').length, icons);
+  assert.equal(fake.callsTo('action.setTitle').length, titles);
+});
+
+test('setPresentation: on must be a boolean', async () => {
+  const { BC } = startServiceWorker();
+  const on = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  for (const bad of ['false', 1, 0, undefined]) {
+    await assert.rejects(BC.session.setPresentation({ on: bad, callId: on.callId }), /must be a boolean/);
+  }
+  assert.equal((await BC.session.get()).presentation, undefined);
+});
+
+test('a stored off record with presentation counts as broken: off without the mode', async () => {
+  const first = startServiceWorker();
+  first.fake.stores.session.set('session', { state: 'off', presentation: true });
+  const { BC } = startServiceWorker({ storage: first.fake.stores });
+  await BC.session.init();
+  assert.deepEqual(BC.session.publicState(), { state: 'off' });
+  assert.deepEqual(await BC.session.get(), { state: 'off' });
+});

@@ -353,7 +353,7 @@ flowchart LR
 
 | № | Task | Модель | Статус | Заметки |
 |---|---|---|---|---|
-| 1 | Договорённости и сеанс: признак режима | Haiku 5.5 high | ☑ | Реализована функция setPresentation; проверка SessionState для поля presentation; обработчик в router для session/presentation; все тесты 317 прошли |
+| 1 | Договорённости и сеанс: признак режима | Haiku 5.5 high | ☑ | Реализована функция setPresentation; проверка SessionState для поля presentation; обработчик в router для session/presentation; все тесты 317 прошли. **Проверка кода (Opus 5.5 high, commit 11f61c2):** серьёзных ошибок нет. Режим не переживает выключение: все пути выключения пишут новую запись `{state:'off', stopReason}` без `presentation`. Тесты не подогнаны, но были неполные — дописаны: режим уходит после `stop('call_ended')`, `stop('time_limit')`, `onPageHello` с новым `pageId`, `onTabRemoved`, `onTabLeftMeet`; значок не меняется; `on` не boolean → ошибка; запись `off` с `presentation` → выключен. Проверил порчей кода: при «режим переживает выключение» падают 8 тестов. Исправлено: `publicState` отдаёт `presentation` только при `state:'on'` (так в дизайне), `isValidStored` бракует `off` с `presentation`; `setPresentation` сам проверяет, что `on` — boolean (e2e task 2 зовут его в обход router); `isPopupSender` сверяет адрес точно, как соседние проверки. `npm test`: 326 прошли |
 | 2 | Вкладка Meet: правила в режиме показа | Haiku 5.5 high | ☐ | |
 | 3 | Меню значка и памятка | Haiku 5.5 high | ☐ | |
 | 4 | Итоговая проверка и подготовка к звонку | Opus 5.5 high | ☐ | |
