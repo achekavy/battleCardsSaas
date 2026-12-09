@@ -199,7 +199,7 @@ flowchart LR
 
 | id | title | body |
 |---|---|---|
-| `mindbox.summary` | `"We're also looking at Mindbox"` | `Placeholder text. Mindbox is built for retail and e-commerce: ask how they plan to cover player-specific scenarios. Name the two strengths of our product that matter most for their goals. Offer a side-by-side comparison after the call.` |
+| `mindbox.summary` | `"We're also looking at Mindbox"` | `Placeholder text. Mindbox is built for retail and e-commerce: ask how they plan to cover customer-specific scenarios. Name the two strengths of our product that matter most for their goals. Offer a side-by-side comparison after the call.` |
 | `smartico.summary` | `"We're also looking at Smartico"` | `Placeholder text. Smartico is strongest in gamification: ask whether gamification is their main goal or one of several. Show what we cover beyond it: segmentation, campaigns, analytics. Offer a side-by-side comparison after the call.` |
 | `optimove.summary` | `"We're also looking at Optimove"` | `Placeholder text. Optimove is a large platform with a long onboarding: ask how fast they need the first campaigns live. Name our typical launch time and who does the setup. Offer a side-by-side comparison after the call.` |
 

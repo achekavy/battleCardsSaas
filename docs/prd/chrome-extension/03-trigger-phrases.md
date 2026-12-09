@@ -13,7 +13,7 @@
 | 3 | Лид | — | We pay Optimove about half of what you quoted. | Optimove · Цена |
 | 4 | Лид | — | Optimove gave us a big discount for a three-year deal. | Optimove · Цена |
 | 5 | Лид | — | Smartico is way less expensive for our volume. | Smartico · Цена |
-| 6 | Лид | — | Smartico charges per active player, which works better for our budget. | Smartico · Цена |
+| 6 | Лид | — | Smartico charges per active user, which works better for our budget. | Smartico · Цена |
 | 7 | Лид | — | What we pay Smartico per month is much lower. | Smartico · Цена |
 | 8 | Лид | — | Smartico's license cost is lower than yours. | Smartico · Цена |
 | 9 | Лид | — | Mindbox is cheaper, to be honest. | Mindbox · Цена |
@@ -29,7 +29,7 @@
 | 14 | Лид | — | Optimove has a native Snowflake connector. | Optimove · Интеграции |
 | 15 | Лид | — | Their API, I mean Optimove's, is really well documented. | Optimove · Интеграции |
 | 16 | Лид | — | Optimove already syncs with our CRM. | Optimove · Интеграции |
-| 17 | Лид | — | Smartico plugs straight into our casino platform. | Smartico · Интеграции |
+| 17 | Лид | — | Smartico plugs straight into our ecommerce platform. | Smartico · Интеграции |
 | 18 | Лид | — | Smartico has ready integrations with most game providers. | Smartico · Интеграции |
 | 19 | Лид | — | We connected Smartico to our back office in two weeks. | Smartico · Интеграции |
 | 20 | Лид | — | Smartico's webhooks cover everything we need. | Smartico · Интеграции |
@@ -45,9 +45,9 @@ Smartico — геймификация, Optimove — AI-оптимизация к
 | № | Кто | Что было до | Фраза | Ожидаем |
 |---|---|---|---|---|
 | 25 | Лид | — | Smartico's gamification is really strong. | Smartico · Фича |
-| 26 | Лид | — | With Smartico we run missions and tournaments for players. | Smartico · Фича |
+| 26 | Лид | — | With Smartico we run missions and tournaments for customers. | Smartico · Фича |
 | 27 | Лид | — | Smartico has leaderboards and badges built in. | Smartico · Фича |
-| 28 | Лид | — | Our players love the mini-games in Smartico. | Smartico · Фича |
+| 28 | Лид | — | Our customers love the mini-games in Smartico. | Smartico · Фича |
 | 29 | Лид | — | Optimove's AI optimizes our campaigns automatically. | Optimove · Фича |
 | 30 | Лид | — | Optimove uses machine learning to pick the best offer. | Optimove · Фича |
 | 31 | Лид | — | With Optimove the campaigns basically optimize themselves. | Optimove · Фича |
@@ -126,7 +126,7 @@ Smartico — геймификация, Optimove — AI-оптимизация к
 | 75 | Лид | — | Mindbox gives us more for less. | Mindbox · Цена |
 | 76 | Лид | — | Mindbox fits right into our tech stack. | Mindbox · Интеграции |
 | 77 | Лид | — | Optimove talks to all our systems. | Optimove · Интеграции |
-| 78 | Лид | — | With Smartico our players compete for prizes every week. | Smartico · Фича |
+| 78 | Лид | — | With Smartico our customers compete for prizes every week. | Smartico · Фича |
 | 79 | Лид | — | Optimove figures out on its own which message works best. | Optimove · Фича |
 | 80 | Лид | — | Mindbox lets customers collect bonuses for every purchase. | Mindbox · Фича |
 

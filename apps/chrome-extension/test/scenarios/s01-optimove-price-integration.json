@@ -57,7 +57,7 @@
     },
     {
       "speaker": "lead",
-      "text": "And honestly, the gamification in Smartico is what our players keep asking for.",
+      "text": "And honestly, the gamification in Smartico is what our customers keep asking for.",
       "expect": [{ "competitor": "smartico", "topic": "feature", "kind": "direct" }],
       "must_not_fire": []
     },

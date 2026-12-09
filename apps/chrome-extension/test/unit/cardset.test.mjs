@@ -66,7 +66,7 @@ test('dictionaries and summary cards are exactly as in the design', () => {
   assert.deepEqual(summary('mindbox'), {
     id: 'mindbox.summary', competitorId: 'mindbox', topic: 'summary',
     title: '"We\'re also looking at Mindbox"',
-    body: 'Placeholder text. Mindbox is built for retail and e-commerce: ask how they plan to cover player-specific scenarios. Name the two strengths of our product that matter most for their goals. Offer a side-by-side comparison after the call.',
+    body: 'Placeholder text. Mindbox is built for retail and e-commerce: ask how they plan to cover customer-specific scenarios. Name the two strengths of our product that matter most for their goals. Offer a side-by-side comparison after the call.',
   });
   assert.deepEqual(summary('smartico'), {
     id: 'smartico.summary', competitorId: 'smartico', topic: 'summary',
