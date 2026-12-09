@@ -1,0 +1,77 @@
+{
+  "id": "s01",
+  "title": "Optimove: цена и интеграция с хранилищем, ложные срабатывания",
+  "source": "synthetic",
+  "language": "en",
+  "voices": { "rep": "am_michael", "lead": "af_heart" },
+  "turns": [
+    {
+      "speaker": "rep",
+      "text": "Thanks for joining. Last time you mentioned you were looking at a few CDP options. Where are you on that?",
+      "expect": [],
+      "must_not_fire": ["any"]
+    },
+    {
+      "speaker": "lead",
+      "text": "Yeah, we're down to two. Honestly, Optimove came in cheaper than you.",
+      "expect": [{ "competitor": "optimove", "topic": "price", "kind": "direct" }],
+      "must_not_fire": []
+    },
+    {
+      "speaker": "rep",
+      "text": "Okay, good to know. Walk me through what they quoted.",
+      "expect": [],
+      "must_not_fire": ["any"]
+    },
+    {
+      "speaker": "lead",
+      "text": "Roughly half of what you quoted, for the same number of seats.",
+      "expect": [{ "competitor": "optimove", "topic": "price", "kind": "followup_no_name" }],
+      "must_not_fire": []
+    },
+    {
+      "speaker": "rep",
+      "text": "Right. Let me ask about your stack. What are you running for data today?",
+      "expect": [],
+      "must_not_fire": ["any"]
+    },
+    {
+      "speaker": "lead",
+      "text": "Our warehouse is Snowflake. Does Optimove integrate with that out of the box?",
+      "expect": [{ "competitor": "optimove", "topic": "integrations", "kind": "question_with_name" }],
+      "must_not_fire": []
+    },
+    {
+      "speaker": "rep",
+      "text": "Optimove is a solid product. We connect to Snowflake natively, so you'd spend less time on setup.",
+      "expect": [],
+      "must_not_fire": ["optimove.integrations", "optimove.price"],
+      "note": "Менеджер сам называет конкурента. Карточка не должна появиться (PRD 3, требование 1)."
+    },
+    {
+      "speaker": "lead",
+      "text": "Optimal, that sounds nice. Let's keep going.",
+      "expect": [],
+      "must_not_fire": ["any"],
+      "note": "Слово «optimal» из колонки «Не ловим»."
+    },
+    {
+      "speaker": "lead",
+      "text": "And honestly, the gamification in Smartico is what our players keep asking for.",
+      "expect": [{ "competitor": "smartico", "topic": "feature", "kind": "direct" }],
+      "must_not_fire": []
+    },
+    {
+      "speaker": "rep",
+      "text": "Got it. We don't do gamification natively, but I can show you how missions are built on top of our segments.",
+      "expect": [],
+      "must_not_fire": ["any"]
+    },
+    {
+      "speaker": "lead",
+      "text": "Okay. Let's book a demo next week, and I'll loop in our data lead.",
+      "expect": [],
+      "must_not_fire": ["any"]
+    }
+  ]
+}
