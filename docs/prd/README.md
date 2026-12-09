@@ -14,11 +14,11 @@
 | 2 | [Расшифровка звонка](chrome-extension/02-transcription.md) | Согласован, [технический дизайн](../design/02-transcription.md) выполнен (task 1–12, 03.12.2026, архив 0.2.0). Движок — AssemblyAI (решение владельца, 02.12.2026). Ждёт приёмки на звонке | Opus 5.5 max | Task 5, 8, 10 — Sonnet 5.5 high; task 7 — Opus 5.5 high; task 4, 6, 9, 11 — локальная модель → Haiku 5.5 high → Sonnet 5.5 high; проверка кода — Opus 5.5 high после task 7, после task 10 и в task 12 |
 | 3 | [Распознавание момента](chrome-extension/03-trigger.md) | Согласован, [технический дизайн](../design/03-trigger.md) выполнен (task 1–5, 04.12.2026, архив 0.3.0). Ждёт приёмки на звонке | Opus 5.5 max | Task 2, 4, 5 — Opus 5.5 high; task 1, 3 — Sonnet 5.5 high; проверка кода — Opus 5.5 high после каждого task |
 | 4 | Горячие клавиши | — | Opus 5.5 high | Sonnet 5.5 high — пробуем |
-| 5 | [Режим показа](chrome-extension/05-presentation-mode.md) | Черновик, 09.12.2026. [Технический дизайн](../design/05-presentation-mode.md) написан, ждёт согласования вместе с PRD | Opus 5.5 max | Task 1, 2, 4 — Opus 5.5 high: режим ослабляет правила приватности; task 3 — Sonnet 5.5 high; проверка кода — Opus 5.5 high после каждого task |
+| 5 | [Режим показа](chrome-extension/05-presentation-mode.md) | Согласован, 09.12.2026, [технический дизайн](../design/05-presentation-mode.md) согласован (task 1–4) | Opus 5.5 max | Task 1–3 — Haiku 5.5 high (решение владельца: MVP); проверка кода после каждого task и task 4 — Opus 5.5 high |
 
 Архитектура плагина и договорённости между частями — [docs/design/00-architecture.md](../design/00-architecture.md).
 
-Модели для PRD 4 и 5 — предварительные, уточним, когда PRD будет согласован. Резервные движки (Deepgram, Soniox, субтитры Meet) были PRD 4, 07.12.2026 перенесены в [бэклог](../backlog.md). Как выбираем модель — в [.bb/AGENTS.md](../../.bb/AGENTS.md), раздел «Какую модель брать».
+Модели для PRD 4 — предварительные, уточним, когда PRD будет согласован. Резервные движки (Deepgram, Soniox, субтитры Meet) были PRD 4, 07.12.2026 перенесены в [бэклог](../backlog.md). Как выбираем модель — в [.bb/AGENTS.md](../../.bb/AGENTS.md), раздел «Какую модель брать».
 
 ## Что дальше
 
