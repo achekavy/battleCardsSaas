@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.local/saas-pricing-analyzer/input.v1.json",
+  "title": "SaaS pricing analysis input",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["url"],
+  "properties": {
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "description": "Официальная страница SaaS или конкретный URL для анализа."
+    },
+    "vendor": {
+      "type": ["string", "null"],
+      "description": "Название вендора, если его нельзя однозначно вывести из URL."
+    },
+    "as_of": {
+      "type": ["string", "null"],
+      "format": "date",
+      "description": "Дата, на которую нужно восстановить ценовую политику."
+    },
+    "scenario": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "country": { "type": ["string", "null"] },
+        "currency": { "type": ["string", "null"] },
+        "tax_mode": { "type": ["string", "null"] },
+        "customer_status": {
+          "type": "string",
+          "enum": ["new", "existing", "unknown"]
+        },
+        "segment": { "type": ["string", "null"] },
+        "volumes": {
+          "type": "object",
+          "additionalProperties": { "type": "number" },
+          "description": "Именованные объемы: contacts, emails, orders, seats и другие."
+        },
+        "modules": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "requirements": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "term_months": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "billing": {
+          "type": "string",
+          "enum": ["monthly", "annual", "unknown"]
+        }
+      }
+    }
+  }
+}

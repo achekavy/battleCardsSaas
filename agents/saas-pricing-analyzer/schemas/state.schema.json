@@ -1,0 +1,507 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.local/saas-pricing-analyzer/state.v1.json",
+  "title": "SaaS pricing analysis state",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "input",
+    "assumptions",
+    "sources",
+    "marketing_claims",
+    "calculator",
+    "meters",
+    "formula",
+    "amplification",
+    "patterns",
+    "scenarios",
+    "tco_lines",
+    "contract_terms",
+    "unknowns",
+    "contradictions"
+  ],
+  "properties": {
+    "schema_version": { "const": "pricing_analysis_state.v1" },
+    "input": { "type": "object" },
+    "assumptions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/assumption" }
+    },
+    "sources": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/source" }
+    },
+    "marketing_claims": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/claim" }
+    },
+    "calculator": { "$ref": "#/$defs/calculator" },
+    "meters": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/meter" }
+    },
+    "formula": { "$ref": "#/$defs/formula" },
+    "amplification": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/amplification" }
+    },
+    "patterns": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/pattern" }
+    },
+    "scenarios": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/scenario" }
+    },
+    "tco_lines": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/tco_line" }
+    },
+    "contract_terms": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/contract_term" }
+    },
+    "unknowns": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/unknown" }
+    },
+    "contradictions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/contradiction" }
+    }
+  },
+  "$defs": {
+    "evidence_status": {
+      "type": "string",
+      "enum": ["fact", "calculation", "inference", "hypothesis", "unknown"]
+    },
+    "assumption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "value", "rationale"],
+      "properties": {
+        "field": { "type": "string" },
+        "value": {},
+        "rationale": { "type": "string" }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "url", "source_type", "retrieved_at", "reliability"],
+      "properties": {
+        "id": { "type": "string" },
+        "url": { "type": "string", "format": "uri" },
+        "source_type": {
+          "type": "string",
+          "enum": [
+            "pricing_page",
+            "offer",
+            "terms",
+            "billing_docs",
+            "calculator",
+            "marketplace",
+            "reseller",
+            "procurement",
+            "case",
+            "community",
+            "other"
+          ]
+        },
+        "retrieved_at": { "type": "string", "format": "date" },
+        "published_at": { "type": ["string", "null"], "format": "date" },
+        "version": { "type": ["string", "null"] },
+        "geography": { "type": ["string", "null"] },
+        "currency": { "type": ["string", "null"] },
+        "customer_status": {
+          "type": "string",
+          "enum": ["new", "existing", "all", "unknown"]
+        },
+        "reliability": {
+          "type": "string",
+          "enum": ["official", "partner", "customer", "community"]
+        },
+        "excerpt": { "type": ["string", "null"], "maxLength": 400 }
+      }
+    },
+    "claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text", "source_ids", "evidence_status"],
+      "properties": {
+        "id": { "type": "string" },
+        "text": { "type": "string" },
+        "source_ids": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "evidence_status": { "$ref": "#/$defs/evidence_status" }
+      }
+    },
+    "calculator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["statuses", "searched_locations", "implementations"],
+      "properties": {
+        "statuses": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": [
+              "public_working",
+              "hidden_public",
+              "downloadable",
+              "archived_or_partner",
+              "lead_form_only",
+              "not_found"
+            ]
+          }
+        },
+        "searched_locations": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "implementations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/calculator_implementation" }
+        }
+      }
+    },
+    "calculator_implementation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "url", "inputs", "computed_by", "test_runs", "evidence_status"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "public_working",
+            "hidden_public",
+            "downloadable",
+            "archived_or_partner",
+            "lead_form_only"
+          ]
+        },
+        "url": { "type": ["string", "null"] },
+        "owner": { "type": ["string", "null"] },
+        "version": { "type": ["string", "null"] },
+        "inputs": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "formula": { "type": ["string", "null"] },
+        "computed_by": {
+          "type": "string",
+          "enum": ["frontend", "server", "spreadsheet", "unknown"]
+        },
+        "test_runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "input", "output"],
+            "properties": {
+              "name": { "type": "string" },
+              "input": { "type": "object" },
+              "output": {},
+              "reproducible": { "type": ["boolean", "null"] }
+            }
+          }
+        },
+        "discrepancies": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "access_limitation": { "type": ["string", "null"] },
+        "evidence_status": { "$ref": "#/$defs/evidence_status" },
+        "source_ids": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "meter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "definition", "kind", "aggregation", "evidence_status", "source_ids"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "definition": { "type": "string" },
+        "kind": { "type": "string", "enum": ["stock", "flow", "unknown"] },
+        "aggregation": {
+          "type": "string",
+          "enum": ["max", "sum", "average", "percentile", "unique", "unknown"]
+        },
+        "controlled_by": {
+          "type": "string",
+          "enum": ["customer", "end_user", "external_system", "vendor", "unknown"]
+        },
+        "quota": { "type": ["number", "null"] },
+        "overage_rate": { "type": ["number", "null"] },
+        "unit": { "type": ["string", "null"] },
+        "currency": { "type": ["string", "null"] },
+        "reset_period": { "type": ["string", "null"] },
+        "retention": { "type": ["string", "null"] },
+        "deletion_effect": { "type": ["string", "null"] },
+        "included_events": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "evidence_status": { "$ref": "#/$defs/evidence_status" },
+        "source_ids": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "formula": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["expression", "components"],
+      "properties": {
+        "expression": { "type": ["string", "null"] },
+        "minimum": { "type": ["number", "null"] },
+        "currency": { "type": ["string", "null"] },
+        "tax_included": { "type": ["boolean", "null"] },
+        "components": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "basis", "evidence_status", "source_ids"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "enum": [
+                  "base",
+                  "modules",
+                  "storage_overage",
+                  "usage_overage",
+                  "fixed_extras",
+                  "services",
+                  "discounts",
+                  "pass_through",
+                  "taxes"
+                ]
+              },
+              "basis": { "type": "string" },
+              "evidence_status": { "$ref": "#/$defs/evidence_status" },
+              "source_ids": {
+                "type": "array",
+                "items": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "amplification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "business_action", "chain", "edges"],
+      "properties": {
+        "id": { "type": "string" },
+        "business_action": { "type": "string" },
+        "chain": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["from", "to", "creates_billable_unit", "evidence_status", "source_ids"],
+            "properties": {
+              "from": { "type": "string" },
+              "to": { "type": "string" },
+              "creates_billable_unit": { "type": ["boolean", "null"] },
+              "meter_id": { "type": ["string", "null"] },
+              "units_per_event": { "type": ["number", "null"] },
+              "retention": { "type": ["string", "null"] },
+              "can_trigger_next": { "type": ["boolean", "null"] },
+              "evidence_status": { "$ref": "#/$defs/evidence_status" },
+              "source_ids": {
+                "type": "array",
+                "items": { "type": "string" }
+              }
+            }
+          }
+        },
+        "factor": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "low": { "type": ["number", "null"] },
+            "base": { "type": ["number", "null"] },
+            "high": { "type": ["number", "null"] },
+            "unit": { "type": ["string", "null"] }
+          }
+        }
+      }
+    },
+    "pattern": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pattern", "explanation", "evidence_status", "source_ids"],
+      "properties": {
+        "pattern": {
+          "type": "string",
+          "enum": [
+            "hidden_proxy_meter",
+            "flow_and_stock",
+            "peak_billing",
+            "fan_out",
+            "double_counting",
+            "historical_accumulation",
+            "percentage_modules",
+            "threshold_cliff",
+            "seat_minimum",
+            "forced_bundle",
+            "paid_security",
+            "environment_tax",
+            "opaque_credits",
+            "intro_discount",
+            "renewal_trap",
+            "pass_through",
+            "vendor_generated_usage",
+            "switching_tax"
+          ]
+        },
+        "explanation": { "type": "string" },
+        "evidence_status": { "$ref": "#/$defs/evidence_status" },
+        "source_ids": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "scenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "inputs", "components", "evidence_status"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "enum": ["low", "base", "high", "threshold", "stress", "year_1", "steady", "exit"]
+        },
+        "inputs": { "type": "object" },
+        "total": { "type": ["number", "null"] },
+        "currency": { "type": ["string", "null"] },
+        "components": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "amount"],
+            "properties": {
+              "name": { "type": "string" },
+              "amount": { "type": ["number", "null"] }
+            }
+          }
+        },
+        "marginal_cost": { "type": ["number", "null"] },
+        "effective_unit_price": { "type": ["number", "null"] },
+        "evidence_status": { "$ref": "#/$defs/evidence_status" }
+      }
+    },
+    "tco_line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["category", "obligation", "payer", "cadence", "estimate_class"],
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": [
+            "subscription",
+            "onboarding",
+            "data_migration",
+            "integration",
+            "partners",
+            "internal_team",
+            "content_operations",
+            "external_infrastructure",
+            "compliance",
+            "support",
+            "exit"
+          ]
+        },
+        "obligation": {
+          "type": "string",
+          "enum": ["required", "optional", "unknown"]
+        },
+        "payer": {
+          "type": "string",
+          "enum": ["vendor", "partner", "customer", "unknown"]
+        },
+        "cadence": {
+          "type": "string",
+          "enum": ["one_time", "recurring", "unknown"]
+        },
+        "basis": { "type": ["string", "null"] },
+        "amount": { "type": ["number", "null"] },
+        "currency": { "type": ["string", "null"] },
+        "estimate_class": {
+          "type": "string",
+          "enum": [
+            "exact_public_price",
+            "confirmed_range",
+            "formula",
+            "benchmark_or_hypothesis",
+            "unknown"
+          ]
+        },
+        "source_ids": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "contract_term": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["term", "value", "evidence_status", "source_ids"],
+      "properties": {
+        "term": { "type": "string" },
+        "value": { "type": ["string", "null"] },
+        "evidence_status": { "$ref": "#/$defs/evidence_status" },
+        "source_ids": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "unknown": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "searched", "potential_effect", "risk", "resolving_data"],
+      "properties": {
+        "field": { "type": "string" },
+        "searched": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "potential_effect": { "type": "string" },
+        "risk": { "type": "string", "enum": ["low", "medium", "high"] },
+        "resolving_data": { "type": "string" }
+      }
+    },
+    "contradiction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "source_ids"],
+      "properties": {
+        "description": { "type": "string" },
+        "source_ids": {
+          "type": "array",
+          "minItems": 2,
+          "items": { "type": "string" }
+        },
+        "likely_applicable_source_id": { "type": ["string", "null"] }
+      }
+    }
+  }
+}
