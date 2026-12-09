@@ -22,6 +22,7 @@ test('architecture examples pass the checks', () => {
   assert.deepEqual(check.SessionState({ state: 'off' }), []);
   assert.deepEqual(check.SessionState({ state: 'on', callId: 'c1', startedAt: 1 }), []);
   assert.deepEqual(check.SessionState({ state: 'off', stopReason: 'time_limit' }), []);
+  assert.deepEqual(check.SessionState({ state: 'on', callId: 'c1', startedAt: 1, presentation: true }), []);
 });
 
 const SEGMENT = { track: 'lead', text: 'Optimove is cheaper', isFinal: false, startMs: 0, endMs: 900, receivedAt: 1, engine: 'assemblyai' };
@@ -88,6 +89,9 @@ test('broken objects give errors', () => {
   assert.notDeepEqual(check.CardUserEvent({ cardId: 'a.price', action: 'closed', at: 1 }), []);
   assert.notDeepEqual(check.SessionState({ state: 'paused' }), []);
   assert.notDeepEqual(check.SessionState({ state: 'off', stopReason: 'bored' }), []);
+  assert.notDeepEqual(check.SessionState({ state: 'on', callId: 'c1', startedAt: 1, presentation: false }), []);
+  assert.notDeepEqual(check.SessionState({ state: 'on', callId: 'c1', startedAt: 1, presentation: 'yes' }), []);
+  assert.notDeepEqual(check.SessionState({ state: 'on', callId: 'c1', startedAt: 1, presentation: 1 }), []);
   for (const fn of Object.values(check)) {
     assert.notDeepEqual(fn(null), []);
     assert.notDeepEqual(fn('x'), []);

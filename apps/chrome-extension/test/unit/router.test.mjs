@@ -246,6 +246,42 @@ test('log/append from the hidden page gets the offscreen context', async () => {
   assert.equal((await BC.diagLog.read()).at(-1).ctx, 'offscreen');
 });
 
+test('session/presentation: only from the menu, with boolean on and callId', async () => {
+  const { fake } = startServiceWorker();
+  const on = await fake.dispatch(sw('session/start', { pageId: 'p1' }), meetSender(7));
+
+  // from the menu
+  const menu = await fake.dispatch(sw('session/presentation', { on: true, callId: on.callId }), extPageSender('popup'));
+  assert.deepEqual(menu, { ...on, presentation: true });
+
+  // not from a Meet tab
+  const meet = await fake.dispatch(sw('session/presentation', { on: false, callId: on.callId }), meetSender(7));
+  assert.equal(meet.ok, false);
+  assert.match(meet.error, /only from the menu/);
+
+  // not from options
+  const opts = await fake.dispatch(sw('session/presentation', { on: false, callId: on.callId }), extPageSender('options'));
+  assert.equal(opts.ok, false);
+
+  // not from offscreen
+  const offscreen = await fake.dispatch(sw('session/presentation', { on: false, callId: on.callId }), offscreenSender);
+  assert.equal(offscreen.ok, false);
+
+  // bad on
+  const badOn = await fake.dispatch(sw('session/presentation', { on: 'yes', callId: on.callId }), extPageSender('popup'));
+  assert.equal(badOn.ok, false);
+  assert.match(badOn.error, /must be a boolean/);
+
+  // bad callId
+  const badId = await fake.dispatch(sw('session/presentation', { on: true, callId: '' }), extPageSender('popup'));
+  assert.equal(badId.ok, false);
+  assert.match(badId.error, /callId must be a non-empty string/);
+
+  // no callId
+  const noId = await fake.dispatch(sw('session/presentation', { on: true }), extPageSender('popup'));
+  assert.equal(noId.ok, false);
+});
+
 test('the live-feed port listener is registered synchronously in start()', () => {
   const { fake } = startServiceWorker();
   assert.equal(fake.chrome.runtime.onConnect.listeners.length, 1);

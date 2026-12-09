@@ -26,6 +26,7 @@
     if (s.callId !== undefined) out.callId = s.callId;
     if (s.startedAt !== undefined) out.startedAt = s.startedAt;
     if (s.stopReason !== undefined) out.stopReason = s.stopReason;
+    if (s.presentation === true) out.presentation = true;
     return out;
   }
 
@@ -91,7 +92,8 @@
       typeof s.startedAt === 'number' &&
       Number.isInteger(s.tabId) &&
       typeof s.pageId === 'string' &&
-      s.pageId.length > 0
+      s.pageId.length > 0 &&
+      (s.presentation === undefined || s.presentation === true)
     );
   }
 
@@ -148,6 +150,23 @@
     });
   }
 
+  // Toggle presentation mode. Only changes if the session is on and callId matches.
+  function setPresentation({ on, callId }) {
+    return serial(async () => {
+      await init();
+      if (current.state !== 'on' || current.callId !== callId) return publicState();
+      const next = on ? { ...current, presentation: true } : { ...current };
+      if (on === (current.presentation === true)) return publicState(); // no change
+      delete next.presentation; // ensure we don't store false
+      if (on) next.presentation = true;
+      await chrome.storage.session.set({ [KEY]: next });
+      current = next;
+      notifyTab(current.tabId, publicState());
+      log('session/presentation', { callId, on });
+      return publicState();
+    });
+  }
+
   // Full stored state, with tabId and pageId. Not for sending outside the service worker.
   async function get() {
     await init();
@@ -179,6 +198,7 @@
     init,
     start,
     stop,
+    setPresentation,
     get,
     onPageHello,
     onTabRemoved: endInTab,

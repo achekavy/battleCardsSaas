@@ -18,6 +18,7 @@
     SESSION_START: 'session/start',
     SESSION_STOP: 'session/stop',
     SESSION_GET: 'session/get',
+    SESSION_PRESENTATION: 'session/presentation',
     CARDSET_GET: 'cardset/get',
     CARD_USER_EVENT: 'CardUserEvent',
     TEST_SHOW_CARDS: 'test/show-cards',
@@ -77,6 +78,12 @@
     if (typeof obj[field] !== 'boolean') errors.push(`${field} must be a boolean`);
   }
 
+  function checkBooleanTrue(errors, obj, field, optional = false) {
+    const v = obj[field];
+    if (v === undefined && optional) return;
+    if (v !== true) errors.push(`${field} must be true`);
+  }
+
   // Finite number >= 0.
   function checkNonNegative(errors, obj, field) {
     if (!isNum(obj[field]) || obj[field] < 0) errors.push(`${field} must be a number >= 0`);
@@ -121,6 +128,7 @@
       checkString(errors, o, 'callId', true);
       checkNumber(errors, o, 'startedAt', true);
       checkOneOf(errors, o, 'stopReason', STOP_REASONS, true);
+      checkBooleanTrue(errors, o, 'presentation', true);
       return errors;
     },
     TranscriptSegment(o) {

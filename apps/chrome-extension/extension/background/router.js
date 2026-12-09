@@ -35,6 +35,9 @@
   // Pages of the plugin: no tab (the menu) or a tab with the plugin's own address. Meet tabs are neither.
   const isPluginSender = (sender) => sender?.tab === undefined || (sender.url || '').startsWith(chrome.runtime.getURL(''));
 
+  // The menu page (pages/popup.html) has no tab.
+  const isPopupSender = (sender) => sender?.tab === undefined && (sender.url || '').startsWith(chrome.runtime.getURL('pages/popup.html'));
+
   function logContext(sender) {
     if (isOptionsPage(sender)) return 'options';
     if (isOffscreenPage(sender)) return 'offscreen';
@@ -119,6 +122,12 @@
         transcriber: transcriber ?? null,
         hasKey: typeof assemblyaiKey === 'string' && assemblyaiKey.length > 0,
       };
+    },
+    async [BC.MSG.SESSION_PRESENTATION](p, sender) {
+      if (!isPopupSender(sender)) throw new Error(`${BC.MSG.SESSION_PRESENTATION} is accepted only from the menu`);
+      if (typeof p.on !== 'boolean') throw new Error('on must be a boolean');
+      if (!isStr(p.callId)) throw new Error('callId must be a non-empty string');
+      return BC.session.setPresentation({ on: p.on, callId: p.callId });
     },
     async [BC.MSG.CARDSET_GET]() {
       return BC.cardset.load();

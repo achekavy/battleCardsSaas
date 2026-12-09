@@ -266,3 +266,112 @@ test('onChange: a listener that changes its arguments does not change what the n
   assert.deepEqual(seen, [['on', 7, 'off']]);
   assert.equal((await BC.session.get()).tabId, 7);
 });
+
+test('setPresentation: when session is off, nothing changes', async () => {
+  const { BC } = startServiceWorker();
+  const result = await BC.session.setPresentation({ on: true, callId: 'x' });
+  assert.deepEqual(result, { state: 'off' });
+  assert.deepEqual(await BC.session.get(), { state: 'off' });
+});
+
+test('setPresentation: when callId does not match, nothing changes', async () => {
+  const { BC } = startServiceWorker();
+  const on = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  const result = await BC.session.setPresentation({ on: true, callId: 'wrong' });
+  assert.deepEqual(result, on);
+  assert.deepEqual(await BC.session.get(), { ...on, tabId: 7, pageId: 'p1' });
+});
+
+test('setPresentation: on=true adds presentation to the session and publicState', async () => {
+  const { BC, fake } = startServiceWorker();
+  const on = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  const result = await BC.session.setPresentation({ on: true, callId: on.callId });
+  assert.deepEqual(result, { ...on, presentation: true });
+  assert.deepEqual(BC.session.publicState(), { ...on, presentation: true });
+  assert.deepEqual(await BC.session.get(), { ...on, tabId: 7, pageId: 'p1', presentation: true });
+  assert.deepEqual(sessionMessages(fake).at(-1)[1].payload, { ...on, presentation: true });
+});
+
+test('setPresentation: on=false removes presentation from the session', async () => {
+  const { BC, fake } = startServiceWorker();
+  const on = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  await BC.session.setPresentation({ on: true, callId: on.callId });
+  const result = await BC.session.setPresentation({ on: false, callId: on.callId });
+  assert.deepEqual(result, on);
+  assert.deepEqual(BC.session.publicState(), on);
+  assert.deepEqual((await BC.session.get()).presentation, undefined);
+});
+
+test('setPresentation: same value twice does nothing the second time', async () => {
+  const { BC, fake } = startServiceWorker();
+  const on = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  const msgs1 = sessionMessages(fake).length;
+  await BC.session.setPresentation({ on: true, callId: on.callId });
+  const msgs2 = sessionMessages(fake).length;
+  const result = await BC.session.setPresentation({ on: true, callId: on.callId });
+  const msgs3 = sessionMessages(fake).length;
+  assert.deepEqual(result, { ...on, presentation: true });
+  assert.ok(msgs2 > msgs1);
+  assert.equal(msgs3, msgs2); // no new message
+});
+
+test('setPresentation: does not call onChange listeners', async () => {
+  const { BC } = startServiceWorker();
+  const on = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  const calls = [];
+  BC.session.onChange(() => calls.push('change'));
+  await BC.session.setPresentation({ on: true, callId: on.callId });
+  assert.equal(calls.length, 0);
+  await BC.session.setPresentation({ on: false, callId: on.callId });
+  assert.equal(calls.length, 0);
+});
+
+test('setPresentation: logs the change', async () => {
+  const { BC, fake } = startServiceWorker();
+  const on = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  const logs = [];
+  BC.diagLog = { append: (entries) => logs.push(entries) };
+  await BC.session.setPresentation({ on: true, callId: on.callId });
+  assert.ok(logs.length > 0);
+  assert.deepEqual(logs[logs.length - 1][0], { t: logs[logs.length - 1][0].t, type: 'session/presentation', data: { callId: on.callId, on: true } });
+});
+
+test('setPresentation: mode survives session restart on same tab and page', async () => {
+  const { BC } = startServiceWorker();
+  const on = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  await BC.session.setPresentation({ on: true, callId: on.callId });
+  const stored1 = await BC.session.get();
+  assert.equal(stored1.presentation, true);
+  const result = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  assert.equal(result.presentation, true);
+  const stored2 = await BC.session.get();
+  assert.equal(stored2.presentation, true);
+});
+
+test('setPresentation: mode is cleared on stop', async () => {
+  const { BC } = startServiceWorker();
+  const on = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  await BC.session.setPresentation({ on: true, callId: on.callId });
+  assert.equal((await BC.session.get()).presentation, true);
+  await BC.session.stop('user');
+  assert.equal((await BC.session.get()).presentation, undefined);
+});
+
+test('setPresentation: new start does not have mode', async () => {
+  const { BC } = startServiceWorker();
+  const on1 = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  await BC.session.setPresentation({ on: true, callId: on1.callId });
+  await BC.session.stop('user');
+  const on2 = await BC.session.start({ tabId: 7, pageId: 'p1' });
+  assert.notEqual(on2.callId, on1.callId);
+  assert.equal((await BC.session.get()).presentation, undefined);
+});
+
+test('setPresentation: bad stored presentation:value counts as off', async () => {
+  const first = startServiceWorker();
+  const on = await first.BC.session.start({ tabId: 7, pageId: 'p1' });
+  first.fake.stores.session.set('session', { ...on, tabId: 7, pageId: 'p1', presentation: 'yes' });
+  const { BC } = startServiceWorker({ storage: first.fake.stores });
+  await BC.session.init();
+  assert.deepEqual(BC.session.publicState(), { state: 'off' });
+});
