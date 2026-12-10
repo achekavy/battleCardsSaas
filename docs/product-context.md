@@ -84,5 +84,6 @@ Job stories: «Когда …, хочу …, чтобы …». В начале �
 ## Связанные документы
 
 - [Стандарт батлкарты](battlecard-standard.md)
+- [Критерии хорошего продукта](product-criteria.md)
 - [Реестр PRD](prd/README.md)
 - [Бэклог](backlog.md)
