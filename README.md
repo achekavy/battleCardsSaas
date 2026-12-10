@@ -94,6 +94,7 @@ Decisions are logged in [docs/decisions/](docs/decisions/), experiments in [docs
 |---|---|
 | [apps/chrome-extension/](apps/chrome-extension/) | The Chrome extension: code, tests, install guide |
 | [agents/](agents/) | Agent skills for the future SaaS (e.g. `saas-pricing-analyzer`). For now they live here as skills; later they become agents inside the SaaS |
+| [acquisition/](acquisition/) | Customer acquisition: landing page ideas and backlog |
 | [docs/product-context.md](docs/product-context.md) | Product vision, users, principles, glossary |
 | [docs/battlecard-standard.md](docs/battlecard-standard.md) | Battlecard standard: company brief, competitor document, short cards |
 | [docs/prd/](docs/prd/) | Epics and PRDs, with a status registry |
