@@ -2,7 +2,7 @@
 
 > **Статус:** завершён, 10.12.2026. Исследование — Gemini Deep Research, проверка ключевых цифр по первоисточникам — Opus 5.5.
 >
-> Исходный отчёт Gemini: [gemini-deep-research.pdf](0005-battlecard-usage-research/gemini-deep-research.pdf). В нём есть ошибки — опирайся на этот файл, а не на PDF.
+> Исходный отчёт Gemini: [gemini-deep-research.md](0005-battlecard-usage-research/gemini-deep-research.md). В нём есть ошибки — опирайся на этот файл, а не на отчёт.
 
 ## Зачем
 
