@@ -86,15 +86,7 @@ describe('turn on and off: hidden page, two sessions, limit, errors', () => {
     const other = await b.openMeet();
     await turnOnCall({ normalMode: true });
     assert.equal(await testMode(), false);
-    await waitFor(() => srv.connections.length === 2 && srv.connections.every((c) => c.audioBytes > 0), 10000, 'two live sessions');
-    await waitFor(async () => (await transcriber())?.state === 'live', 10000, 'status live');
-
-    const [lead, rep] = srv.connections;
-    assert.notEqual(lead.query.token, rep.query.token, 'each session has its own token');
-    const names = await b.evalSW('BC.cardset.load().then((c) => c.competitors.map((x) => x.name))');
-    assert.deepEqual(JSON.parse(lead.query.keyterms_prompt), names.filter((n) => n.length <= 50).slice(0, 100));
-    assert.ok(!JSON.stringify(srv.connections).includes(KEY), 'the key reached the session');
-
+    await waitFor(() => srv.connections[0]?.audioBytes > 0, 10000, 'lead audio');
     srv.say(0, firstPhrase);
     const [first] = await waitFor(async () => {
       const history = await transcript();
@@ -103,6 +95,15 @@ describe('turn on and off: hidden page, two sessions, limit, errors', () => {
     assert.deepEqual(await transcript(), [{ id: 1, track: 'lead', at: first.at, text: firstPhrase }]);
     assert.deepEqual(await transcript(other), []);
     assert.ok(!(await meet.pip()).text.includes(firstPhrase), 'the PiP does not render transcription yet');
+
+    await waitFor(() => srv.connections.length === 2 && srv.connections.every((c) => c.audioBytes > 0), 10000, 'two live sessions');
+    await waitFor(async () => (await transcriber())?.state === 'live', 10000, 'status live');
+
+    const [lead, rep] = srv.connections;
+    assert.notEqual(lead.query.token, rep.query.token, 'each session has its own token');
+    const names = await b.evalSW('BC.cardset.load().then((c) => c.competitors.map((x) => x.name))');
+    assert.deepEqual(JSON.parse(lead.query.keyterms_prompt), names.filter((n) => n.length <= 50).slice(0, 100));
+    assert.ok(!JSON.stringify(srv.connections).includes(KEY), 'the key reached the session');
   });
 
   test('speech on the tab: the phrase reaches the service worker subscribers', async () => {
@@ -180,11 +181,38 @@ describe('turn on and off: hidden page, two sessions, limit, errors', () => {
     // The alarm's own time is not waited for: the test fires it (as the design allows).
     const scheduled = await b.evalSW("chrome.alarms.get('bc-session-limit').then((a) => a ? a.scheduledTime : null)");
     assert.ok(Math.abs(scheduled - (startedAt + 30000)) < 1000, `alarm at ${scheduled}, started ${startedAt}`);
-    await b.evalSW("BC.audioControl.onAlarm({ name: 'bc-session-limit' })");
-    await waitFor(async () => (await session()).state === 'off', 5000, 'session off');
-    assert.equal((await session()).stopReason, 'time_limit');
-    await waitFor(async () => !(await hiddenPageOpen()), 5000, 'hidden page closed');
-    assert.deepEqual(await transcript(), []);
+
+    // A repeated Turn on has a successful reply in flight when the limit stops this call.
+    await meet.evalIso(`(() => {
+      const originalSend = chrome.runtime.sendMessage;
+      const received = Promise.withResolvers();
+      const release = Promise.withResolvers();
+      globalThis.__startReply = { received: received.promise, release: release.resolve };
+      chrome.runtime.sendMessage = function (message) {
+        const response = originalSend.call(this, message);
+        if (message.type !== 'session/start') return response;
+        chrome.runtime.sendMessage = originalSend;
+        return response.then(async (state) => {
+          received.resolve(state);
+          await release.promise;
+          return state;
+        }, received.reject);
+      };
+    })()`);
+    const delayed = b.evalSW(`chrome.tabs.sendMessage(${tabId}, {
+      to: 'page', type: 'session/turn-on', payload: {},
+    }, { frameId: 0 })`);
+    try {
+      assert.equal((await meet.evalIso('__startReply.received')).callId, callId);
+      await b.evalSW("BC.audioControl.onAlarm({ name: 'bc-session-limit' })");
+      await waitFor(async () => (await session()).state === 'off', 5000, 'session off');
+      assert.equal((await session()).stopReason, 'time_limit');
+      await waitFor(async () => !(await hiddenPageOpen()), 5000, 'hidden page closed');
+      await waitFor(async () => (await transcript()).length === 0, 5000, 'history cleared');
+    } finally {
+      await meet.evalIso('__startReply.release()');
+    }
+    assert.equal((await delayed).ok, false);
     await deliverToPage(tabId, { callId, pageId });
     assert.deepEqual(await transcript(), []);
     await b.evalSW("chrome.storage.local.remove('testSessionLimitMs')");

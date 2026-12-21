@@ -354,7 +354,9 @@ test('with test mode off, only the current call goes to its page and top frame; 
 });
 
 test('the live route rechecks queued calls and continues after a tab delivery fails', async () => {
-  const { fake } = startServiceWorker();
+  const { BC, fake } = startServiceWorker();
+  const heard = [];
+  BC.transcript.subscribe((type, payload) => heard.push([type, payload]));
   const start = (tabId, pageId) => fake.dispatch(sw('session/start', { pageId }), meetSender(tabId));
   const send = (callId, text) => fake.dispatch(sw('TranscriptSegment', { ...leadSegment(text), callId }), offscreenSender);
   const first = await start(7, 'p1');
@@ -365,8 +367,15 @@ test('the live route rechecks queued calls and continues after a tab delivery fa
   };
   assert.deepEqual(await send(first.callId, 'First'), { ok: true });
   assert.deepEqual(await send(first.callId, 'Queued old'), { ok: true });
+  const end = { track: 'lead', at: 5 };
+  assert.deepEqual(await fake.dispatch(sw('UtteranceEnd', end), offscreenSender), { ok: true });
   await settle();
   assert.equal(liveSends(fake).length, 1);
+  assert.deepEqual(heard, [
+    ['TranscriptSegment', leadSegment('First')],
+    ['TranscriptSegment', leadSegment('Queued old')],
+    ['UtteranceEnd', end],
+  ]);
 
   const next = await start(8, 'p2');
   await send(next.callId, 'Next');

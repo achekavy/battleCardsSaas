@@ -39,6 +39,7 @@
 
   const pageId = crypto.randomUUID();
   let session = { state: 'off' };
+  let sessionVersion = 0;
   let tipDismissed = false;
   let cards = null; // Map cardId -> Card for the window, from the CardSet
   let cardsP = null;
@@ -272,8 +273,17 @@
 
   // --- session ---
 
+  async function requestSession(type, payload) {
+    const version = ++sessionVersion;
+    const answer = await send(type, payload);
+    // A newer request or a notification can supersede this reply while it is in flight.
+    if (sessionVersion === version) applySession(answer);
+    return answer;
+  }
+
   function applySession(s) {
     if (dead || !s || BC.contracts.check.SessionState(s).length) return;
+    sessionVersion++;
     const wasPresenting = presenting();
     if (s.state === 'on') {
       const isNew = !isOn() || s.callId !== session.callId;
@@ -320,12 +330,11 @@
     openWindow('turn-on'); // first: the menu click's user activation is still here
     log('session/turn-on', {});
     turnOnsPending++;
-    send(BC.MSG.SESSION_START, { pageId })
+    requestSession(BC.MSG.SESSION_START, { pageId })
       .then(
         (s) => {
           turnOnsPending--;
-          applySession(s);
-          if (s && s.state === 'on') return { ok: true };
+          if (s?.state === 'on' && !dead && isOn() && s.callId === session.callId) return { ok: true };
           return { ok: false, error: (s && s.error) || 'the assistant did not turn on' };
         },
         (e) => {
@@ -436,7 +445,7 @@
       log('call/left', {});
       reminderSkipped = false;
       pagePanel.hide('reminder');
-      if (isOn()) send(BC.MSG.SESSION_STOP, { reason: 'call_ended' }).then(applySession, () => {});
+      if (isOn()) requestSession(BC.MSG.SESSION_STOP, { reason: 'call_ended' }).catch(() => {});
     },
   });
 
@@ -566,7 +575,7 @@
     }, 1000),
     setInterval(checkAlive, BC.config.ALIVE_CHECK_MS)
   );
-  send(BC.MSG.PAGE_HELLO, { pageId }).then(applySession, () => {});
+  requestSession(BC.MSG.PAGE_HELLO, { pageId }).catch(() => {});
   loadCards().then(render, () => {});
   try {
     chrome.storage.local
