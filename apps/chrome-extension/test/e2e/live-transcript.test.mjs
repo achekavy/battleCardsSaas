@@ -34,12 +34,12 @@ async function frame(b, except = []) {
 async function segments(b, segments, override = {}) {
   const { tabId, callId, pageId } = await session(b);
   const now = Date.now();
-  const messages = segments.map(({ track = 'lead', text, isFinal = true }, i) => ({
+  const messages = segments.map(({ track = 'lead', text, isFinal = true, startMs }, i) => ({
     to: 'page',
     type: 'transcript/segment',
     payload: {
       callId, pageId, ...override,
-      segment: { track, text, isFinal, startMs: now + i, endMs: now + i + 100, receivedAt: now + i + 120, engine: 'assemblyai' },
+      segment: { track, text, isFinal, startMs: startMs ?? now + i, endMs: now + i + 100, receivedAt: now + i + 120, engine: 'assemblyai' },
     },
   }));
   await b.evalSW(`(async () => {
@@ -241,7 +241,8 @@ for (const phase of ['registered', 'ready']) {
 test('the visible window rebinds a fresh iframe and keeps history after a worker restart', { skip: physicalResize }, async (t) => {
   const { b, meet } = await setup(t);
   const old = await frame(b);
-  await segments(b, [{ text: 'Before restart' }]);
+  await segments(b, [{ text: 'Invalid timestamp', startMs: 9e15 }, { text: 'Before restart' }]);
+  assert.deepEqual(await meet.evalIso('BC.controller.transcript().map((row) => row.text)'), ['Before restart']);
   await waitCompact(old, 'Lead Before restart');
   await toggle(meet);
   await waitFor(() => old.eval("!document.querySelector('#history').hidden"), 3000, 'expanded transcript');
@@ -353,7 +354,7 @@ test('expanded history follows the end and preserves an anchored row independent
   `);
   await toggle(meet);
   await waitFor(() => f.eval("!document.querySelector('#history').hidden"), 3000, 'expanded view');
-  assert.equal(await isAtBottom(f), true);
+  await waitFor(() => isAtBottom(f), 3000, 'expanded history at the end');
   assert.deepEqual(await cardIds(), before);
   assert.equal(await inPip(meet, `
     const left = doc.querySelector('.transcript').getBoundingClientRect();
@@ -361,6 +362,13 @@ test('expanded history follows the end and preserves an anchored row independent
     return w.listRef.scrollHeight > w.listRef.clientHeight && left.right === right.left && Math.abs(left.width - right.width) <= 1;
   `), true);
   assert.match(await f.eval("document.querySelector('time').textContent"), /^\d\d:\d\d:\d\d$/);
+
+  // Change the iframe viewport after expansion, so the history rewraps after show() has run.
+  await inPip(meet, "w.frameRef.style.width = '150px'; return true;");
+  await waitFor(() => f.eval('innerWidth === 150'), 3000, 'narrower transcript viewport');
+  await waitFor(() => isAtBottom(f), 3000, 'history stays at the end after rewrap');
+  const frameWidth = await inPip(meet, "w.frameRef.style.width = ''; return w.frameRef.clientWidth;");
+  await waitFor(() => f.eval(`innerWidth === ${frameWidth}`), 3000, 'restored transcript viewport');
 
   const offset = `anchor.getBoundingClientRect().top - document.querySelector('#history').getBoundingClientRect().top`;
   const position = await f.eval(`(() => {

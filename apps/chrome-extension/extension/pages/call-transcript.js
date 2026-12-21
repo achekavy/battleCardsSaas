@@ -9,6 +9,7 @@
   });
   let layout;
   let port;
+  let followedTop = null;
   const pending = new Map();
 
   function element(tag, className, text) {
@@ -44,6 +45,7 @@
     compact.hidden = true;
     history.hidden = true;
     layout = undefined;
+    followedTop = null;
   }
 
   function rightAlign() {
@@ -75,7 +77,13 @@
     rightAlign();
   }
 
-  const bottom = () => { history.scrollTop = history.scrollHeight; };
+  const atBottom = () => history.scrollHeight - history.clientHeight - history.scrollTop <= 2;
+  const followsEnd = () => history.scrollTop === followedTop || atBottom();
+
+  function bottom() {
+    history.scrollTop = history.scrollHeight;
+    followedTop = history.scrollTop;
+  }
 
   function firstVisible() {
     const top = history.getBoundingClientRect().top;
@@ -91,7 +99,7 @@
 
   function preserveScroll(change) {
     if (history.hidden) return change();
-    if (history.scrollHeight - history.clientHeight - history.scrollTop <= 2) {
+    if (followsEnd()) {
       change();
       bottom();
       return;
@@ -132,6 +140,15 @@
   }
 
   new ResizeObserver(rightAlign).observe(compact);
+  // The PiP can finish resizing the iframe after the new layout message arrives.
+  new ResizeObserver(() => {
+    if (layout === 'expanded' && followsEnd()) bottom();
+  }).observe(history);
+  history.addEventListener('scroll', () => {
+    if (layout === 'expanded' && history.scrollTop !== followedTop) {
+      followedTop = atBottom() ? history.scrollTop : null;
+    }
+  });
   window.addEventListener('message', (event) => {
     const { source, origin, data } = event;
     // Chrome reports the Meet opener as the source of calls made by its isolated world.

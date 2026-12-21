@@ -36,6 +36,11 @@ test('live transcript payload requires both routing IDs and a valid segment', ()
   for (const bad of [null, { ...payload, callId: '' }, { ...payload, pageId: false }, { ...payload, segment: {} }]) {
     assert.ok(check.LiveTranscriptSegment(bad).length);
   }
+  for (const startMs of [-9e15, 9e15]) {
+    const segment = { ...SEGMENT, startMs };
+    assert.deepEqual(check.TranscriptSegment(segment), []);
+    assert.match(check.LiveTranscriptSegment({ ...payload, segment }).join(), /startMs/);
+  }
 });
 
 test('PRD 2 architecture examples pass the checks', () => {

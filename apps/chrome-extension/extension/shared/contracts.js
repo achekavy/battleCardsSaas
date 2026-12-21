@@ -150,6 +150,9 @@
       const errors = [];
       checkString(errors, o, 'callId');
       checkString(errors, o, 'pageId');
+      // The PiP formats startMs as a wall-clock time. An invalid row would reject the whole snapshot.
+      const startMs = o.segment?.startMs;
+      if (isNum(startMs) && Math.abs(startMs) > 8.64e15) errors.push('startMs must be within the Date range');
       return errors.concat(check.TranscriptSegment(o.segment));
     },
     UtteranceEnd(o) {

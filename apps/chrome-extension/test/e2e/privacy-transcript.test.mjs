@@ -96,7 +96,7 @@ async function waitTranscript(b, meet, layout, phrase, { markProbe = false } = {
   }
 }
 
-async function nextCapturedFrame(meet) {
+async function capturedTabFrames(meet, marker, count) {
   return meet.evalMain(`(async () => {
     const video = document.createElement('video');
     video.muted = true;
@@ -105,9 +105,10 @@ async function nextCapturedFrame(meet) {
     const ctx = canvas.getContext('2d');
     try {
       return await new Promise((resolve, reject) => {
-        const timeout = setTimeout(() => reject(new Error('no frame from the presented stream')), 5000);
-        video.requestVideoFrameCallback(() => {
-          clearTimeout(timeout);
+        const frames = [];
+        let request;
+        const timeout = setTimeout(() => reject(new Error('expected ${marker} in ${count} tab frames; got ' + frames.length)), 5000);
+        const sample = () => {
           canvas.width = 350;
           canvas.height = Math.ceil(video.videoHeight * 350 / video.videoWidth);
           ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -121,9 +122,20 @@ async function nextCapturedFrame(meet) {
             if (r > 210 && g < 45 && b > 155) probe++;
             if (r < 45 && g > 200 && b > 155) reference++;
           }
-          resolve({ probe, reference, surface: video.srcObject.getVideoTracks()[0].getSettings().displaySurface });
+          if ((${marker === 'probe' ? 'probe' : 'reference'}) > 100) frames.push({ probe, reference });
+          if (frames.length === ${count}) {
+            clearTimeout(timeout);
+            resolve({ frames, surface: video.srcObject.getVideoTracks()[0].getSettings().displaySurface });
+          } else {
+            request = video.requestVideoFrameCallback(sample);
+          }
+        };
+        request = video.requestVideoFrameCallback(sample);
+        video.play().catch((error) => {
+          clearTimeout(timeout);
+          video.cancelVideoFrameCallback(request);
+          reject(error);
         });
-        video.play().catch(reject);
       });
     } finally {
       video.srcObject = null;
@@ -152,20 +164,25 @@ for (const layout of ['compact', 'expanded']) {
     assert.ok(draws.slice(blankAt).every((e) => e.data.mode === 'blank' && !e.data.transcript && e.data.cards === 0));
 
     const demo = await b.openDemo();
-    await demo.eval("document.body.style.backgroundColor = '#00ffd4'");
+    await demo.eval("document.body.style.backgroundColor = '#ff00d4'");
     await presentedAt(meet);
+    const positive = await capturedTabFrames(meet, 'probe', 1);
+    assert.equal(positive.surface, 'browser', 'the marked demo tab is the captured surface');
     await waitWinMode(meet, 'normal');
     await waitTranscript(b, meet, layout, 'Words from the chooser');
     await say('Words during tab sharing');
     await say(PROBE);
     await waitTranscript(b, meet, layout, PROBE, { markProbe: true });
     assert.ok((await win(meet)).expanded.includes(CARD));
-    const frame = await nextCapturedFrame(meet);
-    assert.equal(frame.surface, 'browser');
-    assert.ok(frame.reference > 100, `the demo tab is in the captured frame: ${JSON.stringify(frame)}`);
-    assert.equal(frame.probe, 0, 'the transcript probe is absent from the shared tab');
-    await demo.eval("document.body.style.backgroundColor = '#ff00d4'");
-    await waitFor(async () => (await nextCapturedFrame(meet)).probe > 100, 5000, 'probe-color positive control in the shared tab');
+    // The new background identifies frames captured after the in-window probe was marked.
+    await demo.eval(`(() => {
+      document.body.style.backgroundColor = '#00ffd4';
+      let x = 0;
+      setInterval(() => { document.body.style.borderLeft = (x++ % 2 + 1) + 'px solid black'; }, 100);
+    })()`);
+    const negative = await capturedTabFrames(meet, 'reference', 3);
+    assert.equal(negative.surface, 'browser');
+    for (const frame of negative.frames) assert.equal(frame.probe, 0, 'the transcript probe is absent from the shared tab');
 
     await meet.evalMain('breakHook()');
     await waitNoWindow(meet, 5000);
