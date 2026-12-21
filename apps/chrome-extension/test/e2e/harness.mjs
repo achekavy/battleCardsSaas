@@ -3,7 +3,7 @@
 // docs/design/01-hint-display.md and the README. Plain Node, no dependencies.
 //
 // Branded Google Chrome ignores --load-extension, so only Chrome for Testing works.
-// All outgoing network is blocked; page requests are answered from local files:
+// By default outgoing network is blocked; page requests are answered from local files:
 //   https://meet.google.com/*       -> fake-meet.html
 //   https://demo.bc-hints.test/*    -> demo-tab.html
 
@@ -63,28 +63,28 @@ export function findChrome() {
 // ---------------------------------------------------------------------------
 // Browser + CDP plumbing. Also used by tools/make-icons.mjs (with loadExtension: false).
 // ---------------------------------------------------------------------------
-export async function startBrowser({ loadExtension = true, flags = [] } = {}) {
+export async function startBrowser({ loadExtension = true, extensionPath = EXT, headless = true, offline = true, flags = [] } = {}) {
   const chromePath = findChrome();
   const profile = mkdtempSync(path.join(tmpdir(), 'bc-hints-profile-'));
   const chrome = spawn(
     chromePath,
     [
-      '--headless=new',
+      ...(headless ? ['--headless=new'] : []),
       '--no-first-run',
       '--no-default-browser-check',
       '--use-mock-keychain',
       '--password-store=basic',
       `--user-data-dir=${profile}`,
       '--remote-debugging-port=0',
-      ...(loadExtension ? [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] : []),
+      ...(loadExtension ? [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`] : []),
       '--disable-background-networking',
       '--disable-component-update',
       '--disable-sync',
       '--no-pings',
-      '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost',
+      ...(offline ? ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost'] : []),
       '--use-fake-device-for-media-stream',
       ...flags,
-      '--window-size=1400,900',
+      ...(headless ? ['--window-size=1400,900'] : []),
       'about:blank',
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] }
