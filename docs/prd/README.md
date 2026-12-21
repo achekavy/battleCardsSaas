@@ -15,6 +15,7 @@
 | 3 | [Распознавание момента](chrome-extension/03-trigger.md) | Согласован, [технический дизайн](../design/03-trigger.md) выполнен (task 1–5, 04.12.2026, архив 0.3.0). Ждёт приёмки на звонке | Opus 5.5 max | Task 2, 4, 5 — Opus 5.5 high; task 1, 3 — Sonnet 5.5 high; проверка кода — Opus 5.5 high после каждого task |
 | 4 | Горячие клавиши | — | Opus 5.5 high | Sonnet 5.5 high — пробуем |
 | 5 | [Режим показа](chrome-extension/05-presentation-mode.md) | Согласован, 09.12.2026, [технический дизайн](../design/05-presentation-mode.md) выполнен (task 1–4, 09.12.2026, архив 0.4.0). Ждёт приёмки на звонке | Opus 5.5 max | Task 1–3 — Haiku 5.5 high (решение владельца: MVP); проверка кода после каждого task и task 4 — Opus 5.5 high |
+| 6 | [Живая расшифровка звонка](chrome-extension/06-live-transcript.md) | Черновик, 21.12.2026 | Opus 5.5 max | Интерфейс — Sonnet 5.5 high, приватность и проверка кода — Opus 5.5 high |
 
 Архитектура плагина и договорённости между частями — [docs/design/00-architecture.md](../design/00-architecture.md).
 
