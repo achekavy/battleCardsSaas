@@ -1,6 +1,6 @@
-# 0002. Приёмка PRD 1 на звонке: Mac, Google Meet, телефон «лид»
+# 0002. Приёмка PRD «Показ подсказки и скрытие при демонстрации экрана» на звонке: Mac, Google Meet, телефон «лид»
 
-> **Статус:** пройдено, 02.12.2026. Результат — в [PRD 1](../prd/chrome-extension/01-hint-display.md), раздел «Definition of Done».
+> **Статус:** пройдено, 02.12.2026. Результат — в [PRD «Показ подсказки и скрытие при демонстрации экрана»](../prd/chrome-extension/hint-display.md), раздел «Definition of Done».
 >
 > Звонок: менеджер — Mac, Chrome, плагин из `apps/chrome-extension/extension`; «лид» — телефон в том же звонке; вторая вкладка — демо.
 

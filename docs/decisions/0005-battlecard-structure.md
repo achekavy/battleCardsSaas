@@ -2,7 +2,7 @@
 
 > **Статус:** принято, 09.12.2026; в тот же день уточнено по [эксперименту 0004](../experiments/0004-training-battlecards.md), см. «Уточнения»
 >
-> Связано: [стандарт батлкарты](../battlecard-standard.md), [контекст продукта](../product-context.md) (принцип 5), [PRD 3](../prd/chrome-extension/03-trigger.md), [архитектура плагина](../design/00-architecture.md) (`CardSet`).
+> Связано: [стандарт батлкарты](../battlecard-standard.md), [контекст продукта](../product-context.md) (принцип 5), [PRD «Распознавание момента»](../prd/chrome-extension/trigger.md), [архитектура плагина](../design/00-architecture.md) (`CardSet`).
 
 ## Контекст
 

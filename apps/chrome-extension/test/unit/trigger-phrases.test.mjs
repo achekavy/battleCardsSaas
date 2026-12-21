@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loadScripts, ROOT } from '../helpers/load-scripts.mjs';
 
-// The 100 phrases of docs/prd/chrome-extension/03-trigger-phrases.md, run through BC.recognizer
+// The 100 phrases of docs/prd/chrome-extension/trigger-phrases.md, run through BC.recognizer
 // with the real card set. Design: docs/design/03-trigger.md, "Набор из 100 фраз: как устроен тест".
 const BC = loadScripts([
   'extension/shared/contracts.js',
@@ -12,7 +12,7 @@ const BC = loadScripts([
   'extension/background/recognizer.js',
 ]);
 const CARDSET = JSON.parse(readFileSync(resolve(ROOT, 'extension/data/cardset.json'), 'utf8'));
-const PRD = resolve(ROOT, '../../docs/prd/chrome-extension/03-trigger-phrases.md');
+const PRD = resolve(ROOT, '../../docs/prd/chrome-extension/trigger-phrases.md');
 const HEADER = '| № | Кто | Что было до | Фраза | Ожидаем |';
 const WHO = { 'Лид': 'lead', 'Менеджер': 'rep' };
 const TOPICS = { 'Цена': 'price', 'Интеграции': 'integrations', 'Фича': 'feature', 'Кратко': 'summary' };
@@ -112,7 +112,7 @@ test('the PRD table is read as 100 phrases in order', () => {
   }
 });
 
-test('PRD 3 phrase set: at least 90 of 100 phrases give the expected cards', (t) => {
+test('Recognition phrase set: at least 90 of 100 phrases give the expected cards', (t) => {
   const results = readRows().map((row) => {
     const got = run(row);
     return { ...row, got, ok: JSON.stringify(got) === JSON.stringify(row.expected) };
