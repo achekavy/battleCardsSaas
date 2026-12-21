@@ -52,6 +52,7 @@ test('viewer checks the extension ID and exact iframe URL', async () => {
   for (const sender of [
     extPageSender('popup'),
     { ...frame, id: 'foreign' },
+    { ...frame, origin: 'null' },
     { ...frame, url: frame.url + '#copy' },
   ]) {
     assert.equal(fake.connect(VIEW, sender).disconnected, true);
@@ -109,6 +110,24 @@ test('disconnect during registration or view binding discards late handshake mes
   assert.deepEqual(view.posted, []);
 });
 
+test('malformed drawing messages are rejected without breaking the paired view', async () => {
+  const { fake, register, bind } = await setup();
+  const pub = fake.connect(PUBLISHER, publisher);
+  const view = fake.connect(VIEW, frame);
+  await send(pub, register);
+  await send(view, bind);
+  for (const message of [
+    { ...synthetic, rows: null },
+    { ...synthetic, layout: 'other' },
+    { type: 'transcript/upsert', row: { ...synthetic.rows[0], at: 9e15 } },
+    { type: 'transcript/upsert', row: { ...synthetic.rows[0], text: false } },
+    { type: 'transcript/remove', id: '1' },
+  ]) await send(pub, message);
+  assert.deepEqual(view.posted, []);
+  await send(pub, synthetic);
+  assert.deepEqual(view.posted, [synthetic]);
+});
+
 test('ending a session closes both ports, including with a draw pending', async () => {
   const { fake, BC, register, bind } = await setup();
   const pub = fake.connect(PUBLISHER, publisher);
@@ -121,4 +140,21 @@ test('ending a session closes both ports, including with a draw pending', async 
   assert.equal(pub.disconnected, true);
   assert.equal(view.disconnected, true);
   assert.deepEqual(view.posted, []);
+});
+
+test('a new call cannot reuse the previous call’s view ID in the same worker', async () => {
+  const { fake, BC, register } = await setup();
+  const first = fake.connect(PUBLISHER, publisher);
+  await send(first, register);
+  await BC.session.stop('user');
+  const { callId } = await BC.session.start({ tabId: 7, pageId: 'page' });
+  for (const message of [register, { ...register, callId }]) {
+    const port = fake.connect(PUBLISHER, publisher);
+    await send(port, message);
+    assert.equal(port.disconnected, true);
+    assert.deepEqual(port.posted, []);
+  }
+  const fresh = fake.connect(PUBLISHER, publisher);
+  await send(fresh, { ...register, callId, viewId: 'two' });
+  assert.deepEqual(fresh.posted, [{ type: 'transcript/registered', viewId: 'two' }]);
 });

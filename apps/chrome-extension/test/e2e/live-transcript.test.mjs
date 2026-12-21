@@ -74,6 +74,7 @@ test('compact transcript uses the private iframe and Chrome ports', { skip: phys
   assert.equal(senders[0].sender.frameId, 0);
   assert.equal(senders[0].sender.tab.id, await meet.tabId());
   assert.equal(senders[1].sender.id, b.extId);
+  assert.equal(senders[1].sender.origin, `chrome-extension://${b.extId}`);
   assert.equal(senders[1].sender.url, `chrome-extension://${b.extId}${FRAME_PATH}`);
 
   await startTimeline(meet);
@@ -152,12 +153,8 @@ test('a separate transcript iframe gets no history', { skip: physicalResize }, a
   noProblems(b);
 });
 
-for (const phase of ['registered', 'ready']) {
-  test(`late ${phase} is ignored after the chooser hides the iframe`, { skip: physicalResize }, async (t) => {
-    const b = await launch({ picker: 'tab' });
-    t.after(() => b.close());
-    const meet = await b.openMeet();
-    await meet.evalIso(`(() => {
+function holdFirstHandshake(meet, phase) {
+  return meet.evalIso(`(() => {
       const connect = chrome.runtime.connect;
       const state = globalThis.delayedView = { ids: [], sent: [], released: false };
       chrome.runtime.connect = function (options) {
@@ -179,7 +176,45 @@ for (const phase of ['registered', 'ready']) {
         return port;
       };
       return true;
-    })()`);
+  })()`);
+}
+
+test('a rejected bind does not block the current iframe from receiving its snapshot', { skip: physicalResize }, async (t) => {
+  const b = await launch();
+  t.after(() => b.close());
+  const meet = await b.openMeet();
+  await holdFirstHandshake(meet, 'registered');
+  await b.turnOn(meet);
+  await waitFor(() => meet.evalIso('!!delayedView.release'), 4000, 'held registered');
+  const f = await frame(b);
+  await waitFor(() => f.eval("document.readyState === 'complete'"), 3000, 'loaded iframe');
+  // Observe the rejection at the receiving end before releasing the valid registration.
+  await f.eval(`(() => {
+    const connect = chrome.runtime.connect;
+    chrome.runtime.connect = function (options) {
+      const port = connect.call(this, options);
+      port.onDisconnect.addListener(() => { void chrome.runtime.lastError; globalThis.bindRejected = true; });
+      return port;
+    };
+  })()`);
+  await inPip(meet, `
+    doc.querySelector('iframe').contentWindow.postMessage(
+      { type: 'transcript/bind', viewId: 'unregistered' }, ${q(`chrome-extension://${b.extId}`)});
+  `);
+  await waitFor(() => f.eval('globalThis.bindRejected === true'), 3000, 'invalid bind rejected');
+  assert.equal(await compact(f), '');
+  await meet.evalIso('delayedView.release()');
+  await segments(b, [{ text: 'Current synthetic snapshot' }]);
+  await waitCompact(f, 'Lead Current synthetic snapshot');
+  noProblems(b);
+});
+
+for (const phase of ['registered', 'ready']) {
+  test(`late ${phase} is ignored after the chooser hides the iframe`, { skip: physicalResize }, async (t) => {
+    const b = await launch({ picker: 'tab' });
+    t.after(() => b.close());
+    const meet = await b.openMeet();
+    await holdFirstHandshake(meet, phase);
     await b.turnOn(meet);
     await waitFor(() => meet.evalIso('!!delayedView.release'), 4000, `held ${phase}`);
     await inPip(meet, "w.previousFrame = doc.querySelector('.transcript-frame'); return true;");
@@ -236,18 +271,41 @@ test('the screen-share gate removes the expanded iframe before closing PiP', { s
   await waitFor(() => f.eval("!document.querySelector('#history').hidden"), 3000, 'expanded before sharing');
   await startTimeline(meet);
   await inPip(meet, `
+    const post = window.postMessage;
+    window.postMessage = function (message, ...args) {
+      // Keep the iframe visible until the real gate request, regardless of the chooser snapshot.
+      if (message?.__bcHints === 1 && message.type === 'share/snapshot' && message.data.pending > 0) return;
+      if (message?.__bcHints === 1 && message.type === 'gate/request') {
+        window.frameAtGateRequest = doc.querySelector('iframe')?.isConnected;
+        window.postMessage = post;
+      }
+      return post.call(this, message, ...args);
+    };
     w.addEventListener('pagehide', () => {
       window.shellAtClose = [doc.body.children.length, doc.body.innerText];
     }, { once: true });
     return true;
   `);
+  await meet.evalIso(`(() => {
+    const w = documentPictureInPicture.window;
+    const body = w.document.body;
+    const frame = body.querySelector('iframe');
+    const close = w.close;
+    w.close = function () {
+      globalThis.shellBeforeClose = [body.children.length, body.innerText, frame.isConnected];
+      return close.call(w);
+    };
+  })()`);
   await meet.clickSelector('#presentScreen');
   await presentedAt(meet);
+  assert.equal(await meet.evalMain('frameAtGateRequest'), true);
+  assert.deepEqual(await meet.evalIso('shellBeforeClose'), [0, '', false]);
   assert.deepEqual(await meet.evalMain('shellAtClose'), [0, '']);
   const events = await timeline(meet);
+  const request = events.findIndex((e) => e.type === 'main:gate/request');
   const closed = events.findIndex((e) => e.type === 'win:closed');
-  const ack = events.findIndex((e) => e.type === 'page:gate/ack' && e.data.closedWindow);
-  assert.ok(closed >= 0 && ack > closed);
+  const ack = events.findIndex((e) => e.type === 'page:gate/ack' && e.data.id === events[request]?.data.id && e.data.closedWindow);
+  assert.ok(request >= 0 && closed > request && ack > closed);
   await segments(b, [{ track: 'rep', text: 'During screen sharing' }]);
   assert.equal((await meet.pip()).open, false);
   assert.deepEqual(await frameTargets(b), []);
@@ -360,8 +418,8 @@ test('trusted in-window clicks physically expand and restore PiP', { skip: !phys
   const f = await frame(b);
   await waitCompact(f, 'Listening…');
   const pip = await waitFor(async () => (await targets(b)).find((x) => x.title === 'BC hints'), 4000, 'PiP CDP target');
-  const id = await attach(b, pip.targetId);
-  const click = async (label) => {
+  const pipSession = await attach(b, pip.targetId);
+  const click = async (label, id = pipSession) => {
     const { x, y } = await b.evalIn(id, `(() => {
       const button = document.querySelector('[aria-label="${label}"]');
       button.addEventListener('click', (event) => {
@@ -383,6 +441,7 @@ test('trusted in-window clicks physically expand and restore PiP', { skip: !phys
     const dims = await size();
     return dims.width > initial.width && dims;
   }, 4000, 'physical expansion');
+  assert.equal(wide.width, initial.width + 300);
   assert.equal(wide.height, initial.height);
   await click('Collapse transcript');
   await waitFor(async () => (await size()).width === initial.width, 4000, 'physical restoration');
@@ -398,6 +457,14 @@ test('trusted in-window clicks physically expand and restore PiP', { skip: !phys
   const reopened = await frame(b, [f.targetId]);
   await waitFor(() => reopened.eval("!document.querySelector('#history').hidden"), 3000, 'expanded reopen');
   assert.deepEqual(await size(), wide);
+  const reopenedPip = await waitFor(async () => (await targets(b)).find((x) =>
+    x.title === 'BC hints' && x.targetId !== pip.targetId), 4000, 'reopened PiP CDP target');
+  const reopenedSession = await attach(b, reopenedPip.targetId);
+  await click('Collapse transcript', reopenedSession);
+  await waitFor(async () => (await size()).width === initial.width, 4000, 'restoration after reopen');
+  assert.deepEqual(await size(), initial);
+  await click('Expand transcript', reopenedSession);
+  await waitFor(async () => (await size()).width === wide.width, 4000, 'expand before new session');
 
   await b.evalSW("BC.session.stop('user')");
   await waitFor(async () => !(await meet.pip()).open, 3000, 'previous session window closed');

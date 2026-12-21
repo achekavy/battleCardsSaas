@@ -241,7 +241,7 @@
       rememberSize(rec);
       if (expanding) compactOuter = { width: w.outerWidth, height: w.outerHeight };
       layout = expanding ? 'expanded' : 'compact';
-      const target = expanding ? { width: w.outerWidth + 320, height: w.outerHeight } : compactOuter;
+      const target = expanding ? { width: w.outerWidth + 300, height: w.outerHeight } : compactOuter;
       try {
         if (target) w.resizeTo(target.width, target.height);
       } catch {
@@ -275,7 +275,8 @@
     function currentView(rec, view) {
       return cur === rec && !rec.hidden && !rec.closing && !rec.w.closed &&
         rec.view === view && view.frame.parentNode === rec.ui?.transcript &&
-        view.frame.isConnected && model.mode === 'normal' && transcriptSource?.(view.callId);
+        view.frame.isConnected && view.frame.contentWindow === view.target &&
+        model.mode === 'normal' && transcriptSource?.(view.callId);
     }
 
     function sendTranscript(rec, message) {
@@ -299,7 +300,6 @@
       rec.view = view;
       const bind = () => {
         if (!view.loaded || !view.registered || !currentView(rec, view)) return;
-        view.target = frame.contentWindow;
         view.target.postMessage({ type: 'transcript/bind', viewId }, origin);
       };
       frame.addEventListener('load', (event) => {
@@ -313,6 +313,7 @@
         bind();
       });
       rec.ui.transcript.prepend(frame);
+      view.target = frame.contentWindow;
       try {
         const port = chrome.runtime.connect({ name: 'call-transcript-publisher' });
         view.port = port;
@@ -328,7 +329,7 @@
           if (message.type === 'transcript/registered' && !view.registered) {
             view.registered = true;
             bind();
-          } else if (message.type === 'transcript/ready' && view.target && view.target === frame.contentWindow && !view.ready) {
+          } else if (message.type === 'transcript/ready' && view.loaded && view.registered && !view.ready) {
             view.ready = true;
             sendTranscript(rec, { type: 'transcript/reset', layout, rows: transcriptSource(callId).snapshot() });
           }

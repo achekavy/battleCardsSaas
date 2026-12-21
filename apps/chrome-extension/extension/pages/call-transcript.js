@@ -9,6 +9,7 @@
   });
   let layout;
   let port;
+  const pending = new Map();
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -135,14 +136,28 @@
     const { source, origin, data } = event;
     // Chrome reports the Meet opener as the source of calls made by its isolated world.
     const opener = parent !== window && parent.opener;
-    if (port || !opener || source !== opener || origin !== 'https://meet.google.com' ||
-        data?.type !== 'transcript/bind' || typeof data.viewId !== 'string') return;
-    port = chrome.runtime.connect({ name: 'call-transcript-view' });
-    port.onMessage.addListener(receive);
-    port.onDisconnect.addListener(() => {
-      void chrome.runtime.lastError;
-      clear();
+    if (port || !event.isTrusted || !opener || source !== opener || origin !== 'https://meet.google.com' ||
+        data?.type !== 'transcript/bind' || typeof data.viewId !== 'string' || pending.has(data.viewId)) return;
+    const { viewId } = data;
+    const candidate = chrome.runtime.connect({ name: 'call-transcript-view' });
+    pending.set(viewId, candidate);
+    candidate.onMessage.addListener((message) => {
+      if (!port) {
+        if (message.type !== 'transcript/reset') return;
+        // A bind from the opener is only a candidate until the worker delivers the snapshot.
+        port = candidate;
+        for (const other of pending.values()) {
+          if (other !== port) other.disconnect();
+        }
+        pending.clear();
+      }
+      if (port === candidate) receive(message);
     });
-    port.postMessage({ type: 'transcript/bind', viewId: data.viewId });
+    candidate.onDisconnect.addListener(() => {
+      void chrome.runtime.lastError;
+      pending.delete(viewId);
+      if (port === candidate) clear();
+    });
+    candidate.postMessage({ type: 'transcript/bind', viewId });
   });
 })();

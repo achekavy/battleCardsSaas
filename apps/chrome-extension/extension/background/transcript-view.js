@@ -5,10 +5,25 @@
   const PUBLISHER = 'call-transcript-publisher';
   const VIEW = 'call-transcript-view';
   const MEET = 'https://meet.google.com';
-  const DRAW = new Set(['transcript/reset', 'transcript/layout', 'transcript/upsert', 'transcript/remove']);
+  const VIEW_ORIGIN = `chrome-extension://${chrome.runtime.id}`;
   const bindings = new Map();
   const used = new Set();
-  let usedCallId;
+
+  const validId = (id) => Number.isSafeInteger(id) && id > 0;
+  const validLayout = (layout) => layout === 'compact' || layout === 'expanded';
+  const validRow = (row) => row && validId(row.id) && (row.track === 'lead' || row.track === 'rep') &&
+    Number.isFinite(row.at) && Math.abs(row.at) <= 8.64e15 && typeof row.text === 'string';
+
+  function validDraw(message) {
+    switch (message?.type) {
+      case 'transcript/reset':
+        return validLayout(message.layout) && Array.isArray(message.rows) && message.rows.every(validRow);
+      case 'transcript/layout': return validLayout(message.layout);
+      case 'transcript/upsert': return validRow(message.row);
+      case 'transcript/remove': return validId(message.id);
+      default: return false;
+    }
+  }
 
   function matches(session, { tabId, callId, pageId }) {
     return session.state === 'on' && session.tabId === tabId && session.callId === callId && session.pageId === pageId;
@@ -23,10 +38,6 @@
   function sessionChanged(_state, session) {
     for (const binding of bindings.values()) {
       if (!matches(session, binding)) close(binding);
-    }
-    if (session.callId !== usedCallId) {
-      used.clear();
-      usedCallId = session.callId;
     }
   }
 
@@ -51,7 +62,6 @@
             disconnected = true;
             return port.disconnect();
           }
-          if (session.callId !== usedCallId) sessionChanged(null, session);
           if (used.has(viewId)) {
             disconnected = true;
             return port.disconnect();
@@ -60,7 +70,7 @@
           binding = candidate;
           bindings.set(viewId, binding);
           port.postMessage({ type: 'transcript/registered', viewId });
-        } else if (DRAW.has(type) && binding?.view) {
+        } else if (binding?.view && validDraw(message)) {
           const session = await BC.session.get();
           if (disconnected || bindings.get(binding.viewId) !== binding) return;
           if (!matches(session, binding)) return close(binding);
@@ -110,7 +120,8 @@
       port.disconnect();
     } else if (port.name === PUBLISHER && sender.origin === MEET && sender.frameId === 0 && Number.isInteger(sender.tab?.id)) {
       connectPublisher(port, sender.tab.id);
-    } else if (port.name === VIEW && sender.url === chrome.runtime.getURL('pages/call-transcript.html')) {
+    } else if (port.name === VIEW && sender.origin === VIEW_ORIGIN &&
+               sender.url === chrome.runtime.getURL('pages/call-transcript.html')) {
       connectView(port);
     } else {
       port.disconnect();
