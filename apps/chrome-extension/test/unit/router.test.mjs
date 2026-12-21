@@ -321,6 +321,64 @@ test('a broken TranscriptSegment from the hidden page gets an error and reaches 
   assert.deepEqual(heard, []);
 });
 
+const liveSends = (fake) => fake.callsTo('tabs.sendMessage').filter(([, m]) => m.type === 'transcript/segment');
+const leadSegment = (text) => ({
+  track: 'lead', text, isFinal: true, startMs: 0, endMs: 100, receivedAt: 1, engine: 'assemblyai',
+});
+
+test('with test mode off, only the current call goes to its page and top frame; hub payloads stay unchanged', async () => {
+  const { BC, fake } = startServiceWorker();
+  const heard = [];
+  BC.transcript.subscribe((type, p) => { if (type === 'TranscriptSegment') heard.push(p); });
+  const { callId } = await fake.dispatch(sw('session/start', { pageId: 'p1' }), meetSender(7));
+  await fake.dispatch(sw('page/hello', { pageId: 'p2' }), meetSender(8));
+  const segment = leadSegment('Current');
+  const current = { ...segment, callId };
+
+  assert.equal((await fake.dispatch(sw('TranscriptSegment', current), meetSender(7))).ok, false);
+  assert.equal((await fake.dispatch(sw('TranscriptSegment', { ...current, callId: '' }), offscreenSender)).ok, false);
+  assert.equal((await fake.dispatch(sw('TranscriptSegment', { ...current, isFinal: 'yes' }), offscreenSender)).ok, false);
+  await fake.dispatch(sw('TranscriptSegment', leadSegment('Untagged')), offscreenSender);
+  await fake.dispatch(sw('TranscriptSegment', { ...leadSegment('Old'), callId: 'old-call' }), offscreenSender);
+  assert.deepEqual(await fake.dispatch(sw('TranscriptSegment', current), offscreenSender), { ok: true });
+  await settle();
+  assert.deepEqual(liveSends(fake), [[7, {
+    to: 'page', type: 'transcript/segment', payload: { callId, pageId: 'p1', segment },
+  }, { frameId: 0 }]]);
+
+  await fake.dispatch(sw('session/stop', { reason: 'user' }), meetSender(7));
+  await fake.dispatch(sw('TranscriptSegment', { ...leadSegment('Off'), callId }), offscreenSender);
+  await settle();
+  assert.equal(liveSends(fake).length, 1);
+  assert.deepEqual(heard, ['Untagged', 'Old', 'Current', 'Off'].map(leadSegment));
+});
+
+test('the live route rechecks queued calls and continues after a tab delivery fails', async () => {
+  const { fake } = startServiceWorker();
+  const start = (tabId, pageId) => fake.dispatch(sw('session/start', { pageId }), meetSender(tabId));
+  const send = (callId, text) => fake.dispatch(sw('TranscriptSegment', { ...leadSegment(text), callId }), offscreenSender);
+  const first = await start(7, 'p1');
+  const delivery = Promise.withResolvers();
+  fake.chrome.tabs.reply = async (_tabId, message) => {
+    if (message.type === 'transcript/segment' && message.payload.segment.text === 'First') return delivery.promise;
+    return { ok: true };
+  };
+  assert.deepEqual(await send(first.callId, 'First'), { ok: true });
+  assert.deepEqual(await send(first.callId, 'Queued old'), { ok: true });
+  await settle();
+  assert.equal(liveSends(fake).length, 1);
+
+  const next = await start(8, 'p2');
+  await send(next.callId, 'Next');
+  await send(next.callId, 'Last');
+  delivery.reject(new Error('tab closed'));
+  await settle();
+  assert.deepEqual(
+    liveSends(fake).map(([tabId, { payload }]) => [tabId, payload.pageId, payload.segment.text]),
+    [[7, 'p1', 'First'], [8, 'p2', 'Next'], [8, 'p2', 'Last']],
+  );
+});
+
 test('UsageRecord from the hidden page counts for the current call; another call is only logged', async () => {
   const { BC, fake } = startServiceWorker({ storage: { local: new Map([['testMode', true]]), session: new Map() } });
   await BC.usage.startCall({ callId: 'c1', startedAt: Date.now() });

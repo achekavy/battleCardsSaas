@@ -283,13 +283,37 @@ async function withPlugin(br, { audio }) {
   }
   if (!sw) throw new Error('extension service worker not found (the plugin did not load: check manifest.json)');
   extId = new URL(sw.url).host;
-  const swS = await attach(sw.targetId, 'plugin');
+  const swUrl = sw.url;
+  let swS = await attach(sw.targetId, 'plugin');
   // Plugin pages that were already open before extId was known (e.g. opened on install).
   for (const t of (await send('Target.getTargets')).targetInfos) {
     if (t.url.startsWith(`chrome-extension://${extId}/`) && !attached.has(t.targetId)) await attach(t.targetId, 'plugin').catch(() => {});
   }
 
-  const evalSW = (expr) => evalIn(swS, expr);
+  async function evalSW(expr) {
+    if (!swS) {
+      const { targetInfos } = await send('Target.getTargets');
+      sw = targetInfos.find((t) => t.type === 'service_worker' && t.url === swUrl);
+      if (!sw) throw new Error('extension service worker has not woken up');
+      swS = await attach(sw.targetId, 'plugin');
+    }
+    return evalIn(swS, expr);
+  }
+
+  async function stopWorker() {
+    const targetId = sw.targetId;
+    await send('Target.closeTarget', { targetId });
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline) {
+      const { targetInfos } = await send('Target.getTargets');
+      if (!targetInfos.some((t) => t.targetId === targetId)) {
+        swS = null;
+        return;
+      }
+      await sleep(100);
+    }
+    throw new Error('extension service worker did not stop');
+  }
   // Recording stays off unless the test asked for it: PRD 1 checks turn on without a key and without sound.
   await evalSW(`chrome.storage.local.set({ devAudioOff: ${audio ? 'false' : 'true'} })`);
 
@@ -479,6 +503,7 @@ async function withPlugin(br, { audio }) {
     extId,
     problems,
     evalSW,
+    stopWorker,
     openMeet,
     openDemo,
     openExtPage,

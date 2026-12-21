@@ -33,6 +33,7 @@
     AUDIO_MIC: 'audio/mic',
     AUDIO_STOP: 'audio/stop',
     TRANSCRIPT_SEGMENT: 'TranscriptSegment',
+    LIVE_TRANSCRIPT_SEGMENT: 'transcript/segment',
     UTTERANCE_END: 'UtteranceEnd',
     USAGE_RECORD: 'UsageRecord',
     AUDIO_ENDED: 'audio/ended',
@@ -143,6 +144,13 @@
       checkNumber(errors, o, 'receivedAt');
       checkOneOf(errors, o, 'engine', ENGINES);
       return errors;
+    },
+    LiveTranscriptSegment(o) {
+      if (!isObj(o)) return ['live transcript message must be an object'];
+      const errors = [];
+      checkString(errors, o, 'callId');
+      checkString(errors, o, 'pageId');
+      return errors.concat(check.TranscriptSegment(o.segment));
     },
     UtteranceEnd(o) {
       if (!isObj(o)) return ['UtteranceEnd must be an object'];

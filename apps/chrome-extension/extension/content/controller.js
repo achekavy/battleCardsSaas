@@ -79,6 +79,7 @@
   const tracker = BC.shareTracker.create();
   const callDetector = BC.callDetector.create();
   const cardList = BC.cardList.create();
+  const liveTranscript = BC.liveTranscript.create();
   const pagePanel = BC.pagePanel.create();
   const hintWindow = BC.hintWindow.create({
     onCollapse: (cardId) => userAction(cardList.collapseByUser(cardId, Date.now())),
@@ -272,7 +273,7 @@
   // --- session ---
 
   function applySession(s) {
-    if (!s || BC.contracts.check.SessionState(s).length) return;
+    if (dead || !s || BC.contracts.check.SessionState(s).length) return;
     const wasPresenting = presenting();
     if (s.state === 'on') {
       const isNew = !isOn() || s.callId !== session.callId;
@@ -280,6 +281,7 @@
       if (isNew) {
         // The state comes both as the session/start answer and as a message.
         cardList.reset();
+        liveTranscript.reset();
         if (hidden) hidden.cardIds.clear(); // a new session: earlier hidden cards are not in its list
         transcriber = null; // the status of an earlier call must not say "not hearing" about this one
       }
@@ -290,6 +292,7 @@
       session = s;
       hintWindow.close('off');
       cardList.reset();
+      liveTranscript.reset();
       hideOffers();
       // The service worker sends stopReason only to the tab that was on: a page loaded later gets plain "off".
       stoppedText(s.stopReason).then((text) => {
@@ -400,6 +403,15 @@
         return false;
       case BC.MSG.TRANSCRIBER_STATUS:
         onTranscriberStatus(p);
+        return false;
+      case BC.MSG.LIVE_TRANSCRIPT_SEGMENT:
+        if (
+          isOn() && p.pageId === pageId && p.callId === session.callId &&
+          sender.id === chrome.runtime.id && !sender.tab && sender.url === chrome.runtime.getURL('background/sw.js') &&
+          !BC.contracts.check.LiveTranscriptSegment(p).length
+        ) {
+          liveTranscript.accept(p.segment);
+        }
         return false;
       case BC.MSG.SHOW_CARD:
         showCard(p).then(sendResponse, (e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
@@ -525,6 +537,7 @@
     if (dead || pluginAlive()) return;
     dead = true;
     timers.forEach(clearInterval);
+    liveTranscript.reset();
     hintWindow.close('plugin_gone');
     pagePanel.hide();
     pagePanel.setSuppressed(true);
@@ -567,6 +580,6 @@
     checkAlive(); // plugin updated?
   }
 
-  // Read-only view of the card list, for checks.
-  BC.controller = { pageId, cards: () => cardList.view() };
+  // Read-only views for checks in the isolated world.
+  BC.controller = { pageId, cards: () => cardList.view(), transcript: liveTranscript.snapshot };
 })();

@@ -29,6 +29,15 @@ const SEGMENT = { track: 'lead', text: 'Optimove is cheaper', isFinal: false, st
 const STATUS = { state: 'live', engine: 'assemblyai', since: 1 };
 const USAGE = { callId: 'c1', engine: 'assemblyai', track: 'rep', audioSeconds: 12.5 };
 
+test('live transcript payload requires both routing IDs and a valid segment', () => {
+  const payload = { callId: 'c1', pageId: 'p1', segment: SEGMENT };
+  assert.equal(BC.MSG.LIVE_TRANSCRIPT_SEGMENT, 'transcript/segment');
+  assert.deepEqual(check.LiveTranscriptSegment(payload), []);
+  for (const bad of [null, { ...payload, callId: '' }, { ...payload, pageId: false }, { ...payload, segment: {} }]) {
+    assert.ok(check.LiveTranscriptSegment(bad).length);
+  }
+});
+
 test('PRD 2 architecture examples pass the checks', () => {
   assert.deepEqual(check.TranscriptSegment(SEGMENT), []);
   assert.deepEqual(check.TranscriptSegment({ ...SEGMENT, track: 'rep', isFinal: true, engine: 'meet-captions' }), []);

@@ -41,6 +41,7 @@
         "content/share-tracker.js",
         "content/call-detector.js",
         "content/card-list.js",
+        "content/live-transcript.js",
         "content/hint-window.js",
         "content/page-panel.js",
         "content/controller.js"

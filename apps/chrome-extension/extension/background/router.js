@@ -60,6 +60,20 @@
     return { ok: true };
   }
 
+  // Keep the Meet deliveries in order without holding up the hub or its subscribers.
+  let transcriptDelivery = Promise.resolve();
+
+  function queueTranscriptSegment(callId, segment) {
+    transcriptDelivery = transcriptDelivery.then(async () => {
+      const { state, callId: currentCallId, tabId, pageId } = await BC.session.get();
+      if (state !== 'on' || currentCallId !== callId) return;
+      const message = BC.msg(BC.TO.PAGE, BC.MSG.LIVE_TRANSCRIPT_SEGMENT, { callId, pageId, segment });
+      await chrome.tabs.sendMessage(tabId, message, { frameId: 0 });
+    }).catch(() => {
+      // The tab can close or navigate. Skip this delivery and keep the queue usable.
+    });
+  }
+
   // Sends a ShowCard to the session tab. The same call is used by recognition in PRD 3.
   // callId: send only if the session on is this call (recognition passes the call the phrase was said in).
   // Returns true if the tab got it; false if the session is off or another call, the command is invalid
@@ -147,7 +161,11 @@
     // From the hidden page only (PRD 2, "Каталог сообщений"). Text goes to subscribers and the test-mode feed, never to the log.
     async [BC.MSG.TRANSCRIPT_SEGMENT](p, sender) {
       onlyFromOffscreen(sender, BC.MSG.TRANSCRIPT_SEGMENT);
-      return accepted(BC.MSG.TRANSCRIPT_SEGMENT, p);
+      const { callId, ...segment } = p;
+      if (callId !== undefined && !isStr(callId)) throw new Error('callId must be a non-empty string');
+      const answer = accepted(BC.MSG.TRANSCRIPT_SEGMENT, segment);
+      if (callId !== undefined) queueTranscriptSegment(callId, segment);
+      return answer;
     },
     async [BC.MSG.UTTERANCE_END](p, sender) {
       onlyFromOffscreen(sender, BC.MSG.UTTERANCE_END);
