@@ -83,6 +83,9 @@
   const liveTranscript = BC.liveTranscript.create();
   const pagePanel = BC.pagePanel.create();
   const hintWindow = BC.hintWindow.create({
+    transcriptSource: (callId) => !dead && isOn() && hintsAllowed() && session.callId === callId
+      ? { pageId, snapshot: liveTranscript.snapshot }
+      : null,
     onCollapse: (cardId) => userAction(cardList.collapseByUser(cardId, Date.now())),
     onExpand: (cardId) => userAction(cardList.expandByUser(cardId, Date.now())),
     onShowAll() {
@@ -154,12 +157,12 @@
   // --- drawing the window ---
 
   function render() {
-    if (!isOn() || !hintsAllowed() || !cards) {
+    if (!isOn() || !hintsAllowed()) {
       hintWindow.render({ mode: 'blank' });
       return;
     }
     const v = cardList.view();
-    const toCards = (ids) => ids.map((id) => cards.get(id)).filter(Boolean);
+    const toCards = (ids) => ids.map((id) => cards?.get(id)).filter(Boolean);
     hintWindow.render({
       mode: 'normal',
       status: notHearing ? 'problem' : 'ok',
@@ -292,15 +295,17 @@
         // The state comes both as the session/start answer and as a message.
         cardList.reset();
         liveTranscript.reset();
+        hintWindow.resetCall(s.callId);
         if (hidden) hidden.cardIds.clear(); // a new session: earlier hidden cards are not in its list
         transcriber = null; // the status of an earlier call must not say "not hearing" about this one
       }
       pagePanel.hide('reminder');
       pagePanel.hide(STOPPED_KIND);
-      if (!cards) loadCards().then(render, () => {}); // the load at start failed: without it the window stays blank
+      if (!cards) loadCards().then(render, () => {});
     } else {
       session = s;
       hintWindow.close('off');
+      hintWindow.resetCall();
       cardList.reset();
       liveTranscript.reset();
       hideOffers();
@@ -419,7 +424,7 @@
           sender.id === chrome.runtime.id && !sender.tab && sender.url === chrome.runtime.getURL('background/sw.js') &&
           !BC.contracts.check.LiveTranscriptSegment(p).length
         ) {
-          liveTranscript.accept(p.segment);
+          hintWindow.updateTranscript(liveTranscript.accept(p.segment));
         }
         return false;
       case BC.MSG.SHOW_CARD:

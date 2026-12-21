@@ -257,7 +257,10 @@
   // registered in its first run.
   function start() {
     chrome.runtime.onMessage.addListener(onMessage);
-    chrome.runtime.onConnect.addListener((port) => BC.transcript.onLiveConnect(port)); // the live feed port (PRD 2)
+    chrome.runtime.onConnect.addListener((port) => {
+      if (!BC.transcriptView.onConnect(port)) BC.transcript.onLiveConnect(port);
+    });
+    BC.session.onChange(BC.transcriptView.sessionChanged);
     chrome.tabs.onRemoved.addListener(onTabRemoved);
     chrome.tabs.onUpdated.addListener(onTabUpdated);
     chrome.runtime.onInstalled.addListener(onInstalled);

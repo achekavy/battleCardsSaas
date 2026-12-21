@@ -98,7 +98,7 @@ describe('hint window', () => {
     // Headless Chrome makes every PiP window 640x480 whatever is asked (Meet's 300x200 too),
     // so the size is checked on the request.
     assert.deepEqual(await meet.evalIso('window.__requested'), [
-      { width: 400, height: 460, disallowReturnToOpener: true, preferInitialWindowPlacement: false },
+      { width: 400, height: 460, disallowReturnToOpener: true, preferInitialWindowPlacement: true },
     ]);
     // open() while open: still true, no second request.
     assert.equal(await openWithClick(), true);

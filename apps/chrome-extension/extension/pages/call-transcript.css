@@ -1,0 +1,30 @@
+:root { color-scheme: dark; }
+html, body { height: 100%; margin: 0; }
+body {
+  color: #f1f3f4;
+  background: #373e48;
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+[hidden] { display: none; }
+#compact {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 8px 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+}
+#history {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 0 10px 8px;
+  overflow: auto;
+  overflow-anchor: none;
+  overflow-wrap: anywhere;
+}
+.utterance { padding: 8px 0; border-bottom: 1px solid #505964; }
+.meta { display: flex; align-items: baseline; gap: 8px; margin-bottom: 2px; }
+.track { font-weight: 700; }
+.lead { color: #a8ccff; }
+.rep { color: #ade5b5; }
+time, .listening { color: #d0d5de; }

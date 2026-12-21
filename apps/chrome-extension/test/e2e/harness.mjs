@@ -207,13 +207,13 @@ const PICKER_FLAGS = {
 
 // fakeMediaUi: microphone and camera allowed without a prompt, for pages that open a microphone (the hidden page).
 // audio: recording on (PRD 2): Chrome's fake microphone stands in for the sound; without it the recording stays off.
-export async function launch({ picker = null, fakeMediaUi = false, audio = false } = {}) {
+export async function launch({ picker = null, fakeMediaUi = false, audio = false, headless = true } = {}) {
   const flags = [
     ...(PICKER_FLAGS[picker] || []),
     ...(fakeMediaUi || audio ? ['--use-fake-ui-for-media-stream'] : []),
     ...(audio ? ['--use-fake-device-for-media-stream'] : []),
   ];
-  const br = await startBrowser({ flags });
+  const br = await startBrowser({ flags, headless });
   try {
     return await withPlugin(br, { audio });
   } catch (e) {
@@ -302,11 +302,19 @@ async function withPlugin(br, { audio }) {
 
   async function stopWorker() {
     const targetId = sw.targetId;
+    // A visible transcript reconnects immediately and Chrome can reuse the worker target ID.
+    const lifetime = Math.random();
+    await evalSW(`globalThis.__bcWorkerLifetime = ${lifetime}`);
     await send('Target.closeTarget', { targetId });
     const deadline = Date.now() + 5000;
     while (Date.now() < deadline) {
       const { targetInfos } = await send('Target.getTargets');
       if (!targetInfos.some((t) => t.targetId === targetId)) {
+        swS = null;
+        return;
+      }
+      const previousLifetime = await evalIn(swS, 'globalThis.__bcWorkerLifetime').catch(() => undefined);
+      if (previousLifetime !== lifetime) {
         swS = null;
         return;
       }
@@ -500,6 +508,8 @@ async function withPlugin(br, { audio }) {
   }
 
   return {
+    send,
+    evalIn,
     extId,
     problems,
     evalSW,

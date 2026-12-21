@@ -24,6 +24,12 @@
     }
   },
   "options_page": "pages/options.html",
+  "web_accessible_resources": [
+    {
+      "resources": ["pages/call-transcript.html"],
+      "matches": ["https://meet.google.com/*"]
+    }
+  ],
   "content_scripts": [
     {
       "matches": ["https://meet.google.com/*"],

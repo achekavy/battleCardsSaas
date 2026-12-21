@@ -247,6 +247,7 @@ const SW_FILES = [
   'extension/background/diag-log.js',
   'extension/background/test-menu.js',
   'extension/background/transcript.js',
+  'extension/background/transcript-view.js',
   'extension/background/usage.js',
   'extension/background/audio-control.js',
   'extension/background/recognizer.js',
