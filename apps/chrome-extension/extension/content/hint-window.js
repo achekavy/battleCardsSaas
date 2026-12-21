@@ -8,8 +8,8 @@
   const TITLE = 'BC hints';
   const HEADER_TEXT = 'Assistant is on';
   const HEADER_PROBLEM = 'Not hearing the call. Reconnecting…'; // transcription is down for longer than STATUS_GRACE_MS
-  const TIP_TEXT = 'Share a tab, not a window or your entire screen — then only you see hints.';
-  const MODE_TEXT = 'Presentation mode: everyone sees hints'; // PRD 5: the bar on top of the window
+  const TIP_TEXT = 'Share a tab, not a window or your entire screen — then only you see hints and the live transcript.';
+  const MODE_TEXT = 'Presentation mode: everyone sees hints and transcript';
 
   const CSS = `
     :root { color-scheme: dark; }

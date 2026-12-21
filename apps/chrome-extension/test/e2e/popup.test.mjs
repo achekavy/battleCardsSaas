@@ -278,7 +278,7 @@ describe('toolbar menu', () => {
     assert.deepEqual(await switchState(ext), {
       checked: false,
       disabled: false,
-      note: 'Everyone you share your entire screen with will see hints. Turns off by itself at the end of the call.',
+      note: 'When you share your entire screen, everyone sees hints and the live transcript, including earlier speech if you expand it. Presentation mode turns off at the end of the call.',
     });
     await ext.close();
   });

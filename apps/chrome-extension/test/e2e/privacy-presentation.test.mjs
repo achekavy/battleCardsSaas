@@ -22,7 +22,7 @@ import {
   win,
 } from './privacy-helpers.mjs';
 
-const BAR = 'Presentation mode: everyone sees hints';
+const BAR = 'Presentation mode: everyone sees hints and transcript';
 const TIP = 'Share a tab, not a window';
 
 describe('privacy: presentation mode', () => {

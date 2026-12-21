@@ -35,6 +35,7 @@ const TIMELINE = `(() => {
       ours: doc.documentElement.hasAttribute('data-bc-hints'),
       mode: (doc.body && doc.body.dataset.mode) || null,
       cards: doc.querySelectorAll('.card, .row').length,
+      transcript: !!doc.querySelector('.transcript-frame'),
       text: doc.body ? doc.body.innerText.trim().length : 0,
     });
     push('win:open', state());
@@ -74,6 +75,8 @@ export const win = (meet) =>
     return {
       mode: d.body.dataset.mode ?? null,
       text: d.body.innerText,
+      layout: d.querySelector('.workspace')?.dataset.layout ?? null,
+      transcript: !!d.querySelector('.transcript-frame'),
       expanded: [...d.querySelectorAll('.card')].map((e) => e.dataset.cardId),
       rows: [...d.querySelectorAll('.row')].map((e) => e.dataset.cardId),
     };

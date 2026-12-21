@@ -141,7 +141,7 @@ describe('hint window', () => {
     assert.equal(dom.mode, 'normal');
     assert.equal(dom.header, 'Assistant is on');
     assert.equal(dom.dot, 'rgb(52, 168, 83)');
-    assert.equal(dom.tip, 'Share a tab, not a window or your entire screen — then only you see hints.');
+    assert.equal(dom.tip, 'Share a tab, not a window or your entire screen — then only you see hints and the live transcript.');
     assert.equal(dom.tipButton, 'Got it');
     assert.equal(dom.windowBg, 'rgb(29, 33, 39)');
     assert.equal(dom.cards.length, 2);

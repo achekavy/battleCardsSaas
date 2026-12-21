@@ -51,14 +51,17 @@ describe('welcome, settings, log', () => {
       assert.equal(rules.length, 9);
       assert.equal(await page.eval(`document.querySelector('#mic-allow').textContent`), 'Allow microphone');
       assert.equal(await page.eval(`document.querySelector('.before h2').textContent`), 'Before your first call');
-      assert.match(rules[0], /^Share a tab, not a window or your entire screen\./);
+      assert.equal(rules[0], 'Share a tab, not a window or your entire screen. Then only you see hints and the live transcript.');
+      assert.match(rules[1], /hints and the live transcript hide unless Presentation mode is on/);
       assert.match(rules[2], /click the BC icon in the Chrome toolbar, then Turn on\.$/);
+      assert.match(rules[4], /closes the window with your hints and live transcript\./);
+      assert.match(rules[5], /Hints and the live transcript hide automatically only when you share through Meet\..*close the hint window first to hide both\.$/);
       assert.match(rules[6], /^Works only with Google Meet in Chrome on a Mac\.$/);
       assert.equal(rules[7], 'Use headphones: without them the assistant may mix up who is speaking.');
       // PRD 5, task 3: the presentation mode item is the last one
       assert.equal(
         rules[8],
-        'To show the assistant to colleagues or clients, turn on Presentation mode in the BC menu and share your entire screen. Viewers will see your real hints. Presentation mode turns off by itself at the end of the call.'
+        'To show the assistant to colleagues or clients, turn on Presentation mode in the BC menu. When you share your entire screen, everyone sees hints and the live transcript, including earlier speech if you expand it. Presentation mode turns off at the end of the call.'
       );
     } finally {
       await page.close();
