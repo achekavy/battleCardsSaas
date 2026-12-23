@@ -1,0 +1,914 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Гибрид. Starter — $249 в месяц плюс 0,9% billing volume сверх $40 000 в этом месяце. All-Access, Engage и RevRec продаются через коммерческое предложение. Shopify начинается с 0,65% объёма плюс $0,19 за subscription order.",
+    "hidden_driver": "Billing volume, в договоре это TPV: успешные неаннулированные автоматические суммы минус успешные неаннулированные возвраты. Мультивалютность, SSO, вторая dunning-кампания, ACH и оркестрация шлюзов уводят с этой формулы на годовой All-Access с минимумом $1 млн объёма и без публичной ставки.",
+    "main_risk": "Популярный тариф не имеет публичной ставки и годового прайс-листа. Процент берётся с обработанного объёма, включая успешно восстановленные списания, а карты отдаются токенами один раз бесплатно и только PCI-совместимому получателю.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Recurly",
+    "version": "Pricing page, прочитанная 2026-12-11; Starter, RSM, Pro, EU и GCP terms с копирайтом 2026. Единого номера версии тарифа нет.",
+    "as_of": "2026-12-11",
+    "geography": "United States",
+    "currency": "USD",
+    "tax_mode": "Налоги сверху, ставка не считалась",
+    "assumptions": [
+      "Новый клиент, один production site, без Engage, RevRec и Account Updater в базовом счёте.",
+      "Low $20 000, base $80 000, high $500 000 billing volume в месяц, объём ровный. Stress: $480 000 в одном месяце.",
+      "Годовая сумма Starter — 12 месячных формул. 90-дневный trial из суммы не вычитался: состав бесплатного периода не опубликован.",
+      "Ставка All-Access не подставлялась. Shopify-пример использует опубликованные стартовые 0,65% и $0,19.",
+      "Коэффициенты 0,90 / 0,98 / 1,00 — допущение о доле возвратов, не статистика Recurly."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Starter: $249 в месяц + 0,9% billing volume, первые $40 000 в каждом месяце без процента. Это опубликованная формула, и она считается напрямую.",
+      "90-дневный free trial указан на кнопке Starter. Какие строки счёта он обнуляет, страница не говорит.",
+      "All-Access: as low as <1% billing volume, годовая оплата, минимум $1 млн объёма, more volume, better rate. Ставки и commit нет.",
+      "Shopify: starting at 0,65% billing volume + $0,19 за subscription order. В Shopify App Store та же пара ставок названа 0,65% of GMV.",
+      "Engage от $1 600 в месяц и RevRec от $850 в месяц, оба при годовой оплате. Это рекламный пол, не смета.",
+      "Страница называет цену transparent. Публичная формула есть у Starter. У тарифа Most Popular формулы нет.",
+      "FAQ: setup fee нет. Professional Services оплачиваются отдельно. FAQ называет Starter помесячным, а Professional и Elite — с обязательством на 12 месяцев.",
+      "Starter включает одну dunning-кампанию. Несколько кампаний, ACH, multicurrency, SSO, оркестрация, custom reporting и automated exports указаны в All-Access."
+    ],
+    "formula": "Invoice_t = max(249, 249 + 0.009 * max(0, BillingVolume_t - 40000)) + Modules_t + ManualInvoiceFees_t + AccountUpdater_t + OtherSiteFees_t + Services_t - Discounts_t + GatewayAndBankPassThrough_t + Taxes_t. The max with 249 is the published Starter month for one site: the percentage term is zero at or below $40,000. All-Access replaces the visible percentage with an unpublished annual rate. Shopify starting list is 0.0065 * Volume + 0.19 * SubscriptionOrders.",
+    "minimum": 249,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://recurly.com/pricing/",
+      "https://recurly.com/request-a-demo/",
+      "https://recurly.com/demo/contact-sales/",
+      "https://recurly.com/resources/tools/subscriber-revenue-growth-calculator/",
+      "https://recurly.com/faqs/",
+      "https://recurly.com/legal/terms/",
+      "https://docs.recurly.com/recurly-subscriptions/docs/account-updater",
+      "https://apps.shopify.com/recurly-commerce",
+      "site search for calculator, estimate, quote and order-form price schedules"
+    ],
+    "formula": null,
+    "test_results": [
+      "Страница pricing при плане Starter и объёме $80 000 в месяц не вычисляет сумму. На ней напечатана формула.",
+      "All-Access, Engage и RevRec ведут на Request pricing details. Демо и contact-sales не возвращают цену. Формы не отправлялись.",
+      "Калькулятор роста подписчиков спрашивает отрасль, годовое число транзакций, средний чек и email и обещает отчёт о росте. Цену Recurly он не показывает."
+    ],
+    "discrepancies": [
+      "Единственный инструмент со словом calculator считает рост выручки мерчанта, а не счёт Recurly.",
+      "Shopify App Store показывает стартовую цену списком, это витрина, не калькулятор."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Billing volume / Total Payment Volume",
+      "definition": "Marketing name on the pricing page is billing volume. The Starter, RSM and EU terms define TPV as all successful, non-voided automated transaction amounts minus all successful, non-voided refunds. The pricing page includes the first $40,000 of Starter billings each month. The page does not say the allowance carries into later months. Order-form plans use a TPV allowance for the subscription year before overage. Voids and unsuccessful transactions are outside this definition. The word automated leaves manual-collection amounts outside TPV. A successful dunning recovery is a successful automated amount and enters TPV.",
+      "aggregation": "sum",
+      "quota": 40000,
+      "overage_rate": 0.009,
+      "unit": "USD of billing volume per month on Starter",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_starter_terms",
+        "src_rsm_terms",
+        "src_eu_terms"
+      ]
+    },
+    {
+      "name": "Starter platform fee",
+      "definition": "Published Starter price is $249 per month in addition to the volume percentage. The pricing page does not show a separate platform fee for All-Access. The FAQ says each site is billed and does not publish a second per-site rate, so whether $249 is itself the per-site fee is not stated.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "USD per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_faq"
+      ]
+    },
+    {
+      "name": "All-Access percentage of billing volume",
+      "definition": "All-Access is billed annually as a percentage of billing volume. The public text is as low as under 1%, with a better rate at higher volume, and a $1,000,000 billing-volume minimum. No rate card, commit, or overage schedule is published. This minimum is a qualification stated on the pricing page, not a published take-or-pay amount.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "USD of billing volume per year",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_rsm_terms"
+      ]
+    },
+    {
+      "name": "Shopify billing volume or GMV",
+      "definition": "The Recurly pricing page says All-Access for Shopify starts at 0.65% of billing volume. The Shopify App Store listing says 0.65% of GMV. Both add a better rate at higher volume on the Recurly page. No free allowance is published for this percentage. GMV and TPV are not defined as the same base in these two texts.",
+      "aggregation": "sum",
+      "quota": 0,
+      "overage_rate": 0.0065,
+      "unit": "USD of billing volume or GMV",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_shopify"
+      ]
+    },
+    {
+      "name": "Shopify subscription order",
+      "definition": "Published starting price is $0.19 per subscription order, in addition to the percentage. The pages do not say whether a skipped, refunded, failed or $0 order still counts.",
+      "aggregation": "sum",
+      "quota": 0,
+      "overage_rate": 0.19,
+      "unit": "subscription order",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_shopify"
+      ]
+    },
+    {
+      "name": "Engage prompt volume",
+      "definition": "Engage is priced from $1,600 per month, billed annually, based on prompt volume and capability needs. Prompt is not defined, and no per-prompt rate or included quantity is published. $1,600 is an advertised floor, not a quote.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "prompt",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing"
+      ]
+    },
+    {
+      "name": "RevRec billing volume",
+      "definition": "RevRec is priced from $850 per month, billed annually, based on billing volume. The functional form, included volume and overage rate are not published. $850 is an advertised floor, not a quote. It is a separate product from the subscription plan.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "USD of billing volume",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing"
+      ]
+    },
+    {
+      "name": "Manual invoice",
+      "definition": "Manual invoicing is not included in Starter or Pro. Where the fee applies, Recurly charges it on manual invoices even when the invoice balance is $0, including freemium renewals left on manual collection. The rate is not published. Support says a manually entered transaction is not part of the transaction set matched to the invoice, which is a different exclusion from this invoice fee.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "manual invoice",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_support_manual",
+        "src_docs_manual",
+        "src_support_txn"
+      ]
+    },
+    {
+      "name": "Invoice transaction inclusion filter",
+      "definition": "The August 2025 support article tells merchants to remove manually entered transactions and transactions whose failure_type is gateway_error or moneybot_unavailable, and says the remainder matches the invoice. It does not publish a price per transaction. The December 2026 Starter price is a platform fee plus a percent of billing volume. Whether the filter selects TPV constituents or a legacy per-transaction fee is not stated.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "transaction",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_support_txn",
+        "src_pricing"
+      ]
+    },
+    {
+      "name": "Site",
+      "definition": "The FAQ says Recurly bills each site and can consolidate that billing on request. Sandbox sites are free and may be closed after 30 inactive days. Production mode starts when a paid plan is selected. No public price distinguishes a second production site from the plan fee.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "site",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_faq",
+        "src_support_modes"
+      ]
+    },
+    {
+      "name": "Account Updater",
+      "definition": "Card-account updater is an add-on monthly fee, excluded from Starter and Pro. The merchant authorizes the monthly fee at enablement. The amount is not published. It updates stored cards and does not apply to one-time transactions or gateway tokens where Recurly does not hold the PAN.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_docs_updater"
+      ]
+    },
+    {
+      "name": "Payment gateway and merchant-account fees",
+      "definition": "Gateway fees and merchant bank-account fees are outside Recurly's fees. Starter, Pro and GCP terms except the Recurly Payment Gateway for U.S. customers. RSM terms say fees of the merchant's chosen gateway are separate, without that exception. No Recurly processing rate card is published. Avalara AvaTax and Vertex are separate tax connections.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "gateway transaction",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_starter_terms",
+        "src_rsm_terms",
+        "src_pro_terms",
+        "src_gcp_terms",
+        "src_faq"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Successful automatic subscription renewal",
+      "chain": [
+        "subscription renewal",
+        "automatic invoice",
+        "gateway purchase response",
+        "successful non-voided amount",
+        "TPV / billing volume",
+        "Starter 0.9% above the monthly inclusion or the contracted percentage"
+      ],
+      "billable_links": [
+        "subscription renewal → automatic invoice: billable=False, units=1, meter=None",
+        "automatic invoice → successful non-voided amount: billable=True, units=1, meter=meter_tpv",
+        "successful refund → TPV: billable=True, units=-1, meter=meter_tpv"
+      ],
+      "factor": {
+        "low": 0.9,
+        "base": 0.98,
+        "high": 1.0
+      }
+    },
+    {
+      "business_action": "Failed renewal followed by a dunning retry",
+      "chain": [
+        "failed renewal",
+        "retry transaction",
+        "gateway_error or moneybot_unavailable excluded from the invoice transaction set",
+        "successful recovery",
+        "TPV"
+      ],
+      "billable_links": [
+        "failed renewal → TPV: billable=False, units=0, meter=meter_tpv",
+        "gateway_error or moneybot_unavailable → invoice transaction set: billable=False, units=0, meter=meter_transaction_filter",
+        "successful recovery → TPV: billable=True, units=1, meter=meter_tpv"
+      ],
+      "factor": {
+        "low": null,
+        "base": null,
+        "high": null
+      }
+    },
+    {
+      "business_action": "Shopify subscription order",
+      "chain": [
+        "subscription order",
+        "GMV or billing volume",
+        "0.65% starting rate",
+        "$0.19 order fee"
+      ],
+      "billable_links": [
+        "subscription order → billing volume or GMV percentage: billable=True, units=1, meter=meter_shopify_gmv",
+        "subscription order → per-order fee: billable=True, units=1, meter=meter_shopify_order"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 1
+      }
+    },
+    {
+      "business_action": "Renewal of a $0 subscription left on manual collection",
+      "chain": [
+        "$0 subscription renewal",
+        "$0 manual invoice",
+        "manual invoice fee"
+      ],
+      "billable_links": [
+        "$0 subscription renewal → $0 manual invoice: billable=True, units=1, meter=meter_manual_invoice"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 1
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 2988,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "platform_fee",
+          "amount": 2988
+        },
+        {
+          "name": "volume_fee",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 7308,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "platform_fee",
+          "amount": 2988
+        },
+        {
+          "name": "volume_fee",
+          "amount": 4320
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 52668,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "platform_fee",
+          "amount": 2988
+        },
+        {
+          "name": "volume_fee",
+          "amount": 49680
+        },
+        {
+          "name": "all_access_quote",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 2988,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "platform_fee",
+          "amount": 2988
+        },
+        {
+          "name": "volume_fee",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 6948,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "platform_fee",
+          "amount": 2988
+        },
+        {
+          "name": "volume_fee",
+          "amount": 3960
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "platform_fee_if_trial_waives_nothing",
+          "amount": 2988
+        },
+        {
+          "name": "volume_fee_if_trial_waives_nothing",
+          "amount": 4320
+        },
+        {
+          "name": "trial_waiver",
+          "amount": null
+        },
+        {
+          "name": "professional_services",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "steady",
+      "total": 7308,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "platform_fee",
+          "amount": 2988
+        },
+        {
+          "name": "volume_fee",
+          "amount": 4320
+        },
+        {
+          "name": "renewal_uplift",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "first_tokenized_export",
+          "amount": 0
+        },
+        {
+          "name": "additional_token_export",
+          "amount": null
+        },
+        {
+          "name": "professional_services_retrieval",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 7308,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Starter at the base assumption of $80,000 billing volume per month, one site, pre-tax: $249 x 12 + 0.9% x ($960,000 - $480,000)."
+    },
+    {
+      "category": "onboarding",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "FAQ: there is no setup fee. The merchant can implement from documentation. This line is the vendor setup fee only."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Professional services for onboarding, migration, report customization, custom integrations and enhancements. Fixed-price package on an order; then-current rates if the order is silent. Public rate card not found."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Moving a card vault in or out is a professional-services and PCI process. One tokenized export is free at offboarding. Import and extra exports have no public price."
+    },
+    {
+      "category": "integration",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "API keys have no additional Recurly charge. Custom integration work is a professional-services or internal-engineering cost. Internal hours and the internal hourly cost are not known, so no labor dollar amount is computed."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Avalara AvaTax, Vertex and the payment gateway are separate commercial relationships. Recurly does not publish their prices."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "The merchant configures plans, gateway accounts, dunning and exports. Hours and fully loaded cost are not in the public record, so the line stays unpriced."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Dunning emails, hosted pages and plan content are merchant-operated. No vendor content fee is published, and no internal operating cost is known."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "A live site needs a payment gateway and a merchant bank account. Those fees are excluded from Recurly fees. The Recurly Payment Gateway exception for U.S. customers does not publish a rate either."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Recurly states PCI-DSS Level 1 compliance for itself. The merchant remains responsible for its own PCI scope. Hosted payment pages are described as the path to the simplest merchant questionnaire. No compliance service price is published."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Live chat and the support site are available to all customers and are not given a separate price. Phone, a dedicated CSM and Strategic Support depend on volume. Some support tiers have an additional cost that is not published."
+    },
+    {
+      "category": "exit",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "One tokenized card export is included in offboarding. That vendor charge is $0. The destination must be PCI compliant for payment data to be released."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "A further token export may carry a fee. Data retrieval inside the 30-day window can require a professional-services statement of work. Neither price is published. EU early-termination settlement can invoice the unpaid remainder of the term."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "The public Starter meter is billing volume, legally TPV, which tracks processed subscription revenue rather than seats or messages. Engage uses an undefined prompt volume. RevRec is priced from the same billing-volume idea. Manual invoices are a count, including $0 documents the platform creates.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Starter bills a recurring platform fee and a percentage of period flow. The fee buys the site entitlement. The percentage buys the month's net successful automated volume. Subscriber records themselves have no published unit price.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "peak_billing",
+      "explanation": "The $40,000 Starter inclusion is stated per month. Unused inclusion in a quiet month is not described as a credit against a later spike. $480,000 spread as $40,000 every month has a $0 volume fee. The same $480,000 in one month has a 0.9% fee on $440,000.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "double_counting",
+      "explanation": "A Shopify subscription order is priced twice at list: a percentage of GMV or billing volume and $0.19 for the order. Refunds are defined to reduce TPV in the legal definition; the Shopify listing does not say the $0.19 is reversed.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "percentage_modules",
+      "explanation": "The core Starter variable fee is 0.9% of billing volume above the inclusion. RevRec's price is based on billing volume as a separate product, so the same processed dollars can price two Recurly products. RevRec's exact function is unpublished, so the second charge is not assumed to be a percent.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "At $40,000 of Starter billings in a month the variable fee is $0, and the next dollar is priced at 0.9%. Separately, multicurrency, SSO, a second dunning campaign, ACH, custom gateway routing and payments orchestration are outside Starter. All-Access states a $1,000,000 billing-volume minimum and an annual term.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Capabilities a scaling subscription business uses are grouped into All-Access rather than sold at published unit prices. Engage and RevRec are further products. The page says buying more products yields a better deal and does not publish the bundle schedule. Gateway failover requires a plan above Starter and Pro.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "paid_security",
+      "explanation": "Single sign-on is listed with All-Access, not with Starter. Account Updater, which refreshes stored cards, is an extra monthly fee and is excluded from Starter and Pro. The FAQ lists MFA and user roles as platform security features without a separate price.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Each site is billed. Sandbox is free and can be closed after 30 inactive days. Production begins with a paid plan. A second production site therefore has a commercial consequence even though the incremental rate is unpublished.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "Starter's call to action is a 90-day free trial. The page does not say whether the trial waives $249, the 0.9%, or both, or whether live billing volume during the trial is included. No published renewal uplift was found for Starter.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "RSM, Pro and EU terms auto-renew for successive one-year terms unless notice is given at least 30 days before the end. Fees are non-cancelable and non-refundable. EU terms invoice the remaining term fees on early termination. Starter terms allow Recurly to change fees with 30 days' notice, and continued use accepts the change. The same Starter document also contains a 30-day termination clause, and the FAQ calls Starter month-to-month.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Card processing and merchant-account fees sit with the gateway and the bank. Recurly's percentage is additional to those fees. Tax automation through Avalara or Vertex is a further partner product. Recurly publishes no processing schedule of its own.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Recurly creates an invoice on every subscription renewal, including a $0 renewal. If that invoice is manual, the manual invoice fee applies at a $0 balance. A successful retry after dunning adds the recovered amount to TPV, so recovered revenue increases the volume fee.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Card export is token-only, and the destination must be PCI compliant. Offboarding includes one free token export; another export may be charged. Billing data is held 30 days after termination, then deleted. Retrieving it in that window can require professional-services fees. EU switching needs notice and a transitional period, and the merchant bears import into the next system.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по объёму и по набору функций: опубликованная формула для входа, индивидуальная ставка после $1 млн и при запросе функций масштаба.",
+      "Land and expand: sandbox и 90-дневный trial, затем Starter, затем All-Access, Engage и RevRec.",
+      "Налог на рост: переменная часть Starter линейно следует за billing volume и на большом объёме стремится к 0,9%.",
+      "Метрика близка к выручке мерчанта: успешный обработанный объём, а не место или сообщение.",
+      "Колебания объёма остаются на клиенте: месячное включение не переносится, а годовой order form может содержать TPV allowance.",
+      "Модули: Engage, RevRec, Account Updater, плата за Shopify-заказ, сайты и professional services.",
+      "Стоимость выхода заложена в хранилище карт: токены, PCI получателя, одно бесплатное выгрузка, удаление данных через 30 дней."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "low",
+        "rationale": "Формула Starter и стартовые ставки Shopify опубликованы. All-Access, отмеченный как Most Popular, Engage, RevRec, Account Updater, manual invoice и цена второго сайта публичной ставки не имеют."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "При ровном объёме счёт Starter считается из двух чисел. Пиковый месяц дороже ровного года с тем же объёмом, потому что $40 000 включены в каждый месяц. Годовой контракт без ставки непредсказуем до order form."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Мерчант задаёт цены, кампании и способ collection. Успешный retry увеличивает TPV. Платформа сама создаёт invoice на продлении, и при manual collection $0-счёт тоже может быть платным. Возврат уменьшает TPV."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "high",
+        "rationale": "Переменная плата привязана к успешно обработанным деньгам подписчиков, то есть к базе, на которой мерчант зарабатывает. Плата шлюза при этом остаётся отдельной и может быть больше процента Recurly."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "Эффективная ставка Starter растёт от чистых $249 к 0,9% и дальше по опубликованной формуле не снижается. Скидка за объём обещана на All-Access и Shopify и не разложена в таблицу."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Один billing volume ценит Starter и назван базой цены RevRec. Shopify добавляет к проценту плату за заказ. Нужная функция, например вторая dunning-кампания или SSO, меняет весь контракт."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Автопродление на год, 30 дней на отказ, невозвратность, право Starter сменить цену за 30 дней и европейский расчёт остатка срока собраны в публичных terms. В самом Starter terms рядом лежат годовое автопродление и расторжение за 30 дней."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "high",
+        "rationale": "Карты уходят токенами, получатель должен быть PCI-совместим, вторая выгрузка может стоить денег, а данные удаляются через 30 дней. Доллары сверх бесплатной выгрузки не опубликованы, поэтому денежный итог выхода неизвестен, а операционное ограничение уже описано."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Starter на 2026-12-11: $249 в месяц + 0,9% billing volume, первые $40 000 каждого месяца без процента, кнопка 90-day free trial.",
+      "All-Access: as low as <1% billing volume, billed annually, минимум $1 млн billing volume.",
+      "Shopify на сайте Recurly: starting at 0,65% billing volume + $0,19 за subscription order. В App Store: 0,65% of GMV + $0,19, USD, счёт выставляет Recurly вне Shopify.",
+      "Engage от $1 600 в месяц и RevRec от $850 в месяц при годовой оплате.",
+      "TPV = успешные non-voided automated суммы минус успешные non-voided refunds. Allowance на order form действует на год подписки.",
+      "Setup fee нет. API keys без доплаты. Каждый site тарифицируется. Sandbox бесплатен и может быть закрыт после 30 дней неактивности.",
+      "Manual invoicing и Account Updater не входят в Starter и Pro. Manual invoice fee берётся и с $0 invoice. Суммы не опубликованы.",
+      "Custom gateway routing недоступен на Starter. Gateway failover недоступен на Starter и Pro.",
+      "Один tokenized export карт входит в offboarding. Следующий может быть платным. Данные хранятся 30 дней после окончания.",
+      "SLA 99,5% действует, только если договор на него ссылается. Кредит 10% помесячной платы затронутого сервиса за полный час сверх порога, потолок 100%, не деньгами, запрос за 5 рабочих дней."
+    ],
+    "calculations": [
+      "Low, $20 000 в месяц ровно: объём внутри включения, переменная плата $0, год = 249 x 12 = $2988. На доллар billing volume $0.012450.",
+      "Base, $80 000 в месяц ровно: 249 x 12 + 0,009 x (960000 - 480000) = 2988 + 4320 = $7308 в год. Маржа следующего доллара $0,009. Эффективно $0.007613 на доллар объёма.",
+      "Рост base на 10% до $88 000 в месяц добавляет 0,009 x 96000 = $864 в год.",
+      "Удвоение base до $160 000 в месяц: 2988 + 0,009 x (1920000 - 480000) = $15948 в год.",
+      "Порог $40 000 в месяц весь год: $2988. Следующий доллар в месяце стоит $0,009.",
+      "Те же $480 000 одним месяцем: 2988 + 0,009 x 440000 = $6948, на $3960 больше ровного года.",
+      "High, формула Starter при $500 000 в месяц: 2988 + 0,009 x (6000000 - 480000) = $52668. Это не ставка All-Access.",
+      "Shopify по стартовым ставкам, $100 000 объёма и 2 000 subscription orders в месяц: 0,0065 x 100000 + 0,19 x 2000 = $1030 в месяц, $12360 за 12 таких месяцев.",
+      "Рекламный пол Engage $1 600 x 12 = $19 200 в год. RevRec $850 x 12 = $10 200 в год. Фактическая цена может быть выше."
+    ],
+    "inferences": [
+      "Для self-serve Starter применимы цены со страницы pricing: terms прямо отправляют к fees as provided on the Site. Годовой TPV allowance в тех же terms относится к order form.",
+      "Успешное восстановление платежа входит в TPV, потому что это успешная автоматическая сумма. Неуспешная попытка в определение TPV не входит.",
+      "FAQ про 12 месяцев для Professional и Elite — ближайшее официальное описание срока для не-Starter тарифов, хотя имена планов на pricing page уже другие.",
+      "Billing volume на витрине и TPV в terms описывают один коммерческий измеритель. Прямого знака равенства между словами на одной странице нет, а Shopify дополнительно говорит GMV.",
+      "Публичный калькулятор цены отсутствует. Ростовой калькулятор и формы демо собирают интерес и не считают счёт."
+    ],
+    "hypotheses": [
+      "Доли возврата 10%, 2% и 0% заданы только как low, base и high для коэффициента TPV. Recurly такую статистику в тарифе не публикует.",
+      "Статья 2025 года про состав транзакций в счёте может описывать либо состав TPV, либо старый per-transaction fee. Действующая витрина Starter вторую цену не показывает.",
+      "Порог $1 млн — условие входа в All-Access, а не опубликованный запрет оставаться на формуле Starter. Потолка объёма у Starter в прочитанных страницах нет.",
+      "Фраза as low as <1% не задаёт ни максимум, ни минимум ставки сделки. Реализованная цена All-Access по открытым источникам этого разбора неизвестна."
+    ],
+    "contradictions": [
+      "The pricing page sells Starter, All-Access and All-Access for Shopify, plus Engage and RevRec. The FAQ says the plans are Starter and Custom, and also says Professional and Elite require a 12-month commitment. The docs for manual invoices still name Professional and Elite for net terms.",
+      "The Starter terms contain an annual auto-renewal clause with 30 days' non-renewal notice and, later, a clause allowing either party to terminate on 30 days' notice. The FAQ says Starter is month-to-month and cancellable at any time. Prepaid fees are non-refundable in the terms.",
+      "Starter terms define an annual TPV allowance chosen on an order form. The pricing page, which the Starter terms say is where fees are stated, includes the first $40,000 of billings each month and then charges 0.9%.",
+      "Starter, Pro and GCP terms say gateway fees are separate except the Recurly Payment Gateway for U.S. customers. RSM terms say all fees of the merchant's chosen gateway are separate and do not state that exception.",
+      "The Recurly pricing page prices All-Access for Shopify from billing volume. The Shopify App Store listing prices the same app from GMV. Both state 0.65% and $0.19 per subscription order.",
+      "The FAQ says Recurly supports more than 140 currencies. The pricing page lists multicurrency among All-Access additions, and the docs say custom gateway routing is unavailable on Starter.",
+      "The August 2025 support article describes transactions that are charged on a Recurly invoice and excludes manual entries and two gateway-failure types. The December 2026 pricing page publishes a Starter price with no per-transaction rate."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "all_access_rate_and_commit",
+      "potential_effect": "The plan marked most popular has no public rate. A quote at, above or below the Starter 0.9% changes the annual bill by tens of thousands of dollars once billing volume is in the millions, and the annual term plus any TPV commit can charge for volume that does not occur.",
+      "risk": "high",
+      "resolving_data": "An order form showing the percentage, the TPV allowance, overage rate, minimum commit and whether unused allowance expires."
+    },
+    {
+      "field": "starter_trial_scope",
+      "potential_effect": "If the 90-day trial waives only the $249, the 0.9% can still accrue on live volume. If it waives both, year-1 cost is lower by about one quarter of the run-rate. The difference at the base volume is on the order of $1,800.",
+      "risk": "medium",
+      "resolving_data": "Trial terms stating which fee components are $0 and whether production billing volume during the trial is metered."
+    },
+    {
+      "field": "variable_fee_invoice_timing",
+      "potential_effect": "Starter subscription charges are in advance. If the 0.9% is invoiced in arrears, a spike month produces a later bill. If it is estimated in advance, a true-up can reprice the period.",
+      "risk": "medium",
+      "resolving_data": "A Starter invoice sample showing whether the volume line is arrears, a prepaid estimate, or a true-up."
+    },
+    {
+      "field": "per_transaction_rate",
+      "potential_effect": "If some contracts still price transactions rather than only TPV, declines other than gateway_error and moneybot_unavailable would add cost that the Starter formula does not show. Retries would then amplify the bill.",
+      "risk": "medium",
+      "resolving_data": "A current Starter invoice and the fee schedule naming every line, including any per-transaction amount."
+    },
+    {
+      "field": "manual_invoice_and_account_updater_rates",
+      "potential_effect": "A freemium catalog on manual collection can generate a fee on every $0 renewal. Account Updater adds an unpublished monthly fee. Either can exceed the platform fee for a large subscriber base.",
+      "risk": "high",
+      "resolving_data": "The current per-invoice manual fee and the Account Updater monthly amount, and which plans can enable them."
+    },
+    {
+      "field": "per_site_price",
+      "potential_effect": "A second production site may repeat the $249 and possibly the volume calculation, or it may have another rate. Brands, regions and staging sites would multiply the bill by an unknown factor.",
+      "risk": "medium",
+      "resolving_data": "Whether the Starter fee and the $40,000 inclusion are per site or pooled, and the price of a development or staging site in production mode."
+    },
+    {
+      "field": "engage_and_revrec_schedules",
+      "potential_effect": "The advertised floors are $19,200 and $10,200 a year. Actual prices scale with prompt volume and billing volume. At the base scenario those add-ons can exceed the $7,308 Starter bill.",
+      "risk": "high",
+      "resolving_data": "Prompt definition, included prompts, Engage rate, and the RevRec function of billing volume."
+    },
+    {
+      "field": "shopify_meter_definition",
+      "potential_effect": "GMV can include orders that TPV would exclude, such as failed, pending or refunded commerce. The $0.19 may or may not reverse on refunds and skips. At 2,000 orders a month the order fee alone is $380.",
+      "risk": "medium",
+      "resolving_data": "A Shopify order-form or billing FAQ defining GMV versus TPV and which orders count for $0.19."
+    },
+    {
+      "field": "professional_services_rates",
+      "potential_effect": "Implementation, vault migration and exit retrieval are outside the subscription. A fixed package with an unknown price, forfeited after one year, can dominate year-1 and exit cost.",
+      "risk": "high",
+      "resolving_data": "Current professional-services rate card or a package SKU price for onboarding and for a card-vault migration."
+    },
+    {
+      "field": "realized_deal_prices",
+      "potential_effect": "No public invoice or awarded contract with a Recurly dollar amount was found in this pass. List price and realized All-Access price may diverge, including through marketplace private offers.",
+      "risk": "medium",
+      "resolving_data": "A dated order form, invoice or marketplace private offer for a named volume and product set."
+    },
+    {
+      "field": "starter_maximum_volume",
+      "potential_effect": "If Starter remains available above $1,000,000 of billing volume, the published 0.9% is a ceiling the buyer can cite. If sales requires All-Access at that point, the buyer loses the month-to-month formula.",
+      "risk": "medium",
+      "resolving_data": "A statement of whether Starter has a maximum billing volume or a feature list that remains available at high volume."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_pricing",
+      "title": "src_pricing",
+      "url": "https://recurly.com/pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_starter_terms",
+      "title": "src_starter_terms",
+      "url": "https://recurly.com/legal/terms/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_rsm_terms",
+      "title": "src_rsm_terms",
+      "url": "https://recurly.com/legal/terms/rsm/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pro_terms",
+      "title": "src_pro_terms",
+      "url": "https://recurly.com/legal/terms/pro/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_eu_terms",
+      "title": "src_eu_terms",
+      "url": "https://recurly.com/legal/terms/eu/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_gcp_terms",
+      "title": "src_gcp_terms",
+      "url": "https://recurly.com/legal/terms/gcpmarketplace/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sla",
+      "title": "src_sla",
+      "url": "https://recurly.com/legal/sla/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_psa",
+      "title": "src_psa",
+      "url": "https://recurly.com/legal/professionalservices/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_faq",
+      "title": "src_faq",
+      "url": "https://recurly.com/faqs/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_support_txn",
+      "title": "src_support_txn",
+      "url": "https://support.recurly.com/hc/en-us/articles/360041528332-How-Do-I-Identify-Which-Transactions-I-Am-Charged-For-in-Recurly",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_support_manual",
+      "title": "src_support_manual",
+      "url": "https://support.recurly.com/hc/en-us/articles/45304454467860--0-Manual-Invoices-for-Free-Plans-Why-They-Happen-and-How-to-Avoid-Manual-Invoice-Fees",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_support_export",
+      "title": "src_support_export",
+      "url": "https://support.recurly.com/hc/en-us/articles/360026949031-Can-I-Export-Customer-Credit-Card-Data-or-Billing-Information",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_support_rates",
+      "title": "src_support_rates",
+      "url": "https://support.recurly.com/hc/en-us/articles/360034160731-What-Are-Recurly-s-API-Rate-Limits",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_support_modes",
+      "title": "src_support_modes",
+      "url": "https://support.recurly.com/hc/en-us/articles/360027273912-What-Is-the-Difference-Between-Recurly-s-Site-Modes",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_docs_updater",
+      "title": "src_docs_updater",
+      "url": "https://docs.recurly.com/recurly-subscriptions/docs/account-updater",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_docs_manual",
+      "title": "src_docs_manual",
+      "url": "https://docs.recurly.com/recurly-subscriptions/docs/manual-payments",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_docs_currency",
+      "title": "src_docs_currency",
+      "url": "https://docs.recurly.com/recurly-subscriptions/docs/navigate-acquire-pricing-plans-201-advanced-currency",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_shopify",
+      "title": "src_shopify",
+      "url": "https://apps.shopify.com/recurly-commerce",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_demo",
+      "title": "src_demo",
+      "url": "https://recurly.com/request-a-demo/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sales",
+      "title": "src_sales",
+      "url": "https://recurly.com/demo/contact-sales/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_growth_calc",
+      "title": "src_growth_calc",
+      "url": "https://recurly.com/resources/tools/subscriber-revenue-growth-calculator/",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

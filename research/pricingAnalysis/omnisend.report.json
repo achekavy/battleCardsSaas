@@ -1,0 +1,591 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Предоплаченная ступенчатая подписка за billable contacts плюс отдельный долларовый баланс SMS. Email на Standard ограничен 12× контактов, на Pro — fair use 60×. Отдельной цены за письмо нет.",
+    "hidden_driver": "В ступень входят не только подписчики, но и non-subscribers: заказы без opt-in, брошенные корзины, просмотры, аккаунты и импорт без даты согласия. Один человек считается один раз.",
+    "main_risk": "Новый клиент с 4 мая 2026 не купит SMS на Standard. На 500 контактах это пол Pro за $59 вместо $16, и только потом доллары на сообщения. Список, выросший выше оплаченной ступени, блокирует кампанию до подтвержденного prorated upgrade, а сокращение списка снижает цену со следующего billing day.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Omnisend",
+    "version": "Self-serve Free, Standard, and Pro as of 2026-12-11. Terms of Use last updated 2026-04-30. Current SMS rules apply to subscriptions on or after 2026-05-04. Legacy Pro was retired 2026-10-26.",
+    "as_of": "2026-12-11",
+    "geography": "New self-serve customer, one store, US SMS recipients. Omnisend, UAB, Lithuania.",
+    "currency": "USD",
+    "tax_mode": "exclusive; list prices exclude VAT; the card is charged in USD",
+    "assumptions": [
+      "New customer, so legacy SMS at $0.015, Fixed Tier contact reach, and the October 2026 Legacy Pro migration are outside the invoice.",
+      "Low: 500 billable contacts, Standard, no SMS, full monthly price.",
+      "Base: 10,000 billable contacts, Pro $150, plus a $100 US SMS balance.",
+      "High: 50,000 billable contacts, Pro $715, plus a $1,000 US SMS balance.",
+      "SMS yield assumes one GSM part per message. The 30% intro discount is applied only in the first-year scenario.",
+      "Taxes, add-on dollars, and a second store are excluded from the totals."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Страница обещает рост без потолка, экономию до 35% против Klaviyo и SMS от $0.007. Ставка $0.007 — это колонка США при SMS spend от $10,000. Вход США — $0.009.",
+      "Free: $0 без карты, 250 контактов, 500 email и 500 web push за цикл.",
+      "Standard начинается с $16 за ступень до 500 контактов и 6,000 email. Pro начинается с $59 и до 2,500 контактов остается $59. Предоплата трех месяцев дает 30% только на первый апгрейд: $11.20 и $41.30.",
+      "Pro на странице назван безлимитным по email. Рабочий потолок — 60× billable contacts за цикл. На Standard потолок — contacts × 12, без цены за лишнее письмо.",
+      "HTML FAQ еще говорит о bonus SMS credits, равных месячному счету. Help и действующая SMS-документация включают в Pro ноль SMS-кредитов.",
+      "Счет идет за уникальных subscribers и non-subscribers. Unsubscribed исключены. Локальная валюта на сайте — оценка, биллинг в USD, list price без НДС."
+    ],
+    "formula": "Invoice_t = PlanBand(billable contacts on the billing day) + Addons(same band) + SMS subscription dollars + one-time SMS top-ups + auto-upgrade deltas - intro discount + taxes. Email and web push have no unit price. Standard stops at contacts × 12. Pro stops at 60 × contacts. SMS messages are about prepaid dollars / destination rate / parts. Self-serve bands run through 150,000 contacts.",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": ["public_working", "lead_form_only"],
+    "searched_locations": [
+      "https://www.omnisend.com/pricing/ and pricing-new.min.js?ver=9700221155123",
+      "Inline JSON .ags-pricing-data: 96 SMS dollar tiers and 220 destination rates",
+      "https://www.omnisend.com/sms-calculator/",
+      "https://support.omnisend.com/en/articles/3533018-omnisend-pricing-plans-2026",
+      "https://apps.shopify.com/omnisend",
+      "Sales block for 150,001+ contacts and the Custom card",
+      "No public spreadsheet, PDF quote, or order-form calculator was found"
+    ],
+    "formula": "Band floor is the greatest published key at or below the contact count. Standard and Pro prices are the two maps in pricing-new.min.js. The 3-month toggle shows 70% of the USD band, then a display multiplier. SMS rate is the destination column for the selected monthly spend: under $50, from $50, from $1,000, from $10,000. Message estimate is spend divided by that rate.",
+    "test_results": [
+      "Default DOM, discount on, band 251: Standard $11.20, 500 contacts, 6,000 emails; Pro $41.30 and a 2,500 contact label. Three-month prepay is $33.60 and $123.90. The same function with the discount off returns $16 and $59.",
+      "10,000 contacts, floor 9001: Standard $132, Pro $150, calculator emails 120,000. 50,000 contacts: Standard $413, Pro $715. 100,000 contacts: Standard $900, Pro $1,334.",
+      "Pro is $59 at 2,500 contacts and $70 at 2,501. Standard is $30 at 2,000 and $44 at 2,001.",
+      "US SMS balances of $10, $50, $100, and $1,000 price at $0.009, $0.0085, $0.0085, and $0.008 and round to 1,111, 5,882, 11,765, and 125,000 one-part messages. Help's $10 and $100 examples match.",
+      "The same $100 buys about 2,353 UK messages at $0.0425 and about 980 German messages at $0.102. The sms-calculator default short US message shows $0.009.",
+      "Selecting 150,001 hides the table and opens the sales block. The script still contains unpublished-on-screen prices of Standard $1,508 and Pro $1,940 for that key."
+    ],
+    "discrepancies": [
+      "Help credits are actual contacts × 12. The page shows the band ceiling × 12. They match on the ceilings used in the scenarios.",
+      "Displayed Account Expert local thresholds do not equal $400 times the page FX multipliers. Billing stays USD.",
+      "The July 2026 blog prices 1,000 French SMS at $59.50 and Germany inside $0.08–$0.10. The live card is France $0.063 and Germany $0.108 at the entry column.",
+      "MMS help says 3× SMS. US MMS columns are exactly 3×. Canada MMS entry is $0.045, against Canada SMS entry $0.025."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Billable contact",
+      "definition": "Unique subscribed contacts on email, SMS, or push, plus non-subscribed contacts from an order without opt-in, a cart, browsing, an account, or an import without an opt-in date. Unsubscribed contacts are out. The billing day picks the band. A campaign above the paid band waits for a confirmed prorated upgrade. Shrinkage applies on the next billing day. Upload is unlimited.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "contact",
+      "evidence_status": "fact",
+      "source_ids": ["src_plans", "src_charges", "src_account_faq", "src_pricing_js"]
+    },
+    {
+      "name": "Email credit",
+      "definition": "A campaign, an automation, and a Campaign Booster each consume one email credit per send. Free includes 500. Standard includes contacts × 12, while the public page shows the band ceiling × 12. There is no per-email price. Above the cap, sending stops until renewal or a confirmed upgrade. A mid-cycle upgrade grants prorated credits.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "email",
+      "evidence_status": "fact",
+      "source_ids": ["src_plans", "src_charges", "src_booster", "src_pricing_js"]
+    },
+    {
+      "name": "Pro email fair use",
+      "definition": "Pro has no email-credit wallet. The fair use cap is 60 × billable contacts per cycle. The published 5,000-contact example is 300,000 emails. Past the cap, the customer contacts support. No overage rate is published.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "email",
+      "evidence_status": "fact",
+      "source_ids": ["src_plans", "src_pricing"]
+    },
+    {
+      "name": "SMS or MMS segment",
+      "definition": "A separate prepaid dollar balance on current Pro. GSM parts are 160 then 153 characters; Unicode or emoji is 70 then 67. US SMS columns are $0.009, $0.0085, $0.008, and $0.007. US MMS columns are $0.027, $0.0255, $0.024, and $0.021. Subscriptions start at $10 on a published ladder. One-time top-ups start at $5. Dollars expire 60 days after issue, with one cycle of rollover. Auto-upgrade can buy the next tier up to an optional ceiling. Credits are non-refundable.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "USD of prepaid credit",
+      "evidence_status": "fact",
+      "source_ids": ["src_sms", "src_pricing", "src_mms", "src_plans"]
+    },
+    {
+      "name": "Web push notification",
+      "definition": "Free includes 500 web push notifications per cycle. Standard and Pro list unlimited web push. No push price or overage was found.",
+      "aggregation": "sum",
+      "quota": 500,
+      "overage_rate": null,
+      "unit": "notification",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_plans"]
+    },
+    {
+      "name": "Store subscription",
+      "definition": "Every store is its own account and its own contact band. Email credits and SMS balances do not pool. Seats are not a priced meter. Account Expert is included when plan spend is at least $400 per month.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "store",
+      "evidence_status": "fact",
+      "source_ids": ["src_terms", "src_stores", "src_sms", "src_plans"]
+    },
+    {
+      "name": "Standard add-on",
+      "definition": "Personalized Content, Personalized Sending Time, and Forms Plus are optional Standard add-ons on the same cycle and the same contact band. Pro includes them. The dollar price is not public. If the add-on would cost more than Pro, the product offers the upgrade instead. Unused add-on value is not refunded.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "add-on",
+      "evidence_status": "unknown",
+      "source_ids": ["src_plans", "src_refund"]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Guest checkout, abandoned cart, browse, or import without a marketing opt-in",
+      "chain": ["store event", "non-subscribed contact", "billing-day band", "optional automation email", "optional SMS step"],
+      "billable_links": [
+        "The store event adds one billable contact until unsubscribe or delete.",
+        "An automation email consumes one email credit and does not add a second contact.",
+        "An SMS step deducts parts times the destination rate from the dollar balance."
+      ],
+      "factor": {"low": 1.15, "base": 1.6, "high": 3}
+    },
+    {
+      "business_action": "One intended text to one recipient",
+      "chain": ["composed text", "encoding and parts", "country rate for the spend column", "dollar balance"],
+      "billable_links": [
+        "A one-part GSM message deducts one destination rate.",
+        "A longer Unicode message can deduct three parts.",
+        "One US MMS deducts three times the US SMS rate at the same spend column."
+      ],
+      "factor": {"low": 1, "base": 1, "high": 3}
+    },
+    {
+      "business_action": "Email campaign with Campaign Booster",
+      "chain": ["campaign send", "non-open or non-click", "booster email or booster SMS"],
+      "billable_links": [
+        "The original send consumes one email credit per recipient.",
+        "The booster consumes another email credit, or SMS credits, and is canceled if the balance is short."
+      ],
+      "factor": {"low": 1, "base": 1.3, "high": 2}
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 16,
+      "currency": "USD",
+      "components": [
+        {"name": "standard_plan", "amount": 16},
+        {"name": "sms_credits", "amount": 0},
+        {"name": "addons", "amount": 0}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 250,
+      "currency": "USD",
+      "components": [
+        {"name": "pro_plan", "amount": 150},
+        {"name": "sms_credits", "amount": 100}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 1715,
+      "currency": "USD",
+      "components": [
+        {"name": "pro_plan", "amount": 715},
+        {"name": "sms_credits", "amount": 1000}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 70,
+      "currency": "USD",
+      "components": [
+        {"name": "pro_at_2500", "amount": 59},
+        {"name": "pro_at_2501", "amount": 70},
+        {"name": "standard_at_2000", "amount": 30},
+        {"name": "standard_at_2001", "amount": 44}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 575,
+      "currency": "USD",
+      "components": [
+        {"name": "pro_plan", "amount": 375},
+        {"name": "sms_credits", "amount": 200}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 2865,
+      "currency": "USD",
+      "components": [
+        {"name": "pro_first_3_months_at_30_percent_off", "amount": 315},
+        {"name": "pro_next_9_months", "amount": 1350},
+        {"name": "sms_12_months", "amount": 1200}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 3000,
+      "currency": "USD",
+      "components": [
+        {"name": "pro_12_months", "amount": 1800},
+        {"name": "sms_12_months", "amount": 1200}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": 50,
+      "currency": "USD",
+      "components": [
+        {"name": "freeze_keep_data_12_months", "amount": 50}
+      ],
+      "evidence_status": "fact"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 1800,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Base steady year, one store, Pro at 10,000 contacts, before SMS. The intro year for the plan alone is $1,665. Low Standard is $16 per month, $192 per full year, or $177.60 in year one if the 3-month prepay is used and the list stays at 500."
+    },
+    {
+      "category": "subscription",
+      "amount": 1200,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Base SMS balance of $100 per month. At the $50–$999.99 US column that is about 11,765 one-part messages a month. Unused dollars expire after 60 days."
+    },
+    {
+      "category": "subscription",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Standard add-on prices for content, send time, and forms are not published. The base scenario pays for those features inside Pro."
+    },
+    {
+      "category": "onboarding",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Migration and Kickstart are published at no charge for brands above 250 contacts, with a stated window of up to 5 days."
+    },
+    {
+      "category": "data_migration",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "The free migration includes contacts, segments, flows, and templates when the customer gives read access. Customer labor is not priced."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "The Shopify listing points to Omnisend's own 30-day charges. No separate marketplace fee or implementation-hour rate was found."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "A partner agreement is required only to resell. No mandatory integrator fee was found for self-serve."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "The customer configures the store, writes campaigns, and prunes the list. Hours and a loaded hourly rate were not supplied."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Templates and workflows are customer content. No self-serve operations retainer was found."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "US and Canada SMS require a verified toll-free number. A rental fee was not found. Message cost is in the SMS credit line."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Consent and opt-out duties sit with the customer under the anti-spam policy. No paid compliance module was found."
+    },
+    {
+      "category": "support",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "24/7 chat and email are included on every plan, including Free. Account Expert is included at $400 or more of monthly plan spend."
+    },
+    {
+      "category": "exit",
+      "amount": 50,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Freeze keeps data for 12 months for $50 plus VAT, once a year. Cancel to Free is $0 at cycle end. Reactivation and export fees were not found. A Free account can be deleted after 3 months without a login. Shopify uninstall can delete it in 16 days."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "The band counts checkout customers, carts, browsers, and imports who never opted into marketing. Subscriber count can stay flat while the invoice moves.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Contact stock sets the prepaid band and the email cap. Email flow is capped, not metered in dollars. SMS flow is a second prepaid dollar balance.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "An extra contact inside a band costs $0. Standard jumps from $30 to $44 at 2,001 contacts. Pro jumps from $59 to $70 at 2,501. From 10,000 to 11,000, Standard goes from $132 to $163 and Pro from $150 to $190.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "Inactive subscribers and non-subscribers remain billable. Cleaning them changes the price on the next billing day.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "peak_billing",
+      "explanation": "Renewal uses the billing-day count. A mid-cycle list above the paid band blocks a campaign until a prorated upgrade is confirmed. A mid-cycle drop does not credit the current cycle.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "SMS for a new subscription requires Pro. At 500 contacts the plan floor becomes $59 instead of $16, before any message dollars.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "SMS is purchased in dollars. $100 is about 11,765 one-part US messages and about 980 one-part German messages.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "Extra text parts, emoji, and US MMS multiply the SMS deduction. Campaign Booster adds a second email or SMS to non-openers. One order can fire several automation emails against a contact already in the stock.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "30% applies to the first three prepaid months of the first upgrade. Month four is the full band. SMS dollars are outside the discount. There is no annual price lock.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "The card renews every 30 days until cancellation. A notified price change is accepted by continued use. Disputes must be raised within 14 days after the new period starts. List reductions wait for the next billing day.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "A second store buys a second band. Contact caps, email credits, and SMS balances are not shared.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Contact export is described without a fee. Unused SMS credits are not refunded. Data can be deleted after 3 inactive months, or 16 days after a Shopify uninstall. Freeze is $50 plus VAT.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Legacy Pro accounts migrated on 2026-10-26 could receive an SMS subscription sized from the prior 30 days of use. New-customer scenarios do not include that charge. New automations send after the customer turns them on.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Price discrimination by list size through public bands, with sales above 150,000 contacts.",
+      "Land on Free or a $16 Standard floor, then expand through non-subscriber growth and a forced Pro upgrade for SMS.",
+      "Usage-based growth on SMS dollars, while email growth is a hard cap that pushes a plan change.",
+      "The contact metric is closer to audience size than to orders or revenue.",
+      "Volume risk on SMS sits with the customer through prepaid credits, expiry, and optional auto-upgrade.",
+      "Modular add-ons on Standard, included on Pro.",
+      "Per-store subscriptions and non-refundable credits raise the cost of leaving or splitting brands."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "The full self-serve band table and the SMS rate card are public in the page script. The billable-contact definition is easy to under-read, add-on dollars are missing, and the FAQ HTML still mentions included SMS credits."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "A known contact count maps to a known band. Checkout, carts, and imports move that count. SMS yield moves with country, encoding, and spend column. Prices can change on 30 days notice."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "The merchant can unsubscribe inactive contacts, skip SMS, and set an auto-upgrade ceiling. Shrinkage waits a cycle, and store sync creates non-subscribers without a campaign."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "The plan tracks how many people the store can message, not orders or revenue. A light sender and a sender near the 12× cap pay the same band. SMS tracks parts actually sent."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "From 10,000 to 100,000 contacts, Pro moves from $150 to $1,334, about 8.9× the price for 10× the list. Self-serve stops at 150,000. SMS dollars scale linearly with volume, with a lower rate at higher spend."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "The same contact stock sets the price and the email cap. SMS requires Pro. Add-ons, when priced, use the same band. Stores do not share the stock."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "medium",
+        "rationale": "Self-serve is month to month and non-refundable, with auto-renewal, a 14-day dispute waiver, and acceptance of price changes by continued use. Terms generally prevail over an Order Form. No annual commit was found."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Cancel to Free has no fee and export has no published fee. Unused SMS credits are lost, freeze is $50 plus VAT, and inactivity or a Shopify uninstall can delete the account."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Standard floor is $16 and Pro floor is $59. Shopify lists the same floors for up to 500 and up to 2,500 contacts.",
+      "The pricing script maps every public band from 0 through 150,000 contacts. Pro stays $59 through the 2,500-contact band.",
+      "Billable contacts are unique subscribers plus non-subscribers. Unsubscribed contacts are excluded. The billing day sets the next tier.",
+      "Current Pro includes no SMS credits. US rates are $0.009, $0.0085, $0.008, and $0.007 by spend column. Credits expire after 60 days.",
+      "Charges are prepaid in USD, auto-renew every 30 days, and are non-refundable. Price changes require 30 days notice.",
+      "Each store has its own subscription. Migration is published at no charge. Freeze is $50 plus VAT."
+    ],
+    "calculations": [
+      "500 contacts on Standard is $16 per month, $0.032 per contact. With the intro prepay and a stable list, year one is $177.60 and later years are $192.",
+      "10,000 contacts on Pro is $150. A $100 US SMS balance adds 11,765 one-part messages. Monthly total $250. Steady year $3,000. Intro year $2,865.",
+      "50,000 contacts on Pro is $715 plus $1,000 SMS, $1,715 per month. The next 5,000 contacts move Pro from $715 to $784.",
+      "One contact across the Pro cliff costs $11, from $59 to $70. One contact across the Standard 2,001 cliff costs $14, from $30 to $44.",
+      "Doubling the base case to 20,000 contacts and $200 SMS is Pro $375 plus $200, $575 per month. Ten percent contact growth at the base moves Pro from $150 to $190.",
+      "From 10,000 to 100,000 contacts, Pro price grows 1,334 / 150 = 8.89 times."
+    ],
+    "inferences": [
+      "The operational contact definition is the status present on the billing day. The shorter sentence on the pricing page is the weaker source.",
+      "Mid-cycle growth is gated by a confirmation click in the product, while the contract also allows the next cycle to move on its own.",
+      "For a new customer, the separate contact-reach meter belongs to legacy Fixed Tier accounts.",
+      "The contact multiplier versus marketing subscribers is a planning range, 1.15 / 1.6 / 3, not a measured Omnisend statistic."
+    ],
+    "hypotheses": [
+      "Browse-only profiles may enter the band before any automation email. The help list names browsing; the pricing sentence requires that an automated message was received.",
+      "Inside a band, the in-app email wallet may use the exact contact count × 12 rather than the ceiling shown on the page.",
+      "Campaign Booster volume depends on the non-open share. The 1.3 base factor is a planning assumption.",
+      "An offered Standard add-on will be shown only when it costs no more than the jump to Pro. That caps the offer; it does not reveal the price."
+    ],
+    "contradictions": [
+      "Pricing page versus help on whether every non-subscriber is billable or only one who received an automation.",
+      "Actual contacts × 12 versus the band ceiling × 12 on the public calculator.",
+      "Terms 6.9 automatic next-cycle upgrade versus the help-center confirmation click.",
+      "Fixed Tier-only contact reach versus the charges FAQ, which still describes contact reach as a send block.",
+      "Bonus SMS credits in the pricing FAQ HTML versus no included credits in the SMS help and the page text override.",
+      "July 2026 blog rates for France and Germany versus the December 11 rate card.",
+      "MMS at 3× SMS as a general rule versus the Canada columns on the rate card."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "standard_addon_prices",
+      "potential_effect": "Content, send time, and forms can add a second band-linked charge on Standard and change the Pro comparison.",
+      "risk": "medium",
+      "resolving_data": "The in-app add-on price for a named contact band."
+    },
+    {
+      "field": "email_credit_inside_a_band",
+      "potential_effect": "A mid-band list may receive fewer email credits than the pricing page shows.",
+      "risk": "medium",
+      "resolving_data": "A usage screen for a non-boundary count such as 7,500 contacts."
+    },
+    {
+      "field": "browse_only_non_subscribers",
+      "potential_effect": "Store traffic can raise the band before the first campaign if a browse profile is already billable.",
+      "risk": "high",
+      "resolving_data": "The contact-status rule for a browse profile before the first automation send."
+    },
+    {
+      "field": "failed_and_test_sends",
+      "potential_effect": "Bounces, tests, and failed SMS attempts might consume credits.",
+      "risk": "low",
+      "resolving_data": "The deduction rule for bounces, tests, and carrier failures."
+    },
+    {
+      "field": "intro_discount_during_upgrade",
+      "potential_effect": "A band change during the first three months may drop the 30% and lift year one above $2,865.",
+      "risk": "medium",
+      "resolving_data": "Checkout behavior for a tier change inside the discounted months."
+    },
+    {
+      "field": "one_time_sms_and_volume_tier",
+      "potential_effect": "A top-up may or may not move the account into a cheaper per-message column.",
+      "risk": "low",
+      "resolving_data": "Whether one-time credits count toward monthly SMS spend."
+    },
+    {
+      "field": "toll_free_and_carrier_surcharge",
+      "potential_effect": "A number rental or a carrier line on top of the published rate would be missing from the calculator.",
+      "risk": "medium",
+      "resolving_data": "An SMS invoice showing the toll-free number and no surcharge."
+    },
+    {
+      "field": "tax_by_country",
+      "potential_effect": "VAT or sales tax collected by Omnisend would add a percentage to every total. These totals exclude it.",
+      "risk": "medium",
+      "resolving_data": "The customer country and Omnisend's collection duty there."
+    },
+    {
+      "field": "above_150000_and_services",
+      "potential_effect": "Lists above 150,000 contacts and professional services beyond free migration are sales-priced. The script's 150,001 prices are not the offer.",
+      "risk": "medium",
+      "resolving_data": "A current quote and any statement of work."
+    },
+    {
+      "field": "reactivation_and_export_fees",
+      "potential_effect": "Terms allow a reactivation fee. An export fee was not found. Either one changes the $0 and $50 exit paths.",
+      "risk": "low",
+      "resolving_data": "The reactivation fee schedule and a statement that export is free."
+    },
+    {
+      "field": "sla_credits",
+      "potential_effect": "The April 30, 2026 Terms contain no service-credit clause, so downtime would not reduce the invoice under those Terms.",
+      "risk": "low",
+      "resolving_data": "An SLA or Order Form if one is offered to the account."
+    }
+  ],
+  "sources": [
+    {"id": "src_pricing", "title": "Omnisend pricing page", "url": "https://www.omnisend.com/pricing/", "retrieved_at": "2026-12-11"},
+    {"id": "src_pricing_js", "title": "Pricing page calculator script", "url": "https://www.omnisend.com/wp-content/themes/omnisend-v2/assets/js/pricing-new.min.js?ver=9700221155123", "retrieved_at": "2026-12-11"},
+    {"id": "src_plans", "title": "Omnisend Pricing Plans 2026", "url": "https://support.omnisend.com/en/articles/3533018-omnisend-pricing-plans-2026", "retrieved_at": "2026-12-11"},
+    {"id": "src_charges", "title": "Understand your paid plan charges", "url": "https://support.omnisend.com/en/articles/2283169-understand-your-omnisend-paid-plan-charges", "retrieved_at": "2026-12-11"},
+    {"id": "src_sms", "title": "SMS credits and subscription", "url": "https://support.omnisend.com/en/articles/1832295-manage-your-omnisend-sms-credits-subscription", "retrieved_at": "2026-12-11"},
+    {"id": "src_mms", "title": "MMS in the US and Canada", "url": "https://support.omnisend.com/en/articles/4470168-send-mms-messages-in-us-canada", "retrieved_at": "2026-12-11"},
+    {"id": "src_terms", "title": "Terms of Use, updated April 30, 2026", "url": "https://www.omnisend.com/terms/", "retrieved_at": "2026-12-11"},
+    {"id": "src_refund", "title": "Refund policy", "url": "https://support.omnisend.com/en/articles/1061808-omnisend-refund-policy", "retrieved_at": "2026-12-11"},
+    {"id": "src_cancel", "title": "Downgrade, cancel, or freeze", "url": "https://support.omnisend.com/en/articles/3998349-downgrade-cancel-or-freeze-your-omnisend-subscription", "retrieved_at": "2026-12-11"},
+    {"id": "src_stores", "title": "Multiple stores", "url": "https://support.omnisend.com/en/articles/3022953-manage-multiple-stores-in-omnisend", "retrieved_at": "2026-12-11"},
+    {"id": "src_account_faq", "title": "Account management FAQ", "url": "https://support.omnisend.com/en/articles/4314769-omnisend-account-management-faq", "retrieved_at": "2026-12-11"},
+    {"id": "src_booster", "title": "Campaign Booster", "url": "https://support.omnisend.com/en/articles/1061797-use-campaign-booster", "retrieved_at": "2026-12-11"},
+    {"id": "src_shopify", "title": "Omnisend on the Shopify App Store", "url": "https://apps.shopify.com/omnisend", "retrieved_at": "2026-12-11"},
+    {"id": "src_sms_blog", "title": "SMS marketing pricing blog, July 13, 2026", "url": "https://www.omnisend.com/blog/sms-marketing-pricing/", "retrieved_at": "2026-12-11"},
+    {"id": "src_sms_calc", "title": "SMS length and cost calculator", "url": "https://www.omnisend.com/sms-calculator/", "retrieved_at": "2026-12-11"},
+    {"id": "src_aup", "title": "Anti-spam policy", "url": "https://www.omnisend.com/anti-spam/", "retrieved_at": "2026-12-11"}
+  ]
+}

@@ -1,0 +1,690 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Подписка за платные роли, а не за оборот. Starter — $0 внутри лимитов. Pro — max(10, места) × $11.99 в месяц или × $8.99 при годовой предоплате. Enterprise — цена по запросу.",
+    "hidden_driver": "Минимум 10 мест и жёсткие потолки по гостям, новым виртуальным картам за календарный месяц и активным категориям. Превышение не считается overage: действие блокируется и нужен следующий план. Сноска на странице цен: ставка зависит от банка и может быть ниже списка.",
+    "main_risk": "Шестой пользователь с платной ролью переводит команду с $0 на годовой пол $1 078,80. Дальше API, NetSuite или 501-я карта в месяц уводят в Enterprise без публичной цены. Годовая предоплата не возвращается и продлевается сама.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Extend (Extend Enterprises, Inc.)",
+    "version": "Публичный список на 2026-12-11; сетка функций сверена со снимком pricing от 2026-07-20 и со страницей Mastercard того же дня",
+    "as_of": "2026-12-11",
+    "geography": "United States",
+    "currency": "USD",
+    "tax_mode": "Цены списка без налога. Налог на подписку не опубликован.",
+    "assumptions": [
+      "Новый клиент в США, без банковской скидки в базовых сценариях.",
+      "Low: 4 платные роли, внутри Starter. Base: 10 мест Pro, годовая оплата. High: 30 мест Pro, всё ещё ниже потолков Pro.",
+      "Срок 12 месяцев. Налог, комиссии эмитента и Enterprise не включены в итог.",
+      "Истёкшая скидка 50% до 7 июля 2025 и оффер World Legend не применены к low/base/high."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Starter $0 до 5 платных ролей.",
+      "Pro $11.99 за пользователя в месяц или $8.99 при годовой оплате, минимум 10, скидка около 25%.",
+      "Enterprise custom, без минимума пользователей.",
+      "Базовая раздача карт без комиссии, пока отдельно не согласована цена с Extend или эмитентом.",
+      "FAQ обещает сколько угодно виртуальных карт. Рабочие лимиты: 100 и 500 новых карт в календарный месяц.",
+      "Цена может быть ниже списка в зависимости от банка."
+    ],
+    "formula": "Счёт до налога = max(пол плана, места × ставка плана, периода и банка) − бесплатные места акции + комиссии эмитента + налог. Pro street: max(10, места) × 11.99 в месяц либо × 8.99 × 12 в год. Полов: $0 на Starter, $119.90 в месяц или $1 078.80 в год на Pro. Ставки overage за карты, гостей и категории нет.",
+    "minimum": 0,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "public_working",
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://www.paywithextend.com/pricing и скрипт переключателя месяц/год",
+      "снимок Wayback 2026-07-20",
+      "калькулятор экономии на /mastercard-world-legend",
+      "help center по подписке, местам и лимитам",
+      "terms, FAQ, Stoplight API, demo и Enterprise-контакт",
+      "поиск marketplace, тендеров и order form"
+    ],
+    "formula": "Калькулятор Mastercard: billed = max(seats, 10); год списка = street × billed × 12; первый год со скидкой = cardholder_rate × max(billed − 2, 0) × 12. Street 11.99/8.99, cardholder 10.99/7.99. Экран округляет до доллара. Месячный переключатель тоже умножает на 12.",
+    "test_results": [
+      "10 мест, год: список $1 078,80 (на экране $1 079); первый год Mastercard $767,04 (на экране $767).",
+      "2 места, месяц: всё равно 10 мест и $1 438,80 в пересчёте на год, а не счёт $119,90 за один месяц.",
+      "11 мест, год: список $1 186,68. 50 мест, год: список $5 394,00 ровно.",
+      "Формула взята из публичного скрипта. Повторный клик в браузере в этой сессии не выполнен: вкладка сбросилась."
+    ],
+    "discrepancies": [
+      "Округление до доллара расходится с центами Chargebee на сумму до $0,50.",
+      "Калькулятор после первого года сохраняет скидку $1 с места. Текст оферты продлевает подписку по тогдашней стандартной цене.",
+      "Demo и Enterprise не считают цену."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Платные места",
+      "definition": "Member, Bookkeeper, Card Manager, Admin, Owner. Guest не входит. Starter до 5, дальше блок. Pro: оплаченная ёмкость, пол 10, доплата prorate, без возврата в текущем сроке.",
+      "aggregation": "max",
+      "quota": 5,
+      "overage_rate": null,
+      "unit": "seat",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_limits",
+        "src_seats",
+        "src_pricing_archive"
+      ]
+    },
+    {
+      "name": "Гости",
+      "definition": "Отдельный лимит: 10 / 50 / без лимита. Не тарифицируются поштучно. Карта внешнему получателю от Member или Bookkeeper сама создаёт Guest.",
+      "aggregation": "unique",
+      "quota": 50,
+      "overage_rate": null,
+      "unit": "guest",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_limits",
+        "src_guests",
+        "src_pricing_archive"
+      ]
+    },
+    {
+      "name": "Новые виртуальные карты за календарный месяц",
+      "definition": "Поток созданных карт, не активный остаток и не оборот. Starter 100, Pro 500, дальше блок. Закрытие карты не описано как возврат квоты месяца.",
+      "aggregation": "sum",
+      "quota": 500,
+      "overage_rate": null,
+      "unit": "virtual_card_created",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_limits",
+        "src_billpay",
+        "src_vcards"
+      ]
+    },
+    {
+      "name": "Активные категории расходов",
+      "definition": "Сток активных категорий, не всех когда-либо созданных. Starter 1, Pro 5, Enterprise может снять лимит.",
+      "aggregation": "max",
+      "quota": 5,
+      "overage_rate": null,
+      "unit": "active_category",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_limits",
+        "src_pricing_archive"
+      ]
+    },
+    {
+      "name": "Активные метки категорий",
+      "definition": "Сток активных меток. Starter 15, Pro 500. Отдельной цены за метку на страницах Extend нет.",
+      "aggregation": "max",
+      "quota": 500,
+      "overage_rate": null,
+      "unit": "active_label",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_limits",
+        "src_pricing_archive"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Оплатить один счёт поставщику",
+      "chain": [
+        "Счёт",
+        "Виртуальная карта bill pay",
+        "Письмо поставщику",
+        "Новый Guest",
+        "Списание с коммерческой карты",
+        "Запись транзакции",
+        "Синхронизация в учётную систему"
+      ],
+      "billable_links": [
+        "Новая карта увеличивает месячный счётчик на 1. Денежной ставки за карту нет, есть блок на 100 или 500.",
+        "Новый внешний получатель увеличивает гостей на 1, если карту отправил Member или Bookkeeper.",
+        "Сумма платежа в счёт Extend не входит."
+      ],
+      "factor": {
+        "low": 0,
+        "base": 1,
+        "high": 1
+      }
+    },
+    {
+      "business_action": "Дать одному человеку доступ",
+      "chain": [
+        "Человек",
+        "Guest или платная роль",
+        "Гость не занимает место",
+        "Платная роль занимает место",
+        "На Pro всё равно оплачивается не меньше 10"
+      ],
+      "billable_links": [
+        "Guest: 0 мест до потолка гостей.",
+        "Платная роль: 1 место. Удаление в середине срока деньги не возвращает."
+      ],
+      "factor": {
+        "low": 0,
+        "base": 1,
+        "high": 1
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 0,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "pre_tax_subscription",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 1078.8,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "pre_tax_subscription",
+          "amount": 1078.8
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 3236.4,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "pre_tax_subscription",
+          "amount": 3236.4
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 0,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "pre_tax_subscription",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 1078.8,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "pre_tax_annual_floor",
+          "amount": 1078.8
+        },
+        {
+          "name": "monthly_billing_alternative_per_year",
+          "amount": 1438.8
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 1078.8,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "pre_tax_subscription",
+          "amount": 1078.8
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 1078.8,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "pre_tax_subscription_if_list_unchanged",
+          "amount": 1078.8
+        }
+      ],
+      "evidence_status": "inference"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "cancellation_fee",
+          "amount": 0
+        },
+        {
+          "name": "export_fee",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Starter $0. Годовой пол Pro $1 078,80. Месячный пол $119,90. Enterprise неизвестен."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Pro включается в приложении. У Enterprise заявлено custom implementation, ставки нет."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Отдельной цены миграции нет."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "QuickBooks Online входит в Pro. API и песочница через поддержку. Трудозатраты клиента не оценены."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Обязательный интегратор с прайсом не найден."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Часы администраторов не заданы, поэтому часы × ставка не считались."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Категории, правила чеков и карты ведёт клиент. Отдельной платы вендора нет."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Нужна коммерческая карта. Комиссия эмитента за выпуск виртуальной карты возможна и не оценена."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Отдельного платного SSO нет: интеграция заявлена как будущая."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Почта, чат, приоритет и выделенный менеджер вшиты в планы. Отдельной цены сверхподписки нет."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Штрафа за отмену нет. Неиспользованная предоплата не возвращается. Плата за CSV не опубликована. Удаление профиля с картами идёт через поддержку."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "seat_minimum",
+      "explanation": "Pro нельзя купить меньше чем на 10 мест, и уже оплаченное место в текущем сроке не возвращается.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Шестая платная роль стоит не $8,99, а весь пол Pro. Карты, гости и категории упираются в блок, а не в поштучную доплату.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "В заголовке цена за пользователя. В счёте — max(10, места), плюс потолки гостей и карт, плюс банк как скрытый прайс-лист.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Согласования, возмещения и QuickBooks Online сидят внутри Pro. API и NetSuite — внутри Enterprise без отдельной цены.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Клиент платит за запас мест, а месячный поток новых карт может отдельно вытолкнуть его в следующий план.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "Одна карта новому внешнему человеку занимает и квоту карт, и слот гостя.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "Два места World Legend бесплатны только первый год. Скидка 50% за депозит $44,95 относится к переходу 7 июля 2025 и считается истёкшей.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Автопродление, невозврат и понижение только со следующего срока. Окно уведомления в днях не опубликовано. Комиссию можно менять письмом.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Оборот, FX и возможная плата Amex за выпуск виртуальной карты идут мимо подписки Extend.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "На демо-картах песочницы Extend сам создаёт тестовые операции каждый день. Попадают ли они в лимит — не сказано.",
+      "evidence_status": "hypothesis"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Штрафа за отмену нет, но предоплата сгорает, архивом сервис себя не считает, а профиль с картами закрывает поддержка.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по размеру команды и по банку-эмитенту",
+      "Дешёвый вход и дорогой переход через минимум мест",
+      "Модули не продаются отдельно: нужная функция поднимает весь план",
+      "Риск срока и невозврата переложен на клиента",
+      "Плата слабо связана с объёмом платежей и сильно — с числом платных ролей"
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Ставка и минимум Pro опубликованы в FAQ, скрипте и help center. Enterprise, таблица банковских цен, налог и API — нет. Тело живой страницы /pricing в этой сессии не отрисовалось."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "При стабильных местах годовой счёт считается точно. Скачки на 6-м пользователе, 101-й и 501-й карте и при смене банка предсказуемы только качественно."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Гостевая роль и повторное использование карты снижают счёт. После входа в Pro пол 10 мест клиент уже не контролирует в текущем сроке."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Цена растёт с числом людей, которым нужны роли, а не с суммой под контролем. Контроль расходов может вырасти без роста счёта, пока не выбран потолок карт."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "После 10 мест цена линейна: ещё одно место стоит $107,88 в год. За потолком Pro линейность кончается и начинается закрытая цена."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "medium",
+        "rationale": "Места, гости и новые карты считаются раздельно, но одна оплата поставщику может задеть два потолка сразу. Функции учёта привязаны к плану целиком."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Невозврат, автопродление, право менять комиссию письмом, право ограничить сервис без SLA-кредитов и потолок ответственности в размере комиссии за 12 месяцев или $100."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Отдельного штрафа и платы за CSV нет. Невозвратная предоплата и ручное отключение профиля создают стоимость выхода внутри уже оплаченного срока."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "С 7 июля 2025 есть Starter, Pro и Enterprise. Starter бесплатный.",
+      "Pro: $11.99 за место в месяц или $8.99 при годовой оплате, минимум 10 мест.",
+      "Лишние места prorate и не возвращаются. Понижение — только к следующему сроку.",
+      "Виртуальные карты лимитируются числом новых карт за календарный месяц: 100 и 500, затем блок.",
+      "Категории и метки лимитируются активным стоком.",
+      "Extend не проводит карточную транзакцию. Базовая раздача карт без отдельной комиссии, премиум и API могут стоить.",
+      "Публичных тендеров, marketplace-листингов и исполненных контрактов с ценой сделки не найдено."
+    ],
+    "calculations": [
+      "10 × 11.99 = 119.90 USD в месяц. 10 × 8.99 × 12 = 1 078.80 USD в год. 30 × 8.99 × 12 = 3 236.40 USD в год.",
+      "(11.99 − 8.99) / 11.99 = 25.02%, рядом с заявленными 25%.",
+      "Шесть платных ролей на годовом Pro: 1 078.80 / 6 = 179.80 USD на фактического человека в год.",
+      "Следующее место после минимума: 8.99 × 12 = 107.88 USD в год. Рост мест на 10% внутри минимума счёт не меняет. Удвоение с 10 до 20 мест даёт 2 157.60 USD в год.",
+      "World Legend, 10 мест, год, первый год: 7.99 × 8 × 12 = 767.04 USD. Это не базовый сценарий.",
+      "Депозит старой акции 44.95 = 10 × 8.99 × 0.5. Он подтверждает ставку $8.99, но срок акции — до 7 июля 2025."
+    ],
+    "inferences": [
+      "Оперативная цена Pro — поместная, а не $11.99 за все 10 человек. Это следует из FAQ, help center и текущего скрипта, который подставляет $119.90 и $89.90.",
+      "Счёт Extend почти не зависит от оборота. Зависимость появляется только у потолка новых карт и гостей.",
+      "Продление по сегодняшнему списку вероятно, но не закреплено: оферта разрешает менять комиссию.",
+      "Bill pay создаёт виртуальную карту и поэтому расходует месячную квоту."
+    ],
+    "hypotheses": [
+      "Ежедневные тестовые операции песочницы могут задевать лимиты.",
+      "Деактивированный пользователь может продолжать занимать слот Starter.",
+      "QuickBooks Desktop, Xero, Sage или Dynamics могут оказаться только в Enterprise."
+    ],
+    "contradictions": [
+      "FAQ «сколько угодно карт» против лимитов 100 и 500. Применимы лимиты.",
+      "Блог сентября 2025: безлимитные гости Pro. Снимок июля 2026: 50. Применим более поздний снимок.",
+      "Freemium в FAQ и Starter в биллинге — одно и то же бесплатное предложение.",
+      "Статичная фраза «$11.99 в месяц включает первые 10 пользователей» против поместной цены. Применим скрипт и FAQ.",
+      "Продление World Legend: «стандартная цена» против сохранения карточной ставки в калькуляторе. Текст оферты важнее калькулятора, точная ставка после 12 месяцев не закрыта.",
+      "«Без новых карт и договоров» против обязательной карты и автопродляемых условий."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "Цена Enterprise и пакетов мест",
+      "potential_effect": "API, NetSuite или потолок Pro делают весь счёт неизвестным.",
+      "risk": "high",
+      "resolving_data": "Действующий order form."
+    },
+    {
+      "field": "Банковская сетка ниже списка",
+      "potential_effect": "Список завышает счёт. Количественно опубликован только World Legend.",
+      "risk": "high",
+      "resolving_data": "Экран checkout для карты клиента."
+    },
+    {
+      "field": "Ставка World Legend после 12 месяцев",
+      "potential_effect": "Разрыв между $7,99 и $8,99 на место и возврат двух бесплатных мест в платные.",
+      "risk": "medium",
+      "resolving_data": "Определение standard subscription price для этого оффера."
+    },
+    {
+      "field": "Налог",
+      "potential_effect": "Добавляется ко всем сценариям.",
+      "risk": "medium",
+      "resolving_data": "Налоговая строка Chargebee."
+    },
+    {
+      "field": "Цена и лимиты API",
+      "potential_effect": "Отдельная премиальная плата и неизвестный throttle.",
+      "risk": "high",
+      "resolving_data": "Приложение по API и таблица rate limit."
+    },
+    {
+      "field": "Внедрение и миграция",
+      "potential_effect": "Разовый платёж может превысить годовую подписку.",
+      "risk": "high",
+      "resolving_data": "Ставки услуг или подтверждение, что для Pro их нет."
+    },
+    {
+      "field": "Комиссия эмитента за виртуальную карту",
+      "potential_effect": "Делает схему «одна карта на счёт» дороже подписки.",
+      "risk": "medium",
+      "resolving_data": "Тариф эмитента клиента."
+    },
+    {
+      "field": "Матрица интеграций по планам",
+      "potential_effect": "ERP кроме QuickBooks Online может требовать Enterprise.",
+      "risk": "high",
+      "resolving_data": "Отрисованная таблица сравнения с отметками."
+    },
+    {
+      "field": "Живая страница /pricing",
+      "potential_effect": "11 декабря 2026 тело страницы не отрисовалось. Ставки подтверждены скриптом, состав функций — снимком июля.",
+      "risk": "medium",
+      "resolving_data": "Снимок отрисованной страницы в дату анализа."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_pricing_archive",
+      "title": "Extend pricing snapshot, 20 July 2026",
+      "url": "https://web.archive.org/web/20260720124128/https://www.paywithextend.com/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pricing_js",
+      "title": "Extend pricing page script, 11 December 2026",
+      "url": "https://www.paywithextend.com/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_limits",
+      "title": "Understanding feature limits",
+      "url": "https://support.paywithextend.com/hc/en-us/articles/33287076709911-Understanding-feature-limits",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_seats",
+      "title": "How do I modify my plan details?",
+      "url": "https://support.paywithextend.com/hc/en-us/articles/33286838829719-How-do-I-modify-my-plan-details",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_upgrade",
+      "title": "How do I upgrade my plan?",
+      "url": "https://support.paywithextend.com/hc/en-us/articles/33080730712599-How-do-I-upgrade-my-plan",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_invoices",
+      "title": "How do I view invoices and make payments?",
+      "url": "https://support.paywithextend.com/hc/en-us/articles/33286911986967-How-do-I-view-invoices-and-make-payments",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_overview",
+      "title": "Extend Subscriptions Overview",
+      "url": "https://support.paywithextend.com/hc/en-us/articles/32069180604951-Extend-Subscriptions-Overview",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_terms",
+      "title": "Extend user terms, updated 17 April 2026",
+      "url": "https://app.paywithextend.com/terms",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_faq",
+      "title": "Extend FAQ",
+      "url": "https://www.paywithextend.com/faqs",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_mc",
+      "title": "Extend for Mastercard World Legend",
+      "url": "https://www.paywithextend.com/mastercard-world-legend",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_api_docs",
+      "title": "Extend API sandbox setup",
+      "url": "https://paywithextend.stoplight.io/docs/extend-api/86cb412fd628d-setting-up-a-development-environment",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_api_page",
+      "title": "Extend virtual card API",
+      "url": "https://www.paywithextend.com/virtual-card-api",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_guests",
+      "title": "Add and manage guests",
+      "url": "https://support.paywithextend.com/hc/en-us/articles/24631828799127-Add-and-manage-guests",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_deactivate",
+      "title": "Deactivating a user",
+      "url": "https://support.paywithextend.com/hc/en-us/articles/24340804666647-User-controls-deactivating-a-user",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_delete",
+      "title": "Delete user account",
+      "url": "https://support.paywithextend.com/hc/en-us/articles/4405473498391-Delete-user-account",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_export",
+      "title": "Download virtual card data",
+      "url": "https://support.paywithextend.com/hc/en-us/articles/15579211240215-Download-virtual-card-data",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_security",
+      "title": "Trust and security",
+      "url": "https://www.paywithextend.com/security-compliance",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_amex",
+      "title": "American Express Extend one-pager",
+      "url": "https://www.americanexpress.com/content/dam/amex/en-us/business/sync/partner-directory/pdfs/extend_amex_one_pager_with_use_cases_approved_31825.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_blog",
+      "title": "Extend pricing note in Brex alternatives, 25 September 2025",
+      "url": "https://www.paywithextend.com/resource/top-5-brex-alternatives-in-2025",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_vcards",
+      "title": "Virtual cards help article",
+      "url": "https://support.paywithextend.com/hc/en-us/articles/16010905014807-Virtual-cards",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_billpay",
+      "title": "Paying an invoice with bill pay",
+      "url": "https://support.paywithextend.com/hc/en-us/articles/26413202277143-Paying-an-invoice-with-bill-pay",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

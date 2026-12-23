@@ -1,0 +1,643 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Публичной ставки нет. Вендор описывает модульную цену от активной базы или MAU, набора модулей и каналов и продаёт её через sales. Отдельно и уже в документации тарифицируются SMS-части, места InfinityAI, места и пакеты XpertOS, а также платные Intelligence, игры, Enterprise Push, Locations и спортивные обновления. Maxemail — другой продукт и другая формула кредитов.",
+    "hidden_driver": "Договор не выбран между размером базы и уникальными игроками за 30 дней. Поверх этого счёт двигают каналы, которых нет в лицензии, части SMS вместо числа сообщений и покупка каждой игры или add-on.",
+    "main_risk": "Обещание «цена подписи равна уплачиваемой цене» и «кампании без потолка» не закрывает SMS, модули и рост базы. Числовой счёт для 100k, 250k и 500k MAU из публичных источников не восстанавливается.",
+    "confidence": "low"
+  },
+  "scope": {
+    "vendor": "Xtremepush",
+    "version": "Публичной версии тарифа нет. Условия XpertOS обновлены 2026-09-30. Пакеты XpertOS от мест описаны с 2026-07-01. Maxemail живёт у Xtremepush UK и в итоги платформы не смешан.",
+    "as_of": "2026-12-11",
+    "geography": null,
+    "currency": null,
+    "tax_mode": "Налог платформы не опубликован. Цены Maxemail указаны без VAT и в суммы платформы не входят.",
+    "assumptions": [
+      "Новый прямой iGaming-клиент. Страна, валюта, срок и периодичность счёта не заданы и не опубликованы.",
+      "Low, base и high берут собственные тиры вендора: 100k, 250k и 500k MAU. Это не объём конкретного клиента.",
+      "Low: push и email, без SMS, игр, Intelligence и XpertOS. Base: плюс SMS и одна игра. High: SMS с длинным текстом, WhatsApp, Intelligence, несколько игр, Enterprise Push, Locations, спорт, Loyalty и места XpertOS.",
+      "Каталожные $250 и спорные €550000 An Post в итоги не подставлены.",
+      "Maxemail описан отдельно и не прибавлен к сценариям платформы."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Нет фиксированных пакетов: цена зависит от активной базы, модулей и каналов, атрибуты и real-time кампании не ограничены. Документация при этом закрывает каналы вне лицензии и продаёт Intelligence, игры и три функции отдельно.",
+      "Цена идёт от MAU за скользящие 30 дней, а не от всех контактов, и включает исполнение каналов. Другие страницы того же вендора говорят active database size. Какое определение в договоре, неизвестно.",
+      "Цена подписи и есть уплачиваемая цена, setup равен нулю, onboarding бесплатный и занимает 6-8 недель. Та же buyer guide просит котировку от текущего MAU и прогноза роста. Внедрение Intelligence занимает 6-10 недель без отдельной публичной цены.",
+      "InfinityAI продаётся местами, не за модель. Число мест и ставка не опубликованы.",
+      "На 100k, 250k и 500k MAU вместо числа стоит Contact sales. Калькулятор TCO обещан на демо и снаружи цену не считает."
+    ],
+    "formula": "Платформа: Invoice_t = Base(ActiveDatabase_or_MAU_t) + Modules_t + Seats_InfinityAI_t + Seats_XpertOS_t + UsageOverage_XpertOS_t + SMSCredits_t * SMSRate + FixedExtras_t + Services_t - Discounts_t + PassThrough_t + Taxes_t. Ставки неизвестны. Maxemail отдельно: QuotedService + EmailCredits * CreditRate + SMSCredits * SMSRate + ChargeableSupport + OptionalInboxPreview - DiscretionaryServiceCredits + VAT.",
+    "minimum": null,
+    "currency": null
+  },
+  "calculator": {
+    "statuses": ["lead_form_only"],
+    "searched_locations": [
+      "https://www.xtremepush.com/",
+      "https://www.xtremepush.com/pricing вернул 404",
+      "https://engage.hub.xtremepush.com/request-a-demo",
+      "https://www.xtremepush.com/get-in-touch",
+      "Блог TCO от 2026-03-11",
+      "Блог ROI gamification от 2026-04-22",
+      "Обещание калькулятора внутри демо",
+      "docs.xtremepush.com и docs.maxemail.xtremepush.com",
+      "G2, Capterra, SoftwareAdvice, GetApp, TrustRadius",
+      "AWS Marketplace, Azure Marketplace, github.com/xtremepush",
+      "TED 499570-2022"
+    ],
+    "formula": null,
+    "test_results": [
+      "Страница демо открыта: обзор и кейсы, полей MAU и цены нет. Форма не отправлялась.",
+      "Статья TCO на 100k, 250k и 500k MAU оставляет лицензию как Your current contract или Contact sales.",
+      "Статья ROI считает экономию CAC заказчика. Пример $500000 бюджета и CAC $150 не является лицензией Xtremepush.",
+      "Рабочего, скрытого, скачиваемого или архивного калькулятора лицензии не найдено."
+    ],
+    "discrepancies": [
+      "Названия calculator у двух статей не соответствуют расчёту цены вендора.",
+      "Калькулятор сравнения TCO доступен только как обещание демо.",
+      "Basic $250 в каталогах не является выходом калькулятора и расходится в единице измерения."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Активная база или MAU",
+      "definition": "Маркетинг называет базу и active database size, и уникальными игроками за скользящие 30 дней, и engaged users rather than total contacts. Договорное определение, ставка, включённый объём и правило неактивных профилей не опубликованы.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "player or profile",
+      "evidence_status": "unknown",
+      "source_ids": ["src_buyer", "src_tco", "src_sfmc", "src_roi", "src_trustradius"]
+    },
+    {
+      "name": "Каналы в лицензии",
+      "definition": "Лицензия ограничивает каналы проектов. Некупленные показаны в Discover More Channels. SMS, Email и WhatsApp настраивает вендор. Отдельная ставка канала не напечатана.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "channel",
+      "evidence_status": "fact",
+      "source_ids": ["src_channels"]
+    },
+    {
+      "name": "SMS credit основной платформы",
+      "definition": "Кредит равен части. До 160 символов GSM-7, либо 70 при emoji или символе вне GSM-7. Персонализация считается в тексте каждого получателя. Sent без доставки всё равно считается. Ставка не опубликована и сверяется с инвойсом шлюза.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "SMS part",
+      "evidence_status": "fact",
+      "source_ids": ["src_sms", "src_sms_parts", "src_sms_setup"]
+    },
+    {
+      "name": "Место InfinityAI",
+      "definition": "Подписка за место вместо платы за модель. Кто считается местом и сколько оно стоит, не опубликовано.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "seat",
+      "evidence_status": "fact",
+      "source_ids": ["src_infinity"]
+    },
+    {
+      "name": "Место XpertOS",
+      "definition": "С 1 июля 2026 месячные пакеты Conversations, Flow Runs и Crew Sessions выводятся из числа мест. Размер пакета не опубликован. Продукт в early adopter, публичной регистрации нет.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "seat",
+      "evidence_status": "fact",
+      "source_ids": ["src_xpertos_notes", "src_xpertos_terms", "src_xpertos_overview"]
+    },
+    {
+      "name": "Расход XpertOS сверх пакета",
+      "definition": "Считаются conversations, flow runs, crew sessions и tokens против месячного пакета. Превышение видно, жёсткий потолок необязателен. Ставка превышения не опубликована. Работа поддержки вендора в биллинг не входит.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "conversation, flow run, crew session, token",
+      "evidence_status": "fact",
+      "source_ids": ["src_xpertos_notes", "src_xpertos_privacy"]
+    },
+    {
+      "name": "Intelligence",
+      "definition": "Платный add-on. Вендор пишет более 150 вычисляемых атрибутов на игрока. Внедрение обычно 6-10 недель. Ставка не опубликована.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "add-on",
+      "evidence_status": "fact",
+      "source_ids": ["src_intelligence", "src_intelligence_setup"]
+    },
+    {
+      "name": "Игра Games Hub",
+      "definition": "Некупленная игра недоступна. Покупка уходит в Account Management. Цена и то, разовая она или регулярная, не опубликованы.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "game",
+      "evidence_status": "fact",
+      "source_ids": ["src_games"]
+    },
+    {
+      "name": "Enterprise Push, Locations, Real-time Sport Updates",
+      "definition": "Три платные функции без ставок. Enterprise Push включается на проекте и даёт шифрование и квитанции доставки. Спортивные обновления требуют идентификаторы Sport Radar.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "feature",
+      "evidence_status": "fact",
+      "source_ids": ["src_push", "src_locations", "src_sport"]
+    },
+    {
+      "name": "Профиль Web SDK",
+      "definition": "На каждого уникального посетителя создаётся профиль. Клиент может удалять неконтактные web-профили по своему сроку. Что это единица счёта, документ не говорит. Это риск только если договор считает размер базы.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "profile",
+      "evidence_status": "hypothesis",
+      "source_ids": ["src_retention", "src_buyer"]
+    },
+    {
+      "name": "Email credit Maxemail",
+      "definition": "Отдельный продукт Xtremepush UK. Письмо до 100 КБ — один кредит. Транзакционное письмо 101 КБ — два кредита. То же письмо на 100 получателей в кампании — 101 кредит. Ставка в Service Agreement.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "email credit",
+      "evidence_status": "fact",
+      "source_ids": ["src_maxemail_terms"]
+    },
+    {
+      "name": "SMS credit Maxemail",
+      "definition": "160 символов GSM — один кредит, 161 символ — два. В редакторе кредит равен части на получателя, не больше 9 частей. Повторяющаяся отправка не останавливается на нуле и может уйти в отрицательный баланс.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "SMS credit",
+      "evidence_status": "fact",
+      "source_ids": ["src_maxemail_terms", "src_maxemail_sms", "src_maxemail_recurring"]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Одна SMS одному игроку",
+      "chain": ["текст кампании", "персонализация и opt-out", "части SMS", "отправка шлюзом", "статус Sent"],
+      "billable_links": [
+        "Финальный текст каждого получателя увеличивает число частей.",
+        "Каждая часть — один SMS credit, включая Sent без доставки."
+      ],
+      "factor": {"low": 1, "base": 1, "high": 3}
+    },
+    {
+      "business_action": "Активный игрок за 30 дней получает цепочку сообщений",
+      "chain": ["действие игрока", "событие в CDP", "профиль", "сегмент", "кампания", "push", "SMS fallback"],
+      "billable_links": [
+        "Увеличивает ли событие базу MAU или только запас профилей, не установлено.",
+        "Недоставленный push при включённом Enterprise Push может породить отдельную SMS и её части."
+      ],
+      "factor": {"low": null, "base": null, "high": null}
+    },
+    {
+      "business_action": "Оператор задаёт вопрос XpertOS и запускает автономную работу",
+      "chain": ["вопрос", "conversation", "flow run", "crew session", "tokens", "утверждённая кампания"],
+      "billable_links": [
+        "Conversation, flow run, crew session и tokens сверяются с месячным пакетом мест.",
+        "Утверждённая кампания может отдельно создать SMS-кредиты платформы."
+      ],
+      "factor": {"low": null, "base": null, "high": null}
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": null,
+      "currency": null,
+      "components": [
+        {"name": "base", "amount": null},
+        {"name": "modules", "amount": null},
+        {"name": "sms", "amount": null},
+        {"name": "services", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "base",
+      "total": null,
+      "currency": null,
+      "components": [
+        {"name": "base", "amount": null},
+        {"name": "modules", "amount": null},
+        {"name": "sms", "amount": null},
+        {"name": "infinityai", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "high",
+      "total": null,
+      "currency": null,
+      "components": [
+        {"name": "base", "amount": null},
+        {"name": "modules", "amount": null},
+        {"name": "sms", "amount": null},
+        {"name": "xpertos", "amount": null},
+        {"name": "pass_through", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "threshold",
+      "total": null,
+      "currency": null,
+      "components": [
+        {"name": "base", "amount": null},
+        {"name": "xpertos_overage", "amount": null},
+        {"name": "next_game", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "stress",
+      "total": null,
+      "currency": null,
+      "components": [
+        {"name": "base", "amount": null},
+        {"name": "sms_parts", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "year_1",
+      "total": null,
+      "currency": null,
+      "components": [
+        {"name": "subscription", "amount": null},
+        {"name": "onboarding", "amount": null},
+        {"name": "integration", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "steady",
+      "total": null,
+      "currency": null,
+      "components": [
+        {"name": "subscription", "amount": null},
+        {"name": "renewal_delta", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": null,
+      "components": [
+        {"name": "export", "amount": null},
+        {"name": "remainder_of_term", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Обязательная регулярная лицензия. Публичной ставки нет. $250 из каталогов не принято за цену."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Маркетинг называет setup нулём и срок 6-8 недель. Intelligence занимает 6-10 недель без отдельной цены."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Для Intelligence нужны живые события и обычно не меньше 90 дней истории. Стоимость работ клиента не опубликована."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "SMS, email и WhatsApp настраивает вендор. SDK нужен для Enterprise Push и Loyalty. Часы клиента неизвестны."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Managed CRM у Hybrid Interaction и Kyborg опционален. Прайс партнёров не найден."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Часы CRM-команды умножить на стоимость часа. Оба множителя неизвестны."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Контент, призовой фонд игр и продление лицензии названы, без ставки."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Шлюз SMS, Sport Radar для спортивных обновлений и внешний bonus engine. Кто платит шлюзу, сформулировано двояко."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Согласие и содержание на клиенте. Удаление PII есть в API. Цена этих работ не опубликована."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Документация: будни 09:00-17:30. Каталог пишет 24/7. Доплата за поддержку платформы не найдена. У Maxemail поддержка платная."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Экспорт сегмента не чаще раза в час. Плата за выход платформы не найдена. У Maxemail после минимального срока нужно 30 дней письменного уведомления."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "База в маркетинге то active database, то MAU за 30 дней. Каталоги добавляют $250 за пользователя или за feature. SMS считается частями, а не сообщениями на экране.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "MAU — поток уникальных игроков за 30 дней. Active database и профили Web SDK — запас. Оба выражения поданы как основание цены, выбор договора не опубликован.",
+      "evidence_status": "hypothesis"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "Длина, emoji и имя получателя увеличивают число SMS-частей. Квитанция платного Enterprise Push описана как повод послать SMS. Один запрос XpertOS порождает несколько типов расхода.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "Правила SMS-части и email-кредита Maxemail опубликованы. Их цена и размер пакета XpertOS на место остаются в договоре.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "paid_security",
+      "explanation": "Шифрование mobile push и квитанции доставки продаются пакетом Enterprise Push, а не входят в описанный базовый канал.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Части SMS сверяются с инвойсом шлюза, и одновременно Xtremepush называет их своим кредитом. Sport Radar и bonus engine лежат вне лицензии.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Игра, канал и превышение пакета XpertOS включаются ступенчато. Денежный размер ступеньки не опубликован.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Intelligence сам пишет атрибуты. XpertOS сам ведёт брифинг и показывает токены. Поддержка вендора из биллинга XpertOS исключена. Входит ли брифинг в пакет, прямо не сказано.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "Web SDK копит профиль посетителя, пока клиент не задаст срок удаления неконтактных профилей. Это влияет на счёт только при тарификации размера базы.",
+      "evidence_status": "hypothesis"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Сегмент выгружается не чаще раза в час, удаление PII есть. Полный дамп и плата за выход в публичном договоре платформы не найдены.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Enterprise Push включается на проекте. Каталог упоминает private cloud и on-premises для финансовых клиентов. Доплата не опубликована.",
+      "evidence_status": "hypothesis"
+    },
+    {
+      "pattern": "peak_billing",
+      "explanation": "Статья TCO предупреждает, что некоторые MAU-контракты добирают пик одновременных сессий. Для договора Xtremepush такое условие не найдено.",
+      "evidence_status": "hypothesis"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по размеру: котировка просит текущий MAU и прогноз роста, публичной сетки нет.",
+      "Модульная монетизация: каналы, игры, Intelligence, места AI и защищённый push продаются отдельно от обещанной единой платформы.",
+      "Налог на использование: SMS-части и пакеты XpertOS растут от действий, которые маркетинг называет безлимитными.",
+      "Субсидированный вход заявлен как нулевой setup. Масштаб и соседние модули остаются в договоре.",
+      "Запирание: единый слой данных и ограниченный экспорт сегмента повышают цену ухода. Размер этой цены не опубликован."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "low",
+        "rationale": "Страницы цены нет. Единица базы в собственных статьях расходится. Единственные числа каталогов расходятся между собой и не подтверждены договором."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "low",
+        "rationale": "Даже при чистом MAU нельзя заранее сложить модули, части SMS и превышение XpertOS. Обещание неизменной цены подписи спорит с котировкой от прогноза роста."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент выбирает каналы, игры и срок удаления неконтактных профилей. Длину SMS и имя игрока контролирует содержание. Шлюз и определение базы задаёт договор с вендором."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Если база действительно равна активным игрокам за 30 дней, она ближе к ценности, чем плата за всю историю контактов. Части SMS близки к себестоимости оператора. Места AI и плата за шифрование push с ценностью игрока не связаны."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "unknown",
+        "rationale": "Маркетинг обещает рост без потолка кампаний. Ступеньки модулей и пакета XpertOS есть, их цена неизвестна, поэтому масштаб в деньгах не оценён."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Один игрок может попасть в базу, в профиль, в кампанию, в часть SMS и в токены XpertOS. Включение квитанций push специально увеличивает SMS."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "MSA платформы не опубликован. У XpertOS договор организации важнее сайта. У Maxemail есть удержание данных до оплаты и минимальный срок только внутри Service Agreement."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "unknown",
+        "rationale": "Технический путь удаления и частичной выгрузки есть. Плата за остаток срока и полный перенос базы не найдены, поэтому ставить низкую или высокую цену выхода нельзя."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "На www.xtremepush.com нет прайс-листа, а /pricing отвечает 404.",
+      "Лицензия ограничивает набор каналов. SMS, email и WhatsApp настраивает вендор.",
+      "На основной платформе каждая часть SMS — кредит. Sent без доставки считается. 3 части на 1000 получателей дают 3000 частей.",
+      "Intelligence, каждая некупленная игра, Enterprise Push, Locations и Real-time Sport Updates помечены платными. Ставок нет.",
+      "InfinityAI продаётся местами, не за модель.",
+      "С 1 июля 2026 пакеты XpertOS по conversations, flow runs и crew sessions выводятся из числа мест. Токены показываются против пакета. Поддержка вендора в биллинг не входит.",
+      "Условия XpertOS от 30 сентября 2026 подчиняются договору организации. Право Ирландии действует, пока договор не выбрал иное.",
+      "Maxemail принадлежит Xtremepush UK. Кредиты email и SMS, VAT сверху, удержание данных, 30 дней на выход после минимального срока и платные часы поддержки описаны в его условиях. Опубликованный прайс, на который условия ссылаются, не найден.",
+      "Поддержка в документации платформы работает по будням 09:00-17:30."
+    ],
+    "calculations": [
+      "Кодировка SMS: сообщение в 160 символов GSM — 1 часть, 161 символ — 2 части, то же сообщение с emoji — 3 части. Это правило длины, не цена.",
+      "Пример документации: кампания из 3 частей на 1000 получателей равна 3000 кредитам. Денежный множитель неизвестен, поэтому стресс-сценарий в валюте остаётся пустым.",
+      "Кампания Maxemail: письмо 101 КБ на 100 получателей равно 101 email-кредиту. Ставка кредита неизвестна, сумма не считается.",
+      "Сценарии low, base, high, threshold, stress, year_1, steady и exit не имеют денежного итога: нет ни одной подтверждённой ставки платформы."
+    ],
+    "inferences": [
+      "Квитанция Enterprise Push, описанная как повод для SMS fallback, связывает платный модуль с ростом SMS-кредитов.",
+      "Утверждённая в XpertOS кампания может создать уже отдельный расход каналов платформы.",
+      "Почасовой экспорт сегмента и отсутствие публичной цены полного дампа означают неполную готовность к выходу, но не доказывают конкретную плату.",
+      "Автономный брифинг XpertOS, вероятно, потребляет тот же пакет, что и ручные запуски. Исключение прямо написано только для доступа поддержки."
+    ],
+    "hypotheses": [
+      "Если договор считает active database, а не MAU за 30 дней, анонимные профили Web SDK увеличивают базу до срабатывания политики удаления.",
+      "Второй проект или private cloud может повторять плату за модуль. Подтверждена только формулировка включения Enterprise Push на проекте.",
+      "Пик одновременных сессий может стоить сверх MAU, потому что вендор сам предупреждает об этом для некоторых MAU-контрактов. В его договоре пункта нет.",
+      "Скидка 7% на G2 — витрина каталога без методики, не условие сделки.",
+      "Отзыв о дорогой real-time интеграции процитирован самим вендором. Исходный отзыв и сумма не найдены."
+    ],
+    "contradictions": [
+      "Статьи вендора расходятся: MAU за 30 дней против active database size. Договорного выбора нет.",
+      "Цена подписи объявлена неизменной и одновременно считается от прогноза роста.",
+      "Каталоги: $250 без единицы, $250 за пользователя в месяц, $250 за feature, либо MAU и contact us.",
+      "An Post: агрегатор пишет €550000, другой агрегатор и открытый текст извещения сумму не подтверждают.",
+      "Пробный период есть в двух каталогах и отсутствует в TrustRadius. У XpertOS открытой регистрации нет.",
+      "Часы поддержки в документации — будни, в каталоге Capterra указан круглосуточный live rep.",
+      "Безлимитные кампании и включённые каналы спорят с кредитом за SMS-часть и закрытыми каналами лицензии."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "Определение и ставка базы",
+      "potential_effect": "Счёт на 100k, 250k и 500k игроков может расти от активных игроков или от всей базы, включая анонимный трафик.",
+      "risk": "high",
+      "resolving_data": "Order form: определение профиля, окно 30 дней, правило анонимных и неактивных, таблица ставок."
+    },
+    {
+      "field": "Ставки модулей, мест и SMS",
+      "potential_effect": "Intelligence, игры, Enterprise Push, Locations, спорт, места InfinityAI и XpertOS и кредит SMS могут оказаться больше базы.",
+      "risk": "high",
+      "resolving_data": "Прайс-приложение со ставкой модуля, пакетом XpertOS на место и SMS rate card по странам."
+    },
+    {
+      "field": "Минимум, срок, продление и право менять цену",
+      "potential_effect": "Годовой минимум или uplift на продлении отменяет обещание, что цена подписи не меняется.",
+      "risk": "high",
+      "resolving_data": "MSA и order form: committed volume, notice, auto-renewal, indexation, downgrade, true-up."
+    },
+    {
+      "field": "Входят ли email и push в MAU",
+      "potential_effect": "Если email кредитный, как в Maxemail, частые кампании умножают счёт. Для основной платформы это не доказано.",
+      "risk": "high",
+      "resolving_data": "Раздел договора по email, push, inbox и on-site: включено, fair use или ставка."
+    },
+    {
+      "field": "Кто выставляет SMS и что с недоставкой",
+      "potential_effect": "Одна и та же часть может оказаться в инвойсе шлюза, в кредите Xtremepush или в обоих.",
+      "risk": "high",
+      "resolving_data": "Образец инвойса: отправитель, страна, часть, ошибка доставки, RCS."
+    },
+    {
+      "field": "Пакет и превышение XpertOS",
+      "potential_effect": "Размер пакета на место и цена токена неизвестны. Автономные запуски могут съедать пакет. Перенос стоимости AWS не подтверждён.",
+      "risk": "high",
+      "resolving_data": "Таблица allowance per seat, overage rate, исключения для системных запусков и условие Bedrock."
+    },
+    {
+      "field": "Сумма контракта An Post",
+      "potential_effect": "€550000 нельзя брать как ориентир: первичный текст суммы не показал, предмет контракта — не iGaming MAU.",
+      "risk": "medium",
+      "resolving_data": "Полный contract award notice с полем value."
+    },
+    {
+      "field": "Валюта, налог и периодичность",
+      "potential_effect": "Годовой бюджет из публичных данных не собирается. Налог сядет сверху неизвестной базы.",
+      "risk": "medium",
+      "resolving_data": "Валюта order form, tax clause и график счетов."
+    },
+    {
+      "field": "Выход и полный экспорт",
+      "potential_effect": "Почасовой экспорт сегмента не заменяет выгрузку базы. Плата за досрочный выход платформы неизвестна.",
+      "risk": "medium",
+      "resolving_data": "Termination assistance: формат выгрузки, срок и плата за остаток срока."
+    }
+  ],
+  "sources": [
+    {"id": "src_home", "title": "Xtremepush homepage", "url": "https://www.xtremepush.com/", "retrieved_at": "2026-12-11"},
+    {"id": "src_pricing_404", "title": "Отсутствующая страница pricing", "url": "https://www.xtremepush.com/pricing", "retrieved_at": "2026-12-11"},
+    {"id": "src_demo", "title": "Request a demo", "url": "https://engage.hub.xtremepush.com/request-a-demo", "retrieved_at": "2026-12-11"},
+    {"id": "src_tco", "title": "iGaming CRM TCO article", "url": "https://www.xtremepush.com/blog/igaming-crm-total-cost-of-ownership-calculator-pricing-comparison", "retrieved_at": "2026-12-11"},
+    {"id": "src_buyer", "title": "XpertOS buyer guide", "url": "https://www.xtremepush.com/blog/top-ai-agent-platforms-for-igaming-crms-2026", "retrieved_at": "2026-12-11"},
+    {"id": "src_gamify_blog", "title": "F2P tools comparison", "url": "https://www.xtremepush.com/blog/f2p-game-tools-igaming-comparison", "retrieved_at": "2026-12-11"},
+    {"id": "src_optimove", "title": "Xtremepush vs Optimove", "url": "https://www.xtremepush.com/blog/xtremepush-vs-optimove-head-to-head-comparison-for-player-retention", "retrieved_at": "2026-12-11"},
+    {"id": "src_sfmc", "title": "Xtremepush vs Optimove vs Salesforce", "url": "https://www.xtremepush.com/blog/xtremepush-vs-optimove-vs-salesforce-marketing-cloud-which-platform-truly-scales-for-igaming", "retrieved_at": "2026-12-11"},
+    {"id": "src_roi", "title": "Gamification ROI article", "url": "https://www.xtremepush.com/blog/gamification-acquisition-roi-calculator", "retrieved_at": "2026-12-11"},
+    {"id": "src_fasttrack", "title": "Xtremepush vs Fast Track", "url": "https://www.xtremepush.com/blog/xtremepush-vs-fast-track-crm", "retrieved_at": "2026-12-11"},
+    {"id": "src_workflow", "title": "Campaign workflow guide", "url": "https://www.xtremepush.com/blog/igaming-campaign-workflow-automation-guide", "retrieved_at": "2026-12-11"},
+    {"id": "src_xpertos_blog", "title": "XpertOS vs Optimove", "url": "https://www.xtremepush.com/blog/xpertos-vs-optimove-agentic-vs-predictive-ai-igaming", "retrieved_at": "2026-12-11"},
+    {"id": "src_infinity", "title": "InfinityAI", "url": "https://www.xtremepush.com/infinity-ai", "retrieved_at": "2026-12-11"},
+    {"id": "src_channels", "title": "Channel settings", "url": "https://docs.xtremepush.com/docs/channel-settings", "retrieved_at": "2026-12-11"},
+    {"id": "src_sms", "title": "SMS content", "url": "https://docs.xtremepush.com/docs/campaign-sms", "retrieved_at": "2026-12-11"},
+    {"id": "src_sms_parts", "title": "SMS parts and country reporting", "url": "https://docs.xtremepush.com/docs/sms-parts-and-country-reporting", "retrieved_at": "2026-12-11"},
+    {"id": "src_sms_setup", "title": "SMS quick start", "url": "https://docs.xtremepush.com/docs/quick-start-sms", "retrieved_at": "2026-12-11"},
+    {"id": "src_retention", "title": "Data retention", "url": "https://docs.xtremepush.com/docs/data-retention", "retrieved_at": "2026-12-11"},
+    {"id": "src_intelligence", "title": "Intelligence overview", "url": "https://docs.xtremepush.com/docs/intelligence-overview", "retrieved_at": "2026-12-11"},
+    {"id": "src_intelligence_setup", "title": "Intelligence setup", "url": "https://docs.xtremepush.com/docs/intelligence-setup-overview", "retrieved_at": "2026-12-11"},
+    {"id": "src_push", "title": "Enterprise Push", "url": "https://docs.xtremepush.com/docs/enterprise-push-package", "retrieved_at": "2026-12-11"},
+    {"id": "src_sport", "title": "Real-time sport updates", "url": "https://docs.xtremepush.com/docs/realtime-sport-updates", "retrieved_at": "2026-12-11"},
+    {"id": "src_locations", "title": "Locations", "url": "https://docs.xtremepush.com/docs/quick-start-locations", "retrieved_at": "2026-12-11"},
+    {"id": "src_games", "title": "Games Hub", "url": "https://docs.xtremepush.com/docs/overview-of-games-hub", "retrieved_at": "2026-12-11"},
+    {"id": "src_loyalty", "title": "Loyalty Hub", "url": "https://docs.xtremepush.com/docs/loyalty-hub-overview", "retrieved_at": "2026-12-11"},
+    {"id": "src_xpertos_terms", "title": "XpertOS terms", "url": "https://xpertos.us.xtremepush.com/terms", "retrieved_at": "2026-12-11"},
+    {"id": "src_xpertos_privacy", "title": "XpertOS privacy", "url": "https://xpertos.us.xtremepush.com/privacy", "retrieved_at": "2026-12-11"},
+    {"id": "src_xpertos_notes", "title": "XpertOS release notes", "url": "https://docs.xtremepush.com/docs/release-notes-xpertos", "retrieved_at": "2026-12-11"},
+    {"id": "src_xpertos_overview", "title": "XpertOS overview", "url": "https://docs.xtremepush.com/docs/overview-of-xpertos", "retrieved_at": "2026-12-11"},
+    {"id": "src_support", "title": "Contact support", "url": "https://docs.xtremepush.com/docs/contact-us", "retrieved_at": "2026-12-11"},
+    {"id": "src_export", "title": "Segment export API", "url": "https://docs.xtremepush.com/apidocs/trigger-segment-export", "retrieved_at": "2026-12-11"},
+    {"id": "src_delete", "title": "Delete personal data API", "url": "https://docs.xtremepush.com/apidocs/delete-personal-data", "retrieved_at": "2026-12-11"},
+    {"id": "src_maxemail_terms", "title": "Maxemail terms", "url": "https://docs.maxemail.xtremepush.com/page/terms-and-conditions-of-use", "retrieved_at": "2026-12-11"},
+    {"id": "src_maxemail_sla", "title": "Maxemail SLA", "url": "https://docs.maxemail.xtremepush.com/page/platform-sla", "retrieved_at": "2026-12-11"},
+    {"id": "src_maxemail_sms", "title": "Maxemail SMS credits", "url": "https://docs.maxemail.xtremepush.com/docs/sms-tab-content", "retrieved_at": "2026-12-11"},
+    {"id": "src_maxemail_recurring", "title": "Maxemail recurring SMS", "url": "https://docs.maxemail.xtremepush.com/docs/sms-recurring", "retrieved_at": "2026-12-11"},
+    {"id": "src_g2", "title": "G2 Xtremepush", "url": "https://www.g2.com/products/xtremepush/reviews", "retrieved_at": "2026-12-11"},
+    {"id": "src_g2_compare", "title": "G2 compare", "url": "https://www.g2.com/compare/salesforce-marketing-cloud-vs-xtremepush", "retrieved_at": "2026-12-11"},
+    {"id": "src_capterra", "title": "Capterra", "url": "https://www.capterra.com/p/151231/Xtremepush/", "retrieved_at": "2026-12-11"},
+    {"id": "src_softwareadvice", "title": "Software Advice", "url": "https://www.softwareadvice.com/mobile-marketing/xtremepush-profile/", "retrieved_at": "2026-12-11"},
+    {"id": "src_getapp", "title": "GetApp", "url": "https://www.getapp.com/marketing-software/a/xtremepush/", "retrieved_at": "2026-12-11"},
+    {"id": "src_trustradius", "title": "TrustRadius pricing", "url": "https://www.trustradius.com/products/xtremepush/pricing", "retrieved_at": "2026-12-11"},
+    {"id": "src_anpost", "title": "An Post framework notice", "url": "https://ie.openprocurements.com/tender/2021-single-party-framework-for-insession-dynamic-messaging/", "retrieved_at": "2026-12-11"},
+    {"id": "src_declared", "title": "Declared.ie company awards", "url": "https://declared.ie/companies/xtremepush-limited-538746", "retrieved_at": "2026-12-11"},
+    {"id": "src_tenderwatch", "title": "Tenderwatch", "url": "https://tenderwatch.ie/supplier/xtremepush", "retrieved_at": "2026-12-11"},
+    {"id": "src_partners", "title": "Solutions partners", "url": "https://www.xtremepush.com/solutions-partners", "retrieved_at": "2026-12-11"}
+  ]
+}

@@ -1,0 +1,968 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Two separate bills. Software is $0 per user on Essentials and $12 per active user-month on self-serve Premium, or an order form for Enterprise. The card bill is merchant spend plus an FX markup of up to 3%, minus rewards. Brex's own wire, ACH, and check fees are $0. Interchange is Brex's revenue, not a customer line.",
+    "hidden_driver": "Rewards value, not the $12 seat. Points accrue only on USD spend at US merchants, on a grid chosen by underwriting, and the 4x travel rate requires a Brex Travel booking. On Premium that booking also creates an unpublished per-trip fee.",
+    "main_risk": "The public $12 price does not price a global account. Enterprise is custom, contracted overage is custom, international users are $17 on AWS versus $12 on the website, and the Premium trip fee has no public dollar rate. Points are forfeited at closure.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Brex",
+    "version": "Platform Agreement and Card Program Terms revised April 7, 2026. Premium Upgrade Terms revised April 6, 2026. Pricing page, billing article, rewards articles, and AWS Marketplace read 2026-12-11.",
+    "as_of": "2026-12-11",
+    "geography": "United States. Only a US-organized company can open the account. Card settlement defaults to USD.",
+    "currency": "USD",
+    "tax_mode": "Sales tax is extra on taxable SaaS and implementation. Scenario totals exclude it.",
+    "assumptions": [
+      "as_of: 2026-12-11",
+      "geography: United States",
+      "currency: USD",
+      "customer_status: new",
+      "rewards_grid: Brex Exclusive + monthly payments, general (not life science, advertising, or software daily-payment grids)",
+      "redemption: 0.006 USD per point",
+      "fx_rate: 0.03",
+      "qualifying_spend: Points accrue only on USD card spend at US-based merchants. The scenario treats the non-FX share as qualifying and the FX share as earning zero points.",
+      "low: Essentials, 15 active US users, 1 entity, $40,000 monthly card spend, 8% cross-currency, startup category mix including Brex travel",
+      "base: Self-serve Premium, 80 active US users, $250,000 monthly card spend, 8% cross-currency, no bookings inside Brex Travel",
+      "high: Global enterprise shape: 180 US users and 70 non-US users, $1,000,000 monthly card spend, 25% cross-currency. Software price left unknown.",
+      "category_mix_base: 5% rideshare, 25% travel booked outside Brex, 10% restaurants, 10% recurring software, 50% other",
+      "category_mix_low: 8% rideshare, 5% Brex travel, 12% restaurants, 20% recurring software, 55% other",
+      "trial: Year-1 Premium software is charged for 11 months",
+      "tax: Excluded from every total",
+      "gross_card_spend: Excluded from the Brex invoice"
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Essentials is advertised at $0 per user per month and includes cards, one local card program, up to two entities, accounting integrations, bill pay, reimbursements, API access, and travel booking with no trip fee.",
+      "Premium is advertised at $12 per user per month. The self-serve legal rate is $12 per active user for the prior month, plus tax, and it auto-renews monthly after one lifetime trial.",
+      "Enterprise and Smart Card are custom priced. Enterprise adds unlimited entities, local card issuance, a named account manager, and customizable implementation.",
+      "Global cards are described as unlimited. No per-card software fee is published. Domestic card transactions have no extra Brex fee.",
+      "Brex's own ACH, check, and wire fees are $0. That does not include a recipient-bank fee or the FX spread Brex sets on a non-USD wire.",
+      "Points have no published earning cap, but they accrue only on USD spend at US-based merchants, and the multiplier depends on the payments product and vertical.",
+      "Brex says it earns a share of card interchange, split with the network. That revenue is not a line on the customer invoice.",
+      "A Brex marketing article says there are no implementation fees. The billing article says US sales tax applies to implementation charges, and Enterprise lists implementation inside custom pricing."
+    ],
+    "formula": "Economic_cost_t = Software_t + TripFees_t + Implementation_t + CardFx_t + WireFxSpread_t + LateFees_t + SalesTax_t - RewardsCash_t. Software_self_serve = ActiveUsers_(t-1) x 12 USD on Premium and 0 on Essentials. Software_contract = CommittedUsers x Rate_commit + max(0, ProvisionedUsers - CommittedUsers) x Rate_overage. Software_aws = DomesticUsers x 10 + InternationalUsers x 17. TripFees are 0 on Essentials and Trips x unpublished rate on Premium, Enterprise, and Smart Card. CardFx <= 0.03 x converted card volume. RewardsCash = qualifying USD US-merchant spend x multiplier x 0.006, unless the agreement sets another rate. Gross merchant spend is not a Brex charge. Self-serve has no published minimum. A contract minimum is the order form.",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "not_found"
+    ],
+    "searched_locations": [
+      "https://www.brex.com/pricing",
+      "https://www.brex.com/legal/premium-upgrade",
+      "https://www.brex.com/support/cost-of-brex-services",
+      "https://www.brex.com/legal/product-terms/travel",
+      "https://www.brex.com/professional-services",
+      "https://www.brex.com/solutions/enterprise",
+      "https://aws.amazon.com/marketplace/pp/prodview-sw6l5didck4ci",
+      "site searches for calculator, estimate, and quote"
+    ],
+    "formula": null,
+    "test_results": [
+      "No calculator was executed. The self-serve legal formula reproduces as users x 12: 80 users = $960 in a month and $11,520 in a year.",
+      "The AWS list reproduces as 180 x 10 + 70 x 17 = $2,990 in a month and $35,880 in a year. That schedule was not added to the high total.",
+      "Brex's published rewards example of $100,000 a month reproduces as 235,000 points a month, 2,820,000 points a year, $28,200 at 1 cent, and $16,920 at 0.6 cent."
+    ],
+    "discrepancies": [
+      "Self-serve Premium is $12 per active user with no domestic/international split. The AWS Marketplace 1-month contract is $10 per US user and $17 per non-US user, and overage equals those rates. A 180/70 mix is $2,990 a month on AWS and $3,000 a month at the website rate.",
+      "Self-serve terms meter active users in arrears with no commitment. The billing article meters contracted accounts as a flat committed Users line plus provisioned-user overages, collected net 30 or upfront.",
+      "The rates page lists DGVXX yield up to 4.02%. The treasury help article, read the same day, shows 3.66% to 4.01% by balance tier from a 3.60% 7-day yield plus a Brex top-up. Both say the yield moves.",
+      "A Brex marketing article says there are no implementation fees. The billing article applies US sales tax to implementation charges, and the pricing page puts customizable implementation inside Enterprise custom pricing.",
+      "The pricing page says local-currency cards in 50+ countries. Brex's October 2026 comparison article says Enterprise includes local-currency cards and billing in 60+ countries."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Active user (self-serve Premium)",
+      "definition": "The Premium Upgrade Terms bill $12 for each active user in the prior billing period. The terms do not define active. Help Center uses active for a person who accepted an invitation, and inactive for an HRIS or CSV person who has not been invited. Deactivation removes dashboard and card access. Whether a one-day user is prorated is not stated.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "user-month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_premium",
+        "s_invite",
+        "s_users"
+      ]
+    },
+    {
+      "name": "Provisioned user overage (contract)",
+      "definition": "On a contracted plan, the invoice has a recurring Users line for the committed quantity and a Users - Overages line for provisioned users above that quantity. The example is 50 committed and 75 provisioned. The overage price is whatever the contract says.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "provisioned user-month above commitment",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_cost"
+      ]
+    },
+    {
+      "name": "AWS Marketplace domestic user",
+      "definition": "On the public 1-month AWS contract, a US-based user is $10 per user-month and overage is also $10. This schedule is not the brex.com $12 rate.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": 10,
+      "unit": "user-month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_aws"
+      ]
+    },
+    {
+      "name": "AWS Marketplace international user",
+      "definition": "On the same AWS contract, a non-US user is $17 per user-month and overage is $17. The billing screen also shows domestic and international user counts, but brex.com self-serve terms use one $12 rate.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": 17,
+      "unit": "user-month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_aws",
+        "s_cost"
+      ]
+    },
+    {
+      "name": "Brex Travel trip",
+      "definition": "Premium, Enterprise, and Smart Card pay one unpublished fee for each trip. A trip can hold flight, hotel, and car bookings. Adding a booking to an existing trip does not add a fee. A new trip does. Essentials is $0. Taxes on the fee are extra. Brex may also charge for a missed travel minimum commitment.",
+      "aggregation": "sum",
+      "quota": 0,
+      "overage_rate": null,
+      "unit": "trip",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_travel_help",
+        "s_travel_terms",
+        "s_travel_mkt"
+      ]
+    },
+    {
+      "name": "Card FX markup",
+      "definition": "When a charge is in a currency other than the card billing currency, Brex sets the rate. The markup is typically up to 3% and may vary by customer, amount, currency, and time. A local-currency card billed in the spend currency is outside this markup.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "share of converted card charge, ceiling 3%",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_card",
+        "s_cost",
+        "s_intl"
+      ]
+    },
+    {
+      "name": "Rewards point",
+      "definition": "One point per USD of qualifying spend times the category multiplier. Qualifying spend is USD card volume at US-based merchants. No earning cap is published. Cash value is typically 0.6 cent. Brex-travel redemption is 1 cent. The contract can set a different value. Points are a company balance, not a per-user balance.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "point",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_multipliers",
+        "s_redeem"
+      ]
+    },
+    {
+      "name": "Entity",
+      "definition": "Essentials includes up to two entities, of which one may be global. Premium advertises multi-entity support without a published cap or per-entity price. Enterprise advertises unlimited entities. A third entity is therefore a plan-upgrade cliff, not a priced overage.",
+      "aggregation": "max",
+      "quota": 2,
+      "overage_rate": null,
+      "unit": "entity",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_pricing"
+      ]
+    },
+    {
+      "name": "Local card program",
+      "definition": "Essentials includes one local card program. The pricing page advertises local-currency cards in 50+ countries on the comparison grid. A Brex article dated as of October 2026 says 60+ countries for Enterprise. No price for a second local program is published.",
+      "aggregation": "max",
+      "quota": 1,
+      "overage_rate": null,
+      "unit": "local card program",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_pricing",
+        "s_countries_blog"
+      ]
+    },
+    {
+      "name": "ACH, check, and wire",
+      "definition": "Brex's published fee for domestic and international ACH, checks, and incoming and outgoing wires is $0. Account opening and maintenance are $0. Uninvested checking cash earns no yield.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0,
+      "unit": "transfer",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_rates",
+        "s_cost"
+      ]
+    },
+    {
+      "name": "Non-USD wire exchange spread",
+      "definition": "An international wire in a currency other than USD is converted at a rate Brex chooses. There is no separate Brex per-wire fee. The spread is not published. An intermediary or recipient bank may still charge.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "converted wire amount",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_intl",
+        "s_cost",
+        "s_rates"
+      ]
+    },
+    {
+      "name": "Card late fee",
+      "definition": "If a card balance is 30 days past due, the late fee is 2.99% of the delinquent balance or $38, whichever is higher, assessed once for that statement. A repayment plan longer than six months can add an extended fee of up to 10% of the outstanding delinquent balance. The platform agreement also allows late-fee interest up to 10% per year.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "delinquent statement",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_card",
+        "s_platform"
+      ]
+    },
+    {
+      "name": "US sales tax",
+      "definition": "From the 2024 tax year, Brex collects US sales tax on invoiced SaaS charges, including implementation, where the state taxes them. The Premium terms also require the customer to pay applicable taxes. No rate table is published.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "taxable SaaS invoice",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_cost",
+        "s_premium"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Add a person to the company roster",
+      "chain": [
+        "HRIS or CSV row",
+        "inactive user",
+        "invitation accepted",
+        "active user",
+        "Premium user-month or contracted provisioned user"
+      ],
+      "billable_links": [
+        "HRIS or CSV row -> inactive user: creates_billable_unit=False, units=0",
+        "invitation accepted -> active user: creates_billable_unit=True, units=1",
+        "active user -> contracted provisioned overage: creates_billable_unit=None, units=None"
+      ],
+      "factor": {
+        "low": 0,
+        "base": 1,
+        "high": 1
+      }
+    },
+    {
+      "business_action": "Pay a supplier with a Brex card",
+      "chain": [
+        "card authorization",
+        "cleared charge on the card statement",
+        "FX markup if currencies differ",
+        "points if USD at a US merchant",
+        "cash or statement credit"
+      ],
+      "billable_links": [
+        "card authorization -> cleared charge: creates_billable_unit=False, units=None",
+        "cleared charge -> FX markup: creates_billable_unit=True, units=None",
+        "cleared charge -> points: creates_billable_unit=False, units=None"
+      ],
+      "factor": {
+        "low": 1.0,
+        "base": 1.6,
+        "high": 2.35
+      }
+    },
+    {
+      "business_action": "Book a business trip on Premium",
+      "chain": [
+        "search with a Brex spend limit",
+        "trip created",
+        "one trip fee",
+        "later bookings added to the same trip",
+        "4x points after the trip is completed"
+      ],
+      "billable_links": [
+        "trip created -> trip fee: creates_billable_unit=True, units=1",
+        "booking added to same trip -> trip fee: creates_billable_unit=False, units=0",
+        "completed Brex-travel booking -> 4x points: creates_billable_unit=False, units=4"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 2
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": -4332.67,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "software",
+          "amount": 0.0
+        },
+        {
+          "name": "card_fx_at_3pct_ceiling",
+          "amount": 1152.0
+        },
+        {
+          "name": "rewards_cash_value",
+          "amount": -5484.67
+        },
+        {
+          "name": "trip_fees",
+          "amount": 0
+        },
+        {
+          "name": "sales_tax",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": -7776.0,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "software",
+          "amount": 11520.0
+        },
+        {
+          "name": "card_fx_at_3pct_ceiling",
+          "amount": 7200.0
+        },
+        {
+          "name": "rewards_cash_value",
+          "amount": -26496.0
+        },
+        {
+          "name": "trip_fees",
+          "amount": 0
+        },
+        {
+          "name": "sales_tax",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "enterprise_software",
+          "amount": null
+        },
+        {
+          "name": "aws_marketplace_list_not_added",
+          "amount": 35880.0
+        },
+        {
+          "name": "card_fx_at_3pct_ceiling",
+          "amount": 90000.0
+        },
+        {
+          "name": "rewards_cash_if_general_monthly_grid_and_portal_mix",
+          "amount": -126900.0
+        },
+        {
+          "name": "trip_fees",
+          "amount": null
+        },
+        {
+          "name": "sales_tax",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "threshold",
+      "total": -12686.4,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "software",
+          "amount": 0.0
+        },
+        {
+          "name": "card_fx_at_3pct_ceiling",
+          "amount": 2880.0
+        },
+        {
+          "name": "rewards_cash_value",
+          "amount": -15566.4
+        },
+        {
+          "name": "trip_fees_after_upgrade",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 12888.0,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "software",
+          "amount": 11520.0
+        },
+        {
+          "name": "card_fx_at_3pct_ceiling",
+          "amount": 5400.0
+        },
+        {
+          "name": "rewards_cash_value",
+          "amount": -4032.0
+        },
+        {
+          "name": "trip_fees",
+          "amount": 0
+        },
+        {
+          "name": "sales_tax",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": -8736.0,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "software",
+          "amount": 10560.0
+        },
+        {
+          "name": "card_fx_at_3pct_ceiling",
+          "amount": 7200.0
+        },
+        {
+          "name": "rewards_cash_value",
+          "amount": -26496.0
+        },
+        {
+          "name": "sales_tax",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": -7776.0,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "software",
+          "amount": 11520.0
+        },
+        {
+          "name": "card_fx_at_3pct_ceiling",
+          "amount": 7200.0
+        },
+        {
+          "name": "rewards_cash_value",
+          "amount": -26496.0
+        },
+        {
+          "name": "sales_tax",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "forfeited_points_if_one_base_month_unredeemed",
+          "amount": 2208.0
+        },
+        {
+          "name": "remaining_order_form_commitment",
+          "amount": null
+        },
+        {
+          "name": "data_export",
+          "amount": null
+        }
+      ],
+      "evidence_status": "hypothesis"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 11520.0,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Essentials at the low volume is $0. Base self-serve Premium is 80 x $12 x 12."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "No public implementation price. Enterprise offers customizable implementation and a 6 to 8 week motion. A marketing article says there is no implementation fee, while sales tax on implementation implies it can be invoiced."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "No public migration or historical-expense import price was found."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Accounting integrations and API access are included on Essentials. Custom ERP and HRIS are Premium features, not separate SKUs. Partner build cost is not published."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Travel supplier fares are paid by the customer. The Brex trip fee on Premium is an additional unpublished amount. Spotnana terms are incorporated by the travel agreement."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Admins invite users, deactivate leavers within the card terms' 48 hours, set policies, and redeem points. Hours and internal cost were not provided."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Receipt, policy, and bill-pay review stay with the customer. No per-expense operations fee is published."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Checking cash earns no yield unless swept to treasury. Fund expenses are already netted in the displayed yield. Recipient banks may charge for wires. No dollar amount is published."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "US sales tax on SaaS where applicable. Rate depends on the state and exemption status and is not in the totals."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "No separate support price is published for Essentials or self-serve Premium. A named account manager is an Enterprise custom item. No SLA credit schedule was found."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Unredeemed points are forfeited. One month of base points is worth $2,208 at the cash rate; the actual balance is whatever is unredeemed. Remaining order-form fees must be paid. No export fee was found."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "The headline meter is a user. The economic result is driven by whether spend is USD at a US merchant, which rewards grid underwriting assigned, and whether a booking was made inside Brex Travel. International users are a separate $17 meter on AWS and a separate count on the billing screen, while the website still prints one $12 price.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Software bills a stock of users each month. Points are a stock of value that keeps accumulating. Card FX and trip fees are flows. The committed user line is a stock that the help article describes as consistent month to month, with only the excess billed as flow.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "peak_billing",
+      "explanation": "Self-serve Premium uses the number of active users during the prior billing period and does not mention proration. A person active for part of the month may cost a full $12. This reading is not confirmed by an explicit unique-during-month rule.",
+      "evidence_status": "hypothesis"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "One journey booked as two trips creates two trip fees. Putting the hotel on the flight's trip does not. The 4x multiplier also fails if the card is typed in manually or the booking is made through Navan.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Essentials allows two entities and one local card program at $0. A third entity or a richer policy set moves every user on the account to Premium at $12, because mixed plans are not allowed. At 40 users that is $5,760 a year before trip fees and tax. Above 50 users, a custom rebate is a downward cliff that still requires an unpublished spend commitment.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "Self-serve Premium has no minimum user count. A contract can commit a quantity, illustrated as 50 users, and that recurring line does not flex down in the published description. Custom uncapped rebates require more than 50 users plus a minimum spend commitment.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Every user on the account shares one plan. Reimbursements, bill pay, and travel require a corporate card or a business account. Empower, the sales-led platform, requires an order form. Brex may migrate an account to Empower and then limit access if the customer does not accept the new fees.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Entities and local card programs are capped on Essentials and unbounded, or custom, above it. There is no published per-entity or per-country price. The tax is the plan upgrade, and for Enterprise the implementation and local-issuance package is inside the custom quote.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "Points convert at 0.6 cent to cash, 1 cent to Brex travel, about 1,500 points to 1,000 miles, and at market rates for other rewards. The help article says the value may differ by agreement. A life-science or daily-payment grid changes the earning rate before redemption.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "Eligible Essentials customers get one 30-day Premium trial per lifetime. It ends on the first day of the next billing cycle and then becomes a paid monthly subscription unless cancelled. There is no published annual prepay discount.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Self-serve Premium renews on the first business day of each month. Platform and card fees can increase on 30 days' notice, or sooner if the customer agrees. Brex may refuse to close an account while order-form fees remain unpaid. Rewards value is adjustable by agreement.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "The customer pays the card FX markup, the undisclosed non-USD wire spread, other banks' wire fees, fund expenses inside the money-market yield, and the travel supplier's fare. Brex's own rail fees are $0.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Unredeemed points disappear when the account closes and cannot move to another Brex account. Statement credit cannot offset a non-USD or non-US-entity statement. Airline-mile transfers are one-way. Departure also requires payment of remaining order-form commitments.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Interchange-funded rewards subsidize a $0 Essentials entry.",
+      "Land-and-expand through an entity and policy cliff into $12 per active user, with every user forced onto one plan.",
+      "Usage-based cost on cross-currency card spend and on Premium trips, with the trip price withheld.",
+      "Price discrimination by channel: website $12, AWS $10 or $17, Enterprise on an order form.",
+      "Switching cost in unredeemed points and in any unpaid order-form commitment."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Essentials and self-serve Premium have a public legal rate. Enterprise, contracted overage, the trip fee, the wire spread, and the actual FX rate do not."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "A US self-serve seat is $12 with month-to-month renewal. The net bill moves with rewards mix, FX share, and any trip fee, and the fee schedule can change on 30 days' notice."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "The customer can stay on Essentials, deactivate users, and avoid creating extra trips. HRIS offboarding is off by default, proration is unpublished, and Brex sets FX, the rewards grid, and fee changes."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "high",
+        "rationale": "On Essentials the customer pays no software fee and can earn uncapped points on qualifying US spend. The $12 seat is weakly aligned because it is owed even when that user does not spend."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "Users are linear at $0 or $12, and rewards scale with qualifying spend. The two-entity cap, one local card program, and the jump to custom Enterprise pricing are the breaks."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "One plan covers every user. Premium simultaneously adds the seat fee and the trip fee. Points, FX, and the payments-product grid are coupled to the same card transaction."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Sales-led price, overage, rewards value, and travel minimums sit in an order form. Fees can rise on 30 days' notice. Brex may refuse closure while order-form amounts are unpaid. Self-serve is the narrower, monthly exception."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Self-serve can be cancelled inside the month. Unredeemed points are destroyed, mile transfers are one-way, and a contract commitment survives until paid. No export fee was found."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Essentials is $0 per user-month. Self-serve Premium is $12 per active user for the prior month, revised April 6, 2026, and does not govern sales contracts.",
+      "AWS Marketplace lists $10 per US user-month and $17 per non-US user-month, overage at the same rates.",
+      "Card FX markup is typically up to 3%. Brex wire, ACH, and check fees are $0. Non-USD wires use a Brex-set rate.",
+      "Cash redemption is 0.6 cent per point and Brex travel redemption is 1 cent. Points require USD spend at US merchants and are forfeited when the account closes.",
+      "Essentials travel has no trip fee. Premium, Enterprise, and Smart Card charge one unpublished fee per trip.",
+      "The card late fee is the greater of 2.99% of the delinquent balance and $38, once a statement is 30 days past due.",
+      "US sales tax applies to invoiced SaaS and implementation. The rate is not published."
+    ],
+    "calculations": [
+      "Low Essentials year: software $0 + FX ceiling $1152.0 - cash rewards $5484.67 = $-4332.67.",
+      "Base Premium year, 80 users, no Brex Travel bookings: software $11520.0 + FX ceiling $7200.0 - cash rewards $26496.0 = $-7776.0.",
+      "Using Brex Travel on that base spend would add $12420.0 of cash-rewards value per year before the unpublished trip fee.",
+      "A third entity at 40 users adds $5760.0 a year of software because the whole account leaves Essentials. Essentials economics at $100,000 a month of card spend are $-12686.4 before that cliff.",
+      "Stress year, same 80 Premium users but $50,000 a month of spend and 30% cross-currency: $12888.0.",
+      "Ten percent more users at constant base spend adds $1152.0 a year. Ten percent more base spend adds $2649.6 of cash rewards and $720.0 of FX at the ceiling.",
+      "Doubling base users and spend produces software $23040.0 + FX $14400.0 - rewards $52992.0 = $-15552.0.",
+      "Year 1 with one free Premium month is $-8736.0 versus a steady year of $-7776.0.",
+      "High card economics before software and trip fees: FX ceiling $90000.0 - cash rewards $126900.0 = $-36900.0. Enterprise software is unknown. The unused AWS list for 180 + 70 users is $35880.0 a year.",
+      "Brex's own $100,000 example earns 2,820,000 points a year, worth $16,920 as cash or $28,200 as Brex travel."
+    ],
+    "inferences": [
+      "An inactive HRIS row is not a self-serve active user until the person is invited and accepts. The Premium terms never define the word active, so this is the operational reading.",
+      "The billing screen's domestic and international counts, together with the AWS dimensions, mean a contract can price geography even though the website prints one rate.",
+      "Essentials is the economically strong plan when the company fits inside two entities, because the 4x travel multiplier is available there without a trip fee.",
+      "Net benefit flips to a net cost when Premium seats are high relative to qualifying US spend, as in the stress case."
+    ],
+    "hypotheses": [
+      "A user who is active for only part of a month is billed the full $12, because the terms do not mention proration.",
+      "The exit illustration uses one month of unredeemed base points, $2,208. The real forfeiture is the actual unredeemed balance.",
+      "Capital One ownership of the treasury entities, as stated on the money-market page, does not by itself change the April 2026 $12 terms."
+    ],
+    "contradictions": [
+      "Self-serve Premium is $12 per active user with no domestic/international split. The AWS Marketplace 1-month contract is $10 per US user and $17 per non-US user, and overage equals those rates. A 180/70 mix is $2,990 a month on AWS and $3,000 a month at the website rate.",
+      "Self-serve terms meter active users in arrears with no commitment. The billing article meters contracted accounts as a flat committed Users line plus provisioned-user overages, collected net 30 or upfront.",
+      "The rates page lists DGVXX yield up to 4.02%. The treasury help article, read the same day, shows 3.66% to 4.01% by balance tier from a 3.60% 7-day yield plus a Brex top-up. Both say the yield moves.",
+      "A Brex marketing article says there are no implementation fees. The billing article applies US sales tax to implementation charges, and the pricing page puts customizable implementation inside Enterprise custom pricing.",
+      "The pricing page says local-currency cards in 50+ countries. Brex's October 2026 comparison article says Enterprise includes local-currency cards and billing in 60+ countries."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "trip_fee_usd",
+      "potential_effect": "On Premium, every new trip adds an unpublished fee. Turning on Brex Travel in the base case adds $12,420 a year of cash-rewards value before that fee. A high per-trip price can erase the 4x uplift.",
+      "risk": "high",
+      "resolving_data": "The per-trip dollar rate on the order form or on Company settings > Billing for a Premium account."
+    },
+    {
+      "field": "enterprise_and_smart_card_price",
+      "potential_effect": "A 250-user global deployment has no public software total. The AWS list would be $35,880 a year at 180 domestic and 70 international users, but that is a different contract from Enterprise.",
+      "risk": "high",
+      "resolving_data": "An order form stating user rates, entity fees, local card programs, and implementation."
+    },
+    {
+      "field": "active_versus_provisioned_user",
+      "potential_effect": "Self-serve uses active users. Contracts bill provisioned users and keep a flat committed line. Admins, bookkeepers, and people active for one day may or may not count, and proration is unpublished.",
+      "risk": "high",
+      "resolving_data": "The billing definition of active and provisioned, including partial months, deactivated users, and users with no card spend."
+    },
+    {
+      "field": "contract_overage_rate",
+      "potential_effect": "Users above a commitment are a separate invoice line at a contract rate. The help example does not state that rate.",
+      "risk": "high",
+      "resolving_data": "The order form's committed quantity, committed price, and overage price."
+    },
+    {
+      "field": "actual_fx_markup",
+      "potential_effect": "Scenarios use the 3% ceiling. A lower actual markup reduces both the low-case benefit and the stress-case cost. The rate can vary by customer.",
+      "risk": "medium",
+      "resolving_data": "A statement sample, or the contractual FX schedule, for the customer's currencies."
+    },
+    {
+      "field": "non_usd_wire_spread",
+      "potential_effect": "The Brex wire fee is $0, but the conversion rate is discretionary. Cross-border payroll or vendor wires can cost more than the software line.",
+      "risk": "medium",
+      "resolving_data": "The FX markup or a rate card for local-currency wires."
+    },
+    {
+      "field": "sales_tax_rate",
+      "potential_effect": "Tax sits on software and implementation. It is excluded from totals. A taxable state increases the $11,520 base software line.",
+      "risk": "medium",
+      "resolving_data": "The customer's ship-to state and any exemption certificate."
+    },
+    {
+      "field": "implementation_price",
+      "potential_effect": "The zero-fee claim and the taxable implementation line disagree. Enterprise rollout cost is unknown. A 6 to 8 week project can also create internal cost.",
+      "risk": "medium",
+      "resolving_data": "A quote that states implementation as $0 or as a dollar amount, and whether it is taxable."
+    },
+    {
+      "field": "rewards_grid_assignment",
+      "potential_effect": "Daily-payment software and advertising grids earn more than the general monthly grid. The life-science monthly grid earns 1x on rideshare, restaurants, and software. Underwriting chooses the payments product.",
+      "risk": "high",
+      "resolving_data": "The rewards schedule named in the customer's contract and whether the account is daily or monthly pay."
+    },
+    {
+      "field": "custom_rebate_hurdle",
+      "potential_effect": "Above 50 users, a flat rebate may replace category points, but only with a minimum spend commitment whose size and penalty are unpublished.",
+      "risk": "medium",
+      "resolving_data": "The spend commitment, rebate rate, and shortfall fee."
+    },
+    {
+      "field": "data_export_and_sla",
+      "potential_effect": "No public export fee or SLA credit was found. Exit cost beyond forfeited points and unpaid commitments is unknown.",
+      "risk": "low",
+      "resolving_data": "The order form's export clause and any support or uptime credit."
+    }
+  ],
+  "sources": [
+    {
+      "id": "s_pricing",
+      "title": "Brex pricing",
+      "url": "https://www.brex.com/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_premium",
+      "title": "Premium Upgrade Terms, revised April 6, 2026",
+      "url": "https://www.brex.com/legal/premium-upgrade",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_cost",
+      "title": "Cost of Brex services",
+      "url": "https://www.brex.com/support/cost-of-brex-services",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_platform",
+      "title": "Platform Agreement, revised April 7, 2026",
+      "url": "https://www.brex.com/legal/platform-agreement",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_card",
+      "title": "Card Program Terms, revised April 7, 2026",
+      "url": "https://www.brex.com/legal/card",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_redeem",
+      "title": "Redeeming Brex points",
+      "url": "https://www.brex.com/support/redeem-brex-points",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_multipliers",
+      "title": "Brex points multipliers",
+      "url": "https://www.brex.com/support/brex-points-multipliers",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_travel_help",
+      "title": "Managing Brex travel",
+      "url": "https://www.brex.com/support/managing-brex-travel",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_travel_terms",
+      "title": "Brex Travel Terms",
+      "url": "https://www.brex.com/legal/product-terms/travel",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_rates",
+      "title": "Business account rates and fees",
+      "url": "https://www.brex.com/product/cash-management-account/rates-fees",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_mmf",
+      "title": "Money market funds",
+      "url": "https://www.brex.com/support/mmf-brex-business-account",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_aws",
+      "title": "Brex on AWS Marketplace",
+      "url": "https://aws.amazon.com/marketplace/pp/prodview-sw6l5didck4ci",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_requirements",
+      "title": "Brex account requirements",
+      "url": "https://www.brex.com/support/brex-account-requirements",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_intl",
+      "title": "Using Brex internationally",
+      "url": "https://www.brex.com/support/using-brex-internationally",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_users",
+      "title": "Manage users",
+      "url": "https://www.brex.com/support/manage-users",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_invite",
+      "title": "Add and invite users",
+      "url": "https://www.brex.com/support/add-and-invite-users",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_treasury",
+      "title": "Business account and treasury terms",
+      "url": "https://www.brex.com/legal/bba-treasury-terms",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_card_features",
+      "title": "Supported card features",
+      "url": "https://www.brex.com/support/brex-cards-supported-features",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_proserv",
+      "title": "Professional services",
+      "url": "https://www.brex.com/professional-services",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_enterprise",
+      "title": "Brex for enterprises",
+      "url": "https://www.brex.com/solutions/enterprise",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_impl_blog",
+      "title": "Brex marketing article on implementation fees",
+      "url": "https://www.brex.com/spend-trends/accounting/accounting-software-for-medium-sized-business",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_countries_blog",
+      "title": "Brex comparison article, October 2026",
+      "url": "https://www.brex.com/spend-trends/expense-management/expensify-competitors-and-alternatives",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_travel_mkt",
+      "title": "Brex travel savings",
+      "url": "https://www.brex.com/product/travel-expense-management/corporate-travel-savings",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

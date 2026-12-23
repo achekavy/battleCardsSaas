@@ -1,0 +1,432 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Three separate models. Community Hub Pro and Team: monthly seat bundle plus cheap vCore-minute overage. Business and Enterprise: annual committed node-minute band and a separate AI-token band, quoted only. Self-managed Business Hub: bundled users and vCores, with AWS PAYG at a flat software hourly rate plus infrastructure.",
+    "hidden_driver": "Execution time, not seats. On Pro and Team the meter is how long the execution context stays up and which vCore size it uses. On Business and Enterprise it is the sum of node wall-clock minutes times a compute-class multiplier, plus tokens. Builder count caps the Business plan at 40, but no builder rate is published.",
+    "main_risk": "A buyer who follows knime.com/pricing commits to an annual credit band whose size, price and overflow rate are unpublished, with no rollover. Parallel nodes, failed nodes, in-database waits and consumer data-app runs all consume that band, and a second AI band is priced apart. On Team, the quieter risk is the opposite: seats are expensive and the 120 included credits do not grow with them, while each extra credit is only €0.025.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "KNIME AG",
+    "version": "Public pages as of 2026-12-11. Pro/Team EUR list prices, Business/Enterprise credit-band docs, and Business Hub admin plus AWS AMI listings are different product lines.",
+    "as_of": "2026-12-11",
+    "geography": "Vendor in Zurich. Self-serve prices published in EUR. AWS software rates in USD. One Polish public award in PLN. Buyer country not specified.",
+    "currency": "EUR",
+    "tax_mode": "Taxes excluded. Contracts put VAT, duties and similar charges on the customer. It is not stated whether €19 and €99 are net.",
+    "assumptions": [
+      "New customer, list price, no negotiated discount.",
+      "Low: Pro, 1 user, 60 XS minutes and 100 K-AI interactions per month, inside the allowances.",
+      "Base: Team, 5 users, 400 execution credits per month, 30 GB, 200 K-AI interactions per user.",
+      "High: Team, 8 users, Large context active 20 hours per month, 800 K-AI interactions per user.",
+      "Extra Team seats use €49 from KNIME's campaign page. The Team FAQ does not repeat that rate.",
+      "K-AI allowance used in the math is 500 per paid user per month.",
+      "Monthly prices are multiplied by 12. No annual prepay discount was found.",
+      "AWS stress is Standard software for 8,760 running hours and excludes EC2, EBS and transfer."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Pricing page: scale with no per-seat licensing. The live page is a quote form and shows no price.",
+      "Glossary on the same documentation set: the number of builders determines the plan price. Consumers do not count. Business is capped at 40 builders.",
+      "Pro: €19 a month includes 120 credits and 500 K-AI interactions, then €0.025 per extra credit and €0.025 per 5 extra interactions. 120 × €0.025 is €3, so most of the €19 is a platform fee.",
+      "Team: €99 includes 3 seats and the same 120 credits. Credits do not scale with seats. A campaign page adds €49 per extra user.",
+      "Free desktop is real: GPLv3 Analytics Platform, no artificial limit on local data size, Business Hub not required. Free cloud execution is not confirmed; free K-AI is 20 interactions per month.",
+      "Unlimited consumers on Business Hub Standard and Enterprise means unlimited access to shared apps, not unlimited free execution. Viewer runs consume the owner's credits or the shared vCore pool.",
+      "Credits are described as a proxy for value. The definition is compute time: context-minutes on Pro/Team, node-minutes on Business/Enterprise."
+    ],
+    "formula": "Pro/Team monthly EUR = seat bundle + max(0, context credits − 120) × 0.025 + K-AI bundles × 0.025 + unpublished disk overage. Business/Enterprise annual = unpublished execution-band price + unpublished AI-band price + unpublished add-ons + sovereign yearly fee × environments + services − discounts + taxes. Node credits = Σ(wall-clock minutes × 0.6, 1 or 1.6), except Wait and Call Workflow nodes at 0.1. AWS software = 5.80 or 9.90 USD × running hours + AWS infrastructure.",
+    "minimum": null,
+    "currency": null
+  },
+  "calculator": {
+    "statuses": ["lead_form_only"],
+    "searched_locations": [
+      "https://www.knime.com/pricing",
+      "https://www.knime.com/knime-hub-pricing",
+      "https://www.knime.com/knime-pro",
+      "https://www.knime.com/knime-team-plan",
+      "https://docs.knime.com/admin/billing/",
+      "Signed-in Hub subscription cost breakdown, documented but not opened",
+      "AWS Marketplace Basic, Standard and BYOL listings",
+      "Public search for a calculator, estimate sheet or price PDF"
+    ],
+    "formula": null,
+    "test_results": [
+      "The rendered pricing page shows first name, last name, business email, phone, company and a free-text message. It does not ask for seats, workflows or credits, and it does not return a price."
+    ],
+    "discrepancies": [
+      "Billing docs refer the reader to the pricing page for plan contents. That page has no matrix and no prices.",
+      "Pro and Team pages still publish euro rates that the current pricing URL does not mention."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Community Hub execution credit",
+      "definition": "One vCore-minute of an execution context. Pro: XS 1, Small 2, Medium 4, Large 8 credits per minute. Team starts at Small, bills per started minute while the context is up, and does not charge extra for parallel workflows on that same context. Pro data apps bill executing nodes, not pause, and bill job inspection.",
+      "aggregation": "sum",
+      "quota": 120,
+      "overage_rate": 0.025,
+      "unit": "EUR per credit above 120 per month",
+      "evidence_status": "fact",
+      "source_ids": ["s_pro", "s_team", "s_pro_guide"]
+    },
+    {
+      "name": "K-AI interaction",
+      "definition": "Free accounts: 20 per month. Paid Pro and Team: 500 per month, read here as 500 per user from KNIME's announcement. Then €0.025 per 5 requests. Classic Business Hub does not include a KNIME-hosted model.",
+      "aggregation": "sum",
+      "quota": 500,
+      "overage_rate": 0.025,
+      "unit": "EUR per 5 additional interactions",
+      "evidence_status": "fact",
+      "source_ids": ["s_pro", "s_ap_guide", "s_kai_post"]
+    },
+    {
+      "name": "Team seat",
+      "definition": "Bundle of 3 users for €99 per month. Further users €49 per month on a KNIME campaign page. The 120 execution credits stay fixed as seats grow.",
+      "aggregation": "max",
+      "quota": 3,
+      "overage_rate": 49,
+      "unit": "EUR per additional user per month",
+      "evidence_status": "fact",
+      "source_ids": ["s_team", "s_team_seat", "s_hub_guide"]
+    },
+    {
+      "name": "Team disk",
+      "definition": "30 GB included for workflows, files and components. Extra disk is sold at an unpublished rate.",
+      "aggregation": "max",
+      "quota": 30,
+      "overage_rate": null,
+      "unit": "GB",
+      "evidence_status": "fact",
+      "source_ids": ["s_team", "s_hub_guide"]
+    },
+    {
+      "name": "Business and Enterprise execution credit",
+      "definition": "One node-minute on Standard. Multiply wall-clock minutes by Light 0.6, Standard 1 or Performance 1.6. Parallel and failed nodes count. Queue time does not. Wait and Call Workflow nodes use 0.1. Annual band, no rollover, prices unpublished.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "node-minute on Standard",
+      "evidence_status": "fact",
+      "source_ids": ["s_credits", "s_billing"]
+    },
+    {
+      "name": "AI credit",
+      "definition": "10,000 input tokens, 100,000 cached input tokens, or 1,667 output tokens. Requests above 272,000 input tokens reprice the whole request: input ×2, output ×1.5. BYOM is a 0.17-credit service fee plus the provider's token bill. Band price unpublished.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "AI credit",
+      "evidence_status": "fact",
+      "source_ids": ["s_credits"]
+    },
+    {
+      "name": "Builder",
+      "definition": "Unique person who creates, edits, deploys, executes or administers. Glossary says this count sets the price. Billing docs say the customer pays a band instead of per user. Business quota 40. No rate published.",
+      "aggregation": "unique",
+      "quota": 40,
+      "overage_rate": null,
+      "unit": "person",
+      "evidence_status": "fact",
+      "source_ids": ["s_glossary", "s_billing", "s_upgrade"]
+    },
+    {
+      "name": "Business Hub user seat",
+      "definition": "Basic and Standard include 5 users. Enterprise includes 20. One person in many teams uses one seat. A consumer who joins a team takes a seat. Basic has no consumer role.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "user",
+      "evidence_status": "fact",
+      "source_ids": ["s_admin", "s_aws_basic", "s_aws_standard"]
+    },
+    {
+      "name": "Business Hub licensed vCore",
+      "definition": "Allocated team vCores plus shared-environment vCores. Allocations count while idle. Dedicated environments do not count. AWS Basic packages 4 vCores, Standard 8. Enterprise quantity not found in the reviewed admin-guide sections.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "vCore allocated",
+      "evidence_status": "fact",
+      "source_ids": ["s_admin", "s_aws_basic", "s_aws_standard"]
+    },
+    {
+      "name": "AWS Marketplace software hour",
+      "definition": "Basic $5.80 and Standard $9.90 per hour while the instance runs, flat across the listed instance sizes. Infrastructure is extra. Stopping the instance stops the software meter.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 9.9,
+      "unit": "USD per running Standard hour",
+      "evidence_status": "fact",
+      "source_ids": ["s_aws_basic", "s_aws_standard"]
+    },
+    {
+      "name": "Sovereign environment",
+      "definition": "Yearly fee per environment plus the same execution credits. Fee does not depend on executor count and is unpublished. Each compute class needs its own environment.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "environment-year",
+      "evidence_status": "fact",
+      "source_ids": ["s_sovereign", "s_credits"]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Share one data app with people who do not have a Pro seat",
+      "chain": ["builder publishes data app", "viewer opens a page", "viewer changes page or clicks a widget", "component nodes run on the owner's executor", "optional inspection of the saved job"],
+      "billable_links": [
+        "Static viewing does not bill.",
+        "A page change or a widget that re-executes nodes bills the owner's execution credits.",
+        "Pause while waiting for input does not bill. Default unload is 60 seconds.",
+        "Inspecting a saved job bills, and the job is kept for 7 days."
+      ],
+      "factor": {"low": 0, "base": 1, "high": 5}
+    },
+    {
+      "business_action": "Run one workflow once on Business or Enterprise",
+      "chain": ["trigger", "queue", "each node runs", "parallel branches", "failure", "optional model call"],
+      "billable_links": [
+        "Queue time does not bill.",
+        "Each node bills its own wall-clock minutes times 0.6, 1 or 1.6.",
+        "Parallel nodes add together. The official example is 3 one-minute Performance nodes = 4.8 credits.",
+        "A failed node bills until it fails.",
+        "In-database waiting bills. Wait and Call Workflow nodes bill at 0.1.",
+        "A managed model call also spends AI credits."
+      ],
+      "factor": {"low": 0.6, "base": 1, "high": 4.8}
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 228,
+      "currency": "EUR",
+      "components": [
+        {"name": "base", "amount": 228},
+        {"name": "usage_overage", "amount": 0},
+        {"name": "kai_overage", "amount": 0}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 2448,
+      "currency": "EUR",
+      "components": [
+        {"name": "seats", "amount": 2364},
+        {"name": "execution_overage", "amount": 84},
+        {"name": "kai_overage", "amount": 0},
+        {"name": "storage_overage", "amount": 0}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 7116,
+      "currency": "EUR",
+      "components": [
+        {"name": "seats", "amount": 4128},
+        {"name": "execution_overage", "amount": 2844},
+        {"name": "kai_overage", "amount": 144}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 1776,
+      "currency": "EUR",
+      "components": [
+        {"name": "three_seat_bundle", "amount": 1188},
+        {"name": "fourth_seat", "amount": 588}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 86724,
+      "currency": "USD",
+      "components": [
+        {"name": "software_hours", "amount": 86724},
+        {"name": "aws_infrastructure", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 2448,
+      "currency": "EUR",
+      "components": [
+        {"name": "team_subscription", "amount": 2448},
+        {"name": "services", "amount": null},
+        {"name": "enterprise_execution_band", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 2448,
+      "currency": "EUR",
+      "components": [
+        {"name": "team_subscription", "amount": 2448}
+      ],
+      "evidence_status": "hypothesis"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": null,
+      "components": [
+        {"name": "published_export_fee", "amount": null},
+        {"name": "internal_migration_labor", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {"category": "subscription", "amount": 228, "currency": "EUR", "estimate_class": "exact_public_price", "note": "Pro for a year at the low usage. Desktop-only use has no license fee."},
+    {"category": "subscription", "amount": 2448, "currency": "EUR", "estimate_class": "formula", "note": "Team base year: five users and 400 credits a month. Extra seats at €49."},
+    {"category": "subscription", "amount": null, "currency": null, "estimate_class": "unknown", "note": "Business and Enterprise annual execution and AI bands. No public price."},
+    {"category": "subscription", "amount": 86724, "currency": "USD", "estimate_class": "formula", "note": "AWS Standard software for 8,760 hours at $9.90. Infrastructure excluded."},
+    {"category": "subscription", "amount": 3303606, "currency": "PLN", "estimate_class": "exact_public_price", "note": "TED 531675-2026 award as reported by aggregators. One year of Business Hub Enterprise or equivalent, at least 8 admins and 30 vCPU, unlimited end users, 400 concurrent, warranty and up to 116 assistance hours. Not a list price. VAT and option years unverified."},
+    {"category": "onboarding", "amount": null, "currency": null, "estimate_class": "unknown", "note": "Onboarding and the 5-day DRIVE workshop have no public rate."},
+    {"category": "data_migration", "amount": null, "currency": null, "estimate_class": "unknown", "note": "Migration services are unpriced. The Polish award bundled Server Large continuity without a split."},
+    {"category": "integration", "amount": null, "currency": null, "estimate_class": "unknown", "note": "Customer labor. Pro cannot reach on-premises networks."},
+    {"category": "partners", "amount": null, "currency": null, "estimate_class": "unknown", "note": "Local partners are suggested for installation and training. No rate card."},
+    {"category": "internal_team", "amount": null, "currency": null, "estimate_class": "unknown", "note": "Hours × full hourly cost. Both inputs unknown."},
+    {"category": "content_operations", "amount": null, "currency": null, "estimate_class": "unknown", "note": "Authors and operators are the customer's. Inspection and failures add credits, not a labor price."},
+    {"category": "external_infrastructure", "amount": null, "currency": "USD", "estimate_class": "unknown", "note": "EC2, EBS, transfer and snapshots on AWS, or customer hardware for sovereign execution."},
+    {"category": "compliance", "amount": null, "currency": null, "estimate_class": "unknown", "note": "ISO 27001 and GDPR are claimed. No compliance SKU price. Enterprise audit export is 365 days."},
+    {"category": "support", "amount": null, "currency": null, "estimate_class": "unknown", "note": "Reasonable-efforts support is inside the EUSA subscription. Response times are in an unpublished SLA."},
+    {"category": "exit", "amount": null, "currency": null, "estimate_class": "unknown", "note": "No export fee found. Customer must copy Hub data before KNIME may delete it. Prepaid EUSA fees are not refunded except a warranty pro-rata. Workflows still open in the free desktop."}
+  ],
+  "patterns": [
+    {"pattern": "opaque_credits", "explanation": "vCore-minutes, node-minutes and token credits use the same word and are not convertible. K-AI interactions are a fourth unit, sold in bundles of five.", "evidence_status": "fact"},
+    {"pattern": "flow_and_stock", "explanation": "Team pays seats and disk as stock and context-minutes as flow. Included credits do not grow with seats. Business Hub pays users and allocated vCores, and AWS also charges running hours.", "evidence_status": "fact"},
+    {"pattern": "peak_billing", "explanation": "The annual band is paid if unused. Allocated vCores count while idle. The AWS software hour accrues whenever the instance is on.", "evidence_status": "fact"},
+    {"pattern": "fan_out", "explanation": "Data-app viewers spend the owner's credits. Parallel nodes each add wall-clock time, up to 4.8 credits in one official minute of elapsed time.", "evidence_status": "fact"},
+    {"pattern": "historical_accumulation", "explanation": "Disk above 30 GB, 7-day job state that costs money to inspect, and 365-day Enterprise audit export. Annual credits do not accumulate.", "evidence_status": "fact"},
+    {"pattern": "threshold_cliff", "explanation": "The fourth Team seat is €49 against a €33 average for the first three, and adds no credits. The 41st builder forces a move to Enterprise at an unknown premium. The 121st Pro credit costs €0.025, which is not a cliff.", "evidence_status": "calculation"},
+    {"pattern": "seat_minimum", "explanation": "Team starts at 3 paid seats. Basic and Standard AMI licenses are packaged at 5 users.", "evidence_status": "fact"},
+    {"pattern": "forced_bundle", "explanation": "Included execution is worth €3 at the overage rate inside a €19 or €99 fee. Private data, SSO and SCIM require a higher plan.", "evidence_status": "calculation"},
+    {"pattern": "paid_security", "explanation": "SSO starts on Business. SCIM, private environment, Private Connect, custom region and classic GenAI Gateway sit on Enterprise.", "evidence_status": "fact"},
+    {"pattern": "environment_tax", "explanation": "Each sovereign environment has a yearly fee. Three compute classes mean three fees, plus credits.", "evidence_status": "fact"},
+    {"pattern": "intro_discount", "explanation": "Team trial is one month and 1,000 credits, then the paid price. Pro and AWS trials are mentioned without a captured allowance.", "evidence_status": "fact"},
+    {"pattern": "renewal_trap", "explanation": "Hub auto-renews onto then-current fees with three days customer notice. EUSA auto-renews with 15 days notice and a 30-day right to change the renewal price. Excess licensing-metric use can be charged for the whole term.", "evidence_status": "fact"},
+    {"pattern": "pass_through", "explanation": "AWS infrastructure, BYOM token invoices and taxes sit outside the software price.", "evidence_status": "fact"},
+    {"pattern": "vendor_generated_usage", "explanation": "Context shutdown time, job inspection and failed nodes create billable units that are not successful business output.", "evidence_status": "fact"},
+    {"pattern": "switching_tax", "explanation": "The workflow file is portable to the free desktop. Hub data can be deleted at termination if the customer has not copied it, and licensed server software must be destroyed.", "evidence_status": "fact"},
+    {"pattern": "hidden_proxy_meter", "explanation": "Marketing says there is no per-seat price. The glossary says builders determine the price. Neither a builder rate nor a band price is public.", "evidence_status": "hypothesis"}
+  ],
+  "policy": {
+    "strategy": [
+      "Price discrimination: free desktop, cheap self-serve, opaque enterprise quote.",
+      "Land and expand: local workflows are free, cloud scheduling and private data push the buyer upward.",
+      "Usage-based growth tax on execution time, with a prepaid band that does not return unused units.",
+      "The vendor calls credits a value proxy. The measured unit is compute time.",
+      "Usage volatility sits with the customer: no rollover, possible full-term true-up, and throttle or suspension above the band.",
+      "Modular add-ons for gallery, private models, private environments and sovereign execution.",
+      "Subsidized marginal minute: overage is €0.025, while the included bundle is several times more expensive per credit."
+    ],
+    "assessment": [
+      {"criterion": "transparency", "rating": "low", "rationale": "The pricing URL a buyer opens in December 2026 shows no price. Pro and Team rates are public, but disk, band sizes, add-ons and the sovereign fee are not."},
+      {"criterion": "predictability", "rating": "medium", "rationale": "Pro and Team overage is linear and published once the context size is chosen. Node-minutes, failures and an unpublished annual band are not forecastable from the website."},
+      {"criterion": "controllability", "rating": "medium", "rationale": "The customer picks executor size, schedules and a max runtime. Viewers, page changes, inspection and failed nodes still move the meter. Above an enterprise band, KNIME can slow or suspend work."},
+      {"criterion": "value_alignment", "rating": "medium", "rationale": "Authoring on the desktop is not metered. What is metered is runtime, which tracks compute rather than a business outcome such as a delivered report."},
+      {"criterion": "scalability", "rating": "medium", "rationale": "An extra Pro credit is cheap. Scale is gated by the 40-builder cap, fixed AMI user bundles, and a quote for any larger band."},
+      {"criterion": "meter_coupling", "rating": "high", "rationale": "One deployed workflow can spend seats, context-minutes, K-AI interactions, disk, node-minutes and AI tokens, depending on which product line it runs on."},
+      {"criterion": "contract_risk", "rating": "high", "rationale": "Auto-renewal, short notice, non-refundable prepaid fees, a full-term true-up and an unpublished overflow rule sit in the contracts that were found."},
+      {"criterion": "exit_cost", "rating": "medium", "rationale": "There is no published export fee and workflows open in the free desktop. Cloud state can be deleted at termination, and replacing schedules and governance is unpriced labor."}
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "As rendered on 2026-12-11, knime.com/pricing is a quote form and states that capacity scales with no per-seat licensing.",
+      "Pro is €19 per month with 120 execution credits and 500 K-AI interactions. Extra execution credits are €0.025. Extra K-AI is €0.025 per 5 interactions.",
+      "Team starts at €99 per month for 3 seats and 120 credits. The credit price is €0.025 per started minute. A KNIME page also states €49 per additional user and a one-month trial with 1,000 credits.",
+      "Free K-AI is 20 interactions per month. KNIME announced 500 K-AI requests per paid user per month.",
+      "Business and Enterprise sell an annual execution band. One credit is one Standard node-minute. Multipliers are 0.6, 1 and 1.6. Unused credits do not roll over. Band prices are not on the public pages.",
+      "Analytics Platform is GPL-3 with extra permissions. KNIME says it has no artificial limit on local execution or data size.",
+      "AWS Basic software is $5.80 per running hour for 5 users and 4 vCores. Standard is $9.90 per running hour for 5 users, 8 vCores and 3 teams. The captured rates do not rise with the listed instance size.",
+      "Hub additional terms, last changed 2022-09-11, renew automatically, require three days customer notice, and allow KNIME to delete customer data at the end. The EUSA can true-up an excess licensing metric for the entire term."
+    ],
+    "calculations": [
+      "Low Pro year: 12 × €19 = €228. Sixty XS credits a month stay inside 120, so overage is €0. €228 / 720 consumed credits = €0.3167 per used credit. A full allowance would be €19 / 120 = €0.1583, against €0.025 overage. Included execution is worth €3.",
+      "Base Team year: seats (99 + 2×49) × 12 = €2,364. Execution (400 − 120) × 0.025 × 12 = €84. Total €2,448. Effective price €0.51 per consumed credit. Ten percent more credits cost €12 a year.",
+      "High Team year: seats (99 + 5×49) × 12 = €4,128. Large context 20 × 60 × 8 = 9,600 credits; overage 9,480 × 0.025 × 12 = €2,844. K-AI overage above 500 × 8 users is 2,400 requests, 480 bundles × 0.025 × 12 = €144. Total €7,116. Marginal Large hour is 8 × 60 × 0.025 = €12. Average including seats is €29.05 per Large hour before K-AI.",
+      "Fourth Team seat: 3 seats cost €1,188 a year, or €396 each. The fourth seat adds €588 a year. Four seats within the credit allowance cost €1,776.",
+      "AWS Standard software, always on: 9.90 × 8,760 = $86,724. Basic at the same uptime: 5.80 × 8,760 = $50,808. Standard for 2,112 business hours: 2,112 × 9.90 = $20,908.80. Infrastructure is not in these figures.",
+      "Official node-minute examples, not euro prices: 10 seconds on Light = 0.1 credit; one Standard minute = 1 credit; three parallel Performance minutes = 4.8 credits; eleven one-minute Standard nodes = 11 credits."
+    ],
+    "inferences": [
+      "The December 2026 pricing page is the sales path for Business and Enterprise bands. Pro, Team and the Business Hub AMIs are still on sale beside it and must be quoted separately.",
+      "Included Pro and Team credits are a bundled allowance, not the economic price of execution. The economic execution price is the €0.025 overage, so unused included credits are the expensive part of a light account.",
+      "Consumer access that is called unlimited still spends execution capacity. The seat is free; the run is not.",
+      "Dedicated Business Hub environments falling outside the vCore license does not make them free. The hardware, or the AWS instance, is still paid.",
+      "A steady-state renewal equal to today's Team list price is only a hypothesis, because the contract renews onto then-current fees."
+    ],
+    "hypotheses": [
+      "Builder count is a packaging gate between Business and Enterprise rather than a hidden per-seat rate. The glossary's wording is stronger than that, and no quote was available to test it.",
+      "The high factor of 5 billed minutes per data-app session is an illustration of several page executions plus inspection, not a measured workload.",
+      "The Forrester 453% ROI, $9.5M NPV and sub-6-month payback are vendor-commissioned marketing, not a price or a verified customer result.",
+      "Secondary articles that restate Pro and Team prices in dollars, or that assign Business Hub Enterprise 16 vCores and a euro starting price, are not used. They conflict with the euro pages or are not in the admin guide sections reviewed."
+    ],
+    "contradictions": [
+      "No per-user pricing on the pricing page and in the billing introduction, versus builders determine the price in the glossary.",
+      "Pro/Team vCore-minute credits versus Business/Enterprise node-minute credits.",
+      "Free accounts include cloud execution on the Pro marketing page, versus no free execution quota in the product guide.",
+      "Team bills the whole time the context is up. Pro data apps bill active nodes, exclude pause and bill inspection.",
+      "New plan docs give AI gateways to Business. Classic Business Hub docs limit GenAI Gateway to Enterprise and require the customer to bring the model.",
+      "TED 531675-2026 aggregators agree on about PLN 3,303,606 and disagree on whether the winner is Atos Polska or Eviden Polska. The original notice was not opened."
+    ]
+  },
+  "unknowns": [
+    {"field": "execution_band_price_and_size", "potential_effect": "The Business and Enterprise subscription cannot be converted from node-minutes into money.", "risk": "high", "resolving_data": "A current quote with band size, price, currency and term."},
+    {"field": "ai_band_price", "potential_effect": "Model calls add a second annual commitment. Output tokens cost about six times input tokens per AI credit.", "risk": "high", "resolving_data": "AI band price list and one worked token example."},
+    {"field": "overflow_rate", "potential_effect": "A spike may produce an unknown invoice, throttling, or suspension. The docs mention both overflow and suspension.", "risk": "high", "resolving_data": "Order clause for overflow and suspension."},
+    {"field": "builder_price_versus_band", "potential_effect": "Passing 40 builders, or treating builders as free, can force Enterprise at an unknown delta.", "risk": "high", "resolving_data": "Quote stating whether builders change price inside a band."},
+    {"field": "add_on_and_sovereign_fees", "potential_effect": "Gallery, BYOM, a private environment and each sovereign environment are unpriced. Three compute classes can mean three fees.", "risk": "high", "resolving_data": "Add-on price list and the sovereign yearly fee."},
+    {"field": "team_incremental_seat_in_checkout", "potential_effect": "Base, high and threshold totals move by €49 per extra user per month if checkout differs from the campaign page.", "risk": "medium", "resolving_data": "Signed-in Team price table."},
+    {"field": "team_disk_unit_price", "potential_effect": "Storage above 30 GB is an unknown monthly charge.", "risk": "medium", "resolving_data": "Price per extra gigabyte."},
+    {"field": "pro_rounding", "potential_effect": "Team rounds up to a started minute. Pro does not say so. Short jobs may differ.", "risk": "medium", "resolving_data": "A Pro invoice for a sub-minute run."},
+    {"field": "enterprise_vcore_bundle_and_ami_price", "potential_effect": "Enterprise vCore quantity and any Enterprise hourly AMI rate were not found.", "risk": "medium", "resolving_data": "Enterprise license schedule or AMI."},
+    {"field": "polish_award_scope", "potential_effect": "PLN 3.3 million may be one year or include options, net or gross. It is one reseller award, not a unit price.", "risk": "medium", "resolving_data": "Original TED notice and the contract value clause."},
+    {"field": "implementation_and_support_rates", "potential_effect": "Services and unpublished SLA terms can dominate year-one cost.", "risk": "medium", "resolving_data": "Services rate card and the service-level schedule."},
+    {"field": "vat_and_renewal_uplift", "potential_effect": "Renewal can move to then-current fees, and VAT is extra.", "risk": "medium", "resolving_data": "Quote tax clause and any renewal cap."}
+  ],
+  "sources": [
+    {"id": "s_pricing", "title": "KNIME pricing", "url": "https://www.knime.com/pricing", "retrieved_at": "2026-12-11"},
+    {"id": "s_hub_pricing", "title": "KNIME Hub pricing", "url": "https://www.knime.com/knime-hub-pricing", "retrieved_at": "2026-12-11"},
+    {"id": "s_pro", "title": "KNIME Pro", "url": "https://www.knime.com/knime-pro", "retrieved_at": "2026-12-11"},
+    {"id": "s_team", "title": "KNIME Team plan", "url": "https://www.knime.com/knime-team-plan", "retrieved_at": "2026-12-11"},
+    {"id": "s_team_seat", "title": "KNIME Team seat rate", "url": "https://www.knime.com/alteryx-scheduler-alternative-team-plan", "retrieved_at": "2026-12-11"},
+    {"id": "s_billing", "title": "Billing and subscription", "url": "https://docs.knime.com/admin/billing/", "retrieved_at": "2026-12-11"},
+    {"id": "s_credits", "title": "Understanding execution credits", "url": "https://docs.knime.com/admin/billing/understanding-execution-credits", "retrieved_at": "2026-12-11"},
+    {"id": "s_upgrade", "title": "Upgrading your plan", "url": "https://docs.knime.com/admin/billing/upgrading-plan", "retrieved_at": "2026-12-11"},
+    {"id": "s_manage", "title": "Managing your subscription", "url": "https://docs.knime.com/admin/billing/managing-subscription", "retrieved_at": "2026-12-11"},
+    {"id": "s_glossary", "title": "Plan glossary", "url": "https://docs.knime.com/admin/terminology-reference/glossary", "retrieved_at": "2026-12-11"},
+    {"id": "s_sovereign", "title": "Sovereign compute classes", "url": "https://docs.knime.com/admin/execution-resources/sovereign-execution/compute-classes", "retrieved_at": "2026-12-11"},
+    {"id": "s_sla", "title": "SLA and support model", "url": "https://docs.knime.com/admin/security/sla-support", "retrieved_at": "2026-12-11"},
+    {"id": "s_eusa", "title": "End User Subscription Agreement", "url": "https://www.knime.com/files/knime-ag-end-user-subscription-agreement.pdf", "retrieved_at": "2026-12-11"},
+    {"id": "s_hub_terms", "title": "Community Hub Pro and Team terms", "url": "https://hub.knime.com/site/terms-of-service", "retrieved_at": "2026-12-11"},
+    {"id": "s_legal", "title": "KNIME terms of use", "url": "https://www.knime.com/legal", "retrieved_at": "2026-12-11"},
+    {"id": "s_pro_guide", "title": "Community Hub Pro user guide", "url": "https://docs.knime.com/chub/latest/community_hub_pro_user_guide/", "retrieved_at": "2026-12-11"},
+    {"id": "s_data_apps", "title": "Data apps beginners guide", "url": "https://docs.knime.com/chub/latest/data_apps_beginners_guide/index.html", "retrieved_at": "2026-12-11"},
+    {"id": "s_hub_guide", "title": "Hub user guide", "url": "https://docs.knime.com/chub/latest/hub_user_guide/", "retrieved_at": "2026-12-11"},
+    {"id": "s_ap_guide", "title": "Analytics Platform user guide", "url": "https://docs.knime.com/ap/latest/analytics_platform_user_guide/", "retrieved_at": "2026-12-11"},
+    {"id": "s_kai_post", "title": "K-AI usage update", "url": "https://community.knime.com/c/what-s-new/update-on-k-ai-usage-in-knime-analytics-platform", "retrieved_at": "2026-12-11"},
+    {"id": "s_admin", "title": "Business Hub admin guide", "url": "https://docs.knime.com/hub/latest/business_hub_admin_guide/", "retrieved_at": "2026-12-11"},
+    {"id": "s_aws_basic", "title": "AWS Marketplace Business Hub Basic", "url": "https://aws.amazon.com/marketplace/pp/prodview-nzgqreu746eq2", "retrieved_at": "2026-12-11"},
+    {"id": "s_aws_standard", "title": "AWS Marketplace Business Hub Standard", "url": "https://aws.amazon.com/marketplace/pp/prodview-cd3xzq7m5fqjg", "retrieved_at": "2026-12-11"},
+    {"id": "s_aws_byol", "title": "AWS Marketplace Business Hub BYOL", "url": "https://aws.amazon.com/marketplace/pp/prodview-gwty5knsn4bp2", "retrieved_at": "2026-12-11"},
+    {"id": "s_aws_guide", "title": "AWS Marketplace Business Hub guide", "url": "https://docs.knime.com/hub/latest/aws_marketplace_business_hub_guide/", "retrieved_at": "2026-12-11"},
+    {"id": "s_oss", "title": "KNIME open source story", "url": "https://www.knime.com/open-source-story", "retrieved_at": "2026-12-11"},
+    {"id": "s_license", "title": "KNIME GPL terms", "url": "https://www.knime.com/downloads/full-license", "retrieved_at": "2026-12-11"},
+    {"id": "s_faq", "title": "KNIME FAQ", "url": "https://www.knime.com/faq", "retrieved_at": "2026-12-11"},
+    {"id": "s_ps", "title": "KNIME professional services", "url": "https://www.knime.com/knime-professional-services", "retrieved_at": "2026-12-11"},
+    {"id": "s_enterprise_page", "title": "KNIME for enterprise", "url": "https://www.knime.com/knime-business-hub", "retrieved_at": "2026-12-11"},
+    {"id": "s_tender_roster", "title": "TED 531675-2026 aggregator", "url": "https://tenderroster.com/pl/ogloszenie/531675-2026/", "retrieved_at": "2026-12-11"},
+    {"id": "s_tender_press", "title": "TED 531675-2026 press aggregator", "url": "https://www.pressinfo.pl/wyniki-przetargow/nazwa-tytul-dostawa-oprogramowania-wspierajacego-analize-i-przetwarzanie-danych-knime-business-hub-e5301055", "retrieved_at": "2026-12-11"},
+    {"id": "s_tender_adjudera", "title": "TED 531675-2026 award summary", "url": "https://adjudera.com/en/award/531675-2026-res-0001", "retrieved_at": "2026-12-11"}
+  ]
+}

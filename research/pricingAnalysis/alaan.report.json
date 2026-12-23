@@ -1,0 +1,816 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Плоская месячная подписка Starter AED 0, Premium AED 499 и Enterprise по запросу, плюс плата за карточный платёж вне ОАЭ до 3.68%, ATM и FX-наценка SuperPay. Кэшбэк уменьшает экономику, но по договору не является частью тарифа.",
+    "hidden_driver": "География карточных трат. Слайдер на pricing вычитает 2% из любого spend, хотя 2% написаны для международных транзакций, а платёж вне ОАЭ может стоить до 3.68%.",
+    "main_risk": "Кэшбэк можно не зачислить или отозвать, лимиты пользователей в официальных документах расходятся, а точная ставка внутри «до 3.68%» и цена Enterprise не опубликованы.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Alaan (Alaanpay Technology FZCO)",
+    "version": "UAE pricing page, Webflow publish 2026-12-11. Terms effective 2026-06-16. KFS SuperCard, issuer NymCard. Отдельной версии KSA нет.",
+    "as_of": "2026-12-11",
+    "geography": "United Arab Emirates",
+    "currency": "AED",
+    "tax_mode": "Не опубликован для подписки. KFS смешивает inclusive VAT и ATM + VAT.",
+    "assumptions": [
+      "geography: UAE",
+      "customer_status: new",
+      "billing: monthly_in_advance",
+      "tax_mode: unknown",
+      "low: Starter, 5 users, AED 15000/month card spend, 100% UAE domestic, no ATM, no SuperPay, no Business Account, accounting add-on excluded",
+      "base: Premium, 25 users, AED 80000/month, 70% domestic / 30% international, no Business Account",
+      "high: Premium plus Business Account, 40 users, AED 250000/month, 60% international",
+      "list_price_is_not_invoice: True"
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Простая прозрачная цена: Starter AED 0/месяц, Premium AED 499/месяц с 3 бесплатными месяцами, Enterprise по запросу.",
+      "На Premium пользователи unlimited, международный кэшбэк 2% unlimited, внутренний до 1% unlimited.",
+      "Нет setup fee и нет цены за карту или пользователя; карты unlimited, внутренние ATM без комиссии.",
+      "Международные банковские переводы и SuperPay рекламируются с нулевой комиссией за перевод.",
+      "Card benefits называют 2% на международные транзакции, включая Meta, Google, Microsoft, Figma, AWS и Canva, guaranteed и зачисляемыми на счёт.",
+      "Слайдер pricing вычитает 2% из всего monthly business spend и сравнивает результат с AED 499, без деления на domestic и international."
+    ],
+    "formula": "Invoice_month = PlanFee + BusinessAccount + OtherAddOns + CardOutsideUAE + AtmFees + SuperPayMarkup + CardSchemeFX + DisputePassThrough - DiscretionaryCashback + Taxes. PlanFee is 0, 499, or a custom Enterprise amount. No published minimum commit.",
+    "minimum": null,
+    "currency": "AED"
+  },
+  "calculator": {
+    "statuses": [
+      "public_working",
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://www.alaan.com/pricing",
+      "https://www.alaan.com/pricing.md",
+      "https://www.alaan.com/alaan-calculator",
+      "https://www.alaan.com/fx-calculator",
+      "https://www.alaan.com/superpay/fx-calculator",
+      "https://www.alaan.com/demo",
+      "https://www.alaan.com/contact-us",
+      "https://www.alaan.com/start",
+      "https://www.alaan.com/annex-1",
+      "https://www.alaan.com/fees",
+      "https://www.alaan.com/en-sa/pricing",
+      "https://help.alaanpay.com/",
+      "AWS Marketplace, Azure Marketplace, публичные тендеры и инвойсы — отдельной цены Alaan не найдено"
+    ],
+    "formula": "Pricing slider: net = 499 - spend * 0.02. ROI calculator estimates savings, not the invoice. FX quote is server-side; its savings headline is aedAmount * 0.02 + 100.",
+    "test_results": [
+      "Slider spend 0 → AED 499/month; 24950 → 0; 250000 → up to AED 4501/month cashback; 500000 → up to AED 9501. Повтор 250000 дал тот же результат.",
+      "ROI default manual: cashback 7920, optimized 97920, hours 960. Automatic меняет только часы на 2730. Ноль даёт ноль.",
+      "FX API 11 Dec 2026: fee 0. Markup over Visa: USD 0.4%, INR 0.8%, GBP 1.1%, EUR 1.1%. GBP 10000 повторился. Page savings для USD 10000 равен AED 837.45 при markup AED 147.49.",
+      "Demo и open account цену не считают."
+    ],
+    "discrepancies": [
+      "Слайдер применяет 2% ко всему spend.",
+      "ROI считает экономию и берёт кэшбэк только с 22% трат.",
+      "Строка FX savings не равна наблюдаемой наценке.",
+      "Ни один калькулятор не собирает счёт с ATM, 3.68% и AED 79."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Service Subscription",
+      "definition": "Месячная плата плана, выбранного в onboarding form. Starter AED 0, Premium AED 499, Enterprise не опубликован. На живой pricing-странице плата не умножается на пользователя или карту.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "plan-month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_terms"
+      ]
+    },
+    {
+      "name": "Users",
+      "definition": "Право на число пользователей, а не ставка за место. Pricing page: Starter 10, Premium unlimited. pricing.md и llms-full.txt: Starter 3, Premium 50, Enterprise unlimited. Какой порог стоит в договоре, неизвестно.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "user",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_pricing_md",
+        "src_llms"
+      ]
+    },
+    {
+      "name": "Cards",
+      "definition": "Выпуск карты в KFS бесплатный, годовая плата за карту бесплатна. FAQ и блог говорят unlimited physical и virtual. pricing.md ограничивает Starter двумя картами на пользователя.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "card",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_kfs",
+        "src_faq",
+        "src_pricing_md",
+        "src_blog"
+      ]
+    },
+    {
+      "name": "Card payment outside UAE",
+      "definition": "Комиссия SuperCard за платёж вне ОАЭ: до 3.68% суммы. Точная ставка внутри «до» не опубликована. Отдельный обмен не-AED идёт по курсу Visa и Alaan его не устанавливает.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "AED of card payment outside UAE",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_kfs",
+        "src_terms"
+      ]
+    },
+    {
+      "name": "ATM withdrawal",
+      "definition": "Снятие в банкомате ОАЭ AED 5.00 + VAT, вне ОАЭ AED 25.00 + VAT. Лимиты AED 10000 / 20000 / 35000 / 75000 на операцию / день / неделю / месяц и не больше 8 снятий в день. Это потолок операций, не бесплатная квота. pricing.md относит ATM только к Premium и Enterprise и говорит, что функция выключена по умолчанию.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "withdrawal",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_kfs",
+        "src_pricing_md"
+      ]
+    },
+    {
+      "name": "SuperPay FX markup",
+      "definition": "Международный перевод с feeAmount 0 в публичной котировке. Наблюдаемая на 11 декабря 2026 наценка над курсом Visa: USD 0.4%, INR 0.8%, GBP 1.1%, EUR 1.1%. Это снимок котировки, не прейскурант.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "AED of transfer principal",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_fx",
+        "src_superpay",
+        "src_terms"
+      ]
+    },
+    {
+      "name": "Cashback",
+      "definition": "Не плата, а вознаграждение. Premium и Enterprise: 2% на международные транзакции и до 1% на внутренние. Starter: нет. Terms: начисляется после settlement, не является собственностью, не зачисляется само и может быть отозвано. pricing.md дополнительно ограничивает domestic суммой месячной подписки.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "AED of eligible settled card spend",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_pricing_md",
+        "src_terms",
+        "src_benefits"
+      ]
+    },
+    {
+      "name": "Business Account",
+      "definition": "Add-on к Premium: AED 79 в месяц за счёт с IBAN, внутренние и международные платежи и AP automation. Новому клиенту 3 месяца бесплатно. Порог на странице: больше 5 сотрудников в ОАЭ. Минимального остатка нет.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "account-month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_banking",
+        "src_pricing"
+      ]
+    },
+    {
+      "name": "Accounting integration on Starter",
+      "definition": "На Starter интеграции с бухгалтерским ПО названы paid add-on. Та же страница перечисляет Xero, Zoho, QuickBooks, Wafeq, ERPNext и Odoo в составе Starter. Цена add-on не опубликована. На Premium стандартные интеграции входят в план.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": null,
+      "evidence_status": "unknown",
+      "source_ids": [
+        "src_pricing",
+        "src_pricing_md"
+      ]
+    },
+    {
+      "name": "Instant Fund In",
+      "definition": "На Premium указан как add-on. Цена, единица и квота не опубликованы. Обычный fund-in в KFS бесплатный.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": null,
+      "evidence_status": "unknown",
+      "source_ids": [
+        "src_pricing",
+        "src_kfs"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Сотрудник платит корпоративной картой",
+      "chain": [
+        "покупка",
+        "авторизация",
+        "settlement",
+        "комиссия outside UAE, если мерчант вне ОАЭ",
+        "курс Visa, если валюта не AED",
+        "запись расхода",
+        "чек и согласование",
+        "выгрузка в бухгалтерию",
+        "кэшбэк после settlement, если транзакция eligible",
+        "ручное погашение кэшбэка"
+      ],
+      "billable_links": [
+        "покупка → комиссия outside UAE",
+        "покупка → курс Visa",
+        "settlement → кэшбэк"
+      ],
+      "factor": {
+        "low": 0,
+        "base": null,
+        "high": 0.0368
+      }
+    },
+    {
+      "business_action": "Компания платит иностранному поставщику через SuperPay",
+      "chain": [
+        "инвойс",
+        "согласование",
+        "котировка FX",
+        "перевод",
+        "наценка над курсом Visa",
+        "синхронизация с бухгалтерией"
+      ],
+      "billable_links": [
+        "котировка FX → наценка над курсом Visa"
+      ],
+      "factor": {
+        "low": 0.004,
+        "base": null,
+        "high": 0.011
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 0,
+      "currency": "AED",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 0
+        },
+        {
+          "name": "uae_card_payments",
+          "amount": 0
+        },
+        {
+          "name": "cashback",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 5988,
+      "currency": "AED",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 5988
+        },
+        {
+          "name": "business_account",
+          "amount": 0
+        },
+        {
+          "name": "card_outside_uae",
+          "amount": null
+        },
+        {
+          "name": "cashback",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 6936,
+      "currency": "AED",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 5988
+        },
+        {
+          "name": "business_account",
+          "amount": 948
+        },
+        {
+          "name": "card_outside_uae",
+          "amount": null
+        },
+        {
+          "name": "superpay_markup",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 4491,
+      "currency": "AED",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 4491
+        },
+        {
+          "name": "forgone_list_price",
+          "amount": 1497
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 0,
+      "currency": "AED",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 499
+        },
+        {
+          "name": "slider_cashback",
+          "amount": -499
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": null,
+      "currency": "AED",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 5988
+        },
+        {
+          "name": "business_account",
+          "amount": 948
+        },
+        {
+          "name": "card_outside_uae_ceiling",
+          "amount": 66240
+        },
+        {
+          "name": "international_cashback_if_2_percent",
+          "amount": -36000
+        },
+        {
+          "name": "atm_ex_vat",
+          "amount": 240
+        },
+        {
+          "name": "domestic_cashback",
+          "amount": null
+        },
+        {
+          "name": "visa_fx",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 5988,
+      "currency": "AED",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 5988
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "AED",
+      "components": [
+        {
+          "name": "termination",
+          "amount": 0
+        },
+        {
+          "name": "fund_out",
+          "amount": 0
+        },
+        {
+          "name": "closure_admin",
+          "amount": null
+        },
+        {
+          "name": "data_export",
+          "amount": null
+        },
+        {
+          "name": "forfeited_cashback",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 499,
+      "currency": "AED",
+      "estimate_class": "exact_public_price",
+      "note": "Premium list AED 499 per month in advance. Steady year 5988. First year for a new customer 9*499=4491. Starter list is 0."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "AED",
+      "estimate_class": "unknown",
+      "note": "FAQ says setup cost varies. Enterprise lists implementation without a rate. The competitor blog says there is no setup charge. Starter is marketed as live in minutes."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Публичной цены миграции истории расходов или карт не найдено."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": "AED",
+      "estimate_class": "unknown",
+      "note": "Starter calls accounting integrations a paid add-on and does not price it. Premium includes the standard connectors. Enterprise custom ERP may have an effort-based fee."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Карту выпускает NymCard, бизнес-счёт — ruya. Отдельного счёта этих сторон клиенту, сверх KFS и AED 79, не найдено."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "KYB, выпуск карт, чеки и согласования делает клиент. Часы и стоимость часа не заданы, поэтому сумма не считается."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Политики расходов и категории — работа клиента. Отдельной платы Alaan за это не найдено."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "AED",
+      "estimate_class": "formula",
+      "note": "Платёж карты вне ОАЭ до 3.68%. ATM AED 5 + VAT в ОАЭ и AED 25 + VAT вне ОАЭ. SuperPay: комиссия 0 и наблюдаемая наценка 0.4-1.1% над Visa."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "KYB обязателен. Отдельной платы за KYB, ISO или страховку не найдено. Страховка liability waiver заявлена как включённая, до USD 25000 на держателя и USD 1650000 на компанию в год."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Чат и email заявлены на всех планах, телефон и CSM на Premium. Блог говорит, что часы поддержки отдельно не тарифицируются. Платного повышенного SLA с ценой не найдено."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "AED",
+      "estimate_class": "unknown",
+      "note": "Terms: клиент может расторгнуть договор бесплатно, если не оговорено иное. KFS: fund-out бесплатный. В уведомлении о закрытии могут назвать административную плату. Цена выгрузки неизвестна. Непогашенный кэшбэк может сгореть."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Подписка плоская, но экономику двигает география трат. Слайдер прячет это, умножая весь spend на 2%.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Месяц плана — запас права. Платёж вне ОАЭ, ATM и FX-перевод — поток. Оба слоя могут быть в одном месяце.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "На слайдере 2% сравниваются с 499 при spend 24950 AED. Отдельно спорный обрыв по пользователям: 10 против 3 на Starter и unlimited против 50 на Premium. Переход на Enterprise не имеет публичной цены.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Кэшбэк, AI, CSM и Business Account требуют Premium. SSO, API, multi-entity и карты сотрудникам вне ОАЭ требуют Enterprise.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Курс Visa на не-AED карточные операции и штраф сети за необоснованный спор перекладываются на клиента.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "Три бесплатных месяца Premium равны AED 1497 относительно опубликованных 499. Для нового Business Account ещё 3 месяца по 79. Продление льготы не обещано.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "Кэшбэк не является собственностью клиента, не применяется сам, погашается вручную, может сгореть и может быть отозван. Маркетинг при этом пишет guaranteed и straight to the account.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "paid_security",
+      "explanation": "SSO/SAML и maker-checker для выпуска карт и лимитов указаны только на Enterprise. Отдельной цены security-модуля нет, доступ закрыт кастомным планом.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Расторжение и fund-out опубликованы как бесплатные, но кэшбэк можно потерять, регуляторное расторжение может задержать возврат до 45 дней, а цена выгрузки данных не опубликована.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Плата возникает в начале каждого срока, включая renewal, и Alaan оставляет право менять комиссии. Отдельного потолка повышения или запрета уйти нет: клиент может расторгнуть договор бесплатно, если order form не говорит иного.",
+      "evidence_status": "hypothesis"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Land and expand: Starter без абонентской платы, Premium за кэшбэк, AI и лимиты, Enterprise за SSO, API, multi-entity и карты вне ОАЭ.",
+      "Плата за рост международных карточных трат при плоской подписке.",
+      "Субсидированный вход: 3 месяца бесплатно и калькулятор, в котором кэшбэк перекрывает 499.",
+      "Различие цены по клиенту: Enterprise custom, право менять комиссию и отдельные бесплатные месяцы по loyalty и Sawa.",
+      "Риск колебаний на клиенте: курс Visa, ставка «до 3.68%» и дискреционный кэшбэк."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "AED 0, 499 и 79 опубликованы, но Annex 1 отсутствует, а два официальных описания лимитов и domestic cashback противоречат друг другу."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "low",
+        "rationale": "Комиссия карты задана потолком, кэшбэк можно отозвать, FX-котировка живёт ограниченное время, а цена может отличаться по клиентам."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент выбирает план и может держать траты внутри ОАЭ, где карточный платёж в KFS бесплатный. Правила кэшбэка и курс Visa он не задаёт."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Подписка не растёт от числа чеков. Растёт цена международного платежа, которая слабо связана с ценностью софта и сильно связана с объёмом."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "На опубликованной странице дополнительный пользователь внутри плана стоит 0. Рост платежей вне ОАЭ стоит до 3.68% минус не гарантированные 2%."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Один международный платёж может одновременно создать комиссию KFS, курс Visa и единицу кэшбэка."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "medium",
+        "rationale": "Выход бесплатный и ухудшение договора предупреждают за 2 месяца. При этом комиссию можно менять, кэшбэк отзывать, а order form может отличиться от страницы."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Расторжение и fund-out опубликованы как бесплатные. Возврат при регуляторном закрытии могут задержать на 45 дней, кэшбэк можно потерять, цена выгрузки неизвестна."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "На 11 декабря 2026 pricing page показывает Starter AED 0 и 10 пользователей, Premium AED 499 с 3 бесплатными месяцами и Business Account +AED 79.",
+      "KFS: выпуск, годовая плата, месячная плата счёта карты, платёж в ОАЭ, fund-in и fund-out бесплатны. Платёж вне ОАЭ до 3.68%. ATM AED 5 + VAT в ОАЭ и AED 25 + VAT вне ОАЭ.",
+      "Terms от 16 июня 2026: плата авансом ежемесячно, может различаться по клиентам и может быть изменена. Кэшбэк дискреционный и погашается вручную. Клиент может выйти бесплатно, если иное не оговорено.",
+      "Публичная FX-котировка 11 декабря 2026 вернула feeAmount 0 и наценку над Visa 0.4% USD, 0.8% INR, 1.1% GBP и EUR.",
+      "Карту выпускает NymCard, бизнес-счёт выпускает ruya. Alaan не банк."
+    ],
+    "calculations": [
+      "Год Premium по list price: 12 × 499 = 5988. Первый год нового клиента: 9 × 499 = 4491. Три бесплатных месяца равны 1497.",
+      "Premium плюс Business Account в стабильный год: 5988 + 12 × 79 = 6936.",
+      "Слайдер выходит в ноль при spend 24950, потому что 24950 × 0.02 = 499.",
+      "Потолок комиссии на 1 800 000 AED платежей вне ОАЭ равен 66 240. Два процента с той же суммы равны 36 000. Это границы, не счёт.",
+      "Эффективная list-цена base: 5988 / 960000 = 0.0062375 AED подписки на 1 AED годовых карточных трат, без комиссий и кэшбэка."
+    ],
+    "inferences": [
+      "Скрытый драйвер — доля платежей вне ОАЭ, а не число мест. Подписка от трат не меняется, комиссия и кэшбэк меняются.",
+      "Нулевая комиссия SuperPay не означает нулевую цену перевода: цена наблюдалась как наценка над курсом Visa.",
+      "Для команды внутри спорных лимитов опубликованный счёт предсказуем. На границе 3, 10 или 50 пользователей предсказуемость заканчивается."
+    ],
+    "hypotheses": [
+      "Domestic cashback может быть ограничен месячной подпиской, как написано только в pricing.md.",
+      "AED 499 и 79 могут быть без НДС.",
+      "Один и тот же международный карточный платёж может одновременно нести до 3.68% и 2% кэшбэка. Документы не говорят, что обе величины всегда применяются вместе.",
+      "Право менять комиссию на renewal может поднять цену после бесплатных месяцев. Потолок повышения не опубликован."
+    ],
+    "contradictions": [
+      "Pricing page даёт Starter 10 пользователей и Premium unlimited. pricing.md и llms-full.txt дают Starter 3 пользователя и 2 карты на пользователя, Premium 50. Сам pricing.md называет страницу приоритетной, но цифры другие.",
+      "Pricing page и llms называют domestic cashback до 1% без потолка. pricing.md ограничивает domestic cashback суммой месячной подписки и называет его tier-based.",
+      "KFS берёт AED 5 + VAT за ATM в ОАЭ. Блог пишет fee-free domestic ATM. pricing.md говорит, что ATM платный, выключен по умолчанию и доступен на Premium и Enterprise. Terms дают приоритет KFS при расхождении по карте.",
+      "Card benefits обещают guaranteed 2% и зачисление на счёт. Terms говорят, что вознаграждение не зачисляется само, не является собственностью и может быть отозвано.",
+      "Слайдер pricing умножает весь spend на 2%. Текст страницы ограничивает 2% международными транзакциями.",
+      "Блог говорит, что setup fee нет. FAQ говорит, что стоимость запуска зависит от требований, а Enterprise продаёт implementation services без ставки.",
+      "Одна и та же pricing page пишет accounting integrations как paid add-on и перечисляет Xero, Zoho, QuickBooks, Wafeq, ERPNext и Odoo в составе Starter. pricing.md относит SAP и Dynamics F&O к Enterprise, а карточка Premium на странице перечисляет их в Premium.",
+      "Сноска KFS говорит, что индикативные комиссии включают VAT. Строка ATM написана как AED 5.00 + VAT и AED 25.00 + VAT.",
+      "Meydan в августе 2025 оценил 12 месяцев Premium в AED 6000, то есть 500 в месяц. Текущая страница показывает 499. Это историческая оценка акции, закрытой 31 августа 2025."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "annex_1_fee_schedule",
+      "potential_effect": "Скрытые комиссии замены карты, споров, вывода и отдельных сервисов могут изменить счёт.",
+      "risk": "high",
+      "resolving_data": "Annex 1 и заполненный order form."
+    },
+    {
+      "field": "exact_card_cross_border_rate",
+      "potential_effect": "Ставка «до 3.68%» на международном карточном объёме может быть больше или меньше 2% кэшбэка.",
+      "risk": "high",
+      "resolving_data": "Таблица MCC или стран и пример авторизации с суммой комиссии."
+    },
+    {
+      "field": "cashback_eligibility_and_cap",
+      "potential_effect": "Domestic может быть до 1% без потолка или быть ограничен подпиской и категориями. International может не покрывать все MCC.",
+      "risk": "high",
+      "resolving_data": "Правила rewards с MCC, исключением возвратов и периодом погашения."
+    },
+    {
+      "field": "vat_on_499_and_79",
+      "potential_effect": "Если 5% НДС начисляется сверху, год Premium стоит 6287.40 вместо 5988.",
+      "risk": "medium",
+      "resolving_data": "Инвойс или фраза tax invoice, включает ли list price VAT."
+    },
+    {
+      "field": "binding_user_and_card_caps",
+      "potential_effect": "Команда может упереться в 3, 10 или 50 пользователей либо в 2 карты на человека и перейти на план без публичной цены.",
+      "risk": "high",
+      "resolving_data": "Экран плана в договоре или письмо, какой документ приоритетнее страницы."
+    },
+    {
+      "field": "enterprise_price",
+      "potential_effect": "SSO, API, multi-entity и сотрудники вне ОАЭ не имеют публичной ставки.",
+      "risk": "high",
+      "resolving_data": "Order form Enterprise."
+    },
+    {
+      "field": "starter_accounting_addon_and_instant_fund_in",
+      "potential_effect": "Бесплатный Starter может не закрывать выгрузку в Xero. Instant Fund In может быть платным при том, что обычный fund-in бесплатный.",
+      "risk": "medium",
+      "resolving_data": "Прайс add-on или экран покупки в приложении."
+    },
+    {
+      "field": "ksa_price",
+      "potential_effect": "Саудовское юрлицо может получить другую валюту, эмитента и комиссии. AED-сетка для него не доказана.",
+      "risk": "high",
+      "resolving_data": "KSA KFS и тариф в SAR."
+    },
+    {
+      "field": "implementation_and_export",
+      "potential_effect": "Запуск и уход могут стоить отдельно, хотя termination и fund-out опубликованы как бесплатные.",
+      "risk": "medium",
+      "resolving_data": "SOW внедрения и цена выгрузки истории."
+    },
+    {
+      "field": "superpay_markup_schedule",
+      "potential_effect": "Наценка 0.4-1.1% наблюдалась в один день по четырём коридорам и может измениться до подтверждения перевода.",
+      "risk": "medium",
+      "resolving_data": "Тарифная таблица коридоров или несколько котировок в договоре."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_home",
+      "title": "Alaan homepage",
+      "url": "https://www.alaan.com/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pricing",
+      "title": "Pricing page",
+      "url": "https://www.alaan.com/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pricing_md",
+      "title": "pricing.md",
+      "url": "https://www.alaan.com/pricing.md",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_llms",
+      "title": "llms-full.txt",
+      "url": "https://www.alaan.com/llms-full.txt",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_kfs",
+      "title": "SuperCard Key Facts Statement",
+      "url": "https://www.alaan.com/key-facts-statement",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_terms",
+      "title": "General Terms, effective 16 June 2026",
+      "url": "https://www.alaan.com/terms-and-conditions",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_banking",
+      "title": "Business banking",
+      "url": "https://www.alaan.com/business-banking",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_faq",
+      "title": "FAQ",
+      "url": "https://www.alaan.com/faq",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_roi",
+      "title": "ROI calculator",
+      "url": "https://www.alaan.com/alaan-calculator",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_fx",
+      "title": "SuperPay FX calculator and quote API",
+      "url": "https://www.alaan.com/fx-calculator",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_benefits",
+      "title": "Card benefits",
+      "url": "https://www.alaan.com/card-benefits",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_blog",
+      "title": "Competitor pricing blog",
+      "url": "https://www.alaan.com/blog/understanding-alaan-competitors",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_superpay",
+      "title": "SuperPay",
+      "url": "https://www.alaan.com/superpay",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_tax",
+      "title": "Corporate tax cashback",
+      "url": "https://www.alaan.com/corporate-tax-payment-cashback",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_meydan",
+      "title": "Meydan partnership release, 4 Aug 2025",
+      "url": "https://rss.globenewswire.com/news-release/2025/08/04/3126964/0/en/meydan-free-zone-partners-with-alaan-to-bring-smart-finance-to-every-new-startup-in-dubai.html",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sawa",
+      "title": "Alaan Sawa",
+      "url": "https://www.alaan.com/sawa-partner-network",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

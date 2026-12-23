@@ -1,0 +1,731 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Именные роли на годовом контракте. Self-serve Tableau Cloud: Standard Creator/Explorer/Viewer $75/$42/$15 в месяц при годовой оплате, Enterprise $115/$70/$35. Минимум один Creator. Редакции нельзя смешивать. Cloud+, capacity-блоки Viewer, ядра Server и embedded impressions продаются через sales без публичной ставки.",
+    "hidden_driver": "Счёт держит не просмотр дашборда, а купленные именные места. Заголовок «от $15» — это Viewer. Creator обязателен и одновременно покупает часы backgrounder, параллельные refresh и квоты API. Переход на Enterprise переоценивает каждое место, включая Viewer с $15 до $35.",
+    "main_risk": "Годовой объём нельзя уменьшить до renewal, предоплата не возвращается, а снижение количества на renewal пересчитывает все места без сохранения старой цены. Короткий всплеск пользователей становится годовыми seats. Широкий доступ и AI уходят в непубличные Viewer Blocks, ядра и Cloud+.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Tableau (Salesforce)",
+    "version": "Cloud role-based list на 2026-12-11; capacity Viewer Blocks с июля 2026; MSA от 2026-10-15; отдельные Data Management и Advanced Management не продаются с 2024-09-16",
+    "as_of": "2026-12-11",
+    "geography": "USD list. EUR-webstore в этот день показал те же номиналы ролей. GBP, AUD, JPY и SEK — отдельные прайсы и в сценарии не входят.",
+    "currency": "USD",
+    "tax_mode": "exclusive",
+    "assumptions": [
+      "Новый покупатель Tableau Cloud, role-based, 12 месяцев, без налога и без скидки.",
+      "Low: Standard, 2 Creator, 3 Explorer, 10 Viewer, без Premier и eLearning.",
+      "Base: Enterprise, 8/20/100, eLearning входит, Premier не куплен.",
+      "High: Enterprise, 25/80/500 плюс Premier Success 30%.",
+      "Enterprise Creator $115 и Explorer $70 взяты из EUR-корзины €115/€70 и из чтений US-webstore от 2026-10-22 и 2026-11-28. В этой сессии US-карточка Enterprise не открывалась.",
+      "Cloud+, Server core, Viewer Blocks, Tableau Next выше пола $40, resource blocks, Private Connect и Signature Success в итог не входят: ставки нет."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Страница начинает Standard с $15 и Enterprise с $35 за пользователя в месяц. Это пол Viewer, не цена деплоймента.",
+      "Месячного плана нет. Контракт годовой, оплата годовая. В каждом деплойменте минимум один Creator.",
+      "Webstore: Standard $75/$42/$15, Enterprise $115/$70/$35 в месяц при годовой оплате. Год одного Standard Creator — $900, Enterprise Creator — $1 380.",
+      "Enterprise включает Data Management, Advanced Management, 10 сайтов и eLearning. На Standard eLearning — $10 Creator и $5 Explorer в месяц.",
+      "Premier Success — 30% от net license fees. На Cloud+, Server+ и Tableau+ Bundle он входит. Signature Success без цены.",
+      "Capacity Viewer Blocks обещают отсутствие overage. Help пишет, что запросы сверх лимита могут быть отклонены. Цена блока не опубликована.",
+      "Desktop Free Edition бесплатен локально и не публикует в Cloud или Server."
+    ],
+    "formula": "Invoice_year = (N_creator * P_creator(edition) + N_explorer * P_explorer(edition) + N_viewer * P_viewer(edition) + eLearning) * (1 + premier_rate) + UnknownSalesSkus + Taxes",
+    "minimum": 900,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": ["public_working", "lead_form_only"],
+    "searched_locations": [
+      "https://www.tableau.com/pricing",
+      "https://www.tableau.com/pricing/individual",
+      "https://www.tableau.com/pricing/tableau-license-types",
+      "https://buy.tableau.com/en-us/",
+      "https://buy.tableau.com/en-us/elearning",
+      "help.tableau.com license, capacity and resource blocks",
+      "AWS Marketplace Carahsoft private offer",
+      "поиск скачиваемой таблицы и архивного калькулятора"
+    ],
+    "formula": "Год = 12 × сумма ролей. Premier добавляет 30% к сумме ролей. Проверено в EUR: 1 Creator = €900; +1 Explorer = €1 404; +1 Viewer и Premier = €2 059.20; 1 Enterprise Creator = €1 380.",
+    "test_results": [
+      "Standard, 1 Creator: €900.",
+      "Standard, 1 Creator + 1 Explorer: €1 404.",
+      "Standard, 1/1/1 и Premier: роли €1 584, итог €2 059.20, ровно ×1.3.",
+      "Enterprise, 1 Creator: €1 380. Минус у Creator недоступен ниже 1."
+    ],
+    "discrepancies": [
+      "Заголовок $15 не равен минимальному чеку $900.",
+      "Webstore пишет Tableau+ и 50 сайтов. Help и pricing page дают Cloud+ и Tableau+ до 200 сайтов.",
+      "AWS Marketplace: Creator $840 и Explorer $420 за 12 месяцев. Текущий webstore: $900 и $504.",
+      "Cloud+, блоки, ядра, Next выше $40 и resource blocks в корзине не считаются."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Creator named user",
+      "definition": "Один конкретный человек, активный или нет. Лицензию нельзя делить. Даёт Desktop, Prep и публикацию. Число Creator также задаёт часы backgrounder и квоты API.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "named user / year",
+      "evidence_status": "fact",
+      "source_ids": ["src_license", "src_supplement", "src_capacity", "src_webstore"]
+    },
+    {
+      "name": "Explorer named user",
+      "definition": "Именное место на просмотр и web-edit существующих книг. Считается назначение, не активность.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "named user / year",
+      "evidence_status": "fact",
+      "source_ids": ["src_license", "src_webstore"]
+    },
+    {
+      "name": "Viewer named user",
+      "definition": "Именное место на просмотр, summary export, подписки и алерты. В одном деплойменте нельзя совместить такие места с Capacity Viewer Blocks.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "named user / year",
+      "evidence_status": "fact",
+      "source_ids": ["src_license", "src_pricing"]
+    },
+    {
+      "name": "Display license",
+      "definition": "Отдельный логин на точку показа, максимальная site role Viewer. Публичной цены нет.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "display location",
+      "evidence_status": "fact",
+      "source_ids": ["src_license"]
+    },
+    {
+      "name": "Creator minimum",
+      "definition": "Новый деплоймент требует хотя бы один Creator. Корзина не опускает количество ниже 1.",
+      "aggregation": "unique",
+      "quota": 1,
+      "overage_rate": null,
+      "unit": "named user",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_webstore"]
+    },
+    {
+      "name": "eLearning seat",
+      "definition": "На Standard $10 за Creator и $5 за Explorer в месяц, год $120 и $60. На Enterprise оба Included.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "named user / year",
+      "evidence_status": "fact",
+      "source_ids": ["src_webstore", "src_pricing"]
+    },
+    {
+      "name": "Premier Success",
+      "definition": "30% от net license fees на проверенной корзине ролей. Входит в Cloud+, Server+ и Tableau+ Bundle. Signature без ставки.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "share of net license fees / year",
+      "evidence_status": "fact",
+      "source_ids": ["src_webstore", "src_pricing"]
+    },
+    {
+      "name": "Cloud sites",
+      "definition": "Внутри редакции это лимит, не отдельный SKU: Standard до 3, Enterprise до 10, Cloud+ и Tableau+ до 200 по current help. Карточка webstore всё ещё говорит 50.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "site",
+      "evidence_status": "fact",
+      "source_ids": ["src_capacity", "src_webstore", "src_pricing"]
+    },
+    {
+      "name": "Site storage",
+      "definition": "Книги, опубликованные источники и flows, включая extracts Bridge. Standard 1 TB на сайт, Enterprise и выше 5 TB. Отдельной ставки за перерасход нет.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "TB per site",
+      "evidence_status": "fact",
+      "source_ids": ["src_capacity", "src_storage"]
+    },
+    {
+      "name": "Extract refresh capacity",
+      "definition": "До 8 backgrounder-часов на Creator на сайт в день. Параллельные jobs на tenant: Standard 15; Enterprise 25 плюс 1 на 10 Creator; Cloud+ 50 плюс 1 на 5 Creator. Сверх лимита jobs могут быть отклонены, а не доначислены.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "backgrounder hour and concurrent job",
+      "evidence_status": "fact",
+      "source_ids": ["src_capacity", "src_capacity_mgr"]
+    },
+    {
+      "name": "Visualization request rate",
+      "definition": "До 600 запросов в час на пользователя. На Viewer Blocks к этому добавляется пул 300 запросов в час на блок. Это потолок, не строка счёта.",
+      "aggregation": "max",
+      "quota": 600,
+      "overage_rate": null,
+      "unit": "request / hour / user",
+      "evidence_status": "fact",
+      "source_ids": ["src_capacity", "src_capacity_mgr"]
+    },
+    {
+      "name": "Capacity-based Viewer Block",
+      "definition": "С июля 2026 заменяет именных Viewer. Аккаунтов Viewer сколько угодно. Блок задаёт параллельные refresh, API, подписки, Pulse digests и 300 viz-запросов в час. Creator и Explorer остаются по людям. Цены нет. Overage не тарифицируется, лишнее может быть отклонено.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "block",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_license", "src_capacity_mgr"]
+    },
+    {
+      "name": "Analytical impression",
+      "definition": "Внешний embedded Viewer: загрузка дашборда, листа, экспорт, полученная подписка, успешный Pulse detail или ответ VizQL. Пул на срок контракта, по посту 2022 года перерасход в arrears без отключения. Текущей цены нет. Embedded нельзя держать в той же среде, что full-use лицензии.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "impression / contract term",
+      "evidence_status": "fact",
+      "source_ids": ["src_license", "src_ubl"]
+    },
+    {
+      "name": "Tableau Server core",
+      "definition": "Только Server, шагами по 8 ядер. Цена не опубликована. На core-лицензии non-production нельзя использовать для создания и обновления контента.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "8-core increment",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_enterprise", "src_supplement"]
+    },
+    {
+      "name": "Resource block",
+      "definition": "Один одновременный Prep Conductor flow. Один блок входит на сайт. Дополнительные блоки без публичной цены.",
+      "aggregation": "max",
+      "quota": 1,
+      "overage_rate": null,
+      "unit": "concurrent flow",
+      "evidence_status": "fact",
+      "source_ids": ["src_blocks", "src_enterprise"]
+    },
+    {
+      "name": "Private Connect",
+      "definition": "Аддон с Enterprise и выше: либо derived-price лицензия на 100 соединений и 1 PB в год, либо плата за соединение плюс блоки трафика за терабайт. Ставки нет.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "connection and TB",
+      "evidence_status": "fact",
+      "source_ids": ["src_license"]
+    },
+    {
+      "name": "Tableau Next user",
+      "definition": "Отдельный продукт. Пол $40 за пользователя в месяц при годовой оплате. Есть роли Creator и Consumer, поэтому $40 не подтверждён как цена обеих. Bundle с Cloud+ без цены.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "named user / month, billed annually",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing"]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Сотруднику нужен дашборд",
+      "chain": [
+        "Creator публикует книгу",
+        "Refresh занимает backgrounder и не создаёт отдельную строку",
+        "Контент копится в storage cap",
+        "Назначается именной Viewer или Explorer",
+        "Открытия и подписки упираются в request rate, а не в счёт"
+      ],
+      "billable_links": [
+        "Назначенное место — 1 billable seat на человека, даже если он перестал открывать дашборды",
+        "Экспорт вне Tableau не добавляет seat",
+        "Нехватка refresh capacity толкает к новым Creator, более дорогой редакции или sales-only блоку"
+      ],
+      "factor": {"low": 0, "base": 1, "high": 1}
+    },
+    {
+      "business_action": "Внешний пользователь открывает embedded-дашборд",
+      "chain": [
+        "Загрузка дашборда",
+        "Загрузка листов",
+        "Экспорт или вызов VizQL",
+        "Подписка или Pulse detail",
+        "Каждое такое действие списывает impression"
+      ],
+      "billable_links": [
+        "Dashboard load, worksheet load, export, полученная подписка, Pulse detail и VizQL response — отдельные impressions",
+        "Полученная подписка считается без клика",
+        "Цена impression не опубликована"
+      ],
+      "factor": {"low": 1, "base": 4, "high": 8}
+    },
+    {
+      "business_action": "Нужно больше refresh и API",
+      "chain": [
+        "Рост расписаний и API",
+        "Квота, привязанная к Creator и редакции, кончается",
+        "Jobs отклоняются",
+        "Покупаются Creator, редакция или Viewer Blocks"
+      ],
+      "billable_links": [
+        "Сам refresh на role-based Cloud не тарифицируется",
+        "Докупка лицензий prorate и co-term до конца срока, затем количество заморожено"
+      ],
+      "factor": {"low": null, "base": null, "high": null}
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 5112,
+      "currency": "USD",
+      "components": [
+        {"name": "creator", "amount": 1800},
+        {"name": "explorer", "amount": 1512},
+        {"name": "viewer", "amount": 1800}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 69840,
+      "currency": "USD",
+      "components": [
+        {"name": "creator", "amount": 11040},
+        {"name": "explorer", "amount": 16800},
+        {"name": "viewer", "amount": 42000}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 405210,
+      "currency": "USD",
+      "components": [
+        {"name": "creator", "amount": 34500},
+        {"name": "explorer", "amount": 67200},
+        {"name": "viewer", "amount": 210000},
+        {"name": "premier_success", "amount": 93510}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 9480,
+      "currency": "USD",
+      "components": [
+        {"name": "creator", "amount": 2760},
+        {"name": "explorer", "amount": 2520},
+        {"name": "viewer", "amount": 4200}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 139680,
+      "currency": "USD",
+      "components": [
+        {"name": "creator", "amount": 22080},
+        {"name": "explorer", "amount": 33600},
+        {"name": "viewer", "amount": 84000}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 69840,
+      "currency": "USD",
+      "components": [
+        {"name": "list_subscription", "amount": 69840}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 69840,
+      "currency": "USD",
+      "components": [
+        {"name": "list_subscription", "amount": 69840}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "export_fee", "amount": null},
+        {"name": "migration_labor", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 69840,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Base, Enterprise Cloud, 8 Creator, 20 Explorer, 100 Viewer, list, год, до налога и до Premier."
+    },
+    {
+      "category": "support",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Standard Success входит. Отдельной доплаты нет, пока не куплен Premier или Signature."
+    },
+    {
+      "category": "support",
+      "amount": 20952,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Опциональный Premier, 30% от base. На Cloud+ и выше Premier входит, но цена самой редакции не опубликована."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Signature Success."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Персональный onboarding сидит внутри Premier. Отдельного implementation SKU в прочитанных источниках нет."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Публичной цены миграции нет."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Bridge в прочитанных источниках не является платным аддоном. Private Connect — отдельная неизвестная ставка."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Партнёры продают лицензии. Публичного прайса внедрения нет. Torino и Parkway показывают цену лицензий, не услуг."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Часы × ставка. Оба параметра неизвестны, поэтому сумма не ставится."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Сопровождение книг и расписаний остаётся на клиенте. Отдельной операционной ставки вендора нет."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Хостинг Tableau Cloud входит в подписку. Для Tableau Server вычислительные мощности клиента в эту строку не включены и их цена неизвестна."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Private Connect и более высокие редакции. Отдельного audit fee нет в источниках."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Платы за выгрузку в источниках нет. Окно экспорта 30 дней, затем данные удаляются. Предоплата не возвращается. Для EU/EEA уведомление о switching — 2 месяца, уже начисленные fees остаются."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Пол $15/$35 — это Viewer. Creator обязателен и является прокси к compute: часы refresh, concurrency и API растут от числа Creator и редакции.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Внутренний Cloud — запас именных мест плюс запас storage. Embedded добавляет поток impressions. Viewer Blocks заменяют запас Viewer запасом одновременной ёмкости. Эти модели нельзя смешивать.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "peak_billing",
+      "explanation": "Короткий доступ человека оплачивается до конца годового срока: месячного плана нет и количество нельзя снизить. Пиковую одновременность закрывают блоки, их цена скрыта.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "Одна внешняя сессия может дать несколько impressions: дашборд, листы, экспорт, подписка, Pulse или VizQL.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "double_counting",
+      "explanation": "Определение impression считает и загрузку дашборда, и загрузку листа. Дашборд из нескольких листов может списать больше одной единицы за одно открытие.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "Контент копится до жёсткого cap 1 TB или 5 TB. Удаление освобождает место и не даёт кредит. Обход cap — другая редакция, которая переоценивает все места.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "percentage_modules",
+      "explanation": "Premier — 30% от лицензий и растёт с каждым местом. Старые договоры считали Data Management как 25% и Server Management как 15%. Новым покупателям эти аддоны отдельно не продают.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Те же 2/3/10 мест стоят $5 112 на Standard и $9 480 на Enterprise. Шаг $4 368. Premier затем умножает всю сумму ролей на 1.3.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "Ниже одного Creator корзина не опускается.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Catalog, Prep Conductor и Advanced Management с 2024-09-16 идут только внутри Enterprise и выше. Tableau Agent на карточке Cloud сидит в Cloud+, а на базовой карточке Server указан внутри редакции от $15.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "paid_security",
+      "explanation": "Private Connect — платный аддон Enterprise и выше. Расширенные admin-контроли Advanced Management для нового покупателя требуют Enterprise.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Сайты Cloud ограничены редакцией. Server включает 1 production и 2 non-production, дальше это покупка. Server+ продаёт дополнительные non-prod среды.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "Viewer Block и analytical impression — единицы масштаба без публичной цены.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "Публичного прайса первого года нет. Промо на renewal уходит в текущий list, если order form не зафиксировал цену.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Order form по MSA продлевается на год без уведомления за 30 дней. Снижение объёма на renewal пересчитывает цену. Webstore auto-renew — отдельный opt-in и снимается, если цена изменилась.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Налог сверху. Private Connect может брать терабайты. Server-инфраструктура — счёт клиента, не Tableau.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Полученная подписка — impression. Расписания refresh и Pulse digest едят ёмкость без человека в интерфейсе.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Предоплата не возвращается. После окончания контракта данные отдают 30 дней, затем удаляют. Платы за экспорт в документах нет. EU switching не отменяет уже начисленные fees.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по роли и по способности платить: публичный list и отдельные цены в тендерах и education.",
+      "Land-and-expand: дешёвый Viewer и обязательный Creator, затем редакция переоценивает всю базу.",
+      "Налог на рост через именные места и через Creator как единицу compute.",
+      "Модули процентом: Premier 30%, исторически Data Management 25%.",
+      "Перенос пиков на клиента: годовой named user вместо месяца использования; у блоков отказ вместо overage.",
+      "Lock-in: годовая неотменяемая предоплата, окно выгрузки 30 дней, формат книг Tableau."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Роли Standard и Enterprise и Premier 30% видны в корзине. Заголовок прячет Viewer. Cloud+, блоки, ядра, impressions и Signature закрыты sales."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "При фиксированном составе ролей счёт линейный и без объёмной скидки в прайсе. Непредсказуемы renewal после скидки, embedded arrears и отказ jobs при нехватке ёмкости."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент назначает роли, но неактивный человек остаётся в купленном количестве, а снизить его до renewal нельзя. Расписания создают нагрузку без нового счёта, пока не упрутся в cap."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Роль близка к работе человека. Слабое место: Viewer на Enterprise платит за управление данными, которым не пользуется, а Creator покупается ещё и как compute."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "low",
+        "rationale": "Публичная шкала линейна. Удвоение base даёт ровно $139 680. Объёмной скидки в прайсе нет, а дешёвый широкий доступ уведён в непубличные блоки."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Редакция связывает все роли. Creator связан с refresh и API. Premier — процент от всей суммы ролей. Storage cap толкает к смене редакции."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Неотменяемая предоплата, запрет снижения количества, auto-renew, пересчёт при downsell и ежегодная сертификация пользователей и ядер."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Отдельной платы за экспорт не найдено. Деньги уже уплаченного года не возвращаются, окно выгрузки 30 дней, книги остаются в формате Tableau."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Pricing page: Standard от $15, Enterprise от $35, годовой контракт, минимум один Creator, месячных планов нет.",
+      "EUR-webstore 2026-12-11: Standard €75/€42/€15 и Enterprise €115/€70/€35 в месяц при годовой оплате. eLearning на Standard €10 и €5, на Enterprise Included. Premier — 30% of net license fees.",
+      "Прогнанная корзина: €900; €1 404; €2 059.20 при Premier; Enterprise Creator €1 380.",
+      "US-рендер webstore отдал Standard Creator $75 ($900) и Explorer $42 ($504).",
+      "С 16 сентября 2024 Data Management и Advanced Management не продаются отдельно.",
+      "Storage: 1 TB Standard и 5 TB Enterprise/Cloud+/Tableau+ на сайт. Сайты: до 3, 10 и 200.",
+      "MSA от 15 октября 2026: fees за купленный объём, не за факт использования; нельзя уменьшить количество; невозврат; auto-renew на год при уведомлении за 30 дней; downsell переоценивает renewal.",
+      "Дополнение к order form, май 2024: именной пользователь даже без активности; true-up пользователей и ядер; 1 production и 2 non-production для Server.",
+      "South Bend, срок 2026-07-25—2027-07-24: Creator line $5 400 за 8, Viewer line $18 540.90 за 150, итог $23 940.90, налог в оценке $0.",
+      "Torino, renewal с 2026-09-13: 5 Creator Cloud за €3 550 без НДС, €710 за лицензию, НДС 22%.",
+      "Parkway, поправка с 2025-07-01: Creator $690 и Viewer $37.50 в год; формулы Data Management 25% и Server Management 15% дали $0 в этой поправке; итог $79 335."
+    ],
+    "calculations": [
+      "Low Standard 2/3/10 = 2×900 + 3×504 + 10×180 = $5 112 в год. $340.80 на именованного пользователя. Маржа одного Viewer $180.",
+      "Те же места на Enterprise = 2×1380 + 3×840 + 10×420 = $9 480. Шаг редакции $4 368.",
+      "Base Enterprise 8/20/100 = 8×1380 + 20×840 + 100×420 = $69 840. $545.625 на пользователя. Маржа Viewer $420.",
+      "Premier на base = 0.3 × 69 840 = $20 952.",
+      "High 25/80/500 = $311 700 мест + Premier $93 510 = $405 210. Маржа Viewer при включённом Premier $546.",
+      "Удвоение base = $139 680, ровно ×2. Публичной дегрессии нет.",
+      "EUR-тест Premier: (900+504+180) × 1.3 = 2 059.20."
+    ],
+    "inferences": [
+      "USD Enterprise Creator $115 и Explorer $70 — тот же номинал, что EUR-корзина, и его же называет US-webstore в чтениях октября и ноября 2026. Прямой USD-рендер Enterprise в этой сессии не снят.",
+      "$40 у Tableau Next — пол, а не подтверждённая цена и Creator, и Consumer.",
+      "Нехватка refresh толкает покупать Creator или редакцию, потому что отдельной overage-ставки на role-based Cloud нет, а jobs сверх cap отклоняются.",
+      "Один embedded-сеанс часто стоит больше одного impression, потому что список действий включает и дашборд, и лист."
+    ],
+    "hypotheses": [
+      "База 4 и верх 8 impressions на внешнюю сессию. Tableau не публикует, сколько запросов интерфейса равны одному impression.",
+      "Карточка Agent в Cloud+ коммерчески важнее общей фразы FAQ, что Creator и Explorer пользуются Agent. На Server базовая карточка Agent включает.",
+      "AWS-листинг $70 и $35 в месяц — устаревший или уценённый private-offer dimension, а не текущий list webstore."
+    ],
+    "contradictions": [
+      "Webstore: Tableau+ до 50 сайтов. Help и pricing page: Cloud+ и Tableau+ до 200. Для текущего Cloud применим help.",
+      "Marketplace Carahsoft: Creator $840 и Explorer $420 за год. Webstore: $900 и $504. Для прямой покупки применим webstore.",
+      "FAQ описывает Agent у Creator и Explorer. Карточки Cloud кладут Agent в Cloud+, карточка Server — уже в базу от $15.",
+      "Webstore называет нижний тир Tableau, pricing page — Tableau Standard. Премиум в магазине — Tableau+, на странице — Cloud+.",
+      "Поправка Parkway 2025 ещё содержит процентные Data Management и Server Management. Для новой покупки после 2024-09-16 применим help: аддоны отдельно не продаются.",
+      "MSA продлевает сама при молчании за 30 дней. FAQ webstore считает auto-renew записью, которую можно снять за 7 дней и которую Tableau снимает при смене цены. Канал определяет правило."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "cloud_plus_server_plus_bundle_price",
+      "potential_effect": "Ступень после Enterprise, где сидят Agent, много сайтов и включённый Premier, не считается из корзины.",
+      "risk": "high",
+      "resolving_data": "Order form с ценой роли для Cloud+, Server+ или Tableau+ Bundle."
+    },
+    {
+      "field": "viewer_block_and_server_core_price",
+      "potential_effect": "При большом числе Viewer per-user модель может быть дороже блоков или ядер. Точка пересечения неизвестна.",
+      "risk": "high",
+      "resolving_data": "Цена одного Viewer Block и одного шага 8 ядер вместе с минимумом Creator."
+    },
+    {
+      "field": "analytical_impression_price_and_current_overage",
+      "potential_effect": "Внешний embedded-трафик может доначисляться по сроку контракта. Правило arrears 2022 года на текущей help-странице не повторено, ставки нет.",
+      "risk": "high",
+      "resolving_data": "Текущий order form embedded: объём impressions и ставка перерасхода."
+    },
+    {
+      "field": "usd_enterprise_creator_explorer_direct_render",
+      "potential_effect": "Base и high стоят на $115 и $70. Если USD-прайс Enterprise отличается от EUR-номинала, итог сдвинется.",
+      "risk": "medium",
+      "resolving_data": "USD-корзина SKU 200002092 и 200002093."
+    },
+    {
+      "field": "signature_success_and_training_list",
+      "potential_effect": "Поверх Premier 30% возможны Signature и платное обучение. Скидка Premier 25% на training подтверждает, что обучение платное, но не называет цену.",
+      "risk": "medium",
+      "resolving_data": "Ставка Signature и текущий прайс курсов."
+    },
+    {
+      "field": "resource_block_private_connect_display_prices",
+      "potential_effect": "Тяжёлый Prep Conductor, частная сеть и экраны в холле не входят в формулу ролей.",
+      "risk": "medium",
+      "resolving_data": "SKU дополнительного resource block, обеих моделей Private Connect и Display."
+    },
+    {
+      "field": "tableau_next_role_split",
+      "potential_effect": "$40 может быть только ценой меньшей роли. Creator на Next и доплата за bundle неизвестны.",
+      "risk": "medium",
+      "resolving_data": "Цены Next Creator и Consumer и дельта bundle против Cloud+."
+    },
+    {
+      "field": "implementation_and_exit_labor",
+      "potential_effect": "Внедрение и выход могут стоить больше года подписки. Ставки услуг и платы за экспорт нет.",
+      "risk": "medium",
+      "resolving_data": "Statement of work и состав объектов в 30-дневной выгрузке."
+    },
+    {
+      "field": "sla_credit_schedule",
+      "potential_effect": "Цели ответа поддержки опубликованы. Финансового кредита за простой в прочитанных документах нет.",
+      "risk": "low",
+      "resolving_data": "Service-level schedule Tableau Cloud, если order form его подключает."
+    }
+  ],
+  "sources": [
+    {"id": "src_pricing", "title": "Tableau pricing", "url": "https://www.tableau.com/pricing", "retrieved_at": "2026-12-11"},
+    {"id": "src_webstore", "title": "Tableau webstore", "url": "https://buy.tableau.com/en-us/", "retrieved_at": "2026-12-11"},
+    {"id": "src_license", "title": "Understanding License Models", "url": "https://help.tableau.com/current/online/en-us/license_product_keys.htm", "retrieved_at": "2026-12-11"},
+    {"id": "src_capacity", "title": "Tableau Cloud Capacity", "url": "https://help.tableau.com/current/online/en-us/to_site_capacity.htm", "retrieved_at": "2026-12-11"},
+    {"id": "src_capacity_mgr", "title": "Capacity Managed in Tableau Cloud Manager", "url": "https://help.tableau.com/current/online/en-us/cloud_manager_capacity.htm", "retrieved_at": "2026-12-11"},
+    {"id": "src_storage", "title": "Capacity Set at the Site", "url": "https://help.tableau.com/current/online/en-us/cloud_manager_capacity_site.htm", "retrieved_at": "2026-12-11"},
+    {"id": "src_enterprise", "title": "About Tableau Enterprise", "url": "https://help.tableau.com/current/online/en-us/to_tab_enterprise_features.htm", "retrieved_at": "2026-12-11"},
+    {"id": "src_blocks", "title": "Resource Blocks", "url": "https://help.tableau.com/current/online/en-us/to_resource_blocks.htm", "retrieved_at": "2026-12-11"},
+    {"id": "src_msa", "title": "Salesforce Main Services Agreement", "url": "https://www.salesforce.com/en-us/wp-content/uploads/sites/4/documents/legal/salesforce_MSA.pdf", "retrieved_at": "2026-12-11"},
+    {"id": "src_supplement", "title": "Order Form Supplement for Tableau Products", "url": "https://mkt.tableau.com/legal/Order_Form_Supplement_for_Tableau_Products.pdf", "retrieved_at": "2026-12-11"},
+    {"id": "src_tosa", "title": "Tableau Cloud Subscription Agreement index", "url": "https://www.tableau.com/legal/tosa", "retrieved_at": "2026-12-11"},
+    {"id": "src_autorenew", "title": "Tableau auto-renew FAQ", "url": "https://www.tableau.com/support/auto-renew-faq", "retrieved_at": "2026-12-11"},
+    {"id": "src_ubl", "title": "Usage-based licensing for embedded analytics", "url": "https://www.tableau.com/blog/usage-based-licensing-scale-embedded-analytics-more-flexibility", "retrieved_at": "2026-12-11"},
+    {"id": "src_buymore", "title": "Buy more Tableau licenses", "url": "https://www.tableau.com/products/buy-more", "retrieved_at": "2026-12-11"},
+    {"id": "src_license_types", "title": "Tableau license types", "url": "https://www.tableau.com/pricing/tableau-license-types", "retrieved_at": "2026-12-11"},
+    {"id": "src_southbend", "title": "South Bend Community School Corporation Salesforce order form Q-11650031", "url": "https://go.boarddocs.com/in/sbcsc/Board.nsf/files/DW7GRK45120A/$file/Tableau%20invoice%202026-07-10.pdf", "retrieved_at": "2026-12-11"},
+    {"id": "src_torino", "title": "Camera di commercio di Torino, rinnovo Tableau Creator Cloud", "url": "https://albocamerale.camcom.it/torino/sites/to/files/lwa/111605/atto_17_2026_30_20_2026000459/GDOC4_D_14463013_rev%20prop%20475%20ragioneria.pdf", "retrieved_at": "2026-12-11"},
+    {"id": "src_parkway", "title": "Parkway School District Tableau amendment", "url": "https://go.boarddocs.com/mo/pkysd/Board.nsf/files/DGG39S05D1A9/$file/Tableau%20Software%20Agreement%20-%20Needs%20Signature.pdf", "retrieved_at": "2026-12-11"},
+    {"id": "src_aws", "title": "Tableau private offer on AWS Marketplace, Carahsoft", "url": "https://aws.amazon.com/marketplace/pp/prodview-fr67r54fo2zvo", "retrieved_at": "2026-12-11"},
+    {"id": "src_aws_blog", "title": "Tableau on AWS Marketplace", "url": "https://www.tableau.com/blog/tableau-on-aws-marketplace", "retrieved_at": "2026-12-11"},
+    {"id": "src_us_store_a", "title": "Secondary reading of the US webstore, 2026-10-22", "url": "https://superdupr.com/blog/tableau-pricing", "retrieved_at": "2026-12-11"},
+    {"id": "src_us_store_b", "title": "Secondary reading of the US webstore, 2026-11-28", "url": "https://aisoftalt.com/guides/tableau-pricing", "retrieved_at": "2026-12-11"}
+  ]
+}

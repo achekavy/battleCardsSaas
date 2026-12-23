@@ -1,0 +1,772 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Гибрид: предоплата за full seats с минимумом плана и отдельный месячный счет за автоматизированные документы. Ручные и CRM-страницы в этот счет не входят.",
+    "hidden_driver": "Автосоздание страницы через API, Zapier, Make, MCP и Smart Proposal Engine, плюс Lite seats для роли Commenter, которых нет в тарифной сетке.",
+    "main_risk": "Нет потолка расходов: при нуле кредитов автоматизации продолжают создавать документы. Рядом скачок минимума мест, 5 на Growth и 10 на Scale, и запрет уменьшить места до renewal.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Qwilr",
+    "version": "Starter, Growth and Scale list prices retrieved 2026-12-11. Terms last update September 2026.",
+    "as_of": "2026-12-11",
+    "geography": "USD scenario for a new customer outside Australia and New Zealand",
+    "currency": "USD",
+    "tax_mode": "exclusive; customer bears tax; AUD list prices are exclusive of GST",
+    "assumptions": [
+      "New customer, 12-month annual prepay, taxes excluded.",
+      "Low: 1 Starter seat, manual pages only.",
+      "Base: Growth at its floor of 5 seats and at most 200 automated documents.",
+      "High: Scale at its floor of 10 seats, 5 lite seats, 1500 automated documents, 1000-document bundle.",
+      "Included documents are counted as the published 40/200/600 quotas, not re-rated after a bundle purchase.",
+      "AUD seat rates from the same page payload are recorded and are not added into the USD totals."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Headline is $35 USD per user per month on Starter annual billing, with a 29% saving against the $49 monthly rate.",
+      "Pages are advertised as unlimited. That holds for manual and CRM creation. Automated creation is a separate $2.50 document meter.",
+      "API access is on every current plan, and the same line says usage costs apply. There is no spending cap.",
+      "Free documents are 40, 200 and 600. Monthly Starter includes none. Only Scale explicitly advertises annual renewal of that credit.",
+      "QwilrPay is described as a few percentage points. Qwilr's own fee is 0.09% on Starter and 0% on Growth and Scale; Stripe's fee is extra."
+    ],
+    "formula": "Annual_cash = max(plan_minimum_seats, full_seats) * monthly_seat_rate * 12 + lite_seats * lite_annual_rate + credit_bundles + services + max(0, automated_docs * locked_or_payg_rate - included_and_prepaid_credit_dollars) + payment_volume * qwilrpay_rate + stripe_fees - discounts + taxes. Usage is invoiced monthly even when the subscription is prepaid annually. There is no usage spending cap.",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://qwilr.com/pricing/ rendered page and its public data payload",
+      "Pricing route JavaScript: currency selector renders only when isANZ is true; default currency state is usd; displayed price is price[currency][annual|monthly]",
+      "In-app Billing configure screen described in help; requires an account and was not opened",
+      "https://qwilr.com/book-a-demo/ and the pricing-page Book a demo / Schedule a call links",
+      "https://help.qwilr.com/article/859-credits-and-usage-based-billing",
+      "https://toolradar.com/tools/qwilr/calculator as an independent republisher, not a Qwilr calculator",
+      "No public Qwilr spreadsheet, PDF quote file, or marketplace price calculator was found"
+    ],
+    "formula": "Displayed price = plan.price[currency][annual or monthly]. Save percent = round((monthly - annual) / monthly x 100). No seat, document or payment input exists on the public page.",
+    "test_results": [
+      "Browser, 2026-12-11, default Starter annual: $35 USD per user per month, label Save 29%.",
+      "Same switch set to monthly: $49 USD per user per month. (49-35)/49 = 28.57%, which rounds to the displayed 29.",
+      "Growth stayed at $55 and Scale at $75; both are annual only and their buttons book a demo.",
+      "The demo page text does not return a price.",
+      "Toolradar's published 10-seat Starter figure of $350 per month equals 10 x $35. It is an independent multiplier, and it also shows Scale at 5 seats."
+    ],
+    "discrepancies": [
+      "The public page selects a published per-user rate. It has no input for seats, documents, payments or services, so it is not a quote calculator.",
+      "Growth and Scale prices are visible, and their buttons book a demo. Help says Growth can be bought in-app and Scale cannot.",
+      "Toolradar multiplies seats by the USD list rate. Its 10-seat Starter output of $350 per month matches 10 x 35. The same page shows Scale at 5 seats for $375, below the 10-seat minimum."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Full seat",
+      "definition": "A paid license for an Admin or a Creator. The invoice uses the number of seats purchased, including pending invites, not the number of people actively using Qwilr. Starter minimum 1, Growth 5, Scale 10. Extra seats are prorated when added. The count cannot fall below the plan minimum, and any reduction waits until renewal.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "seat",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_seats",
+        "src_roles"
+      ]
+    },
+    {
+      "name": "Lite seat",
+      "definition": "A Commenter license on Growth and Scale. Same annual price on both plans: $99 USD or $149 AUD. Commenters can view, comment and download PDFs. They are absent from the public pricing grid.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": 99,
+      "unit": "seat-year",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_roles",
+        "src_seats"
+      ]
+    },
+    {
+      "name": "Manual page",
+      "definition": "A page created in the Qwilr editor, including from a template, or created through HubSpot, Salesforce, Pipedrive, Zoho or Dynamics. The pricing page says pages are unlimited. These creations do not consume document credits. Storage can still be limited if Qwilr decides use exceeds fair use.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "page",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_credits_help",
+        "src_terms",
+        "src_trust"
+      ]
+    },
+    {
+      "name": "Automated document",
+      "definition": "One page created through the public API, Zapier, Make, the Qwilr MCP, or the Smart Proposal Engine. Credit is deducted when the document is created, not when it is published. SPE clones also draw credit. Edits, views, publish, unpublish and webhook subscriptions do not. CRM-created pages do not. Included quotas on the pricing table are 40, 200 and 600 documents; monthly Starter includes none. PAYG is $2.50 USD or $3.50 AUD per document. A purchased bundle locks that bundle's rate for documents beyond the bundle during the year. There is no spending cap: at a zero balance, creation continues and is billed.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 2.5,
+      "unit": "document",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_credits_help",
+        "src_credits_blog",
+        "src_api"
+      ]
+    },
+    {
+      "name": "QwilrPay application fee",
+      "definition": "Qwilr's platform fee on payments collected through QwilrPay. Starter 0.09% of the transaction. Growth 0%. Scale 0%. Stripe's processing fee is separate and is set by Stripe. Volume discounts require contacting Qwilr; no discounted rate is published.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "fraction of collected payment volume",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Send one proposal built by a person in the editor or from a CRM",
+      "chain": [
+        "salesperson creates or CRM creates a page",
+        "page is stored",
+        "buyer views the page",
+        "buyer accepts or e-signs",
+        "buyer may pay through QwilrPay"
+      ],
+      "billable_links": [
+        "buyer accepts or e-signs -> buyer may pay through QwilrPay: billable=True, units=None, meter=meter_qwilrpay"
+      ],
+      "factor": {
+        "low": 0,
+        "base": 0,
+        "high": 0
+      }
+    },
+    {
+      "business_action": "Generate one proposal through API, Zapier, Make, MCP or the Smart Proposal Engine",
+      "chain": [
+        "trigger asks Qwilr to create a page",
+        "automated page is created and one credit is deducted",
+        "optional clone of an SPE page deducts another credit",
+        "buyer views, accepts and may pay"
+      ],
+      "billable_links": [
+        "trigger asks Qwilr to create a page -> automated page is created and one credit is deducted: billable=True, units=1, meter=meter_automated_doc",
+        "automated page is created and one credit is deducted -> optional clone of an SPE page deducts another credit: billable=True, units=1, meter=meter_automated_doc"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 2
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 420,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 420
+        },
+        {
+          "name": "usage_overage",
+          "amount": 0
+        },
+        {
+          "name": "fixed_extras",
+          "amount": 0
+        },
+        {
+          "name": "services",
+          "amount": 0
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 3300,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 3300
+        },
+        {
+          "name": "usage_overage",
+          "amount": 0
+        },
+        {
+          "name": "fixed_extras",
+          "amount": 0
+        },
+        {
+          "name": "services",
+          "amount": null
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 11295,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 9000
+        },
+        {
+          "name": "fixed_extras",
+          "amount": 495
+        },
+        {
+          "name": "usage_bundle",
+          "amount": 1800
+        },
+        {
+          "name": "usage_overage",
+          "amount": 0
+        },
+        {
+          "name": "services",
+          "amount": null
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 3300,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "starter_4_seats",
+          "amount": 1680
+        },
+        {
+          "name": "growth_5_seats",
+          "amount": 3300
+        },
+        {
+          "name": "cliff",
+          "amount": 1620
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 16040,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 9000
+        },
+        {
+          "name": "usage_bundle",
+          "amount": 3200
+        },
+        {
+          "name": "usage_overage",
+          "amount": 3840
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 3300,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 3300
+        },
+        {
+          "name": "usage_overage",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 3300
+        },
+        {
+          "name": "usage_overage_if_credits_do_not_renew",
+          "amount": 500
+        },
+        {
+          "name": "usage_overage_if_credits_renew",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "vendor_export_fee",
+          "amount": null
+        },
+        {
+          "name": "refund_of_unused_prepayment",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 3300,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Base scenario, Growth, 5 full seats, annual prepay, within 200 included documents."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "confirmed_range",
+      "note": "Pricing-linked US page: Essentials $999, Accelerator $1999, White Glove $2999. Second catalog: $1399, $2799, $4199, with an inclusion claim for Growth 5+ and Scale 10+. Which invoice applies is unresolved, so the amount is not set to zero."
+    },
+    {
+      "category": "data_migration",
+      "amount": 149,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Published price if one existing document of up to 10 pages is converted. Optional. Not included in the $3300 software total. Larger packs are $399, $599 and $999."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "CRM connectors are included by plan. API, Zapier and Make setup time is the customer's. Zapier or Make subscription price is outside Qwilr and was not priced."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Qwilr has a partner program page. No public partner implementation rate card was found."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Someone has to configure brand, templates, seats and CRM. Hours and internal hourly cost were not supplied, so the line is hours x loaded cost and stays unpriced."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "confirmed_range",
+      "note": "Optional retained design: Priority $1499 per year for 10 templates, or On-Call $1999 per year for 20. Extra revision rounds on the 2026 catalog may be $49. Not included in the software total."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Stripe processing on collected payments. Rate is Stripe's current schedule, not a Qwilr number. Qwilr application fee in the base plan is 0%."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "No paid security questionnaire, pen-test or audit SKU was found. SAML is included in Scale by contacting support, not a separate price."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Email support is included on every plan. CSM is included on Growth and Scale. Chat is on Scale. Terms allow a fee for non-standard support. That fee is unpublished. Starter API help is documentation only."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "No vendor export fee was found. Operational exit includes CSV exports capped at 1000 pages, one-page PDFs, and deletion of customer data about 30 days after the account ends. Refund of unused annual prepayment is not a confirmed amount."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "The headline is a per-user price and unlimited pages. Automated creation is a second meter, billed on its own monthly invoice. Lite seats are a third meter and are documented in help, not on the pricing grid.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Full seats are a committed stock. Automated documents are a flow on top of that stock. A team pays the seat floor even when every proposal is created by automation.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "Growth cannot be bought below 5 full seats. Scale cannot be bought below 10. Billing follows purchased seats, and pending invites count. Empty seats stay paid until renewal.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Four Starter seats at annual list price cost $1680 a year. The smallest Growth subscription is $3300. Nine Growth seats cost $5940 and still cannot buy Scale; Scale starts at $9000. Moving 10 Growth seats to Scale costs $2400 more per year before documents.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "Credits are a dollar balance and a document count at the same time. The balance expires after 12 months, the per-document rate can change how many documents the same dollars cover, and creation continues with no cap when the balance hits zero. Starter and Growth included-dollar fields inside the pricing payload do not match the credits article.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Custom domain, automations, Dynamics, identity verification and a CSM require Growth and therefore 5 seats. Salesforce, the Smart Proposal Engine, SAML SSO and chat support require Scale and therefore 10 seats. The $1.50 document rate exists only on the Scale 5000-document bundle.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "Starter annual is $35 against a monthly rate of $49. The credits article and blog give Starter's 40 documents as a one-time grant. Monthly Starter includes no free documents. Only Scale's feature list explicitly says the document credit renews annually.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Subscriptions roll over and annual fees are prepaid. Seat reductions take effect at the next renewal. Terms allow a fee change on 14 days' notice from the next payment date. Credits expire after 12 months. Help says annual time is not refunded.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Card processing is Stripe's fee, linked out rather than quoted. Qwilr adds 0.09% on Starter and 0% on Growth and Scale. Each recurring price frequency can become its own Stripe subscription.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "One automated proposal is one document. Cloning an SPE-created page is another document. A second successful create through API, Zapier, Make or MCP is another document. Views and edits do not multiply the meter.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "After the paid period ends, public URLs stop and customer data may be deleted within about 30 days. CSV export is free to request and capped at 1000 pages per file. PDF export is one page at a time. No export fee was found. Unused annual prepayment is not described by help as refundable.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Price discrimination by plan floor: 1, 5 and 10 full seats, with features such as Salesforce and the Smart Proposal Engine locked to Scale.",
+      "Land and expand from a 14-day Starter trial and a $35 seat into annual prepay and higher seat floors.",
+      "Usage-based charge on automated documents, with prepaid bundles that lower the unit rate and lock it for overage.",
+      "Risk of volume spikes sits with the customer because creation continues when credits are exhausted.",
+      "Switching cost from annual prepay, delayed seat reductions, 12-month credit expiry and deletion of data about 30 days after the account ends."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Seat rates, document PAYG and the bundle menu are public. Lite seats, the in-app seat configurator and negotiated discounts are not on the pricing page. Two official onboarding price lists disagree."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "A manual team can predict the annual seat prepay. An automated team gets a separate monthly usage invoice and cannot set a cap."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "The customer chooses manual creation, which is unmetered, or automation, which is metered. Once an automation is on, Qwilr keeps creating documents at a zero credit balance."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Manual proposals are not charged per document. Automated proposals are. Seats are still charged per license, including unused seats, rather than per won deal."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "Extra full seats are linear. Document unit rates step down from $2.50 to $1.50 if the matching bundle is prepaid. Larger-team seat discounts are unpublished."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "medium",
+        "rationale": "The plan sets the seat floor, which bundles are available, and whether SPE and Salesforce exist. CRM creation does not consume document credits. API, Zapier, Make, MCP and SPE do."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Fees can change with 14 days' notice from the next payment date. Annual prepay, a minimum term, and 30 days' notice on Growth and Scale limit a fast exit. Redlines are only considered on Scale above an unpublished contract value. Help and the terms describe refunds differently."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "No export fee was found. Data can be deleted about 30 days after the account ends, CSV export is capped at 1000 pages per file, and unused annual time is not a confirmed refund."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "USD annual list rates on 2026-12-11: Starter $35, Growth $55 with a 5-seat floor, Scale $75 with a 10-seat floor. Starter monthly is $49. The monthly toggle was checked in the browser.",
+      "The same public payload, which the page displays when currency is AUD, has Starter $50 annual and $69 monthly, Growth $75, and Scale $100 per user per month. The AUD toggle is rendered only when the page flags the visitor as AU/NZ.",
+      "Automated documents are $2.50 USD or $3.50 AUD on PAYG. USD bundles are $500, $1800, $3200 and $7500 for 250, 1000, 2000 and 5000 documents.",
+      "Lite seats are $99 USD or $149 AUD per year.",
+      "There is no spending cap on automated creation. Usage is a separate monthly invoice.",
+      "Smallest annual prepayments at list price are $420, $3300 and $9000."
+    ],
+    "calculations": [
+      "Starter annual: 1 x 35 x 12 = $420. Starter monthly run-rate: 49 x 12 = $588.",
+      "Growth floor: 5 x 55 x 12 = $3300. One extra full seat for a year is $660.",
+      "Four Starter seats are $1680. Crossing to Growth's floor adds $1620.",
+      "Scale floor: 10 x 75 x 12 = $9000. Five lite seats add 5 x 99 = $495.",
+      "High usage: 1500 documents against 600 included leaves 900. The 1000-document bundle costs $1800 and covers them. Total $11295. PAYG on those 900 documents would be $2250.",
+      "Stress: 5000 documents, 600 counted as included, 2000 bought at $1.60 ($3200) and 2400 more at $1.60 ($3840). Usage $7040. With seats, $16040. The 5000-document bundle at $7500 is more expensive on this path.",
+      "QwilrPay example, not in the software totals: $100000 collected on Starter x 0.09% = $90, plus Stripe.",
+      "If Growth's 200 documents do not renew, year two adds 200 x $2.50 = $500 at PAYG."
+    ],
+    "inferences": [
+      "The public pricing page is a rate card with a billing-period switch, not a quote calculator. Growth's in-app checkout is the place that multiplies seats, and it was not opened.",
+      "For a buyer who only creates pages by hand or from a CRM, the bill is the seat prepay. Document credits stay unused.",
+      "The $1.60 bundle is a cheaper published path than the $1.50 bundle for 4400 documents beyond a 600-document allowance, because the $1.50 rate requires spending $7500.",
+      "Terms control the refund and notice wording where they disagree with the pricing FAQ."
+    ],
+    "hypotheses": [
+      "CostBench, citing Vendr, reports a median Qwilr contract of $9629 per year across 5 purchases as of 30 October 2026. That is a secondary buyer summary, not an invoice, and it is not used in the scenarios.",
+      "Included credits are a dollar balance, so buying a bundle may make the included dollars cover more than 600 Scale documents. The scenarios do not take that saving.",
+      "The professional-services inclusion sentence may mean a Growth or Scale subscription already contains an onboarding package. The page linked from pricing does not say that."
+    ],
+    "contradictions": [
+      "Growth included automation credit: the pricing table says 200 documents and the June 2026 credits article says $500 USD per year. The same pricing page lists annual credit renewal only as a Scale feature. Help describes free credits as a first-year allocation that expires after 12 months and is removed on downgrade.",
+      "The pricing payload field includedCredits is $50 USD and $70 AUD on Starter, and $375 USD and $525 AUD on Growth. The credits article says $100/$140 and $500/$700. Scale matches in both places at $1500 USD and $2100 AUD. The pricing UI renders the seat rate, not this field.",
+      "Analytics history on the pricing table is 60 days, 120 days and unlimited. The export article says Starter, Growth and Scale analytics in exports go back 1, 2 and 5 years.",
+      "Help says unused annual time is not refunded. Terms say fees are non-refundable and also say Qwilr may refund unused annual fees less reasonable costs. Terms outrank the help article as the contract.",
+      "The pricing FAQ says a customer can cancel at any time, effective at the end of the billing period. Terms say cancellation waits until the minimum term ends, then require 5 days' notice on Starter and 30 days on Growth and Scale.",
+      "The pricing page links onboarding to a US page at $999, $1999 and $2999. The professional-services catalog titled UPDATED 2026 lists $1399, $2799 and $4199 and says Essentials is included for Growth with 5+ seats and Accelerator is included with Scale of 10+ seats.",
+      "Terms clause 9.7 says all fees are quoted in US dollars. The pricing page and its data payload price AU/NZ customers in AUD, exclusive of GST."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "growth_included_credit_renewal",
+      "potential_effect": "If Growth's 200 documents are only a first-year grant, year two at the same volume adds 200 x $2.50 = $500, or less if a bundle is bought.",
+      "risk": "medium",
+      "resolving_data": "The order form or the Usage & Credits screen showing an expiry and a renewal date for the included Growth grant."
+    },
+    {
+      "field": "included_credit_reprice_after_bundle",
+      "potential_effect": "If the included amount is $1500 on Scale and the rate locks at $1.60, those dollars cover about 937 documents rather than 600. The stress bill would fall by about $539.",
+      "risk": "medium",
+      "resolving_data": "An invoice or Usage & Credits screenshot after a bundle purchase showing the included balance in dollars and the resulting document count."
+    },
+    {
+      "field": "onboarding_inclusion_and_price_list",
+      "potential_effect": "A Growth team might pay $0, $999 or $1399 for Essentials. Scale might pay $0, $1999 or $2799 for Accelerator.",
+      "risk": "high",
+      "resolving_data": "The current order form stating whether an onboarding package is included and which price version applies."
+    },
+    {
+      "field": "realized_discount",
+      "potential_effect": "List-price scenarios can overstate a negotiated Scale deal. No public invoice was found to measure the discount.",
+      "risk": "medium",
+      "resolving_data": "A current order form or a primary procurement record with seats, term and price."
+    },
+    {
+      "field": "high_volume_document_rate",
+      "potential_effect": "Above the $1.50 bundle, Scale custom rates are unpublished. The stress case uses the published $1.60 locked rate.",
+      "risk": "medium",
+      "resolving_data": "A CSM quote for a stated annual document volume."
+    },
+    {
+      "field": "stripe_processing_rate",
+      "potential_effect": "On collected payments, Stripe's fee can exceed Qwilr's 0.09% or 0% application fee by an order of magnitude. It is not in the software totals.",
+      "risk": "medium",
+      "resolving_data": "The Stripe pricing page for the customer's country and card mix, plus a sample QwilrPay charge."
+    },
+    {
+      "field": "usd_sales_tax",
+      "potential_effect": "Tax is extra. A US sales-tax rate was not published, so totals are pre-tax.",
+      "risk": "low",
+      "resolving_data": "The checkout tax line for the customer's address."
+    },
+    {
+      "field": "fair_use_storage_cap",
+      "potential_effect": "Unlimited pages can still be limited. No numeric cap or paid storage tier was found.",
+      "risk": "low",
+      "resolving_data": "A published storage quota or an example of a fair-use enforcement."
+    },
+    {
+      "field": "failed_api_create",
+      "potential_effect": "Help bills documents created and says other API actions are not billed per request. It does not say whether a retried request that creates two pages bills two documents.",
+      "risk": "medium",
+      "resolving_data": "API billing examples for 4xx responses and for duplicate create calls."
+    },
+    {
+      "field": "analytics_retention_window",
+      "potential_effect": "The value of history differs: the pricing table says 60 days, 120 days and unlimited. Export help says 1, 2 and 5 years. This does not change the subscription price.",
+      "risk": "low",
+      "resolving_data": "A single help article that states which window the in-app analytics screen uses."
+    },
+    {
+      "field": "scale_redline_minimum",
+      "potential_effect": "Contract edits are unavailable below an unpublished Scale annual contract value.",
+      "risk": "medium",
+      "resolving_data": "The minimum annual contract value stated by sales."
+    },
+    {
+      "field": "internal_implementation_hours",
+      "potential_effect": "Customer labor can exceed the software fee on a small team. No hour count was published.",
+      "risk": "medium",
+      "resolving_data": "The customer's own hour estimate and loaded cost."
+    },
+    {
+      "field": "team_level_permissions_plan",
+      "potential_effect": "The Scale hero lists team-level permissions as a Scale feature. The comparison table marks them included on Growth as well. Buying Growth for that feature could be wrong if the hero is the intended gate.",
+      "risk": "low",
+      "resolving_data": "The in-app plan comparison or a feature check on a Growth trial account."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_pricing",
+      "title": "src_pricing",
+      "url": "https://qwilr.com/pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_credits_help",
+      "title": "src_credits_help",
+      "url": "https://help.qwilr.com/article/859-credits-and-usage-based-billing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_credits_blog",
+      "title": "src_credits_blog",
+      "url": "https://qwilr.com/blog/how-credits-work-in-qwilr/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_plans_blog",
+      "title": "src_plans_blog",
+      "url": "https://qwilr.com/blog/new-qwilr-now-comes-in-three-plans/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_terms",
+      "title": "src_terms",
+      "url": "https://qwilr.com/terms/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_billing",
+      "title": "src_billing",
+      "url": "https://help.qwilr.com/article/134-billing-faqs",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_seats",
+      "title": "src_seats",
+      "url": "https://help.qwilr.com/article/71-adding-users",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_roles",
+      "title": "src_roles",
+      "url": "https://help.qwilr.com/article/941-different-user-roles-in-qwilr",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_api",
+      "title": "src_api",
+      "url": "https://help.qwilr.com/article/855-qwilr-api",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_export",
+      "title": "src_export",
+      "url": "https://help.qwilr.com/article/882-exporting-your-qwilr-data",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_cancel",
+      "title": "src_cancel",
+      "url": "https://help.qwilr.com/article/135-cancelling-your-account",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_trust",
+      "title": "src_trust",
+      "url": "https://qwilr.com/trust-and-security/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_onboarding",
+      "title": "src_onboarding",
+      "url": "https://pages.qwilr.com/V1-Onboarding-What-to-Expect-US-ZrhouVwQIpCh",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_services",
+      "title": "src_services",
+      "url": "https://pages.qwilr.com/Qwilr-Professional-Services-UPDATED-2025-RziCY8plSUiS",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_design",
+      "title": "src_design",
+      "url": "https://pages.qwilr.com/Qwilr-Paid-Conversion-Services-Details-GDPCQ7NTTuqO",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_demo",
+      "title": "src_demo",
+      "url": "https://qwilr.com/book-a-demo/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_toolradar",
+      "title": "src_toolradar",
+      "url": "https://toolradar.com/tools/qwilr/calculator",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_costbench",
+      "title": "CostBench Qwilr pricing",
+      "url": "https://costbench.com/software/cpq/qwilr/",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

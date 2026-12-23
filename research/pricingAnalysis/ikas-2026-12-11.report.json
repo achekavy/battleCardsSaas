@@ -1,0 +1,641 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Годовая предоплаченная лицензия магазина в TRY плюс отдельные потоки: комиссия ikasPay от карточного оборота, desi-кошелёк карго, кредиты маркетинга и WhatsApp, SMS и приложения третьих сторон.",
+    "hidden_driver": "Не прайс заказа, а выбор валёра и суммы чека в ikasPay, измеренный перевозчиком desi и скрытые в кабинете пакеты e-mail и WhatsApp-кредитов. Лицензия от числа заказов не растёт.",
+    "main_risk": "Карман 0% действует только для разового платежа до 75 000 TRY с валёром 7 дней. Ветка «деньги в течение 7 дней» начинается с 3,19% и на базовых 6 млн TRY оборота даёт пол от 191 400 TRY, больше лицензии Scale. Ставка продления и КДВ не опубликованы.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "ikas (İkas Teknoloji A.Ş.)",
+    "version": "Публичная сетка Lift / Scale / Scale Plus / Premium на 2026-12-11. Договор без номера версии. Start для новых магазинов закрыт в декабре 2026.",
+    "as_of": "2026-12-11",
+    "geography": "Турция. Продавец İkas Teknoloji A.Ş., турецкое право, суды Анкары.",
+    "currency": "TRY",
+    "tax_mode": "не опубликован; налоги и гербовый сбор по договору на клиенте",
+    "assumptions": [
+      "Новый турецкий SMB. Пользователь передал только URL.",
+      "Low: Lift, 200 товаров, 1 пользователь, 1 500 заказов, карточный оборот 1,2 млн TRY, весь оборот внутри кармана 0%.",
+      "Base: Scale, 2 000 товаров, 3 пользователя, 6 000 заказов, оборот 6 млн TRY.",
+      "High: Scale Plus, 8 000 товаров, 10 пользователей, 16 000 заказов, оборот 24 млн TRY. Premium в high не входит.",
+      "Считается годовая кампания −30%, не оффер 2+1. КДВ и гербовый сбор в итоги не включены.",
+      "Заказы и оборот нужны только для цены на заказ и чувствительности оплаты. На годовую лицензию они не влияют."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Платные пакеты продаются только на год. Сумма «в месяц» — годовая цена, делённая на 12.",
+      "Кампания: Lift 55 927 TRY/год при зачёркнутых 79 896, Scale 83 983 при 119 976, Scale Plus 139 423 при 199 176. На странице это −30%.",
+      "Premium — от 40 000 TRY в месяц при годовой оплате. На странице Premium Tier 1 указан как 40 000 TRY, Tier 2 как 50 000 TRY.",
+      "Оффер 2+1: три года за 89 000, 139 000 и 219 000 TRY. У Scale и Scale Plus есть грузовой кредит, а до 11 декабря ещё подарок установки на 24 000 TRY плюс КДВ.",
+      "FAQ говорит, что сюрпризных доплат нет и сверх цен пакета клиент ничего не платит.",
+      "Трафик и место на диске заявлены безлимитными. Товары: 500 на Lift и без заявленного потолка выше. Отдельная страница говорит о безлимите товаров без доплаты.",
+      "Готовый виртуальный POS: 0% для разового платежа до 75 000 TRY с валёром 7 дней. Получение денег в течение 7 дней — от 3,19%. Ставка «на следующий день» не опубликована.",
+      "SSL, сервер, стандартные темы, обновления и установка виртуального POS входят в пакет. Домен не входит. Своя тема требует Premium.",
+      "Карго от 86,90 TRY без платы за подключение. Годовой Scale даёт 12 000 TRY грузового кредита, Scale Plus — 18 000. В 2+1 это 24 000 и 36 000.",
+      "WhatsApp-напоминания о корзине на Scale Plus идут кредитами, которые нужно купить.",
+      "Строка пользователей в сравнении: 1, 5, 15 и 15.",
+      "Подключение банковского виртуального POS показано как +0,60% в двух ячейках старших колонок. Свой POS платёжного провайдера на Scale описан без доплаты ikas.",
+      "FAQ пакетов даёт 7 дней демо. Телефон Lift — будни 09:00–18:00 первые 60 дней, дальше ИИ, почта и тикеты."
+    ],
+    "formula": "Invoice_year = AnnualPlan + MarketingLicense + EmailTopUp + WhatsAppCredits + AppFees + Services + max(0, CargoDesi - CargoCredit) + ikasPay(GMV, valor, installment, ticket) + BankPOSVolume * 0.006 [старшие планы] + Domain + NetGSM + Twilio - CampaignDiscounts + TaxesAndStampDuty",
+    "minimum": null,
+    "currency": "TRY"
+  },
+  "calculator": {
+    "statuses": ["lead_form_only"],
+    "searched_locations": [
+      "https://ikas.com/tr/e-ticaret-paketleri",
+      "https://ikas.com/tr/fiyatlar",
+      "https://ikas.com/tr/e-ihracat-paketleri",
+      "https://ikas.com/tr/premium",
+      "https://ikas.com/tr/pazarlama",
+      "https://ikas.com/tr/shopier-komisyon-hesaplama — калькулятор комиссий Shopier, не подписки ikas",
+      "статьи поддержки о лицензии маркетинга, кошельке карго и выгрузках",
+      "https://builders.ikas.com/tr/docs/app-development/admin-app/plans",
+      "публичные PDF, таблицы и объёмный оценщик не найдены",
+      "листинг AWS Marketplace не найден"
+    ],
+    "formula": null,
+    "test_results": [
+      "Повтор Scale на двух официальных URL дал 83 983 TRY/год и там, и там.",
+      "Страница e-ihracat показывает Scale 83 976 и Scale Plus 139 416, на 7 TRY ниже FAQ основной сетки.",
+      "Форма обратного звонка цену не возвращает. Она не отправлялась.",
+      "Цены лицензии маркетинга и пакетов e-mail считаются после входа и не запускались."
+    ],
+    "discrepancies": [
+      "Расхождение в 7 TRY между основной сеткой и страницей e-ihracat. Для расчёта взята основная сетка и её FAQ."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Annual store license",
+      "definition": "Предоплаченный год пакета Lift, Scale, Scale Plus или уровня Premium. Не тарифицируется заказом. Кампания: 55 927, 83 983 и 139 423 TRY. Пол Premium — 40 000 TRY в месяц при годовой оплате.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "store-year",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_fiyatlar", "src_premium", "src_terms"]
+    },
+    {
+      "name": "Products",
+      "definition": "Размер каталога. Lift — до 500 товаров. Выше по сетке потолок не заявлен. Потоварной ставки нет, путь — апгрейд. Договор позволяет ikas задать лимиты хранения и операций.",
+      "aggregation": "max",
+      "quota": 500,
+      "overage_rate": null,
+      "unit": "product",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_terms"]
+    },
+    {
+      "name": "Staff users",
+      "definition": "Пользователи панели, включённые в пакет. Строка сравнения: 1, 5, 15 и 15. Цены за место нет.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "user",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_terms"]
+    },
+    {
+      "name": "Marketing credits",
+      "definition": "Бесплатный ikas Pazarlama: 1 000 кредитов в месяц, 1 сегмент, 1 автоматизация и 1 поток. Старшие лицензии и добавка e-mail покупаются в кабинете. Списываются ли «безлимитные» письма брошенной корзины из этого кредита, не сказано.",
+      "aggregation": "sum",
+      "quota": 1000,
+      "overage_rate": null,
+      "unit": "credit per month",
+      "evidence_status": "fact",
+      "source_ids": ["src_pazarlama", "src_marketing_upgrade", "src_pricing"]
+    },
+    {
+      "name": "ikasPay commission",
+      "definition": "Процент карточного оборота готового POS. 0% — разовый платёж до 75 000 TRY и валёр 7 дней. Расчёт быстрее 7 дней — от 3,19%. Рассрочка, чек выше 75 000 TRY и выплата на следующий день полного тарифа не имеют. Сравнительный текст говорит о диапазоне 0–3,99% по пакету и валёру.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "TRY of card volume",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_pos_blog", "src_shopify_compare"]
+    },
+    {
+      "name": "Bank virtual-POS surcharge",
+      "definition": "В сравнении подключение своего банковского POS показано как +0,60% в двух старших колонках. Комиссия банка отдельно и ikas её не задаёт.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.006,
+      "unit": "fraction of bank-POS volume",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing"]
+    },
+    {
+      "name": "Cargo wallet desi",
+      "definition": "Отправления списываются с предоплаченного кошелька по desi, цена не зависит от города, платы за установку нет. Публичный пол — 86,90 TRY. Сначала резерв, затем доплата или возврат после замера перевозчика. Возврат — второе списание. Полный тариф внутри приложения.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "shipment desi",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_cargo"]
+    },
+    {
+      "name": "WhatsApp cart-reminder credits",
+      "definition": "На Scale Plus напоминания WhatsApp требуют покупки кредитов. Цена кредита не опубликована. Альтернатива — собственный аккаунт Twilio.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "credit",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_cart", "src_twilio"]
+    },
+    {
+      "name": "SMS via NetGSM",
+      "definition": "Статусы заказов и маркетинговые SMS идут через аккаунт NetGSM клиента. Свою ставку SMS ikas не публикует.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "SMS",
+      "evidence_status": "fact",
+      "source_ids": ["src_netgsm", "src_cart"]
+    },
+    {
+      "name": "Admin API requests",
+      "definition": "50 запросов за 10 секунд. Превышение доли ошибок может заблокировать ключ. Это тормоз, не платная единица.",
+      "aggregation": "sum",
+      "quota": 50,
+      "overage_rate": null,
+      "unit": "requests per 10 seconds",
+      "evidence_status": "fact",
+      "source_ids": ["src_api"]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Успешный заказ витрины",
+      "chain": [
+        "checkout",
+        "карточное списание или офлайн-оплата",
+        "записи заказа и клиента",
+        "этикетка карго",
+        "замер desi перевозчиком",
+        "возможная этикетка возврата",
+        "возможный статусный SMS"
+      ],
+      "billable_links": [
+        "Карточное списание создаёт комиссию ikasPay, если используется готовый POS.",
+        "Годовая лицензия от заказа не увеличивается: 0 дополнительных лицензий на заказ.",
+        "Этикетка и последующий замер desi списывают кошелёк. Отмена этикетки возвращает резерв.",
+        "Статусный SMS тарифицирует NetGSM, не ikas."
+      ],
+      "factor": {"low": 0, "base": 0, "high": 0}
+    },
+    {
+      "business_action": "Брошенный checkout",
+      "chain": [
+        "уход с оплаты",
+        "письмо о корзине",
+        "возможный SMS",
+        "возможный WhatsApp на Scale Plus",
+        "возвращённый заказ"
+      ],
+      "billable_links": [
+        "Списывается ли письмо о корзине из 1 000 маркетинговых кредитов, не определено. Страница пакета называет напоминания безлимитными.",
+        "SMS создаёт единицу NetGSM.",
+        "WhatsApp на Scale Plus создаёт кредит ikas либо единицу Twilio."
+      ],
+      "factor": {"low": null, "base": null, "high": null}
+    },
+    {
+      "business_action": "Карточный оборот ikasPay",
+      "chain": ["успешное списание", "выбор валёра", "комиссия"],
+      "billable_links": [
+        "Комиссия — доля оборота. Нижняя граница опубликованного кармана — 0 TRY на 1 TRY при разовом чеке до 75 000 и валёре 7 дней.",
+        "Типовая и верхняя доля не выводятся: опубликован только пол 3,19% для более быстрого расчёта, не потолок."
+      ],
+      "factor": {"low": 0, "base": null, "high": null}
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 55927,
+      "currency": "TRY",
+      "components": [
+        {"name": "lift_annual_campaign", "amount": 55927},
+        {"name": "ikaspay_if_entire_gmv_qualifies", "amount": 0}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 83983,
+      "currency": "TRY",
+      "components": [
+        {"name": "scale_annual_campaign", "amount": 83983},
+        {"name": "cargo_credit_not_cash", "amount": 12000},
+        {"name": "ikaspay", "amount": null},
+        {"name": "marketing_topup", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 139423,
+      "currency": "TRY",
+      "components": [
+        {"name": "scale_plus_annual_campaign", "amount": 139423},
+        {"name": "cargo_credit_not_cash", "amount": 18000},
+        {"name": "bank_pos_surcharge_if_all_gmv", "amount": null},
+        {"name": "whatsapp_credits", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 83983,
+      "currency": "TRY",
+      "components": [
+        {"name": "scale_annual_campaign", "amount": 83983},
+        {"name": "lift_annual_left_behind", "amount": 55927}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 275383,
+      "currency": "TRY",
+      "components": [
+        {"name": "scale_annual_campaign", "amount": 83983},
+        {"name": "ikaspay_floor_on_full_base_gmv", "amount": 191400}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 83983,
+      "currency": "TRY",
+      "components": [
+        {"name": "scale_annual_campaign", "amount": 83983}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": null,
+      "currency": "TRY",
+      "components": [
+        {"name": "renewal_price", "amount": null},
+        {"name": "current_struck_list_reference", "amount": 119976}
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "TRY",
+      "components": [
+        {"name": "published_export_fee", "amount": null},
+        {"name": "forfeited_prepaid_depends_on_termination_date", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 83983,
+      "currency": "TRY",
+      "estimate_class": "exact_public_price",
+      "note": "Касса первого года за кампанийную лицензию Scale. Грузовой кредит — не деньги. Цена продления неизвестна."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "TRY",
+      "estimate_class": "unknown",
+      "note": "Установка виртуального POS описана как входящая в пакет. Услуга на 24 000 TRY плюс КДВ — подарок к двухлетним Scale и Scale Plus до 11 декабря 2026, не строка годового сценария."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "TRY",
+      "estimate_class": "unknown",
+      "note": "Публичной цены миграции нет. Работа вне пакета оформляется отдельным соглашением. Файлы товаров, клиентов и заказов клиент может загрузить сам."
+    },
+    {
+      "category": "integration",
+      "amount": 0,
+      "currency": "TRY",
+      "estimate_class": "exact_public_price",
+      "note": "На Scale названные маркетплейсы входят в лицензию. ERP входит в Scale Plus, не в Scale. Лицензии приложений отдельные, без КДВ в ценнике, с пропорцией к остатку года."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "NetGSM, Twilio, банки и перевозчики задают свои цены. Тарифа внедрения партнёра не найдено."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Каталог, операции и кампании остаются на клиенте. Часы и стоимость часа не заданы, поэтому труд не посчитан. Групповое обучение по вторникам и четвергам входит в пакет."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": "TRY",
+      "estimate_class": "unknown",
+      "note": "Контент, кампании и согласия — зона клиента. Бесплатная ёмкость маркетинга — 1 000 кредитов в месяц."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "TRY",
+      "estimate_class": "unknown",
+      "note": "Домен не входит. Карго — по факту, публичный пол 86,90 TRY, на годовом Scale зачёт 12 000 TRY. Комиссия карты зависит от валёра и чека."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": "TRY",
+      "estimate_class": "unknown",
+      "note": "Клиент — оператор персональных данных, ikas — обработчик. Гербовый сбор и прочие сборы договора платит клиент. Сумма не опубликована. Платного SSO не найдено. SSL входит в пакет."
+    },
+    {
+      "category": "support",
+      "amount": 0,
+      "currency": "TRY",
+      "estimate_class": "exact_public_price",
+      "note": "Поддержка Scale по телефону, почте и тикетам 7/24 входит в лицензию. Отдельного SKU поддержки нет. Кредита за простой нет. Обслуживание может занять до 96 часов за год договора."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "TRY",
+      "estimate_class": "unknown",
+      "note": "Предоплата не возвращается. Месяц доступа только на чтение. Выгрузка товаров, клиентов и заказов в Excel или CSV без указанной платы. Потерянная предоплата зависит от даты расторжения и не ставится нулём."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Lift кончается на 500 товарах и, по строке сравнения, на 1 пользователе. Следующая опубликованная ступень — вся лицензия Scale, на 28 056 TRY в год дороже по текущей кампании. Шестой пользователь совпадает со Scale Plus, на 55 440 TRY выше Scale. Карман 0% ikasPay кончается на чеке 75 000 TRY; ставка выше не опубликована.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "Пользователи продаются корзинами 1, 5, 15 и 15, а не ценой за место. Ставки превышения нет.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Пакеты в TRY только годовые. Маркетплейсы, ERP, B2B, WhatsApp и приоритетная поддержка включаются пакетом, а не отдельным прайсом. Своя тема ведёт в Premium.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Клиент платит лицензию-запас на год и отдельно потоки: оборот карты, desi, кредиты маркетинга, SMS и WhatsApp. Число товаров — потолок запаса, не поток.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Заголовочная плата не двигается от заказов. Касса двигается от валёра, рассрочки, суммы чека, desi перевозчика и кредитов маркетинга или WhatsApp. Эти ставки публичны лишь частично.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Карго, NetGSM, Twilio, банковская комиссия и регистратор домена живут вне лицензии. Договор говорит, что ikas не отвечает за изменение цен третьих сторон.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "Докупка e-mail, кредиты WhatsApp и грузовой кошелёк — балансы. Публичны только бесплатные 1 000 кредитов маркетинга и пол карго 86,90 TRY.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "Зачёркнутый прайс Scale 119 976 TRY на 42,9% выше кампании 83 983. Оффер 2+1 снижает эффективный год Scale до 46 333 TRY, если 139 000 разложить на три года. Договор не фиксирует ни одну скидку на продлении.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Срок — год. Продолжение идёт по пакетам, правилам и ценам на дату продления. FAQ не даёт цифру следующего года. Предоплата не возвращается, потребительский отказ не применяется.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "Один checkout может создать комиссию оплаты, резерв карго, корректировку desi, статусный SMS и позже этикетку возврата. Брошенный checkout добавляет письмо, SMS и WhatsApp.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Desi, которым закрывается кошелёк, измеряет перевозчик, а не карточка товара. Автоматические сообщения о заказе и корзине тратят NetGSM, WhatsApp или маркетинговые кредиты после того, как мерчант их включил.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Товары, клиенты и заказы выгружаются в Excel или CSV, плата не указана. Исходники темы и база в эту выгрузку не входят. После расторжения панель месяц только для чтения, предоплата остаётся у ikas. Клиенту предписано хранить свои копии.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по набору возможностей и по двум уровням Premium, а не по числу заказов.",
+      "Платные пороги вместо бесплатного входа: Start для новых магазинов закрыт в декабре 2026, следующая дверь — годовой Lift.",
+      "Налог на рост оборота через комиссию оплаты и desi, при плоской лицензии.",
+      "Лицензия продаёт набор функций. Комиссия ikasPay ближе к ценности оборота, но только внутри опубликованных условий валёра.",
+      "Колебания desi, валёра и кампаний переложены на клиента.",
+      "Модули поверх лицензии: маркетинг, приложения, кредиты WhatsApp, Premium.",
+      "Удержание через невозврат предоплаты, окно доступа и отсутствие исходников.",
+      "Субсидированный карман 0% и скидка 30% или 2+1 на входе, при незафиксированном продлении и дорогом быстром расчёте."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Три годовые цены и пол Premium опубликованы. Тариф ikasPay вне кармана 0%, КДВ, цена кредитов и цена продления — нет."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "Лицензия на год плоская и предсказуема. Полный платёж нет: desi, валёр и скрытые кредиты могут превысить лицензию."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент выбирает пакет, валёр, перевозчика и объём кампаний. Оборот задаёт покупатель, desi — перевозчик."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Лицензия не связана с заказом. Комиссия связана с оборотом. Пороги товаров и мест грубые: один лишний товар или пользователь стоит целого пакета."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "Выше Lift лицензия не растёт с заказами, пока не сработают корзины мест. Оплата и карго растут линейно. Краткий пик годовую лицензию не переоценивает."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Один заказ может включить комиссию, карго, SMS и возврат. Выбор пакета одновременно открывает места, товары, маркетплейсы, ERP и B2B."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Одностороннее расторжение без компенсации и без возврата предоплаты, продление по текущему прайсу, право менять функции, потолок ответственности в размере платы за последний год, до 96 часов обслуживания без кредита, налоги на клиенте."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Файловая выгрузка каталога, клиентов и заказов описана без платы. Предоплата сгорает, доступ становится чтением на месяц, тема и база не отдаются."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "На 2026-12-11 кампанийные годовые цены: Lift 55 927, Scale 83 983, Scale Plus 139 423 TRY. Зачёркнутый прайс: 79 896, 119 976, 199 176. Оплата только годовая.",
+      "Premium на /tr/fiyatlar начинается от 40 000 TRY в месяц. Страница Premium показывает Tier 1 40 000 и Tier 2 50 000 при оплате годовым планом.",
+      "Lift: до 500 товаров. Трафика и веб-места в платных пакетах по сетке нет. Домен не входит. Установка виртуального POS входит.",
+      "0% ikasPay — разовый платёж до 75 000 TRY с валёром 7 дней. Получение денег в течение 7 дней — от 3,19%.",
+      "Карго без платы за установку, пол 86,90 TRY, расчёт по desi с корректировкой после замера. Годовой кредит: Scale 12 000, Scale Plus 18 000 TRY.",
+      "Бесплатный маркетинг: 1 000 кредитов в месяц. Докупка лицензии и лимита писем — в кабинете, с пересчётом на остаток срока.",
+      "Договор на год. Продление по ценам даты продления. Предоплата не возвращается. Потребительский закон не применяется. Налоги и гербовый сбор на клиенте. До 96 часов обслуживания. Ответственность ограничена платой за последний год.",
+      "Товары, клиенты и заказы выгружаются в Excel или CSV, плата в инструкциях не указана. После расторжения — месяц чтения.",
+      "Start для новых регистраций закрыт в декабре 2026.",
+      "Приложения в TRY продаются на год, ценник без КДВ, на экране оплаты: остаток дней лицензии / 365 × годовая цена + КДВ."
+    ],
+    "calculations": [
+      "55 927 / 12 = 4 660,58, на карточке 4 660. 83 983 / 12 = 6 998,58, на карточке 6 998. 139 423 / 12 = 11 618,58, на карточке 11 618.",
+      "Scale 83 983 / 119 976 = 0,70. Разница Lift → Scale = 28 056 TRY. Scale → Scale Plus = 55 440 TRY.",
+      "Если 40 000 и 50 000 TRY — месячные суммы годового плана, касса года равна 480 000 и 600 000 TRY. Это арифметика пола, не коммерческое предложение.",
+      "2+1 Scale: 139 000 / 3 = 46 333,33 TRY в год против 83 983 за один кампанийный год.",
+      "Пол ветки 3,19% на весь базовый оборот 6 000 000 TRY = 191 400. Вместе с лицензией Scale = 275 383. Это нижняя граница ветки, не счёт.",
+      "Лицензия на один принятый заказ при заданных объёмах: Lift 37,28 TRY, Scale 14,00 TRY, Scale Plus 8,71 TRY. Следующий заказ лицензию не увеличивает.",
+      "Зачёркнутый Scale на 42,9% выше кампанийной цены. Это разрыв текущих цифр, не обещание продления."
+    ],
+    "inferences": [
+      "Для нового магазина применима платная сетка, не Start.",
+      "Основная сетка и FAQ предпочтительнее страницы e-ihracat при разнице в 7 TRY.",
+      "Корзины 1 / 5 / 15 пользователей читаются как порог смены пакета, потому что поместной цены нет. Это не доказанное правило блокировки в панели.",
+      "Полный счёт нельзя свести к лицензии: при быстром валёре комиссия способна превысить её.",
+      "КДВ в чекауте приложений — сигнал, что ikas умеет начислять налог сверху цены без НДС. Для ядровых пакетов страница этого не говорит."
+    ],
+    "hypotheses": [
+      "Кампания −30% и 2+1 могут не пережить продление, и второй год окажется ближе к зачёркнутому прайсу.",
+      "Оценка установки 24 000 TRY плюс КДВ может быть ценой assisted onboarding вне подарка.",
+      "После бесплатного окна Verimor и Yuddy становятся платными.",
+      "Письма брошенной корзины могут не входить в 1 000 кредитов, раз пакет называет их безлимитными. Обратное тоже не опровергнуто.",
+      "Квоты Core / Mid / Pro из ИИ-пересказа блога не используются как тариф."
+    ],
+    "contradictions": [
+      "FAQ обещает отсутствие сюрпризных доплат. Та же страница исключает домен, требует кредиты WhatsApp, показывает +0,60% к банковскому POS и тарифицирует карго по использованию. Договор отдельно оценивает работу вне пакета и перекладывает налоги.",
+      "Страница «почему ikas» говорит о безлимите товаров. Сетка режет Lift на 500. Пункт 4.20 оставляет ikas право лимитировать хранение и операции.",
+      "E-ihracat: Scale 83 976 и Scale Plus 139 416. FAQ основной сетки: 83 983 и 139 423.",
+      "FAQ пакетов: демо 7 дней. Сравнение с Shopify от 1 декабря 2026: пробный период 3 дня.",
+      "Пункт 4.2 сохраняет подписанный пакет и добавляет улучшения. Пункт 4.23 позволяет снимать функции без предупреждения.",
+      "Договор всё ещё перечисляет Start. Анонс говорит, что новые подключения Start закрыты в декабре 2026."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "kdv_and_stamp_duty",
+      "potential_effect": "Если кампанийные цены без КДВ, каждая строка лицензии вырастет на применимый налог. Гербовый сбор — отдельная касса без опубликованной суммы.",
+      "risk": "high",
+      "resolving_data": "Счёт или оферта со словами KDV dahil либо hariç и правило гербового сбора для clickwrap."
+    },
+    {
+      "field": "ikaspay_rate_card",
+      "potential_effect": "На базовом обороте один только пол быстрой ветки — 191 400 TRY, больше лицензии Scale. Чек выше 75 000, рассрочка и выплата на следующий день могут быть дороже.",
+      "risk": "high",
+      "resolving_data": "Таблица ikasPay по валёру, числу платежей, типу карты и сумме чека, и правило для неуспешных попыток."
+    },
+    {
+      "field": "marketing_license_price",
+      "potential_effect": "База и high отправляют больше 1 000 кредитов в месяц. Цена докупки скрыта в кабинете.",
+      "risk": "high",
+      "resolving_data": "Прайс лицензий маркетинга и шагов e-mail, плюс ответ, едят ли письма корзины этот кредит."
+    },
+    {
+      "field": "renewal_price",
+      "potential_effect": "Если скидка 30% не сохранится, зачёркнутый Scale равен 119 976 TRY, на 35 993 выше первого года. Это не обязательство.",
+      "risk": "high",
+      "resolving_data": "Письменная цена продления или фраза, что уплаченная цена и есть цена продления."
+    },
+    {
+      "field": "cargo_tariff",
+      "potential_effect": "86,90 TRY — пол. Фактический desi и НДС кредита решают, обгонит ли карго лицензию.",
+      "risk": "high",
+      "resolving_data": "Таблица desi в приложении, режим КДВ и срок сгорания грузового кредита."
+    },
+    {
+      "field": "whatsapp_credit_price",
+      "potential_effect": "Возврат корзины в WhatsApp на Scale Plus добавляет кредиты ikas или счёт Twilio.",
+      "risk": "medium",
+      "resolving_data": "Цены пакетов кредитов либо подтверждение, что биллится только Twilio."
+    },
+    {
+      "field": "seat_and_product_enforcement",
+      "potential_effect": "Если 1, 5 и 15 пользователей — жёсткий потолок, второй пользователь Lift или шестой Scale стоит целого пакета.",
+      "risk": "medium",
+      "resolving_data": "Поведение панели на лимите и формула доплаты за апгрейд ядровой лицензии."
+    },
+    {
+      "field": "premium_tier_2_scope",
+      "potential_effect": "Годовая касса пола — 480 000 и 600 000 TRY, если 40 000 и 50 000 это месяцы. Состав Tier 2 не расписан.",
+      "risk": "medium",
+      "resolving_data": "Order form Premium с суммой, сроком и составом."
+    },
+    {
+      "field": "downgrade_and_notice",
+      "potential_effect": "Апгрейд разрешён явно. Понижение, срок уведомления об отказе от продления и исключение из невозврата не описаны.",
+      "risk": "medium",
+      "resolving_data": "Пункты order form о понижении, уведомлении и отмене."
+    },
+    {
+      "field": "post_gift_vendor_services",
+      "potential_effect": "После первого года Verimor и Yuddy могут стать платными. 24 000 TRY плюс КДВ может оказаться ценой установки вне подарка.",
+      "risk": "medium",
+      "resolving_data": "Прайс Verimor и Yuddy после бесплатного окна и смета установки после 11 декабря 2026."
+    },
+    {
+      "field": "two_plus_one_end_date",
+      "potential_effect": "Трёхлетние суммы могут исчезнуть. Датирован только подарок установки, до 11 декабря 2026.",
+      "risk": "medium",
+      "resolving_data": "Условия и дата окончания 2+1 на странице оплаты."
+    },
+    {
+      "field": "data_retention",
+      "potential_effect": "Заказы, платёжная история и события маркетинга могут удаляться по сроку, который задаёт ikas. Это риск выхода, не строка хранения.",
+      "risk": "medium",
+      "resolving_data": "Срок хранения заказов, клиентов, платёжных логов и маркетинговых событий."
+    }
+  ],
+  "sources": [
+    {"id": "src_pricing", "title": "E-Ticaret Paketleri ve Fiyatları", "url": "https://ikas.com/tr/e-ticaret-paketleri", "retrieved_at": "2026-12-11"},
+    {"id": "src_fiyatlar", "title": "E-Ticaret Paketleri, URL из договора", "url": "https://ikas.com/tr/fiyatlar", "retrieved_at": "2026-12-11"},
+    {"id": "src_premium", "title": "ikas Premium", "url": "https://ikas.com/tr/premium", "retrieved_at": "2026-12-11"},
+    {"id": "src_eihracat", "title": "E-İhracat Paketleri", "url": "https://ikas.com/tr/e-ihracat-paketleri", "retrieved_at": "2026-12-11"},
+    {"id": "src_terms", "title": "ikas Kullanıcı Sözleşmesi", "url": "https://ikas.com/tr/ikas-kullanici-sozlesmesi", "retrieved_at": "2026-12-11"},
+    {"id": "src_pazarlama", "title": "ikas Pazarlama", "url": "https://ikas.com/tr/pazarlama", "retrieved_at": "2026-12-11"},
+    {"id": "src_marketing_upgrade", "title": "Upgrade marketing license or email limit", "url": "https://support.ikas.com/how-to-upgrade-your-ikas-marketing-license-or-increase-your-email-sending-limit", "retrieved_at": "2026-12-11"},
+    {"id": "src_cargo", "title": "ikas Kargo Anlaşmaları", "url": "https://support.ikas.com/tr/ikas-kargo-anlasmalari", "retrieved_at": "2026-12-11"},
+    {"id": "src_netgsm", "title": "NetGSM Entegrasyonu", "url": "https://support.ikas.com/tr/netgsm-entegrasyonu", "retrieved_at": "2026-12-11"},
+    {"id": "src_twilio", "title": "Twilio for WhatsApp", "url": "https://support.ikas.com/how-to-set-up-and-use-the-twilio-app-for-whatsapp", "retrieved_at": "2026-12-11"},
+    {"id": "src_cart", "title": "Terkedilmiş Sepet Otomasyonu", "url": "https://support.ikas.com/tr/terkedilmis-sepet-otomasyonu", "retrieved_at": "2026-12-11"},
+    {"id": "src_export_products", "title": "Toplu ürün yükleme ve dışa aktarma", "url": "https://support.ikas.com/tr/dosya-ile-toplu-urun-yukleme", "retrieved_at": "2026-12-11"},
+    {"id": "src_export_customers", "title": "Toplu müşteri yükleme", "url": "https://support.ikas.com/tr/dosya-ile-toplu-musteri-yukleme-duzenleme", "retrieved_at": "2026-12-11"},
+    {"id": "src_export_orders", "title": "Siparişler", "url": "https://support.ikas.com/tr/siparisler", "retrieved_at": "2026-12-11"},
+    {"id": "src_api", "title": "Admin API rate limits", "url": "https://builders.ikas.com/docs/admin-api/rate-limits", "retrieved_at": "2026-12-11"},
+    {"id": "src_app_plans", "title": "App plan billing", "url": "https://builders.ikas.com/tr/docs/app-development/admin-app/plans", "retrieved_at": "2026-12-11"},
+    {"id": "src_pos_blog", "title": "POS ücretleri", "url": "https://ikas.com/tr/blog/pos-ucretleri-ve-giderleri", "retrieved_at": "2026-12-11"},
+    {"id": "src_start", "title": "Start paketi kapandı", "url": "https://ikas.com/tr/blog/herkes-e-ticaret-yapabilsin-diye-start-paketimiz-artik-ucretsiz", "retrieved_at": "2026-12-11"},
+    {"id": "src_shopify_compare", "title": "ikas vs Shopify", "url": "https://ikas.com/tr/blog/ikas-vs-shopify", "retrieved_at": "2026-12-11"},
+    {"id": "src_neden", "title": "Neden ikas", "url": "https://ikas.com/tr/neden-ikas", "retrieved_at": "2026-12-11"},
+    {"id": "src_mail_blog", "title": "Toplu mail, AI özeti", "url": "https://ikas.com/tr/blog/toplu-mail-gonderme", "retrieved_at": "2026-12-11"},
+    {"id": "src_shopier_calc", "title": "Shopier komisyon hesaplama", "url": "https://ikas.com/tr/shopier-komisyon-hesaplama", "retrieved_at": "2026-12-11"}
+  ]
+}

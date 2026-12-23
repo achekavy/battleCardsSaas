@@ -1,0 +1,887 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Годовой sales-led контракт. Сайт Zuora ставку не показывает. Счёт прямого клиента — base order form плюс модули и договорные allowances: Active Subscribers, Billing Volume, Revenue transactions и, с 2026-12-01, отдельный Zuora Payments Committed Volume. Превышение закрывается докупкой или апгрейдом; через 30 дней Zuora может выставить этот счёт сама. Единственные полные публичные цены — три годовых бандла AWS: 75000, 175000 и 250000 USD.",
+    "hidden_driver": "Не сиденья сотрудников, а объём, который заказчик проводит через платформу, и модули, которые витрина показывает частями одной системы: usage metering, CPQ, payments, коннекторы, песочницы, fraud screens и workflow tasks.",
+    "main_risk": "Новый Billing-договор больше не печатает пороги 25 000 / 500 000 / 2 000 000 и квоту 10M usage events, но MSA сохраняет право Zuora инвойсить overage и поменять цену продления за 30 дней. List price AWS, медиана чужих сделок и legacy-пороги — три разные системы, их нельзя перемножать.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Zuora",
+    "version": "Billing Modular Catalog, действует с 2026-12-01; US Online MSA May 2025. Legacy Editions от 2025-05-20 и модули от 2023-08-04 учтены отдельно.",
+    "as_of": "2026-12-11",
+    "geography": "US",
+    "currency": "USD",
+    "tax_mode": "exclusive",
+    "assumptions": [
+      "Новый клиент, первый год, оплата ежегодно вперёд.",
+      "Прямой договор по US MSA. AWS — отдельный прайс, не эквивалент Core/Pro/Elite.",
+      "Модельные объёмы, потому что они не были заданы: 10 000, 100 000 и 1 000 000 active subscribers.",
+      "EMEA и Japan MSA в суммы не входят."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "На zuora.com нет публичной цены, сетки планов и ставки overage. FAQ отправляет за пакетом к Zuora.",
+      "Zuora сама называет драйверы цены: продукты, scope, transaction volume, business model, регионы и внедрение, и советует отдельно подтвердить модули, окружения, сущности, объёмы и поддержку.",
+      "Можно начать с одного продукта и расширяться; компания не обязана быть очень крупной, чтобы купить Zuora.",
+      "Маркетинг: внедрение не обязано быть сложным, и на вопрос «трудно ли внедрять Zuora» страница отвечает «нет». Срок и цена внедрения на странице не названы.",
+      "Главная обещает масштаб до миллиардов usage events в день. Это заявление о пропускной способности, не о включённой квоте.",
+      "«Trial» — заявка, по которой Zuora даёт среду под бизнес клиента. Это не открытый бесплатный production-тариф и не калькулятор.",
+      "Главная описывает Billing, Revenue, Payments, Collections и CPQ как одну monetization-платформу. Коммерческие матрицы продают payments, CPQ, usage metering и часть песочниц отдельно.",
+      "В матрице Editions (с 2025-05-20) валюты в продуктовом каталоге помечены Unlimited. В модулях от 2023-08-04 у Central Billing указан Limit 1 currency. В modular catalog от 2026-12-01 лимит валют не опубликован."
+    ],
+    "formula": "Invoice_t = max(Minimum_unknown, Base(order form edition or AWS SKU, allowances for Active Subscribers and/or Billing Volume) + Modules(Revenue, CPQ, Payments Committed Volume, Collections, usage mediation, Fraud, workflow) + StorageOverage(custom-object records above the included cap) + UsageOverage(subscribers, usage records, workflow tasks, screening requests, revenue transactions, payments volume) + FixedExtras(extra sandboxes, connectors, tax engines, e-invoice countries, gateways, university seats, Premium support, TAM, ESA, multi-org) + Services(SOW)) - Discounts_unknown + PassThrough(payment processor, tax vendor, Stripe bank verification) + Taxes(exclusive, admin-user location). Превышение allowance: в течение 30 дней после уведомления докупить entitlement или перейти на следующий уровень, иначе Zuora может выставить счёт за добавку, приостановить доступ или расторгнуть order form.",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "public_working",
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://www.zuora.com/ — цены нет",
+      "https://www.zuora.com/frequently-asked-questions/ — описание драйверов без ставок",
+      "https://www.zuora.com/talk-to-sales/ — заявка на звонок",
+      "https://www.zuora.com/zuora-test-drive/ — заявка на trial",
+      "https://docs.zuora.com/ entitlements, SLA, usage policy, contractual consumption — квоты и правила, не ставки",
+      "https://aws.amazon.com/marketplace/pp/prodview-bzrc2ozdifpci — три фиксированные годовые цены",
+      "Поиск Azure Marketplace: обзор Zuora Revenue с кнопкой Contact me; вкладка Pricing отдельно не открывалась, ставка оттуда не взята",
+      "https://www.vendr.com/marketplace/zuora — опубликованная медиана сделок, не калькулятор объёма",
+      "Публичный JSON, XLSX или JS-калькулятор ставки Zuora на домене zuora.com не найден",
+      "Страница comparedge.com в поиске добавляла 36-месячные суммы; на снятом в тот же день листинге AWS их не было, в расчёт не брались"
+    ],
+    "formula": "Цена 12 месяцев равна опубликованной цене выбранного dimension: Launch 75000, Scale 175000, Enterprise 250000 USD. Объём подписчиков, billing volume и число units листинг не определяет. Повторное чтение страницы дало те же три числа. Это прайс фиксированных SKU, не калькулятор usage.",
+    "test_results": [
+      "Launch, 12 месяцев: 75000 USD",
+      "Scale, 12 месяцев: 175000 USD",
+      "Enterprise, 12 месяцев: 250000 USD",
+      "Повторное чтение листинга дало те же три числа.",
+      "Форма talk-to-sales и trial не запускались и цену не показывают."
+    ],
+    "discrepancies": [
+      "Имена Launch / Scale / Enterprise не совпадают ни с Growth / Enterprise / Nine, ни с Core / Pro / Elite.",
+      "Листинг включает Billing, CPQ и Revenue в каждый бандл. В modular catalog от 2026-12-01 CPQ и Payments помечены как paid add-on.",
+      "Текст AI Insights на странице AWS говорит, что цена масштабируется units. Видимая таблица — плоская цена dimension за 12 месяцев, без определения unit.",
+      "Прямой order form может задать другие allowances. Marketplace list не является ценой прямого договора и не является потолком: верх наблюдений Vendr 696804 USD выше Enterprise 250000 USD."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Active Subscribers",
+      "definition": "Уникальный Zuora account с хотя бы одним effective rate plan charge на дату замера. Метрика non-summable: одного account нельзя сложить по продуктам. В Contractual Consumption Metrics снимок Active Subscribers - Billing берётся на конец месяца. Editions с 2025-05-20 задают порог Zuora Central: Growth до 25 000, Enterprise до 500 000, Nine до 2 000 000 (лимит Nine не применяется к покупкам Nine до июля 2019). Дополнительные подписчики — отдельная плата. Modular catalog от 2026-12-01 этот порог не повторяет: для нового Billing-договора число задаёт order form, если задаёт.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "active subscriber account at month-end snapshot",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_glossary",
+        "src_consumption",
+        "src_editions",
+        "src_billing",
+        "src_msa"
+      ]
+    },
+    {
+      "name": "Billing Volume",
+      "definition": "Договорной allowance invoice / transaction volume. В интерфейсе потребления показывается текущий объём против committed volume, плюс OLI и subscription usage; снимок committed volume — на конец месяца. Документ приводит пример 165M committed и 45M used как иллюстрацию экрана, не как тариф. Аналитическая метрика Net Billing суммирует Invoice Item, Taxation Item, credit и debit memo items и adjustment-типы. Совпадение договорного Billing Volume с этой суммой — вывод, не дословное определение.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "undisclosed: transaction count or monetary volume",
+      "evidence_status": "inference",
+      "source_ids": [
+        "src_consumption",
+        "src_glossary",
+        "src_faq"
+      ]
+    },
+    {
+      "name": "Revenue transactions",
+      "definition": "Revenue Volume сравнивается с договорным allowance. В Editions для Zuora Revenue (ранее RevPro): Low Volume до 1 000 000 транзакций в год и 2 Revenue Sandbox; High Volume до 6 000 000 транзакций в год, дополнительные Transaction Records покупаются, тоже 2 Revenue Sandbox. Ставка транзакции не опубликована. Modular Billing catalog этот meter не описывает: Revenue остаётся отдельным продуктом.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "revenue transaction per year",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_editions",
+        "src_consumption"
+      ]
+    },
+    {
+      "name": "Usage / consumption records",
+      "definition": "Три живые формулировки. Modular catalog с 2026-12-01: Usage Event Ingestion, Meters и Traceability — paid add-on на Core, Pro и Elite, включённое количество не указано. Editions с 2025-05-20: Mediation входит и включает 10 000 000 Annual Usage Events, дальше события докупаются; mediation дедуплицирует и преобразует сырые данные. Модули с 2023-08-04: Consumption Record = each individual unique usage record, годовые пороги Bronze 10M, Silver 100M, Gold 300M. Для договора Billing, подписанного 2026-12-11, применима первая формулировка: модуль платный, квота в этой матрице не задана.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "unique usage or consumption record",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_billing",
+        "src_editions",
+        "src_modules"
+      ]
+    },
+    {
+      "name": "Workflow tasks",
+      "definition": "Годовая квота workflow tasks продаётся отдельно от base fee. Ось Professional / Advanced / Expert, не Growth / Enterprise / Nine: 5 000 000, 25 000 000 и 100 000 000 tasks included, дальше докупаются. Zuora может throttle при высоком объёме и поставить workflow на паузу. Технический предел повтора задачи — 100 раз в sandbox и 1000 в production; это не цена. Что именно считается одной task, прайс не определяет сверх слова task.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "workflow task per year",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_editions",
+        "src_workflow"
+      ]
+    },
+    {
+      "name": "Fraud screening requests",
+      "definition": "Fraud Protection — paid add-on. Покупка access fee включает 50 000 Screening Requests. Дополнительные запросы нужно купить заранее, иначе начисляется overage за Screening Request. Screening Request = each Purchase API request. Период, в котором сгорают 50 000, и ставка overage не опубликованы. В Editions ячейка Fraud тоже помечена additional cost при тех же 50 000.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "Purchase API request",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_modules",
+        "src_editions"
+      ]
+    },
+    {
+      "name": "Zuora Payments Committed Volume",
+      "definition": "С 2026-07-16 функции Payments даются только с лицензией Zuora Payments Committed Volume или с указанными add-on. С 2026-12-01 payments больше не входят в platform fee Zuora Billing и Zuora for Finance. Единица committed volume, включённое количество и ставка не опубликованы. Ретраи и failover описаны как возможности продукта; их коэффициент к committed volume не задан.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": null,
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_payments",
+        "src_billing"
+      ]
+    },
+    {
+      "name": "Tenants and sandboxes",
+      "definition": "Editions: 1 production tenant; API sandboxes 1 / 2 / 5; прочие non-production tenants 0; Central Sandbox — additional cost на Growth, Enterprise и Nine. Modular Billing: Central Sandbox 1 / 1 / 2 included и дальше за плату; Developer Sandbox 1 / 1 / 2 included и дальше за плату. Дополнительные API-sandbox tenants — recurring annual fee без опубликованной ставки. Non-production не имеет uptime SLA. В sandbox нельзя класть Personal Data и Financial Account Data.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "tenant",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_editions",
+        "src_billing",
+        "src_sandbox",
+        "src_sla",
+        "src_msa"
+      ]
+    },
+    {
+      "name": "Custom object records",
+      "definition": "Modular catalog: Core — 5 objects до 25 000 records каждый; Pro — 10 objects до 10 000 000; Elite — 20 objects до 10 000 000. Дополнительные objects — paid add-on. Это накопительный stock. Audit trail финансовых настроек хранится 7 лет на всех трёх уровнях и в старых матрицах; отдельной цены за год хранения нет.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "custom object record",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_billing",
+        "src_editions"
+      ]
+    },
+    {
+      "name": "Connectors, tax, e-invoicing, gateways",
+      "definition": "Modular catalog: каждый data-warehouse connector — paid, per connector; Salesforce, HubSpot, NetSuite и app-store connectors — paid; tax connector или Z-Tax — 1 included на Core и Pro, 2 на Elite, дальше за плату; eInvoicing — 1 страна included, дальше за плату. Editions включают payment gateways до 2 / 5 / 10. Список «40 gateways» в FAQ — каталог возможных интеграций, не включённое количество. Multi-Org на новом каталоге — paid на всех уровнях. Editions: multi-entity 0 на Growth и Enterprise, additional cost на Nine.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "connector, gateway, tax engine, or e-invoice country",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_billing",
+        "src_editions",
+        "src_faq"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Ежемесячно выставить счёт одному живому подписчику",
+      "chain": [
+        "account с effective rate plan charge",
+        "month-end Active Subscriber snapshot",
+        "invoice item",
+        "taxation item",
+        "credit или debit memo при корректировке",
+        "revenue transaction",
+        "workflow task, если автоматизация куплена"
+      ],
+      "billable_links": [
+        "account с effective charge -> month-end Active Subscriber: creates_billable_unit=True, units_per_event=1",
+        "month-end Active Subscriber -> invoice item: creates_billable_unit=True, units_per_event=None",
+        "invoice item -> taxation item: creates_billable_unit=None, units_per_event=None",
+        "invoice item -> revenue transaction: creates_billable_unit=True, units_per_event=None",
+        "invoice item -> workflow task: creates_billable_unit=True, units_per_event=None"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 1
+      }
+    },
+    {
+      "business_action": "Принять сырое usage-событие клиента и оценить его",
+      "chain": [
+        "raw event",
+        "mediation dedupe and transform",
+        "usage record",
+        "rating",
+        "invoice line",
+        "revenue transaction"
+      ],
+      "billable_links": [
+        "raw event -> usage record: creates_billable_unit=True, units_per_event=None",
+        "usage record -> invoice line: creates_billable_unit=True, units_per_event=None",
+        "invoice line -> revenue transaction: creates_billable_unit=True, units_per_event=None"
+      ],
+      "factor": {
+        "low": null,
+        "base": null,
+        "high": null
+      }
+    },
+    {
+      "business_action": "Списать оплату, включая неуспешную попытку и retry",
+      "chain": [
+        "payment attempt",
+        "Purchase API request",
+        "screening request if Fraud is licensed",
+        "retry policy",
+        "another Purchase API request",
+        "Payments Committed Volume"
+      ],
+      "billable_links": [
+        "Purchase API request -> screening request: creates_billable_unit=True, units_per_event=1",
+        "failed payment -> retry Purchase API request: creates_billable_unit=True, units_per_event=1",
+        "payment attempt -> Payments Committed Volume: creates_billable_unit=None, units_per_event=None"
+      ],
+      "factor": {
+        "low": 1,
+        "base": null,
+        "high": null
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": null
+        },
+        {
+          "name": "modules",
+          "amount": null
+        },
+        {
+          "name": "usage_overage",
+          "amount": null
+        },
+        {
+          "name": "services",
+          "amount": null
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "base",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": null
+        },
+        {
+          "name": "modules",
+          "amount": null
+        },
+        {
+          "name": "usage_overage",
+          "amount": null
+        },
+        {
+          "name": "services",
+          "amount": null
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "high",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": null
+        },
+        {
+          "name": "modules",
+          "amount": null
+        },
+        {
+          "name": "usage_overage",
+          "amount": null
+        },
+        {
+          "name": "services",
+          "amount": null
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "threshold",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "marginal_subscriber",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "year_1",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "aws_launch_subscription",
+          "amount": 75000
+        },
+        {
+          "name": "implementation",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "steady",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "renewal_subscription",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "unused_prepaid_fees",
+          "amount": null
+        },
+        {
+          "name": "financial_data_export",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Прямой US order form, ежегодно вперёд. Ставка не опубликована. Не складывать с строками AWS и Vendr."
+    },
+    {
+      "category": "subscription",
+      "amount": 75000,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "AWS Marketplace Launch, 12 месяцев, бандл Billing+CPQ+Revenue. Не цена modeled low-сценария."
+    },
+    {
+      "category": "subscription",
+      "amount": 175000,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "AWS Marketplace Scale, 12 месяцев, тот же состав бандла."
+    },
+    {
+      "category": "subscription",
+      "amount": 250000,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "AWS Marketplace Enterprise, 12 месяцев, тот же состав бандла. Не потолок прямых сделок."
+    },
+    {
+      "category": "subscription",
+      "amount": 170000,
+      "currency": "USD",
+      "estimate_class": "benchmark_or_hypothesis",
+      "note": "Vendr, февраль 2026: медиана 170000 USD в год, показанный диапазон 26883–696804. Выборка в шапке 96 сделок, в тексте 149. Не привязано к подписчикам. Не складывать с AWS."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Professional services только по SOW. Zuora ставку не публикует. Premium support прямо исключает внедрение и миграцию."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "benchmark_or_hypothesis",
+      "note": "Лендинг интегратора Smartbrain: 75000 USD за базовую конфигурацию до 400000+ USD за сложное внедрение. Один заинтересованный источник, без публичного SOW Zuora."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "FAQ называет миграцию фактором срока и предлагает чистить исходные данные. Отдельной цены миграции нет. Milo на главной — маркетинговое сокращение внедрения, не прайс."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Коннекторы CRM, ERP, склада и app store в новом каталоге платные, ставка не опубликована. Клиентская разработка поверх API не оценена: нет часов и ставки часа."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "MSA разрешает нанять третью сторону на professional services. Обязательного партнёра нет. Публичного обязательного минимума нет."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Клиент ведёт каталог, биллинг и интеграции. Часы и полная стоимость часа не заданы, поэтому сумма не считается."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Операции биллинга и revenue остаются у клиента, если не куплен Turnkey managed service. Цена managed service не опубликована."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Платёжный процессор, налоговый вендор и Salesforce оплачиваются им напрямую. Надбавка AWS infrastructure в дисклеймере маркетплейса не принята за счёт клиента: для SaaS-листинга это стандартная оговорка, отдельной ставки нет."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Клиент сам соблюдает PCI DSS, если обрабатывает карты. Protect и Fraud — платные добавки без публичной цены. Стоимость собственного аудита клиента неизвестна."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Standard Support входит в Core, Pro и Elite. Premium SLA входит в Pro и Elite и продаётся отдельно на Core и Growth; uptime 99.9% на Core/Growth нет. Цена Premium, TAM и ESA не опубликована. Кредит SLA — 10% или 25% доли месячных annual fees, не отдельный прайс."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Неиспользованная предоплата не возвращается, кроме pro-rata при неисправленном нарушении Zuora. 30 дней на выгрузку персональных данных. Плата за выгрузку Financial Account Data в US-документах не названа."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Сайт не называет ставку. Договорные meters в продукте — Active Subscribers, Billing Volume и Revenue Volume, а у Payments — Committed Volume. FAQ прямо называет transaction volume драйвером цены.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Active Subscribers и custom-object records — stock со снимком или потолком. Billing volume, revenue transactions, usage records, workflow tasks и screening requests — flow за период. Рост базы двигает stock, а инвойсы, usage и ретраи двигают flow.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "Один живой подписчик может дать строку инвойса, налоговую строку, revenue transaction и workflow task. Один платёжный вызов даёт screening request, а retry — ещё один. Количественный коэффициент Zuora не публикует.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "double_counting",
+      "explanation": "Net Billing включает и invoice item, и taxation item, и memo items. Если договорный Billing Volume устроен так же, налог и корректировка считаются объёмом ещё раз. Это гипотеза: документ потребления говорит invoice/transaction volume, но не приравнивает его к Net Billing.",
+      "evidence_status": "hypothesis"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "Custom objects упираются в потолок records и затем продаются пакетом. Audit trail хранится 7 лет. Удаление подписчика до month-end снимка уменьшает subscriber stock; опубликованного правила, что удаление стирает уже посчитанный billing volume периода, нет.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Legacy Editions: 25 000, 500 000 и 2 000 000 active subscribers. Выше порога — докупка или следующий уровень. MSA даёт 30 дней после уведомления, затем Zuora может сама выставить счёт за entitlement или upgrade. Новый Billing catalog порог не печатает, но механизм overage в MSA остаётся.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "AWS продаёт Billing, CPQ и Revenue одним годовым бандлом. Прямой modular catalog с 2026-12-01 продаёт CPQ и Payments отдельно, а payments с этой даты вынуты из platform fee. «Одна платформа» на главной не равна одному включённому счёту.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "paid_security",
+      "explanation": "Protect — paid add-on на Core, Pro и Elite. Fraud Protection — paid add-on с 50 000 запросов. Premium SLA нет на Growth и Modular Core: там нет uptime commitment. SSO в новом каталоге входит в базу; в legacy Growth SSO помечен additional cost.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Лишние Central и Developer sandboxes и любые дополнительные API-sandbox tenants — ежегодная плата. В legacy Central Sandbox платный на всех editions, а прочие non-production tenants включены нулём. Песочница без SLA и без права хранить платёжные и персональные данные.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Order form по умолчанию продлевается сам. Отказ — за 90 дней, но пункт подчинён §8.4: Zuora меняет renewal fee уведомлением за 30 дней, а клиент должен отказаться не позднее чем за 20 дней до конца срока, иначе новая цена действует. Плата non-refundable. Отзыв на странице AWS от 2026-10-10 описывает резкий рост и попытку перевести продление на 3 года; это один отзыв, не ставка.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Шлюз, Salesforce, налог и другие продукты вне Zuora клиент покупает у третьих лиц. Bank verification идёт через Stripe, цену называет account team. FAQ подтверждает, что settlement и комиссии зависят от провайдера, а не закрыты абонплатой Zuora.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Годовая плата non-cancelable и non-refundable, кроме pro-rata при неисправленном нарушении Zuora. После расторжения 30 дней на выгрузку персональных данных, затем удаление. Выгрузку Financial Account Data делает Zuora. В US MSA и DPA цена этой выгрузки не названа. Zuora сохраняет права на материалы professional services. Японский MSA, не применимый к US-сценарию, прямо берёт плату по ставке PS после одной бесплатной выгрузки.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по размеру: edition или SKU плюс договорный объём, а не один прайс.",
+      "Land-and-expand: FAQ прямо предлагает начать с одного продукта. Каталог 2026-12-01 вынес payments, CPQ и usage в add-on.",
+      "Налог на рост usage: подписчики, billing volume, revenue transactions, usage records, workflow tasks, screening requests и payments committed volume.",
+      "Метрика ближе к ценности операции клиента, чем к числу его сотрудников, но песочницы, коннекторы и SLA продаются рядом с ней.",
+      "Риск объёма на клиенте: годовая предоплата и право Zuora инвойсить overage.",
+      "Стоимость выхода: non-refundable предоплата, окно выгрузки 30 дней и выгрузка карточных данных силами Zuora."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "low",
+        "rationale": "Сайт без ставок. Три одновременные матрицы. Единственные полные цены — три SKU AWS, и они не сопоставлены с квотами."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "low",
+        "rationale": "Несколько meters, неопубликованные overage и право изменить renewal fee за 30 дней при отказе за 20 дней."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент решает, покупать ли usage, fraud, workflow и лишние песочницы. Ретраи платежей и налоговые строки могут множить flow уже после этой покупки, а через 30 дней Zuora может выставить overage сама."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Подписчик и объём счетов связаны с операцией, которую Zuora ведёт. Коннектор, песочница и SLA на Core продаются отдельно от этой операции."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "low",
+        "rationale": "Legacy-пороги 25 000, 500 000 и 2 000 000 — ступени, не плавная ставка. Новый каталог ступень не публикует, поэтому масштаб ещё менее предсказуем. Performance Booster Elite — отдельный продукт шарда."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Один подписчик, один usage event и один платёж могут задеть сразу stock подписчиков, billing volume, revenue, workflow и fraud screens."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Non-cancelable годовая предоплата, auto-renewal, одностороннее изменение renewal fee, право инвойсить overage и приоритет order form над MSA."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "high",
+        "rationale": "Предоплата не возвращается, кроме нарушения Zuora. Персональные данные — 30 дней. Карточные данные выгружает Zuora, US-плата за это не опубликована. Права на материалы внедрения остаются у Zuora."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "AWS, продавец Zuora: Launch 75000, Scale 175000, Enterprise 250000 USD за 12 месяцев.",
+      "Modular Billing с 2026-12-01: usage, CPQ, Payments, Protect и multi-org — paid add-on на Core, Pro и Elite. Premium SLA входит в Pro и Elite и продаётся отдельно на Core. Именованный Premium Support, TAM и ESA — paid add-on на всех трёх уровнях. SSO входит во все три уровня. Central Sandbox: 1 / 1 / 2 included.",
+      "С 2026-12-01 payments не входят в platform fee Billing. С 2026-07-16 нужен Zuora Payments Committed Volume.",
+      "Editions с 2025-05-20: Active Subscribers до 25 000 / 500 000 / 2 000 000. Mediation включает 10M годовых usage events. Fraud — add-on с 50 000 Purchase API requests.",
+      "US MSA: годовая предоплата, non-refundable, overage можно инвойсить через 30 дней, renewal fee меняется уведомлением за 30 дней, отказ клиента — за 20 дней, общий non-renewal — за 90 дней и подчинён этому пункту.",
+      "Growth и Modular Core не имеют uptime SLA. Pro, Elite, Enterprise и Nine: 99.9% за квартал, кредиты 10% и 25%."
+    ],
+    "calculations": [
+      "Суммы low, base и high для 10 000, 100 000 и 1 000 000 подписчиков не вычислялись: ставки за единицу нет.",
+      "75000, 175000 и 250000 не умножались на объём. Это опубликованные цены трёх SKU.",
+      "Деление 75000 на 25000 не делалось: квота Launch не опубликована, частное было бы ложной ценой подписчика."
+    ],
+    "inferences": [
+      "Для нового Billing-договора на 2026-12-11 применяется modular catalog, а не пороги Editions. MSA всё равно позволяет order form задать свои лимиты и позволяет Zuora инвойсить превышение.",
+      "Месячный инвойс не умножает Active Subscribers: это снимок уникальных accounts. Он может умножать Billing Volume, если каждая строка и налог входят в transaction volume.",
+      "Повторный Purchase API request при retry считается ещё одним screening request, потому что определение — каждый такой вызов.",
+      "Окно решения по новой renewal-цене сжимается примерно до 10 дней: уведомление за 30 дней, отказ не позднее чем за 20. Общий отказ без изменения цены — за 90 дней, и он подчинён §8.4."
+    ],
+    "hypotheses": [
+      "Договорный Billing Volume может считать invoice item и taxation item отдельными единицами, потому что так устроена метрика Net Billing. Прямого знака равенства в документе потребления нет.",
+      "Медиана Vendr 170000 USD в год и диапазон 26883–696804 описывают чужие покупки на февраль 2026, а не цену модельных 100 000 подписчиков. Число сделок на странице противоречит само себе: 96 и 149.",
+      "Внедрение может стоить от десятков до сотен тысяч USD. Единственная публичная вилка — лендинг интегратора 75000–400000+ USD. Ставки Zuora нет.",
+      "Отзыв от 2026-10-10 на странице AWS описывает резкое продление и давление на срок 3 года. Это один клиент, не таблица uplift."
+    ],
+    "contradictions": [
+      "Одновременно опубликованы три упаковки: модули Bronze/Silver/Gold с 2023-08-04, Editions Growth/Enterprise/Nine с 2025-05-20 и Billing Modular Catalog Core/Pro/Elite с 2026-12-01. Для нового Billing-договора на дату анализа применяется каталог от 2026-12-01. Старые матрицы остаются для уже подписанных договоров и для продуктов, которые новый каталог не закрывает.",
+      "Электронные платежи в Editions входят в базу, а сноска modular catalog говорит, что с 2026-12-01 payments больше не входят в platform fee Billing. Payments entitlements с 2026-07-16 требуют лицензию Committed Volume.",
+      "Usage: Editions включают Mediation и 10M годовых событий. Modular catalog помечает usage ingestion как paid add-on и не называет квоту. Модули 2023 года дают 10M, 100M или 300M unique consumption records по Bronze/Silver/Gold.",
+      "Central Sandbox в Editions — additional cost на всех уровнях. В modular catalog 1 или 2 Central Sandbox входят в базу, дальше за плату.",
+      "SSO в legacy Growth — additional cost, в Enterprise и Nine входит. В Core, Pro и Elite SSO входит в базу.",
+      "Валюты: Editions пишут Unlimited, Central Billing от 2023-08-04 пишет Limit 1 currency. Каталог 2026-12-01 лимит не публикует. Применимый лимит для нового договора не выбран.",
+      "Vendr пишет, что Zuora не публикует list price. AWS Marketplace публикует три годовые цены. Оба утверждения совместимы, если разделить сайт Zuora и маркетплейс, но их нельзя смешивать в одну «цену Zuora»."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "direct_base_fee",
+      "potential_effect": "Годовая база прямого договора может быть и ниже AWS Launch 75000, и выше AWS Enterprise 250000. Без order form сценарии 10k, 100k и 1M подписчиков не имеют суммы.",
+      "risk": "high",
+      "resolving_data": "Order form с edition, base fee, валютой и сроком."
+    },
+    {
+      "field": "which_volume_meter_is_priced",
+      "potential_effect": "Счёт может расти от подписчиков, от billing volume, от revenue transactions и от payments committed volume сразу. Неверный meter ломает прогноз при росте usage, а не базы.",
+      "risk": "high",
+      "resolving_data": "Определение billable metric и included quantity в order form."
+    },
+    {
+      "field": "overage_rates",
+      "potential_effect": "Шаг через 25 000, 500 000, 10M usage events, 50 000 screens или годовой потолок workflow не имеет долларовой цены. Zuora может выставить счёт сама.",
+      "risk": "high",
+      "resolving_data": "Ставка и блок докупки по каждому meter, и правило true-up."
+    },
+    {
+      "field": "payments_committed_volume_unit",
+      "potential_effect": "С 2026-12-01 платежи вынуты из базы. Нельзя понять, считается ли попытка, успешный платёж или сумма денег.",
+      "risk": "high",
+      "resolving_data": "Payments order form: определение committed volume, квота, ставка, отношение к retry."
+    },
+    {
+      "field": "new_catalog_subscriber_cap",
+      "potential_effect": "Нельзя считать, что новый Core включает 25 000 подписчиков. Этот порог есть только в legacy Editions.",
+      "risk": "high",
+      "resolving_data": "Подтверждение Zuora, действует ли порог Editions для modular catalog."
+    },
+    {
+      "field": "aws_sku_allowances",
+      "potential_effect": "Деление 75000 на 25000 дало бы 3 USD за подписчика и было бы ложным: листинг не задаёт квоту. 36-месячные цены из вторичной статьи не воспроизведены.",
+      "risk": "high",
+      "resolving_data": "Private offer или приложение к AWS-покупке с allowances."
+    },
+    {
+      "field": "renewal_uplift",
+      "potential_effect": "Продление может подорожать за 30 дней до конца при окне отказа 20 дней. Процент uplift неизвестен. Один отзыв говорит о большом росте и предложении 3 лет.",
+      "risk": "high",
+      "resolving_data": "История renewal order forms или письменный cap на uplift."
+    },
+    {
+      "field": "implementation_fee",
+      "potential_effect": "Год 1 может содержать внедрение того же порядка, что и подписка, или больше. Подставлять 0 нельзя. Вилка партнёра 75000–400000+ не подтверждена Zuora.",
+      "risk": "high",
+      "resolving_data": "SOW с фиксированной ценой, ролями и тем, что не входит."
+    },
+    {
+      "field": "us_financial_export_fee",
+      "potential_effect": "Выход может потребовать отдельный договор и плату за выгрузку карточных данных. Японский MSA это прямо пишет; US-текст плату не называет, поэтому в US-сумму она не поставлена.",
+      "risk": "medium",
+      "resolving_data": "US order form или письмо Zuora о плате и формате выгрузки Financial Account Data."
+    },
+    {
+      "field": "screening_quota_period",
+      "potential_effect": "50 000 запросов могут быть на весь срок или на год. Если это не годовая квота, fraud-overage наступает раньше.",
+      "risk": "medium",
+      "resolving_data": "Период сброса 50 000 Screening Requests и цена следующего блока."
+    },
+    {
+      "field": "tax_amount",
+      "potential_effect": "К цене добавляется налог по адресу admin user. Сумма зависит от штата и exemption.",
+      "risk": "medium",
+      "resolving_data": "Адрес admin user и tax exemption certificate."
+    },
+    {
+      "field": "minimum_commit",
+      "potential_effect": "Минимальный commit прямого договора не опубликован. AWS Launch 75000 — цена одного SKU, не доказанный минимум Zuora.",
+      "risk": "medium",
+      "resolving_data": "Минимальный order value в коммерческом предложении."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_home",
+      "title": "src_home",
+      "url": "https://www.zuora.com/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_faq",
+      "title": "src_faq",
+      "url": "https://www.zuora.com/frequently-asked-questions/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sales",
+      "title": "src_sales",
+      "url": "https://www.zuora.com/talk-to-sales/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_trial",
+      "title": "src_trial",
+      "url": "https://www.zuora.com/zuora-test-drive/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_editions",
+      "title": "src_editions",
+      "url": "https://docs.zuora.com/en/entitlements/current-entitlements/zuora-editions",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_billing",
+      "title": "src_billing",
+      "url": "https://docs.zuora.com/en/entitlements/current-entitlements/zuora-billing-entitlements",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_payments",
+      "title": "src_payments",
+      "url": "https://docs.zuora.com/en/entitlements/current-entitlements/zuora-payments-entitlements",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_modules",
+      "title": "src_modules",
+      "url": "https://docs.zuora.com/en/entitlements/current-entitlements/zuora-platform-modules",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_usage",
+      "title": "src_usage",
+      "url": "https://docs.zuora.com/en/entitlements/current-entitlements/usage-of-the-zuora-service",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_consumption",
+      "title": "src_consumption",
+      "url": "https://docs.zuora.com/en/zuora-platform/system-management/command-center/administration-and-monitoring/contractual-consumption-metrics",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_glossary",
+      "title": "src_glossary",
+      "url": "https://docs.zuora.com/en/zuora-platform/data/analytics-quick-reference/analytics-metric-glossary",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sla",
+      "title": "src_sla",
+      "url": "https://docs.zuora.com/en/support-and-policies/service-level-agreements/zuora-support-and-service-level-agreement",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_msa",
+      "title": "src_msa",
+      "url": "https://www.zuora.com/documents/legal/master-subscription-agreements-and-non-disclosure-agreements/US_Online_MSA_May%202025.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_dpa",
+      "title": "src_dpa",
+      "url": "https://www.zuora.com/wp-content/uploads/2025/11/Zuora_CustomerDPA_Oct_2025_presigned.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_japan",
+      "title": "src_japan",
+      "url": "https://www.zuora.com/documents/legal/master-subscription-agreements-and-non-disclosure-agreements/Japan_MSA_Online_09292022.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sandbox",
+      "title": "src_sandbox",
+      "url": "https://docs.zuora.com/en-us/basics/environments/zuora-billing-testing-environments/api-sandbox",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_workflow",
+      "title": "src_workflow",
+      "url": "https://docs.zuora.com/en/zuora-platform/extensibility/workflow/learn-workflow/workflow-limits",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_premium",
+      "title": "src_premium",
+      "url": "https://docs.zuora.com/en/support-and-policies/support/enhanced-support-services/premium-and-premium-elite-support-services",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_aws",
+      "title": "src_aws",
+      "url": "https://aws.amazon.com/marketplace/pp/prodview-bzrc2ozdifpci",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_vendr",
+      "title": "src_vendr",
+      "url": "https://www.vendr.com/marketplace/zuora",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_smartbrain",
+      "title": "src_smartbrain",
+      "url": "https://smartbrain.io/landing/zuora-billing-implementation-118",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

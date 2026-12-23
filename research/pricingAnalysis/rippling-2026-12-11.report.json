@@ -1,0 +1,666 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Модульная подписка: Order Form фиксирует минимум пользователей и ставку по каждому сервису. Публичный вход — «от $8 за сотрудника в месяц» плюс месячная база. Payroll нельзя купить без HRIS: блог Rippling ставит HRIS от $8 и US Payroll ещё $8 при годовой оплате или $10 при месячной. Benefits от $5, Time & Attendance от $2, IAM от $8 и expense management $14 опубликованы как старты в блогах, не в прайс-карточке.",
+    "hidden_driver": "Один человек попадает в разные user type. В публичном order form это Everyone, Employee Only, Benefits Eligible и T&A Users, причём админы и согласующие, которые сами не трекают время, из T&A исключены. Форма на /pricing спрашивает «employees + contractors» одним полем, а договор считает Users и не даёт уменьшить их число до конца срока.",
+    "main_risk": "Счёт на срок предоплачен и не возвращается, если клиент просто выключит аккаунт. Места сверх минимума доплачиваются с календарного месяца добавления до конца срока. Потолок renewal — большее из 5% и CPI-U, и только если прошлый срок был не короче года, состав сервисов и условия оплаты не изменились, а число Users не снизили. Сложение опубликованных стартов для 100 человек на HRIS, payroll, benefits и time даёт $28 080 в год до налогов. Это list-start, не цена сделки.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Rippling (People Center, Inc.)",
+    "version": "US pricing and quote form retrieved 2026-12-11; Customer Terms last updated 2026-11-04; Payroll Additional Terms last updated 2026-10-29; PSA, Bill Pay, Timeclock and DPA last updated 2026-07-02",
+    "as_of": "2026-12-11",
+    "geography": "United States",
+    "currency": "USD",
+    "tax_mode": "exclusive",
+    "assumptions": [
+      "Новый коммерческий покупатель в США, срок 12 месяцев, годовая оплата в low, base и high. Налоги, FX и карточные сборы не включены.",
+      "Месячная база в сценариях — $40 со страницы small business. Страницы с $35 per month и $35 per employee в сумму не подставлены.",
+      "HRIS $8 и US Payroll $8 сложены, потому что payroll review называет payroll дополнением к HRIS и запрещает купить его отдельно. FAQ small business называет те же $8 стартом payroll. Это конфликт, и сценарии следуют аддитивному чтению.",
+      "Base: 100 сотрудников, у каждого включены HRIS, US Payroll, Benefits от $5 и Time & Attendance от $2. High: 250 сотрудников и те же четыре линии плюс IAM от $8 и expense management $14. Low: 15 сотрудников, только HRIS и US Payroll.",
+      "Доля benefits-eligible и доля людей, которые трекают время, не опубликованы. Равенство этих счётчиков штату — верх для этих строк, не типичный микс.",
+      "Публичный order form Making Waves Academy (старт 2026-07-01, 160 users, годовой total commitment $65 534.67) — цена одной школы. В итоги сценариев он не подставлен.",
+      "UK-старт £7 и глобальные модули $32–$35, $499, $30 и $325 в low, base и high не входят."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Pricing FAQ: планы от $8 за сотрудника в месяц плюс месячная база, сумма зависит от продуктов, payroll — custom quote.",
+      "Small business: $8 per user per month плюс $40 в месяц. Там же FAQ называет $8 стартом payroll, обещает отсутствие минимума штата и говорит, что лишние штаты США не удорожают payroll. Печать и отправка W-2 и 1099 — small fee без суммы.",
+      "Payroll review, обновление 2026-06-17: HRIS от $8, domestic payroll $8 при годовой оплате и $10 при месячной. Payroll без HRIS купить нельзя. Off-cycle в native payroll, включая США, без платы за прогон. В части EOR и global payroll через партнёров off-cycle стоит $50 за сотрудника за прогон.",
+      "Блог от 2025-11-20: EOR от $499 PEPM, global payroll от $32–$35, contractors от $30, Contractor of Record от $325, T&A от $2, benefits от $5, global benefits от $20. Та же страница пишет, что длинных контрактов нет.",
+      "HRIS review, 2026-08-31: база HRIS от $8 и «base fee of $35 per employee per month». Для 100 человек на HRIS, payroll, benefits и time — «примерно $15–25». Global, IT и spend — «$30–50+». Badge, fingerprint и facial recognition — «до $190» за сотрудника в месяц, без ставки и единицы в договоре.",
+      "Сравнение с Gusto от 2025-11-11: $8 PEPM + $35 per month. Spend review от 2025-10-29: expense management $14 PEPM, в таблице HRIS показан как $35, и prose говорит «flat $35 per month». Corporate cards в том же обзоре +$8 PEPM. Карточная страница: нет annual fee и процентов на USD-покупки у US-мерчантов; иностранные транзакции — fees по Corporate Card Program Terms, ставка не опубликована.",
+      "Customer Terms от 2026-11-04: цена и минимум Users живут в Order Form. Минимум нельзя снизить в течение срока, свободное место можно отдать новому User. Добавленные Users оплачиваются до конца срока, по умолчанию с календарного месяца включения, даже если человек был в сервисе часть месяца. Подписка списывается в начале срока и, кроме прямо названных случаев, не возвращается. Выключение аккаунта договор и Order Form не прекращает.",
+      "Стартап-программа: 6 месяцев бесплатно для eligible US VC-backed startups. В payload страницы pricing есть текст реферальной gift card $250. Условия акции на странице — плейсхолдер даты, поэтому в сценарии скидка не ставилась."
+    ],
+    "formula": "Invoice_t = max(OrderFormMinimum_t, Base(user_type, service, headcount_t) + Modules(user_type, service, headcount_t) + FixedBaseFees_t + Usage_t + Services_t) - Discounts_t + PassThrough_t + Taxes_t",
+    "minimum": 40,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://www.rippling.com/pricing HTML retrieved 2026-12-11",
+      "https://www.rippling.com/pricing/quote",
+      "https://www.rippling.com/calculators",
+      "https://www.rippling.com/employee-cost-calculator",
+      "https://www.rippling.com/solutions/small-businesses",
+      "Help Center https://help.rippling.com требует логин",
+      "Поиск site:rippling.com по calculator, quote, overage и PEPM"
+    ],
+    "formula": null,
+    "test_results": [
+      "В HTML /pricing единственная ценовая сумма продукта — «$8 per employee per month» плюс неназванная monthly base fee. Строк pepm, overage, baseFee, unitPrice и calculatePrice нет.",
+      "Форма: formType Demo Request, кнопка Get my custom quote, успех ведёт на https://www.rippling.com/thank-you, scheduler включён, fastTrackType Payroll. Поле NumberOfEmployees — корзины 1–10, 11–50, 51–250, 251–1000, 1001+. Есть страна. Форма не отправлялась: отправка создала бы лид.",
+      "Страница /pricing/quote пишет, что Rippling свяжется и пришлёт цену. Суммы на ней нет.",
+      "Employee Cost Calculator и paycheck calculators считают стоимость найма и налог с зарплаты. Они не принимают модули Rippling и не возвращают счёт подписки, поэтому тестовые прогоны счёта на них не делались."
+    ],
+    "discrepancies": [
+      "Калькулятора счёта нет. Корзины штата на форме — сегментация лида, не опубликованные ценовые пороги.",
+      "Employee Cost Calculator — рабочий калькулятор другой величины. Называть его калькулятором подписки нельзя."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Users on an Order Form service",
+      "definition": "Customer Terms, раздел 4.1(b): клиент обязуется держать минимум Users по каждому Rippling Service на срок из Order Form. Число нельзя снизить, неиспользованное место можно передать новому User. Сверх минимума плата идёт за остаток срока. По умолчанию месяц включения считается целиком. User в разделе 1.5 — individual personnel or representative, не только сотрудник. Измерение usage — записи Rippling, если нет manifest error.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "User per service per Subscription Term",
+      "evidence_status": "fact",
+      "source_ids": ["src_tos"]
+    },
+    {
+      "name": "HRIS / platform seat",
+      "definition": "Стартовая ставка core HRIS — $8 PEPM на payroll review и на странице сравнения от 2025-11-20. В order form Making Waves линия Rippling Platform (Pro) идёт на user type Everyone по $108 в год, а HRIS (Full HRIS) стоит $0. Редакции Pro и Full HRIS на pricing page не разложены.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": 8,
+      "unit": "employee or user per month, published start",
+      "evidence_status": "fact",
+      "source_ids": ["src_payroll_blog", "src_dayforce", "src_order"]
+    },
+    {
+      "name": "US payroll employees",
+      "definition": "Domestic payroll — add-on к HRIS, отдельно не продаётся. Опубликованный старт: $8 PEPM при годовой оплате и $10 при месячной. В order form user type Employee Only, $57.60 в год. Доплаты за число штатов США на small-business странице нет. Плата за сам pay run в native US не опубликована.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": 8,
+      "unit": "employee per month, annual-billing start",
+      "evidence_status": "fact",
+      "source_ids": ["src_payroll_blog", "src_smb", "src_order"]
+    },
+    {
+      "name": "benefits-eligible users",
+      "definition": "Блог от 2025-11-20: Benefits от $5 PEPM, Global Benefits от $20 PEPM. В order form Benefits Administration, ACA & COBRA, Flex и 401(k) сидят на Benefits Eligible и имеют разные ставки и, у 401(k), другой count. Текущая публичная ставка benefits-eligible не равна цене той сделки.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": 5,
+      "unit": "benefits-eligible user per month, published start",
+      "evidence_status": "fact",
+      "source_ids": ["src_dayforce", "src_order"]
+    },
+    {
+      "name": "time-tracking users",
+      "definition": "Блог от 2025-11-20: T&A от $2 PEPM. В order form user type — T&A Users, excluding admins and approvers not tracking time, ставка Core $43.20 в год, и count 71 при штате 160. Админ без собственного time tracking этот meter не увеличивает.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": 2,
+      "unit": "user tracking time per month, published start",
+      "evidence_status": "fact",
+      "source_ids": ["src_dayforce", "src_order"]
+    },
+    {
+      "name": "partner off-cycle payroll run",
+      "definition": "В native payroll, список включает США, off-cycle без run fee. Там, где payroll идёт через local partner в части EOR и global payroll, административный сбор $50 за сотрудника за прогон. Полный список таких юрисдикций на странице не дан.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 50,
+      "unit": "employee on a partner off-cycle run",
+      "evidence_status": "fact",
+      "source_ids": ["src_payroll_blog"]
+    },
+    {
+      "name": "EOR covered worker",
+      "definition": "Блог от 2025-11-20: EOR от $499 PEPM. Таблица EOR от 2026-09-14 пишет Starts at $499/month в колонке, где соседние цены указаны per employee. EOR Terms: минимум Covered Workers на срок, место можно передать только новому сотруднику в той же стране. Снижение минимума — если прекращены все Covered Workers по правилам расторжения. Invoiced Amounts могут включать administrative charges и быть выше фактических затрат Rippling.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": 499,
+      "unit": "covered worker per month, published start",
+      "evidence_status": "fact",
+      "source_ids": ["src_dayforce", "src_eor_blog", "src_eor_terms"]
+    },
+    {
+      "name": "global payroll and contractor seats",
+      "definition": "Тот же блог от 2025-11-20: Global Payroll от $32–$35 PEPM, contractors от $30 в месяц, Contractor of Record от $325 в месяц. Это стартовые вилки, не ставка страны и не подтверждение, что платформа $8 в них уже входит.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "worker per month, published start",
+      "evidence_status": "fact",
+      "source_ids": ["src_dayforce"]
+    },
+    {
+      "name": "expense, cards and IAM users",
+      "definition": "Spend review: expense management $14 PEPM и corporate cards +$8 PEPM. IAM review: identity and access от $8 per user per month. MDM review говорит «typically starts at around $8». В order form Third Party IdP стоит $28.80 в год на Everyone, это другой SKU и другая цена. Карточный FX-сбор есть, процента в публичном тексте нет.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "user per month, published starts",
+      "evidence_status": "fact",
+      "source_ids": ["src_spend", "src_iam", "src_mdm", "src_cards", "src_order"]
+    },
+    {
+      "name": "bill-pay service fee and FX",
+      "definition": "Bill Pay Additional Terms: transaction, processing и special-service fees показываются до подтверждения платежа, списываются при инициации и могут быть изменены Rippling. При платеже в другой валюте к курсу провайдера может добавиться currency conversion fee. Подписка на платформу этими fees не заменяется. Суммы в terms нет.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "payment",
+      "evidence_status": "fact",
+      "source_ids": ["src_billpay"]
+    },
+    {
+      "name": "failed-payment and unfunded-payroll charges",
+      "definition": "Customer Terms: за failed, rejected или uncollected platform payment Rippling может взять $25 за транзакцию, насколько позволяет закон, и 1.5% в месяц на просрочку. Payroll terms: необеспеченный payroll возвращается с банковскими fees и теми же 1.5% в месяц. Это не плата за штат.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 25,
+      "unit": "failed payment transaction, plus 1.5 percent monthly interest",
+      "evidence_status": "fact",
+      "source_ids": ["src_tos", "src_payroll_terms"]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Нанять одного сотрудника в США и включить ему HR, payroll, benefits и time",
+      "chain": [
+        "Оффер и запись в HRIS",
+        "User на платформе",
+        "Employee на domestic payroll",
+        "Benefits-eligible, если человеку доступен план",
+        "T&A user, если он трекает время",
+        "При найме сверх минимума — доплата за календарный месяц включения и остаток срока",
+        "Регулярный pay run в США не создаёт отдельный run fee",
+        "Печатные W-2 в конце года — отдельный small fee, сумма не опубликована"
+      ],
+      "billable_links": [
+        "Запись HRIS увеличивает user meter платформы, если человек в минимуме или сверх него.",
+        "Тот же человек увеличивает payroll meter, потому что payroll — отдельный сервис и без HRIS не продаётся.",
+        "Benefits meter растёт только если человек benefits-eligible. В order form этот count не обязан совпадать со штатом.",
+        "T&A meter не растёт от админа или согласующего, который сам время не трекает.",
+        "US off-cycle и лишний штат payroll сами по себе run fee не добавляют.",
+        "Увольнение не освобождает оплаченное место, пока его не передали новому User и пока минимум Order Form не закончился."
+      ],
+      "factor": {
+        "low": 1,
+        "base": 4,
+        "high": 6
+      }
+    },
+    {
+      "business_action": "Провести внеплановую выплату",
+      "chain": [
+        "Бонус, корректировка или termination pay",
+        "Off-cycle run",
+        "В native payroll, включая США, run fee нет",
+        "В partner EOR или partner global payroll — $50 за каждого сотрудника на этом прогоне",
+        "Ошибка клиента, из-за которой нужен exceptional processing, может получить supplemental fee после предварительного согласия"
+      ],
+      "billable_links": [
+        "Один US off-cycle не умножает подписку.",
+        "Один partner off-cycle умножает $50 на число сотрудников в прогоне, не на число кликов.",
+        "Supplemental fee за ошибку клиента называется в payroll terms, прайса этого fee нет."
+      ],
+      "factor": {
+        "low": 0,
+        "base": 0,
+        "high": 50
+      }
+    },
+    {
+      "business_action": "Нанять одного работника через EOR",
+      "chain": [
+        "Covered Worker в стране без своей entity",
+        "Минимум Covered Workers на срок",
+        "Свободное место передаётся только новому сотруднику в той же стране",
+        "Зарплата, налоги и взносы идут отдельными Invoiced Amounts и могут быть выше себестоимости",
+        "Partner off-cycle в этой стране может добавить $50 за сотрудника"
+      ],
+      "billable_links": [
+        "Стартовая плата — от $499 в месяц за Covered Worker, если блог 2025-11-20 ещё действует.",
+        "Не доказано, входит ли в эти $499 платформа $8.",
+        "Падение штата ниже минимума счёт EOR не снижает, кроме прекращения всех Covered Workers по правилам terms."
+      ],
+      "factor": {
+        "low": 499,
+        "base": 499,
+        "high": 549
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 3360,
+      "currency": "USD",
+      "components": [
+        {"name": "HRIS 15 x $8 x 12", "amount": 1440},
+        {"name": "US Payroll annual 15 x $8 x 12", "amount": 1440},
+        {"name": "Monthly base $40 x 12", "amount": 480}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 28080,
+      "currency": "USD",
+      "components": [
+        {"name": "HRIS 100 x $8 x 12", "amount": 9600},
+        {"name": "US Payroll annual 100 x $8 x 12", "amount": 9600},
+        {"name": "Benefits start 100 x $5 x 12", "amount": 6000},
+        {"name": "Time and Attendance start 100 x $2 x 12", "amount": 2400},
+        {"name": "Monthly base $40 x 12", "amount": 480}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 135480,
+      "currency": "USD",
+      "components": [
+        {"name": "HRIS 250 x $8 x 12", "amount": 24000},
+        {"name": "US Payroll annual 250 x $8 x 12", "amount": 24000},
+        {"name": "Benefits start 250 x $5 x 12", "amount": 15000},
+        {"name": "Time and Attendance start 250 x $2 x 12", "amount": 6000},
+        {"name": "IAM start 250 x $8 x 12", "amount": 24000},
+        {"name": "Expense management 250 x $14 x 12", "amount": 42000},
+        {"name": "Monthly base $40 x 12", "amount": 480}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 30480,
+      "currency": "USD",
+      "components": [
+        {"name": "Same base stack with payroll at the monthly rate", "amount": 30480},
+        {"name": "Payroll line becomes 100 x $10 x 12", "amount": 12000},
+        {"name": "Delta versus annual payroll line", "amount": 2400}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 34118,
+      "currency": "USD",
+      "components": [
+        {"name": "Base US stack", "amount": 28080},
+        {"name": "One EOR worker at the $499 start x 12", "amount": 5988},
+        {"name": "One partner off-cycle for that worker", "amount": 50}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "Base subscription", "amount": 28080},
+        {"name": "Implementation and migration", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "steady",
+      "total": 29460,
+      "currency": "USD",
+      "components": [
+        {"name": "User-based lines of base x 1.05", "amount": 28980},
+        {"name": "Monthly base left at $40 x 12", "amount": 480}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "Subscription after a timely non-renewal", "amount": 0},
+        {"name": "Prepaid remainder of the current term", "amount": null},
+        {"name": "Export fee", "amount": null},
+        {"name": "Timeclock return and replacement", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 28080,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Год base по опубликованным стартам, если каждый из 100 сотрудников сидит на HRIS, annual payroll, benefits и T&A, плюс база $40 в месяц. List-start, не Order Form."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Small business: Implementation Manager проводит импорт, benefits и первый payroll бесплатно, обычно 1–3 недели и три созвона. Implementation page для сложного контура обещает fixed pricing без цифры. В order form школы consultative implementation $4 123.47 и Unity Automation $2 500. Эти суммы не переносятся на другой штат. PSA: купленные professional services нужно завершить за три месяца, непрожитый остаток не кредитуется."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Импорт employee data входит в описанный бесплатный guided setup для small business. Историческая миграция и интеграции на implementation page названы частью white-glove, цена не дана. Pricing FAQ говорит, что переход возможен mid-year и YTD payroll можно импортировать. Отдельной цены миграции нет."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "App Shop: Rippling продаёт или перепродаёт сторонний продукт и списывает его цену. Удаление Third Party Product может пройти без refund. Единственная публичная цифра интеграционных услуг — $2 500 Unity Automation в одном order form."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Partner pricing для brokers и accountants подтверждён FAQ и не опубликован. Обязательного партнёра для US HR и payroll в прочитанных terms нет."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Часы клиента и ставка часа не заданы. Три созвона по 30–60 минут относятся только к описанному small-business setup и не заменяют работу клиента по данным, политикам и проверке payroll."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Политики, курсы LMS и шаблоны могут быть своими или купленными. LMS start $6 PEPM есть в обзоре training software от Rippling и в сценарии не использован. Операционная ставка не опубликована."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Timeclock покупается или возвращается по Order Form. Замена при порче или просрочке возврата определяется Order Form либо Rippling. Мобильная связь клиента, FX payroll, FX bill pay и иностранные карточные fees — pass-through без публичного процента. Печать W-2 — small fee без суммы."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Налоги работодателя — его собственный платёж, не цена софта. EOR и HR Services terms прямо говорят, что invoiced amounts могут включать administrative charges и отличаться от затрат Rippling. Ставка этой надбавки не опубликована. Supplemental fees за audit, exceptional processing и справки называются заранее и прайса не имеют."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Small business публикует CSAT 91%, first contact resolution 49% и ответ чата 10 секунд. Цены уровня поддержки нет. SLA credits в Customer Terms не найдены. Help Center закрыт логином."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "DPA: по запросу не позже прекращения Rippling разумно помогает выгрузить Customer Personal Data и затем может её удалить. Платы за выгрузку в DPA нет, и отсутствие платы не доказано. Bill Pay: после закрытия аккаунта историю надо было скачать самому, иначе доступ теряется. Timeclock возвращает клиент за свой счёт в течение 30 дней. Невыбранный остаток предоплаты подписки не возвращается, кроме узкого случая существенного нарушения Rippling."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Pricing page говорит per employee, small business — per user, форма считает employees + contractors одним вопросом, а Order Form режет тот же штат на Everyone, Employee Only, Benefits Eligible и T&A Users. Контрактный User шире слова employee.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Место на срок — stock, его нельзя опустить ниже минимума. Off-cycle $50, bill-pay fee, FX, $25 за неуспешный платёж и supplemental payroll fees — flow. Регулярный US pay run в опубликованных правилах flow-fee не создаёт.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "peak_billing",
+      "explanation": "User, добавленный сверх минимума, оплачивается с календарного месяца включения до конца срока, даже если провёл в сервисе один день этого месяца. Падение штата ниже подписанного минимума счёт не снижает. Пик внутри срока становится полом до renewal.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "double_counting",
+      "explanation": "Один нанятый человек может одновременно увеличить платформу, payroll, benefits, T&A, IAM и expense. Это разные сервисы, не повтор одного meter, но бизнес-действие одно. Payroll ещё и запрещено покупать без HRIS.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Публичного скачка цены на 11, 51, 251 или 1001 человеке нет. Эти корзины есть только в лид-форме. Денежный скачок, который опубликован, — $2 PEPM на payroll при месячной оплате против годовой, то есть $2 400 в год на 100 человек только на строке payroll. Второй скачок — EOR от $499 против US-стека порядка $23 на опубликованных стартах.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "Минимум Users задаётся Order Form по каждому сервису и не снижается в срок. У EOR минимум Covered Workers снимается только вместе со всеми такими работниками, а свободное место остаётся в той же стране. Маркетинговое «no minimum headcount» на small-business странице говорит о допуске маленькой компании, не об отмене минимума в договоре.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Payroll review прямо отвечает, что payroll без HRIS использовать нельзя, и в таблице пишет, что модуль нельзя купить отдельно. Expense review говорит, что HRIS технически можно не брать, и тут же рекомендует его. Общего правила «каждый модуль требует платформу» из этих двух страниц не следует.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "paid_security",
+      "explanation": "IAM опубликован от $8 per user. MDM описан как около $8. В order form отдельная строка Third Party IdP стоит $2.40 в месяц на пользователя. Биометрия timeclock включается клиентом, а фраза HRIS review «до $190» не подкреплена ставкой в terms.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Отдельной публичной цены sandbox нет. Implementation page говорит, что для enterprise Rippling настраивает sandbox перед go-live, без суммы. Carrier Connect EDI в единственном order form имеет и PEPM, и базу $500 в год. Это одна сделка, не тариф.",
+      "evidence_status": "hypothesis"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "VC-backed US startup может получить 6 месяцев бесплатно, если пройдёт eligibility. Реферальный текст на pricing обещает gift card $250, но дата в payload — плейсхолдер. Ни то ни другое не является скидкой с PEPM для обычного нового клиента.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Срок продлевается сам на меньшее из исходной длины и 12 месяцев, если за 30 дней нет письменного отказа. Потолок роста user-based fees — большее из 5% и CPI-U, и только для клиента с прошлым сроком от года, тем же scope и payment terms и без снижения Users. Смена состава, снижение минимума или более короткий прошлый срок этот потолок не включает. Потолок — не обещание, что цена останется прежней.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Налоги, card processing, wire, FX payroll, FX bill pay, банковские fees за необеспеченный payroll и иностранные комиссии карты лежат на клиенте. EOR дополнительно разрешает administrative charge поверх затрат. Проценты не опубликованы.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Записи Rippling — единственный измеритель fees, если нет manifest error. Спор нужно заявить за 30 дней, и платить во время спора всё равно нужно. Клиент не ведёт параллельный счётчик, который договор признаёт.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Досрочный выход через кнопку деактивации не останавливает оплату. DPA обещает разумное содействие выгрузке и не называет цену. Bill Pay перекладывает скачивание истории на клиента до закрытия. Timeclock возвращается за счёт клиента. Это стоимость выхода сроком и операцией. Отдельного published export fee нет, и это не доказательство, что его не будет в Order Form.",
+      "evidence_status": "inference"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Модульный land-and-expand: дешёвый публичный старт и отдельная строка на каждый следующий сервис.",
+      "Дискриминация через quote. Корзины штата, стартап, партнёры и редакция в Order Form меняют цену. Pricing page сумму не считает.",
+      "Налог на рост штата: PEPM и неснижаемый минимум мест. US payroll при этом не берёт отдельную плату за штат и за native off-cycle.",
+      "Перенос колебаний: FX, налоги, bill-pay fees и EOR amounts, которые могут превышать себестоимость.",
+      "Удержание: предоплата срока, автопродление за 30 дней и отсутствие refund при простом выключении аккаунта."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "low",
+        "rationale": "На pricing есть одно число, $8, и неназванная база. Ставки модулей лежат в блогах и противоречат друг другу в единице базы. Форма quote цену не показывает."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "После подписи Order Form цена срока зафиксирована, а renewal user-based fees ограничен формулой, если scope не менялся. До подписи и для bill pay, FX и EOR markup предсказуемости нет."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент выбирает сервисы и может не включать time tracking или benefits конкретному человеку. Снизить уже подписанный минимум в срок он не может. Месяц включения оплачивается целиком."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Для US-софта метрика — человек на сервисе, не доллар payroll и не число pay runs. EOR ближе к цене международного найма. Связь с ценностью есть, пока человек реально пользуется модулем, и слабеет, когда минимум держит пустое место."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "База $40 растворяется с ростом штата, PEPM-линии растут линейно. Глобальный шаг другой: published start global payroll $32–$35 и EOR $499 против US-стека, который на стартах base складывается в $23.40 на человека."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Один найм питает несколько user type. Payroll требует HRIS. Benefits, T&A, IAM, expense и EOR могут добавиться к той же голове отдельными строками."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Автопродление, невозвратная предоплата, неснижаемый минимум, измеритель вендора, 30 дней на спор и исключения из fee cap. Bill Pay fees Rippling может менять сам. Order Form стоит выше terms, поэтому коммерческое исключение возможно, но в публичном тексте его нет."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Главный выходной платёж — уже оплаченный остаток срока, не отдельный штраф. Выгрузка в DPA описана без цены. Потеря истории Bill Pay и возврат timeclock — операционные затраты. Публичного per-employee export fee нет."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Pricing FAQ на 2026-12-11: старт $8 PEPM и monthly base fee без суммы. Payroll на этой странице — custom quote.",
+      "Small business называет базу $40 в месяц и старт $8 per user. FAQ той страницы относит $8 к payroll и говорит, что минимума штата нет и мультиштат США не удорожается.",
+      "Payroll review от 2026-06-17: HRIS от $8, payroll $8 annually или $10 monthly, payroll без HRIS нельзя. Native off-cycle, включая США, без run fee. Partner off-cycle — $50 за сотрудника за прогон.",
+      "Блог 2025-11-20 публикует старты EOR $499, global payroll $32–$35, contractors $30, COR $325, T&A $2, benefits $5, global benefits $20 и фразу про отсутствие длинных контрактов.",
+      "Customer Terms, Last Updated 2026-11-04: приоритет Order Form, Supplemental Terms, Additional Terms, Agreement. Минимум Users, предоплата в начале срока, невозвратность кроме названных случаев, prorate по календарному месяцу, failed payment $25 и 1.5% в месяц, fee cap max(5%, CPI-U) при узких условиях, налоги сверху, деактивация аккаунта не прекращает обязательства.",
+      "EOR Terms: минимум Covered Workers, передача места только внутри страны, invoiced amounts могут превышать затраты.",
+      "PSA от 2026-07-02: professional services живут только в срок подписки, остаток не кредитуется, окно завершения три месяца.",
+      "DPA от 2026-07-02: export Customer Personal Data по запросу не позже termination, затем удаление, если закон не требует хранить.",
+      "Bill Pay terms от 2026-07-02: service fees показываются до платежа и могут меняться. Историю клиент скачивает до закрытия.",
+      "Order form Making Waves Academy: годовой контракт, старт 2026-07-01, billing annually, Platform Pro $108/user/year на Everyone 160, Domestic Payroll $57.60 на Employee Only 160, T&A Core $43.20 на 71 пользователей, benefits-линии отдельно, implementation $4 123.47, Unity $2 500, total period commitment $65 534.67. Это не инвойс и не общий прайс."
+    ],
+    "calculations": [
+      "Low, 15 человек, аддитивное чтение: 15×8×12 + 15×8×12 + 40×12 = $3 360 в год, $18.67 на человека в месяц. Следующий человек на этих двух модулях добавляет $192 в год. База $40 при этом не растёт.",
+      "Base, 100 человек, все четверо на каждом модуле: 100×(8+8+5+2)×12 + 480 = $28 080, $23.40 на человека в месяц. Плюс 10% штата добавляет 10×23×12 = $2 760. Удвоение до 200 даёт 200×23×12 + 480 = $55 680.",
+      "High, 250 человек, base-модули плюс IAM $8 и expense $14: 250×45×12 + 480 = $135 480, $45.16 на человека в месяц.",
+      "Месячная ставка payroll на base-стеке поднимает только payroll-строку с $9 600 до $12 000. Год становится $30 480. Разница $2 400, это 25% payroll-строки и 8.5% всего base.",
+      "Один EOR-работник по старту $499 добавляет $5 988 в год. Один partner off-cycle для него добавляет $50. Вместе с base это $34 118. Платформа $8 на этого человека сверху не добавлялась, потому что включение неизвестно.",
+      "Потолок renewal для user-based части base при CPI-U не выше 5%: 27 600×1.05 = 28 980, плюс база 480, итого $29 460. Это потолок разрешённого повышения, не прогноз цены. Если CPI-U выше 5%, потолок равен CPI-U. Если scope сменился или Users снизили, формула потолка не применяется.",
+      "Если читать small business буквально и не складывать второй $8, low был бы 15×8×12 + 480 = $1 920. Этот вариант в итог не поставлен."
+    ],
+    "inferences": [
+      "Корзины 1–10, 11–50, 51–250, 251–1000 и 1001+ управляют маршрутом продаж, не опубликованной ценой. Иначе они были бы в FAQ рядом с $8.",
+      "Сложение стартов base попадает в собственный диапазон Rippling «примерно $15–25» для 100 человек на HRIS, payroll, benefits и time. Совпадение поддерживает аддитивное чтение, но не превращает диапазон в прайс.",
+      "Order Form выше terms, поэтому минимум, prorate и ставка в конкретной сделке могут отличаться от Customer Terms. Публичный дефолт — это terms, пока Order Form не говорит иного.",
+      "Деактивация аккаунта — не механизм экономии. Экономия наступает на следующем сроке и только если письменный отказ отправлен минимум за 30 дней.",
+      "Один человек на нескольких сервисах — связанность meters, а не двойной счёт одного и того же SKU."
+    ],
+    "hypotheses": [
+      "Фраза HRIS review «base fee of $35 per employee per month» — редакционная ошибка рядом с таблицей «$35 per month» и spend-прозой «flat $35». Пока Rippling не свёл единицу, обе версии остаются открытыми, и сценарии держат $40 со small-business страницы.",
+      "«До $190» за badge, fingerprint и facial recognition может быть ценой устройства, а не PEPM. В timeclock terms публичной ставки нет, поэтому в счёт цифра не ставилась.",
+      "Старт EOR $499 может не включать платформу, benefits и partner off-cycle. Стресс-сценарий это показывает отдельно и может занижать счёт, если платформа добавляется.",
+      "На renewal продажи могут выставить повышение до самого потолка. Договор разрешает потолок и не обязывает к нему.",
+      "Guided implementation за $0 может не распространяться на компанию в 100 и 250 человек. Поэтому год 1 не собран в одну сумму."
+    ],
+    "contradictions": [
+      "База: small business $40 per month; Gusto-сравнение 2025-11-11 $35 per month; spend review и prose, и таблица расходятся между flat $35 и $35 как PEPM; HRIS review пишет $35 per employee per month. В сценариях использована только $40.",
+      "Что покупают $8: pricing говорит «plans», small-business FAQ говорит «payroll», payroll review говорит «HRIS», а payroll считает отдельно. Сценарии складывают HRIS и payroll.",
+      "«No long-term contracts» в блоге 2025-11-20 против автопродления, неснижаемого минимума и невозвратной предоплаты в Terms от 2026-11-04. Применим договор. Блог его не отменяет.",
+      "«No minimum headcount» на small business против минимума Users в Terms. Первое — про допуск маленькой компании, второе — про подписанный пол, который нельзя опустить.",
+      "Pricing page отправляет payroll в custom quote, а payroll review публикует $8 и $10. Для нового покупателя коммерческая дверь — quote. Числа блога — старты, не оферта счёта.",
+      "Опубликованные старты и order form школы расходятся в обе стороны. Platform Pro $9 в месяц выше старта $8. Payroll $4.80, benefits $3 и IdP $2.40 ниже соседних «from». T&A Core $3.60 выше старта $2. Это одна сделка школы со стартом 2026-07-01, не новая карточка."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "Единица и сумма monthly base fee",
+      "potential_effect": "На 15 человеках разница между $40 в месяц и $35 за сотрудника меняет год на тысячи долларов. На 100 человеках $35 PEPM добавил бы $42 000 к году против $480.",
+      "risk": "high",
+      "resolving_data": "Order Form с отдельной строкой base fee и единицей, либо одна действующая rate card."
+    },
+    {
+      "field": "Аддитивность модульных стартов и население benefits и T&A",
+      "potential_effect": "Base $28 080 держится на том, что $5 и $2 прибавляются к $16 и что ими покрыты все 100 человек. Доля eligible и доля time-trackers в публичном order form уже другая: 150, 160 и 71.",
+      "risk": "high",
+      "resolving_data": "Quote с user type, count и ставкой по каждой строке."
+    },
+    {
+      "field": "Входит ли платформа в EOR $499 и в global payroll $32–$35",
+      "potential_effect": "Один зарубежный сотрудник может стоить на $8–$23 в месяц дороже стресс-сценария, если US-модули начисляются сверху.",
+      "risk": "high",
+      "resolving_data": "Order Form EOR, где платформа либо включена в строку, либо стоит рядом."
+    },
+    {
+      "field": "Ставки bill pay, FX, иностранных карт, печати W-2 и supplemental payroll",
+      "potential_effect": "При трансграничных платежах и ручных справках переменная часть может обогнать PEPM. Процента в terms нет.",
+      "risk": "medium",
+      "resolving_data": "Corporate Card Program Terms с процентом FX и действующий fee schedule bill pay и supplemental services."
+    },
+    {
+      "field": "Цена внедрения для компании не из small-business контура",
+      "potential_effect": "Год 1 для 100 человек не собран. Единственная публичная сделка показывает $6 623.47 разово на 160 пользователей школы, и это не шкала.",
+      "risk": "medium",
+      "resolving_data": "Statement of work с часами, сроком три месяца и суммой, которая сгорает."
+    },
+    {
+      "field": "Попадает ли база $40 под fee cap и каков CPI-U на дату renewal",
+      "potential_effect": "Потолок $29 460 посчитан только для user-based части и только при CPI-U не выше 5%. Иначе потолок выше, а при смене scope его нет вообще.",
+      "risk": "medium",
+      "resolving_data": "Формулировка fee cap в конкретном Order Form и индекс CPI-U, который Rippling применит."
+    },
+    {
+      "field": "Плата и срок выгрузки при выходе",
+      "potential_effect": "DPA не называет цену. Order Form может назвать. Bill Pay без заранее скачанной истории оставляет операционный разрыв.",
+      "risk": "medium",
+      "resolving_data": "Порядок export в Order Form и подтверждение, что payroll registers, W-2 и card history входят в Customer Personal Data по DPA."
+    },
+    {
+      "field": "PEO, timeclock, биометрия и склад устройств",
+      "potential_effect": "Отраслевой текст Rippling про PEO $40–$200 или 2–12% payroll цитирует чужой диапазон, не ставку Rippling. Фраза «до $190» не привязана к SKU. Эти линии могут перевернуть TCO и в сценарии не входят.",
+      "risk": "high",
+      "resolving_data": "PEO order form, timeclock price list и inventory terms с ценой хранения и доставки."
+    }
+  ],
+  "sources": [
+    {"id": "src_pricing", "title": "Rippling pricing", "url": "https://www.rippling.com/pricing", "retrieved_at": "2026-12-11"},
+    {"id": "src_quote", "title": "Request a free Rippling quote", "url": "https://www.rippling.com/pricing/quote", "retrieved_at": "2026-12-11"},
+    {"id": "src_smb", "title": "Small Business Payroll and HR Software", "url": "https://www.rippling.com/solutions/small-businesses", "retrieved_at": "2026-12-11"},
+    {"id": "src_payroll_blog", "title": "Rippling Payroll review, updated 2026-06-17", "url": "https://www.rippling.com/blog/rippling-payroll-review", "retrieved_at": "2026-12-11"},
+    {"id": "src_hris_blog", "title": "Rippling HRIS review, updated 2026-08-31", "url": "https://www.rippling.com/blog/rippling-hris-review", "retrieved_at": "2026-12-11"},
+    {"id": "src_spend", "title": "Rippling expense management review, 2025-10-29", "url": "https://www.rippling.com/blog/rippling-expense-management-review", "retrieved_at": "2026-12-11"},
+    {"id": "src_dayforce", "title": "Dayforce vs Workday vs Rippling, 2025-11-20", "url": "https://www.rippling.com/blog/dayforce-vs-workday", "retrieved_at": "2026-12-11"},
+    {"id": "src_gusto_compare", "title": "Gusto vs Paylocity vs Rippling, 2025-11-11", "url": "https://www.rippling.com/blog/gusto-vs-paylocity", "retrieved_at": "2026-12-11"},
+    {"id": "src_eor_blog", "title": "Best employer of record services, updated 2026-09-14", "url": "https://www.rippling.com/blog/best-employer-of-record", "retrieved_at": "2026-12-11"},
+    {"id": "src_iam", "title": "Rippling IAM review", "url": "https://www.rippling.com/blog/rippling-identity-and-access-management-review", "retrieved_at": "2026-12-11"},
+    {"id": "src_mdm", "title": "Rippling MDM review, 2025-10-29", "url": "https://www.rippling.com/blog/rippling-mdm-review", "retrieved_at": "2026-12-11"},
+    {"id": "src_tos", "title": "Customer Terms of Service, last updated 2026-11-04", "url": "https://app.rippling.com/legal", "retrieved_at": "2026-12-11"},
+    {"id": "src_payroll_terms", "title": "Payroll Services Additional Terms, last updated 2026-10-29", "url": "https://app.rippling.com/legal/payroll", "retrieved_at": "2026-12-11"},
+    {"id": "src_eor_terms", "title": "EOR Terms of Service", "url": "https://app.rippling.com/legal/eor", "retrieved_at": "2026-12-11"},
+    {"id": "src_psa", "title": "Professional Services Addendum, last updated 2026-07-02", "url": "https://app.rippling.com/legal/cor?section=psa", "retrieved_at": "2026-12-11"},
+    {"id": "src_billpay", "title": "Bill Pay Additional Terms, last updated 2026-07-02", "url": "https://app.rippling.com/legal/hrservices?section=billpay", "retrieved_at": "2026-12-11"},
+    {"id": "src_timeclock", "title": "Timeclock Terms, last modified 2026-07-02", "url": "https://app.rippling.com/legal/timeclock-terms", "retrieved_at": "2026-12-11"},
+    {"id": "src_dpa", "title": "Data Processing Addendum, last updated 2026-07-02", "url": "https://app.rippling.com/legal/dpa", "retrieved_at": "2026-12-11"},
+    {"id": "src_cards", "title": "Rippling corporate cards", "url": "https://www.rippling.com/products/finance/corporate-cards", "retrieved_at": "2026-12-11"},
+    {"id": "src_impl", "title": "Rippling implementation", "url": "https://www.rippling.com/implementation", "retrieved_at": "2026-12-11"},
+    {"id": "src_legal_index", "title": "Rippling legal and contracting", "url": "https://www.rippling.com/legal", "retrieved_at": "2026-12-11"},
+    {"id": "src_calculators", "title": "Payroll and hiring calculators", "url": "https://www.rippling.com/calculators", "retrieved_at": "2026-12-11"},
+    {"id": "src_employee_cost", "title": "Employee cost calculator", "url": "https://www.rippling.com/employee-cost-calculator", "retrieved_at": "2026-12-11"},
+    {"id": "src_lms", "title": "Best employee training software roundup", "url": "https://www.rippling.com/blog/best-employee-training-software", "retrieved_at": "2026-12-11"},
+    {"id": "src_uk", "title": "Rippling UK pricing", "url": "https://www.rippling.com/en-GB/pricing", "retrieved_at": "2026-12-11"},
+    {"id": "src_order", "title": "Making Waves Academy Rippling order form", "url": "https://app2.boardontrack.com/org/XR54pr/attachment/publicDownload/456501?s=XR54pr", "retrieved_at": "2026-12-11"}
+  ]
+}

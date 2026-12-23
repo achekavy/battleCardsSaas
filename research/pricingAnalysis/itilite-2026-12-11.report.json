@@ -1,0 +1,938 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "В США счёт складывается из двух опубликованных метров: $10 за поездку на путешественника ($7 с предоплаченного кошелька) и $6 за активного пользователя расходов в месяц при годовой оплате ($9 при помесячной). Карта как подписка стоит $0. Сверху договор ставит $5 за гостиничный фолио и 50% чистой экономии flight reshop. Платформенного минимума на публичной US-странице нет.",
+    "hidden_driver": "Платный trip — это сессия бронирования на одного путешественника, а не командировка. Двенадцать человек на одном маршруте стоят $120 или $84. Первый expense-отчёт календарного месяца включает человека целиком, следующие отчёты в этом месяце бесплатны. Folio и reshop на карточке прайса не показаны.",
+    "main_risk": "List price линейный, но это не цена Service Order. Кэшбэк на живых страницах одновременно «до 2.5%» и 1.5%. Reshop списывает половину снижения тарифа и запускается вендором. Срок продлевается сам, если за 30 дней нет отказа, при этом terms разрешают расторжение без причины за 30 дней, а деньги за досрочный выход и выгрузку описаны только в подписанном договоре.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "ITILITE (ITILITE Inc.)",
+    "version": "US pricing page and JSON-LD retrieved 2026-12-11; llm-info last updated October 2026; public terms undated; G2 card last updated 2026-04-30",
+    "as_of": "2026-12-11",
+    "geography": "United States",
+    "currency": "USD",
+    "tax_mode": "exclusive",
+    "assumptions": [
+      "United States list price, USD, taxes extra",
+      "New US mid-market buyer, annual expense billing, 12 months",
+      "5 trips/month at $10, 10 filers every month at $6, no wallet, no ITILITE card, folio count 0",
+      "30 trips/month at $7, 40 filers every month at $6, wallet on, ITILITE-card folios not used",
+      "100 trips/month at $7, 150 filers every month at $6, wallet on, folio count 0",
+      "Scenario totals exclude cashback, reshop, FX, integration setup, taxes, and supplier fares",
+      "Base volumes plus 10% are $5,940. Doubled base volumes are $10,800. One doubled month adds $450. The wallet saves $1,080 on 360 trips. Monthly expense billing on 40 filers adds $1,440. Twelve travelers cost $120 or $84."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Pricing page: per-trip or per-user pricing, with no platform, support, or after-hours fees.",
+      "Travel is $10 per trip per traveler, or $7 with a pre-funded ITILITE wallet.",
+      "A trip is any number of flights, hotels, and rentals booked together in one session. Adding a rental to that itinerary later is free.",
+      "Expense is $6 per active user per month on annual billing, or $9 on monthly billing. A user can file unlimited reports.",
+      "An active user is an employee who files at least one expense report in a calendar month. A month with no reports has no active-user fee.",
+      "The corporate card has no user, annual, issue, or replacement fee.",
+      "Cashback is advertised as up to 2.5% on the pricing and card pages and as a flat 1.5% on the homepage FAQ and in pricing-page JSON-LD.",
+      "Folio Collection Service is $5 per folio for hotel stays paid with ITILITE cards. That price is on llm-info and is absent from the pricing page HTML.",
+      "Flight reshop keeps 50% of the net fare reduction after airline penalties. There is no upfront fee.",
+      "Changes, cancellations, and human support add no ITILITE fee. Airline and hotel penalties and fare differences are extra. The original booking fee is not refunded.",
+      "Implementation and onboarding are free. Custom or high-tier integrations may have a separate setup fee.",
+      "Traveler card or Company Central Card payments on a non-USD or non-US-issued card can add up to 2% of the booking amount.",
+      "Fees are exclusive of taxes. The client pays taxes unless a valid exemption certificate is provided.",
+      "The virtual-card page says there is no minimum commitment. The US pricing page does not publish a platform minimum. Help center: a month with no expense reports is not billed.",
+      "A prepaid wallet must cover travel services and any related platform fee. Insufficient balance can suspend travel access.",
+      "Homepage says companies that switch save 20–30% of travel spend in year one. That is a savings claim, not a fee."
+    ],
+    "formula": "Invoice_t = TripFee(travelers, sessions, wallet) + ExpenseFee(active_filers_t, billing_term) + FolioFee(folios_t) + ReshopFee(0.5 * net_savings_t) + IntegrationSetup + FxSurcharge + OtherFixed + Services - Cashback + PassThrough + Taxes",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://www.itilite.com/pricing HTML and JSON-LD",
+      "https://www.itilite.com/book-a-demo",
+      "HubSpot form styles on the pricing page; form was not submitted",
+      "https://www.itilite.com/per-diem-calculator",
+      "https://www.itilite.com/in/pricing",
+      "https://www.itilite.com/llm-info",
+      "Help center billing and payment articles",
+      "https://itilite.freshdesk.com reshop article",
+      "Azure Marketplace plans tab",
+      "PricingSaaS history and G2 pricing card",
+      "site:github.com ITILITE billing, quota, per trip, active user",
+      "AWS Marketplace and SAM.gov name search; the SAM hit was Itility, LLC, a different company"
+    ],
+    "formula": null,
+    "test_results": [
+      "Статический HTML и JSON-LD от 11 декабря 2026 отдают travel $10 и $7, expense $9 и $6, card $0 и не считают сумму по числу поездок или людей.",
+      "Форма демо не отправлялась: отправка создала бы лид.",
+      "Калькулятор per diem считает пособие GSA. Пример самой страницы для трёх ночей по стандартной ставке — $577. Это не счёт ITILITE."
+    ],
+    "discrepancies": [
+      "The page does not calculate a bill from trip or user counts.",
+      "JSON-LD lists the $6 annual expense offer and omits the $9 monthly price that is in the HTML toggle and FAQ.",
+      "JSON-LD describes the card with 1.5% cashback while the visible card heading says up to 2.5%.",
+      "The GSA per diem calculator returns lodging and M&IE, including a published $577 standard three-night example. It is not an ITILITE invoice calculator."
+    ]
+  },
+  "meters": [
+    {
+      "name": "trip per traveler",
+      "definition": "A trip fee is charged per traveler for flights, hotels, and rental cars booked together in one session. A later rental on that itinerary adds no fee. Changes and cancellations add no second ITILITE fee, and the original fee is not refunded. A group is charged per traveler. Whether a hotel booked in a later session is a second trip is not stated, apart from the rental exception.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "trip",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_llm",
+        "src_terms",
+        "src_help_car"
+      ]
+    },
+    {
+      "name": "active expense user",
+      "definition": "Any employee who files at least one expense report in a calendar month. Further reports that month do not add another fee. Employees who file nothing are not charged. The rate is $6 per user-month on annual billing and $9 on monthly billing. The help center does not say whether an admin or bookkeeper who never files a report is billed.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "active user-month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_help_setup",
+        "src_llm"
+      ]
+    },
+    {
+      "name": "hotel folio collection",
+      "definition": "ITILITE collects the hotel folio for stays paid with ITILITE cards and prices that service at $5 per folio. The pricing page does not show this rate. Whether the service is automatic or optional is not stated. Help center treats folio collection charges as ITILITE-initiated charges.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 5,
+      "unit": "folio",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_llm",
+        "src_help_recon"
+      ]
+    },
+    {
+      "name": "flight reshop savings share",
+      "definition": "ITILITE monitors eligible flight bookings, and if the fare drops it cancels and rebooks. Its fee is 50% of the original fare minus the new fare and airline penalties actually incurred. No fee is charged unless a cheaper fare is booked. An opt-out is not published.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "50% of net fare savings",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_terms",
+        "src_reshop"
+      ]
+    },
+    {
+      "name": "non-US card surcharge",
+      "definition": "If the company pays travel by Traveler card or Company Central Card, a charge of up to 2% of the booking amount applies when that card is not USD-denominated or not issued in the US. The homepage says the wallet avoids credit card processing surcharges. A separate US-card processing rate is not published. The Mastercard international transaction charge on ITILITE cards is acknowledged and not priced.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "up to 2% of booking amount",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_terms",
+        "src_help_pay",
+        "src_home",
+        "src_card"
+      ]
+    },
+    {
+      "name": "card cashback",
+      "definition": "A credit, not a fee. The card page says up to 2.5% combined cashback on card spend and travel bookings, paid to the company. The homepage FAQ says a flat 1.5% on all card spend. Pricing-page JSON-LD still says 1.5%. No spend tiers are published. Cards require a US legal entity and USD.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "percent of eligible spend",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_card",
+        "src_home",
+        "src_llm"
+      ]
+    },
+    {
+      "name": "integration setup",
+      "definition": "Standard implementation is free. The pricing page says integrations might involve a one-time fee depending on complexity, and the FAQ limits that to custom builds or high-tier integrations. The amount, and which of the named connectors are free, are not published. Counts on the site are 50+, 100+, and a named list of 30.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "setup",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_llm"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Book one business trip for one traveler",
+      "chain": [
+        "Traveler or coordinator requests a trip",
+        "Flights, hotel, and car booked in one session",
+        "One trip fee is charged at booking",
+        "Supplier fare, taxes, and vendor fees are charged at actuals",
+        "A later rental on the same itinerary adds no trip fee",
+        "A fare drop can trigger an automatic reshop",
+        "A hotel stay paid with an ITILITE card can add a folio fee",
+        "Filing the trip's expenses can mark the traveler active for that month"
+      ],
+      "billable_links": [
+        "One booking session -> Trip fee: creates_billable_unit=True, units=1",
+        "Same itinerary, rental added later -> Extra trip fee: creates_billable_unit=False, units=0",
+        "Hotel booked in a later session -> Second trip fee: creates_billable_unit=None, units=None",
+        "Additional traveler on the same itinerary -> Another trip fee: creates_billable_unit=True, units=1",
+        "Fare drop after booking -> Reshop fee: creates_billable_unit=True, units=None",
+        "Hotel stay on an ITILITE card -> Folio fee: creates_billable_unit=True, units=1",
+        "Change or cancellation -> Extra ITILITE fee: creates_billable_unit=False, units=0"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 2
+      }
+    },
+    {
+      "business_action": "File expense reports",
+      "chain": [
+        "Employee incurs a cost",
+        "Employee submits a report",
+        "The calendar month gains one active user",
+        "Further reports by the same person in that month add no fee",
+        "Approved amounts sync to the ERP"
+      ],
+      "billable_links": [
+        "First report in the calendar month -> Active-user fee: creates_billable_unit=True, units=1",
+        "Second and later reports, same person, same month -> Another active-user fee: creates_billable_unit=False, units=0",
+        "Admin or bookkeeper who never files -> Active-user fee: creates_billable_unit=None, units=None"
+      ],
+      "factor": {
+        "low": 0,
+        "base": 1,
+        "high": 1
+      }
+    },
+    {
+      "business_action": "Pay with an ITILITE card",
+      "chain": [
+        "Employee swipes a physical or virtual card",
+        "No per-card or per-swipe software fee",
+        "Eligible spend may earn cashback",
+        "A cross-border swipe may add an unpublished network charge",
+        "A hotel charge can also be a folio-collection event"
+      ],
+      "billable_links": [
+        "Card swipe -> Card software fee: creates_billable_unit=False, units=0",
+        "Eligible spend -> Cashback credit: creates_billable_unit=True, units=None",
+        "International swipe -> Network charge: creates_billable_unit=True, units=None"
+      ],
+      "factor": {
+        "low": 0,
+        "base": 0,
+        "high": 0
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 1320,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "travel",
+          "amount": 600
+        },
+        {
+          "name": "expense",
+          "amount": 720
+        },
+        {
+          "name": "folio",
+          "amount": 0
+        },
+        {
+          "name": "reshop",
+          "amount": null
+        },
+        {
+          "name": "cashback",
+          "amount": null
+        },
+        {
+          "name": "integration",
+          "amount": null
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 5400,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "travel",
+          "amount": 2520
+        },
+        {
+          "name": "expense",
+          "amount": 2880
+        },
+        {
+          "name": "folio",
+          "amount": 0
+        },
+        {
+          "name": "reshop",
+          "amount": null
+        },
+        {
+          "name": "cashback",
+          "amount": null
+        },
+        {
+          "name": "integration",
+          "amount": null
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 19200,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "travel",
+          "amount": 8400
+        },
+        {
+          "name": "expense",
+          "amount": 10800
+        },
+        {
+          "name": "folio",
+          "amount": 0
+        },
+        {
+          "name": "reshop",
+          "amount": null
+        },
+        {
+          "name": "cashback",
+          "amount": null
+        },
+        {
+          "name": "integration",
+          "amount": null
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 6,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "first_report",
+          "amount": 6
+        },
+        {
+          "name": "second_report",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 8820,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "travel",
+          "amount": 3600
+        },
+        {
+          "name": "expense",
+          "amount": 4320
+        },
+        {
+          "name": "folio",
+          "amount": 900
+        },
+        {
+          "name": "reshop",
+          "amount": null
+        },
+        {
+          "name": "cashback",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 5400,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "software",
+          "amount": 5400
+        },
+        {
+          "name": "onboarding",
+          "amount": 0
+        },
+        {
+          "name": "integration",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 5400,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "travel",
+          "amount": 2520
+        },
+        {
+          "name": "expense",
+          "amount": 2880
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "data_export",
+          "amount": null
+        },
+        {
+          "name": "remaining_term_fees",
+          "amount": null
+        },
+        {
+          "name": "already_charged_booking_fees",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 5400,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Base-year list software: 360 trips x $7 + 40 filers x $6 x 12 = $5,400. Low year $1,320. High year $19,200. Taxes excluded."
+    },
+    {
+      "category": "subscription",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Corporate card subscription, issuance, and replacement are $0. Cashback is a credit with a disputed rate and is not subtracted here."
+    },
+    {
+      "category": "subscription",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Folio collection is $5 per folio. Base assumes zero because ITILITE cards are not used. Stress assumes 15 folios a month, which is $900 a year."
+    },
+    {
+      "category": "subscription",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Reshop is 50% of net flight savings and only arises when ITILITE rebooks a lower fare. Volume of fare drops is not published."
+    },
+    {
+      "category": "onboarding",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Vendor implementation and onboarding fee is $0. Go-live claims range from 3–5 business days without complex integrations to 2 weeks mid-market and 2–4 weeks enterprise."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Client still configures policy, users, and payment. Hours and hourly cost are not published, so internal labor is not priced."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Custom or high-tier integrations may have a setup fee. Standard connectors are described as included. The fee amount is not published."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "No public migration price or historical-expense import fee was found."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Employee rewards are paid by the company from a report ITILITE prepares. Help center's 30% of a $50 gap is an example, not the rate."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "The $7 trip rate requires a prepaid wallet. Minimum balance and the cost of that float are not published. Low balance can suspend travel."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Airfare, hotels, cars, airport taxes, and vendor fees are pass-through at actuals and are outside the software totals."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Up to 2% of booking value on non-USD or non-US-issued traveler or central cards. ITILITE-card international transaction charge has no published rate."
+    },
+    {
+      "category": "support",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "24/7 human support is included. No after-hours or per-contact fee is published. Public terms do not state a service credit for missed response times."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Marketing and RFP guidance mention SOC 2, PCI, GDPR, and ISO 27001. No customer audit fee is published."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Fifth Third issues the cards and Dwolla is named for payment accounts. No separate customer price for either was found. Azure Marketplace shows no plan price."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Export and deletion prices are not in the public terms. Refunds follow the signed contract. Booking fees already taken are non-refundable. Notice for non-renewal or termination without cause is 30 days."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "The priced unit is a booking session per traveler. One business trip becomes two fees if two people travel, and the rental-later exception is the only published case of a later booking that stays free.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Travel bills each booking as it happens. Expense bills the set of people who filed at least once in the calendar month. A trip can produce both.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "The first expense report in a month moves that person from $0 to $6 or $9. Every later report that month has a marginal software price of $0.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "The fee is per trip per traveler, so one shared itinerary for 12 people is 12 trip fees: $120 at the standard rate or $84 with the wallet.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "double_counting",
+      "explanation": "One trip can carry a trip fee, a folio fee, a reshop share, and the traveler's active-user month. These are separately defined meters, and they can land on the same journey.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "percentage_modules",
+      "explanation": "Reshop keeps 50% of net flight savings. Non-US card payments can add up to 2% of the booking amount. Cashback is a percent of spend with two live advertised rates.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "Cashback is 'up to 2.5%' on the card page, 'flat 1.5%' on the homepage, and '1.5%' in the pricing page's JSON-LD. No tier table is published. Employee reward percent is chosen by the client; the 30% figure in help center is an example.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "The term auto-renews for an equal period unless either party gives 30 days' non-renewal notice. The same terms allow termination without cause on 30 days' written notice, and they allow ITILITE to amend the agreement with notice. Refunds are whatever the signed contract says.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Air, hotel, car, airport taxes, vendor fees, change penalties, and carrier SMS rates sit outside the software rates. Direct-bill hotels and cars still incur the trip fee.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Reshop is started by ITILITE. The client is charged 50% of the savings when the rebook succeeds. Folio collection is also described as an ITILITE-initiated charge.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Booking fees already charged are non-refundable. The public terms do not price data export or deletion. The refund policy is incorporated from the signed contract rather than printed on the site.",
+      "evidence_status": "inference"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "usage-based growth tax on trips and on people who file",
+      "land-and-expand through a free card and a wallet discount",
+      "gain-share on flight reshop",
+      "price discrimination by payment method and billing term",
+      "list price is public, while the binding price sits in the Service Order"
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Две основные ставки и определение active user опубликованы. Folio $5, reshop 50% и надбавка до 2% лежат вне карточки прайса, а кэшбэк на живых страницах указан двумя разными числами."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "При известных поездках и числе сдающих отчёты счёт линеен. Сессия бронирования, доля reshop и ставка кэшбэка двигают итог без отдельной таблицы."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент снижает expense до нуля, если в месяце никто не сдаёт отчёт, и собирает перелёт, отель и авто в одну сессию. Reshop и сбор фолио инициирует ITILITE, а пустой кошелёк может остановить бронирование."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "high",
+        "rationale": "Путешествие оплачивается за совершённую бронь, расходы — за человека, который реально сдал отчёт, а не за весь штат. Reshop забирает половину найденной экономии."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "high",
+        "rationale": "Опубликованные ставки линейны: +10% поездок и сдающих отчёты дают +10% программного счёта, удвоение объёма удваивает его. Публичной ступени со скидкой за объём нет."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Одна поездка может создать trip fee, folio, reshop и active-user month. Кошелёк связывает способ оплаты со скидкой $3."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "medium",
+        "rationale": "Цена живёт в Service Order. Автопродление и право менять agreement уведомлением стоят рядом с расторжением без причины за 30 дней. Финансовый эффект досрочного выхода не опубликован."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "unknown",
+        "rationale": "Уже взятый booking fee не возвращается. Стоимость выгрузки, удаления и возврата предоплаты в публичных terms отсутствует."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Pricing page: per-trip or per-user pricing, with no platform, support, or after-hours fees.",
+      "Travel is $10 per trip per traveler, or $7 with a pre-funded ITILITE wallet.",
+      "A trip is any number of flights, hotels, and rentals booked together in one session. Adding a rental to that itinerary later is free.",
+      "Expense is $6 per active user per month on annual billing, or $9 on monthly billing. A user can file unlimited reports.",
+      "An active user is an employee who files at least one expense report in a calendar month. A month with no reports has no active-user fee.",
+      "The corporate card has no user, annual, issue, or replacement fee.",
+      "Cashback is advertised as up to 2.5% on the pricing and card pages and as a flat 1.5% on the homepage FAQ and in pricing-page JSON-LD.",
+      "Folio Collection Service is $5 per folio for hotel stays paid with ITILITE cards. That price is on llm-info and is absent from the pricing page HTML.",
+      "Flight reshop keeps 50% of the net fare reduction after airline penalties. There is no upfront fee.",
+      "Changes, cancellations, and human support add no ITILITE fee. Airline and hotel penalties and fare differences are extra. The original booking fee is not refunded.",
+      "Implementation and onboarding are free. Custom or high-tier integrations may have a separate setup fee.",
+      "Traveler card or Company Central Card payments on a non-USD or non-US-issued card can add up to 2% of the booking amount.",
+      "Fees are exclusive of taxes. The client pays taxes unless a valid exemption certificate is provided.",
+      "The virtual-card page says there is no minimum commitment. The US pricing page does not publish a platform minimum. Help center: a month with no expense reports is not billed.",
+      "A prepaid wallet must cover travel services and any related platform fee. Insufficient balance can suspend travel access.",
+      "Homepage says companies that switch save 20–30% of travel spend in year one. That is a savings claim, not a fee.",
+      "The Service Order sets pricing and incorporates these terms. List prices on the website are not themselves the order.",
+      "The term renews for an equal period unless either party gives notice of non-renewal at least 30 days before the end.",
+      "Either party may terminate the agreement without cause on 30 days' written notice. The fee consequence of ending mid-term is not stated.",
+      "ITILITE may amend the agreement from time to time with notice. No cap or notice period for a price change is printed.",
+      "The travel booking fee is non-refundable and is taken at booking.",
+      "The refund policy is the one in the contract signed before the client starts. It is not printed in the public terms.",
+      "Fees exclude taxes. ITILITE invoices taxes it must collect unless the client provides an exemption certificate.",
+      "Access can be suspended for undisputed overdue fees or, on the wallet model, for insufficient prepaid balance.",
+      "The client must contact support and allow up to 7 business days before a chargeback. Otherwise ITILITE may recover administrative costs, suspend the account, and report abuse. The administrative amount is not stated.",
+      "Indemnity is capped at 200% of fees paid or payable in the last 12 months, except intellectual-property claims.",
+      "Unresolved disputes go to a mutually appointed arbitrator. Venue is Delaware under the International Arbitration Act.",
+      "The client needs ITILITE's prior written consent to assign the agreement.",
+      "No US platform minimum is published. The virtual-card page says there is no minimum commitment. A Service Order could still set one."
+    ],
+    "calculations": [
+      "Low year: travel $600 + expense $720 = $1,320.",
+      "Base year: travel $2,520 + expense $2,880 = $5,400.",
+      "High year: travel $8,400 + expense $10,800 = $19,200.",
+      "Threshold: first report in the month $6; second report $0.",
+      "Stress: travel $3,600 + expense $4,320 + folio $900 = $8,820. The 15 folios per month are an assumption.",
+      "Sensitivity stored with the assumptions: plus 10% of base volumes is $5,940; doubled volumes are $10,800; one doubled month adds $450; wallet discount on 360 trips is $1,080; monthly billing on 40 filers adds $1,440; 12 travelers cost $120 or $84."
+    ],
+    "inferences": [
+      "The contradiction record points the current US list card to the live pricing page. The India edition and the April 2026 G2 card are other versions.",
+      "The sensitivity arithmetic is a straight 10% and a straight doubling, which is what the published per-trip and per-filer rates produce.",
+      "Year-1 and steady both equal the $5,400 base software total because the published onboarding fee is $0. Integration remains null.",
+      "The FX meter records a homepage claim that the wallet avoids card-processing surcharges and records no published rate for a US-issued USD card."
+    ],
+    "hypotheses": [
+      "The trip meter's later-session hotel edge is an unpriced hypothesis: only a rental added later is published as free.",
+      "The Platform Fee named in the wallet clause may be the trip fee collected from the prepaid balance. Suspension for a short balance is already in the terms.",
+      "The active-user meter does not say whether an admin or bookkeeper who never files is billed.",
+      "Personal-profile bookings are described as separate from company reports. Whether they create a trip fee is not stated."
+    ],
+    "contradictions": [
+      "On 11 Dec 2026 the pricing page heading says the card earns up to 2.5% cashback, and the card page says up to 2.5% combined on card spend and travel bookings. The same pricing page's JSON-LD describes the card with 1.5% cashback, and the homepage FAQ says a flat 1.5% on all card spend.",
+      "The live US page is $10 or $7 per trip and $6 or $9 per active user, and it says some integrations have a setup fee. The G2 card last updated 30 Apr 2026 lists $7 and $9.99 per trip, $7.99 per active user, and no integration fees. Its AI FAQ also says expense starts at $6 per submitted report, which conflicts with unlimited reports per active user.",
+      "The pricing page says there are no platform fees. The terms still require a wallet client to prepay travel services and any related license fee, which the contract names Platform Fee, and they allow suspension if that balance is short.",
+      "Integration breadth is stated as 50+ on the pricing page, 100+ in that page's FAQ, and 30 named systems on llm-info.",
+      "A 2024 pricing-page capture recorded a Card Authorization add-on at $2 per virtual card. The current virtual-card and corporate-card pages price issuance and replacement at $0.",
+      "The homepage defines a trip as flight or hotel legs in one session. The pricing FAQ defines it per traveler, includes rentals, and says a rental added later is free."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "service_order_price",
+      "potential_effect": "A signed order can replace the $10, $7, $6, and $9 list rates. The scenarios are list ceilings, not deal prices.",
+      "risk": "high",
+      "resolving_data": "Current Service Order for the client's entity, volume, and term."
+    },
+    {
+      "field": "cashback_schedule",
+      "potential_effect": "The offset against software fees could be 1.5% of card spend, up to 2.5% combined with travel bookings, or a tier in between. It is not in the scenario totals.",
+      "risk": "medium",
+      "resolving_data": "Card schedule or current order showing the percent, the base, and the payout timing."
+    },
+    {
+      "field": "folio_optionality",
+      "potential_effect": "Each ITILITE-card hotel stay can add $5. At 15 folios a month that is $900 a year, as in the stress case.",
+      "risk": "medium",
+      "resolving_data": "Whether folio collection is default, opt-in, or limited to a card product."
+    },
+    {
+      "field": "reshop_opt_out",
+      "potential_effect": "Half of every captured fare drop is ITILITE revenue. There is no published cap.",
+      "risk": "high",
+      "resolving_data": "Order language showing whether reshop can be turned off and how eligible bookings are chosen."
+    },
+    {
+      "field": "second_session",
+      "potential_effect": "A flight on Monday and a hotel on Wednesday may be two trip fees. The only published exception is a rental added later.",
+      "risk": "high",
+      "resolving_data": "Billing rule or invoice sample for split sessions and for guest or personal bookings."
+    },
+    {
+      "field": "integration_fee",
+      "potential_effect": "A custom or high-tier connector is a one-time unknown on top of the $0 onboarding fee.",
+      "risk": "medium",
+      "resolving_data": "Quote naming which of NetSuite, SAP, Workday, Okta, and custom APIs are inside the $0 setup."
+    },
+    {
+      "field": "wallet_float_and_us_surcharge",
+      "potential_effect": "The $3 trip discount requires cash parked at ITILITE. The homepage says this avoids card-processing surcharges, but no US-issued USD card surcharge is priced.",
+      "risk": "medium",
+      "resolving_data": "Minimum wallet balance, funding rules, and the processing rate that applies without the wallet."
+    },
+    {
+      "field": "early_termination_and_export",
+      "potential_effect": "30 days' notice may or may not release the rest of a prepaid annual term. Export cost and format are unpublished, so switching cost is not in the exit total.",
+      "risk": "high",
+      "resolving_data": "Order form sections on termination fees, prepaid refunds, and data export."
+    },
+    {
+      "field": "price_change_during_term",
+      "potential_effect": "List rates moved several times from 2024 through June 2026. The public terms allow amendment with notice and do not cap an in-term increase.",
+      "risk": "medium",
+      "resolving_data": "Order language on price lock, indexation, and renewal uplift."
+    },
+    {
+      "field": "non_filer_seats_and_personal_trips",
+      "potential_effect": "Bookkeepers who never file, and leisure bookings on a personal profile, may or may not create a trip fee or a user-month.",
+      "risk": "low",
+      "resolving_data": "Invoice treatment of admin roles and of personal-profile bookings."
+    },
+    {
+      "field": "india_and_azure_rates",
+      "potential_effect": "India prints ₹99 per user on one expense card and does not print the domestic trip fee. Azure, under a different legal entity, shows no price. Neither number is in the US scenarios.",
+      "risk": "low",
+      "resolving_data": "The price book for the contracting entity and country."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_pricing",
+      "title": "src_pricing",
+      "url": "https://www.itilite.com/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_llm",
+      "title": "src_llm",
+      "url": "https://www.itilite.com/llm-info",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_terms",
+      "title": "src_terms",
+      "url": "https://www.itilite.com/terms-and-conditions",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_home",
+      "title": "src_home",
+      "url": "https://www.itilite.com/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_card",
+      "title": "src_card",
+      "url": "https://www.itilite.com/corporate-card",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_help_setup",
+      "title": "src_help_setup",
+      "url": "https://www.itilite.com/help-center/setup-your-company-itilite-account",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_help_pay",
+      "title": "src_help_pay",
+      "url": "https://www.itilite.com/help-center/how-to-use-itilite-card-for-travel-bookings",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_help_methods",
+      "title": "src_help_methods",
+      "url": "https://www.itilite.com/help-center/payment-methods-admin",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_help_recon",
+      "title": "src_help_recon",
+      "url": "https://www.itilite.com/help-center/why-are-some-of-my-card-transactions-not-reconciled",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_help_car",
+      "title": "src_help_car",
+      "url": "https://www.itilite.com/help-center/when-and-how-will-i-be-charged-for-booking-a-car-rental",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_reshop",
+      "title": "src_reshop",
+      "url": "https://itilite.freshdesk.com/support/solutions/articles/1060000106176-charged-reshop-service-fee",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_virtual",
+      "title": "src_virtual",
+      "url": "https://www.itilite.com/features/free-virtual-corporate-cards",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_india",
+      "title": "src_india",
+      "url": "https://www.itilite.com/in/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_g2",
+      "title": "src_g2",
+      "url": "https://www.g2.com/products/itilite/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pulse",
+      "title": "src_pulse",
+      "url": "https://pricingsaas.com/companies/itilite",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_azure",
+      "title": "src_azure",
+      "url": "https://marketplace.microsoft.com/en-us/product/saas/itilitetechnologiesprivatelimited1612175036626.itilite_ms_azure?tab=Plans",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_demo",
+      "title": "src_demo",
+      "url": "https://www.itilite.com/book-a-demo",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_perdiem",
+      "title": "src_perdiem",
+      "url": "https://www.itilite.com/per-diem-calculator",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_blog",
+      "title": "src_blog",
+      "url": "https://www.itilite.com/blog/all-you-need-to-know-about-business-travel-subscription-model",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_guides",
+      "title": "src_guides",
+      "url": "https://www.itechguides.com/products/itilite/pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_market_old",
+      "title": "src_market_old",
+      "url": "https://www.itilite.com/product-release/introducing-itilite-marketplace",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

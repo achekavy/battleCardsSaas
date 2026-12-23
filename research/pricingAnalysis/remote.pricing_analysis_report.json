@@ -1,0 +1,936 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Per-person monthly service fee, with pass-through of salary, taxes, benefits, and contractor principal. EOR list is 699 USD per employee-month, advertised from 599 USD on an annual contract. Contractors are 29, 99, or max(325, 15% of the invoice).",
+    "hidden_driver": "The cash invoice is dominated by pass-through employment cost and by country, not by the headline fee. Reserves, local indirect tax, the 3.5% card surcharge, and a non-prorated employment month move the bill without changing the sticker price.",
+    "main_risk": "An annual order can lock a minimum and then renew at the greater of 8% or US CPI, while the 599 USD price is only a starting rate. Payroll and PEO also have unpublished implementation fees that the pricing FAQ says do not exist.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Remote",
+    "version": "Terms of Service last updated 2026-08-03; Order Form T&Cs updated 2026-04-30; pricing page read 2026-12-11",
+    "as_of": "2026-12-11",
+    "geography": "Published service fees are global USD prices. PEO is US-only. Employment pass-through follows the employee's country. Buyer country was not specified and is assumed to be the United States for billing currency only.",
+    "currency": "USD",
+    "tax_mode": "Service fees are exclusive of VAT, GST, and sales tax. Local indirect tax and withholding are reimbursed by the customer.",
+    "assumptions": [
+      "New customer, no signed order form, so totals are list prices rather than a quote.",
+      "Base case uses the advertised annual starting rates: EOR 599 USD, CM 29 USD, Equity 39 USD.",
+      "Low case uses the documented monthly EOR list of 699 USD.",
+      "Bank transfer, so the 3.5% card surcharge is excluded except where noted.",
+      "Service-fee scenarios exclude countries on Remote's indirect-tax list.",
+      "Global Payroll's 19 USD floor is not added into totals because the real scale is unpublished.",
+      "Germany statutory example is one employee at 72,000 EUR gross and is kept in EUR.",
+      "Steady year assumes an MCV renewal and US CPI at or below 8%.",
+      "Exit illustration assumes the minimum equals 12 months of base service fees and departure at month 6."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "EOR from 599 USD per employee-month on an annual contract; Help Center standard is 699 USD on monthly active usage.",
+      "No setup, onboarding, or platform fee. Payroll and PEO terms still charge an implementation fee.",
+      "No standard deposit, but an EOR reserve is usually one month of employment cost and is refundable.",
+      "Contractor Management only for active months at 29 USD. That is true for standard CM and false for CM+ at 99 USD and for COR while a contract is active.",
+      "PEO is 99 USD admin, with healthcare and insurance at cost. The PEO contract allows an administrative margin inside those lines.",
+      "Platform included. HRIS is separately listed from 12 USD per employee-month, and a 2025 blog said HRIS was free.",
+      "Remote FX is locked for the month. Terms still allow an FX fee or margin, and the spread is not published."
+    ],
+    "formula": "Invoice = EOR employees x 699 or starting 599 + billable contractors x 29 + CM+ contractors x 99 + COR max(325, 15% of invoice) + payroll employees x unpublished rate + PEO employees x 99 + equity grants x 39 + HRIS from 12 + implementation + ad hoc - discounts + salary, taxes, benefits, and contractor principal + 3.5% if paid by card + indirect tax + VAT/sales tax. A minimum applies only when an order form sets one.",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "public_working",
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://remote.com/resources/employee-cost-calculator",
+      "https://api.remote.com/api/v1/cost-calculator/estimation",
+      "https://support.remote.com/pricing/client-pricing-and-billing/how-to-use-the-cost-calculator",
+      "https://remote.com/request-demo",
+      "https://remote.com/pricing",
+      "https://github.com/remoteoss/remote-flows"
+    ],
+    "formula": "The public calculator is server-side. Salary is sent in minor units. Germany annual employer contributions were 1,439.40 EUR on 6,000 EUR gross, 15,338.64 EUR on 72,000 EUR, and 18,868.56 EUR on 120,000 EUR. Monthly figures are those annual figures divided by 12. The Remote management fee is not in the result.",
+    "test_results": [
+      "Germany 6,000 EUR annual gross, run twice: contributions 1,439.40 EUR, total 7,439.40 EUR.",
+      "Germany 72,000 EUR: contributions 15,338.64 EUR, total 87,338.64 EUR, extra statutory payments 0.",
+      "Germany 120,000 EUR: contributions 18,868.56 EUR, total 138,868.56 EUR. The ratio falls from 23.99% to 15.72%.",
+      "Same 72,000 salary: Poland 14,362.08 EUR contributions in EUR; Israel 16,501.44 USD contributions in USD.",
+      "The in-product calculator that includes the management fee was not run because it requires an account. Book a demo does not calculate a price."
+    ],
+    "discrepancies": [
+      "Public results exclude the 599 or 699 USD management fee, benefits, and employee income tax.",
+      "Remote's product UI can show a management-fee field, but the public API response did not include it.",
+      "A flat percent cannot reproduce the Germany results across salaries."
+    ]
+  },
+  "meters": [
+    {
+      "name": "EOR management fee",
+      "definition": "One full monthly fee per employee for every calendar month the employment touches, including the start month and the termination month. Not prorated.",
+      "aggregation": "unique employees employed in the month",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "employee-month at 699 USD standard or from 599 USD on an annual contract",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_fee",
+        "s_offboard",
+        "s_pricing"
+      ]
+    },
+    {
+      "name": "Contractor Management",
+      "definition": "29 USD in a month when the contractor signs a CSA/SOW, submits an invoice, or is paid. One fee per contractor even if several of those events happen. Zero if none happen.",
+      "aggregation": "unique billable contractors in the month",
+      "quota": null,
+      "overage_rate": 29,
+      "unit": "contractor-month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_cm_bill",
+        "s_billable"
+      ]
+    },
+    {
+      "name": "Contractor Management Plus",
+      "definition": "99 USD per contractor every month, billed in advance, including inactive months. Mid-month starts are prorated.",
+      "aggregation": "unique contractors on CM+",
+      "quota": null,
+      "overage_rate": 99,
+      "unit": "contractor-month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_cm_bill",
+        "s_cm_plus"
+      ]
+    },
+    {
+      "name": "Contractor of Record",
+      "definition": "The greater of 15% of the monthly contractor invoice excluding VAT and 325 USD. An active contract is billed even without an invoice.",
+      "aggregation": "sum of monthly invoice, with a floor",
+      "quota": null,
+      "overage_rate": 0.15,
+      "unit": "share of invoice above 2,166.67 USD, else 325 USD",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_cm_bill",
+        "s_tos"
+      ]
+    },
+    {
+      "name": "Remote Equity",
+      "definition": "39 USD per month for each EOR employee with an active equity grant.",
+      "aggregation": "unique granted employees",
+      "quota": null,
+      "overage_rate": 39,
+      "unit": "employee-month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_equity"
+      ]
+    },
+    {
+      "name": "Global Payroll fee and implementation",
+      "definition": "Monthly fee per employee on an unpublished scale, publicly starting at 19 USD, plus a one-time implementation fee per entity based on complexity.",
+      "aggregation": "unique employees processed, plus one fee per entity",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "employee-month and entity",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_gp",
+        "s_payroll_bill",
+        "s_tos"
+      ]
+    },
+    {
+      "name": "PEO administration",
+      "definition": "99 USD per covered US employee-month, including employees who did not work. Non-exempt wages are invoiced for at least 40 hours a week until Remote says otherwise.",
+      "aggregation": "unique covered employees",
+      "quota": null,
+      "overage_rate": 99,
+      "unit": "employee-month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_peo",
+        "s_tos"
+      ]
+    },
+    {
+      "name": "HRIS and adjacent modules",
+      "definition": "HRIS is listed from 12 USD per employee-month. Perform, Survey, and Recruit have contractual monthly fees without public dollar rates.",
+      "aggregation": "unique service providers",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "person-month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_hris",
+        "s_tos"
+      ]
+    },
+    {
+      "name": "Reserve",
+      "definition": "Refundable cash, usually about one month of EOR employment cost, collected before onboarding. Not a fee. Does not count as a service-fee minimum.",
+      "aggregation": "balance held",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "one month of employment cost, when required",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_invoices",
+        "s_pricing"
+      ]
+    },
+    {
+      "name": "Card surcharge",
+      "definition": "3.5% of EOR, payroll, or contractor invoices paid by card, including pass-through amounts.",
+      "aggregation": "sum of card-paid invoices",
+      "quota": null,
+      "overage_rate": 0.035,
+      "unit": "percent of invoice",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_card"
+      ]
+    },
+    {
+      "name": "Local indirect tax",
+      "definition": "Passed through at the government rate in listed countries. Israel is 18% of Remote fees only. Most other rates are not published.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "percent of employment cost or of Remote fees",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_indirect"
+      ]
+    },
+    {
+      "name": "Pass-through employment cost",
+      "definition": "Salary, statutory contributions, benefits, expenses, and contractor principal. Invoiced and reconciled. Excluded from the minimum contract value.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "local currency",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_trueup",
+        "s_calc_api"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Hire one EOR employee",
+      "chain": [
+        "Onboarding",
+        "Each calendar month touched by employment",
+        "Management fee",
+        "Salary and statutory contributions",
+        "Optional equity fee",
+        "Indirect tax in some countries",
+        "Reserve",
+        "3.5% if the invoice is paid by card"
+      ],
+      "billable_links": [
+        "Each touched month creates one management fee, so a hire on day 28 and an exit on day 5 of the next month creates two fees.",
+        "An active equity grant adds 39 USD per month.",
+        "Salary and contributions are pass-through, not another Remote unit, but they dominate the invoice and the card surcharge.",
+        "The reserve is usually about one month of that employment cost and is refundable."
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 2
+      }
+    },
+    {
+      "business_action": "Pay one contractor",
+      "chain": [
+        "Contractor on the platform",
+        "Signature, invoice, or payment",
+        "One CM fee or zero",
+        "Invoice principal as pass-through",
+        "CM+ or COR if upgraded"
+      ],
+      "billable_links": [
+        "Several invoices in one month still create one 29 USD CM fee.",
+        "A quiet month creates zero CM fees.",
+        "CM+ creates a 99 USD fee even in a quiet month.",
+        "COR creates at least 325 USD while the contract is active, and 15% of the invoice after 2,166.67 USD."
+      ],
+      "factor": {
+        "low": 0,
+        "base": 1,
+        "high": 1
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 2184,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "3 EOR at 699",
+          "amount": 2097
+        },
+        {
+          "name": "3 billable contractors at 29",
+          "amount": 87
+        },
+        {
+          "name": "salary and statutory",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 9353,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "15 EOR at advertised 599",
+          "amount": 8985
+        },
+        {
+          "name": "10 CM at 29",
+          "amount": 290
+        },
+        {
+          "name": "2 equity grants at 39",
+          "amount": 78
+        },
+        {
+          "name": "salary and statutory",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 44310,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "60 EOR at advertised 599",
+          "amount": 35940
+        },
+        {
+          "name": "20 CM+ at 99",
+          "amount": 1980
+        },
+        {
+          "name": "5 COR at 15% of 8,000",
+          "amount": 6000
+        },
+        {
+          "name": "10 equity grants at 39",
+          "amount": 390
+        },
+        {
+          "name": "40 payroll employees",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 10853,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "15 EOR at monthly list 699",
+          "amount": 10485
+        },
+        {
+          "name": "10 CM at 29",
+          "amount": 290
+        },
+        {
+          "name": "2 equity grants at 39",
+          "amount": 78
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 1398,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "start month",
+          "amount": 699
+        },
+        {
+          "name": "termination month nine days later",
+          "amount": 699
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 112236,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "EOR",
+          "amount": 107820
+        },
+        {
+          "name": "CM",
+          "amount": 3480
+        },
+        {
+          "name": "Equity",
+          "amount": 936
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 121214.88,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "EOR at 646.92",
+          "amount": 116445.6
+        },
+        {
+          "name": "CM at 31.32",
+          "amount": 3758.4
+        },
+        {
+          "name": "Equity at 42.12",
+          "amount": 1010.88
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": 56118,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "illustrative MCV shortfall at month 6",
+          "amount": 56118
+        },
+        {
+          "name": "severance and notice",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 112236,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "First-year service fees at the base headcount and advertised annual starting rates. Not a quote."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "EOR marketing says there is no setup fee. Payroll and PEO implementation fees exist and are unpublished."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "No public migration price. The customer still supplies payroll data."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Named HR and finance connectors are described as included. Custom work is unpriced."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Visas and extra background checks are approved ad hoc. EOR identity and right-to-work checks are included."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Payroll and invoice approval stay with the customer. Hours and wage rates were not available."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Benefit premiums are pass-through and were not in the public calculator."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": 87338.64,
+      "currency": "EUR",
+      "estimate_class": "formula",
+      "note": "One Germany employee, 72,000 EUR gross. Employer contributions 15,338.64 EUR. Excludes the Remote fee."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Routine employer admin is inside the EOR fee. Claim costs are passed through unless caused by Remote."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Support is described as included. No priced premium-support tier was found."
+    },
+    {
+      "category": "exit",
+      "amount": 56118,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Only if the minimum equals year-1 service fees and the customer leaves at month 6. Severance is extra and unknown."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Monthly EOR list is 100 USD higher per person than the advertised annual starting price. COR is flat until the invoice passes 2,166.67 USD. Unpublished tiers can reprice the account when headcount moves.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "Partial EOR months are billed in full. PEO bills people on leave and can invoice 40 hours a week for non-exempt staff. COR and CM+ bill inactive contracts.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "percentage_modules",
+      "explanation": "COR at 15%, card payments at 3.5% of the whole invoice, and country indirect tax as a percent of cost or of Remote fees.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Salary, statutory cost, benefits, and contractor principal are the bulk of cash and do not count toward the minimum. PEO contract language allows margin inside lines the website calls at cost.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "A monthly people fee plus the payroll cash flow plus a cash reserve.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "MCV renewals increase net unit fees by at least 8% or by US CPI. Zero-minimum deals revert to list. Discounts expire. Payable fees are non-refundable.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "599 USD is a starting annual price. 699 USD is the standard monthly price. The discount needed to land on 599 USD is commercial, not automatic.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "PEO replaces the existing benefits broker. CM+ requires Remote's unedited contract. There is no separate platform base fee.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "30 days' notice generally, 90 days for payroll, remaining minimum on early exit, and local severance on top.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "The contractor's own signature or invoice flips the 29 USD fee. Country and card choice add tax and 3.5% that are outside the sticker price.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Reserves and statutory off-cycle payroll can be required by the employment, with off-cycle work subject to an extra approved charge.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "Reserves are described as covering employment obligations and are usually about one month of cost. Older help text disagrees on when a reserve is required.",
+      "evidence_status": "hypothesis"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Price discrimination by commitment: 599 USD is the annual starting price and 699 USD is the monthly list.",
+      "Land and expand from contractor management at 29 USD into EOR, equity, payroll, and PEO.",
+      "Usage-based growth tax on headcount, with pass-through of the employment cost so Remote's cash collection scales with payroll even when the fee does not.",
+      "Risk transfer through reserves, non-prorated months, minimum contract value, and renewal at 8% or CPI.",
+      "Modular add-ons for equity, CM+, COR, Perform, Survey, and Recruit.",
+      "Switching cost from notice periods, minimums, local termination pay, and PEO benefit lock-in."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "The main per-person rates and the contractor billing rules are public. Payroll scale, implementation dollars, HRIS conflicts, FX spread, and indirect-tax rates are not."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "A stable headcount on a known rate is predictable. Partial months, tier changes, discount expiry, reserves, and country tax are not visible in the sticker price."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "The customer controls hires, card versus bank, and CM versus CM+. The contractor controls whether a CM month becomes billable. Remote controls reserves, off-cycle charges, and renewal math."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "The fee buys employer-of-record administration, not a share of salary. That matches the service. COR's 15% is tied to contractor spend, and the pass-through invoice can make Remote look expensive even when the fee is flat."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "Adding people adds a flat fee, and there is no platform base. Unpublished tiers may get cheaper, but the annual contract can impose a minimum, and renewal lifts the unit price."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "One hire couples a fee, salary, statutory cost, possible equity fee, possible indirect tax, a reserve, and a card surcharge on the sum."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "MCV true-up, 8% or CPI renewal, non-refundable fees, 90-day payroll notice, and charge-back of employment claims sit in the contract rather than on the pricing page."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "high",
+        "rationale": "Leaving early can require the unpaid minimum or 50% of remaining estimated fees, plus local severance. The minimum does not shrink just because pass-through payroll was large."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Standard monthly EOR is 699 USD per employee. The pricing page starts annual EOR at 599 USD.",
+      "CM is 29 USD only in months with a defined billable action. CM+ is 99 USD regardless of activity. COR is max(325 USD, 15% of the invoice).",
+      "Equity is 39 USD per EOR employee with an active grant.",
+      "PEO administration is stated at 99 USD per employee-month.",
+      "EOR management fees are not prorated.",
+      "Card invoices add 3.5%.",
+      "Order-form renewals with a minimum increase net unit fees by the greater of 8% or US CPI.",
+      "Only Remote service fees count toward a minimum. Salary and contractor principal do not.",
+      "The public cost calculator returns statutory employment cost and not the management fee."
+    ],
+    "calculations": [
+      "Low month: 3 x 699 + 3 x 29 = 2,184 USD.",
+      "Base month: 15 x 599 + 10 x 29 + 2 x 39 = 9,353 USD. Year 1 service fees: 112,236 USD.",
+      "The same base headcount on the 699 USD list is 10,853 USD a month, 1,500 USD more.",
+      "High month: 60 x 599 + 20 x 99 + 5 x 1,200 + 10 x 39 = 44,310 USD.",
+      "A nine-day employment that crosses a month boundary costs 1,398 USD in EOR fees.",
+      "COR's 15% exceeds 325 USD once the monthly invoice exceeds 2,166.67 USD.",
+      "An 8% renewal of the base rates is 121,214.88 USD for the next year if CPI is not higher.",
+      "Germany calculator: employer contributions are 21.30% of 72,000 EUR and 15.72% of 120,000 EUR."
+    ],
+    "inferences": [
+      "599 USD is a commercial starting price for an annual commitment, not the default invoice rate.",
+      "The economic product is a flat admin fee wrapped around a much larger pass-through payroll invoice.",
+      "Marketing 'no onboarding fee' is about EOR self-serve setup. It does not cancel the payroll and PEO implementation clauses."
+    ],
+    "hypotheses": [
+      "Customers who qualify for 599 USD are those who sign an order form, possibly with a minimum, rather than everyone who pays annually.",
+      "The Remote FX rate includes a spread even though intra-cycle movement is absorbed.",
+      "HRIS at 12 USD applies to direct employees who are not already covered by an EOR or payroll fee. That bundling rule was not found."
+    ],
+    "contradictions": [
+      "599 USD on the pricing page versus 699 USD in the Help Center.",
+      "No setup fee on the pricing page versus payroll and PEO implementation fees in the terms and invoice types.",
+      "PEO insurance and healthcare at cost on the website versus administrative margin allowed in the PEO terms.",
+      "HRIS from 12 USD versus a 2025 blog calling HRIS free.",
+      "No standard deposit versus an EOR reserve that is usually one month of cost.",
+      "No FX fee in marketing versus an FX margin permitted in the terms.",
+      "Older order-form text versus the 30 April 2026 renewal uplift of 8% or CPI."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "Order-form net price for EOR",
+      "potential_effect": "At 15 employees, a 100 USD rate gap is 18,000 USD a year.",
+      "risk": "high",
+      "resolving_data": "The order form net unit price and minimum."
+    },
+    {
+      "field": "Payroll price scale and implementation fee",
+      "potential_effect": "19 USD is a floor. Implementation is extra and does not count toward the minimum.",
+      "risk": "high",
+      "resolving_data": "The platform payroll scale and the entity implementation quote."
+    },
+    {
+      "field": "PEO pass-through margin",
+      "potential_effect": "The 99 USD fee is not the cost of US employment, and some tax or premium lines may include margin.",
+      "risk": "high",
+      "resolving_data": "A sample PEO invoice."
+    },
+    {
+      "field": "FX spread",
+      "potential_effect": "A small spread on payroll cash can exceed the management fee.",
+      "risk": "high",
+      "resolving_data": "Invoice FX rate versus the mid-market rate."
+    },
+    {
+      "field": "Indirect tax rates outside Israel",
+      "potential_effect": "Can add a percent of the whole employment cost in listed countries.",
+      "risk": "high",
+      "resolving_data": "The hiring-flow cost overview for the country and role."
+    },
+    {
+      "field": "Reserve requirement",
+      "potential_effect": "Often about one month of employment cost in cash, refundable.",
+      "risk": "high",
+      "resolving_data": "The onboarding reserve quote."
+    },
+    {
+      "field": "HRIS, Perform, Survey, and Recruit prices",
+      "potential_effect": "HRIS from 12 USD is small beside EOR but not established as included. Other module rates are unpublished.",
+      "risk": "medium",
+      "resolving_data": "Current plan cards."
+    },
+    {
+      "field": "Ad-hoc visa, background-check, and off-cycle prices",
+      "potential_effect": "First hire and termination can add charges outside the monthly fee.",
+      "risk": "medium",
+      "resolving_data": "Approved quotes for those services."
+    },
+    {
+      "field": "AI usage rates",
+      "potential_effect": "Terms allow token-based AI fees. No rate was published.",
+      "risk": "medium",
+      "resolving_data": "The in-product AI price list."
+    },
+    {
+      "field": "Realized deal prices",
+      "potential_effect": "List price may differ from discounted contracts. No public invoice was found.",
+      "risk": "medium",
+      "resolving_data": "A redacted order form or procurement award."
+    }
+  ],
+  "sources": [
+    {
+      "id": "s_pricing",
+      "title": "Remote pricing page",
+      "url": "https://remote.com/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_eor",
+      "title": "Remote Employer of Record page",
+      "url": "https://remote.com/global-hr/employer-of-record",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_gp",
+      "title": "Remote Global Payroll page",
+      "url": "https://remote.com/global-hr/global-payroll",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_peo",
+      "title": "Remote PEO page",
+      "url": "https://remote.com/global-hr/professional-employer-organization",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_cm",
+      "title": "Remote Contractor Management page",
+      "url": "https://remote.com/global-hr/contractor-management",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_hire_contractors",
+      "title": "Hire international contractors",
+      "url": "https://remote.com/global-hr/hire-international-contractors",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_fee",
+      "title": "Help: EOR management fee",
+      "url": "https://support.remote.com/pricing/client-pricing-and-billing/how-much-is-the-management-fee-for-employees",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_cm_bill",
+      "title": "Help: contractor subscription billing",
+      "url": "https://support.remote.com/contractor/contractor-management/when-will-i-be-charged-for-the-contractor-subscription-fees",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_billable",
+      "title": "Help: what is a billable contractor",
+      "url": "https://support.remote.com/contractor/contractor-management/what-is-a-billable-contractor",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_equity",
+      "title": "Help: Remote Equity price",
+      "url": "https://support.remote.com/eor/remote-equity/how-much-does-remote-equity-cost",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_offboard",
+      "title": "Help: EOR fee proration and offboarding",
+      "url": "https://support.remote.com/pricing/client-pricing-and-billing/understanding-management-fees-and-offboarding-process-with-remote",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_invoices",
+      "title": "Help: invoice types",
+      "url": "https://support.remote.com/pricing/client-pricing-and-billing/all-about-remote-invoice-types",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_breakdown",
+      "title": "Help: invoice breakdown",
+      "url": "https://support.remote.com/pricing/client-pricing-and-billing/understanding-the-invoice-breakdown-on-your-remote-invoice",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_eor_inv",
+      "title": "Help: EOR invoice process",
+      "url": "https://support.remote.com/pricing/client-pricing-and-billing/what-is-the-invoice-process-for-eor-customers",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_card",
+      "title": "Help: card surcharge",
+      "url": "https://support.remote.com/pricing/client-pricing-and-billing/why-does-the-creditdebit-card-payment-method-have-a-surcharge",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_indirect",
+      "title": "Help: local country indirect taxes",
+      "url": "https://support.remote.com/pricing/client-pricing-and-billing/what-are-local-country-indirect-taxes",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_tier",
+      "title": "Help: monthly plan and tiers",
+      "url": "https://support.remote.com/pricing/client-pricing-and-billing/how-the-remote-monthly-plan-works",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_trueup",
+      "title": "Help: true-up invoice",
+      "url": "https://support.remote.com/pricing/client-pricing-and-billing/what-is-a-true-up-invoice-and-when-will-you-receive-one",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_payroll_bill",
+      "title": "Help: payroll billing",
+      "url": "https://support.remote.com/payroll/employee-payroll/how-does-billing-work-and-how-can-i-pay-invoices-for-payroll-with-remote",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_plans",
+      "title": "Help: pricing plans and discounts",
+      "url": "https://support.remote.com/pricing/client-pricing-and-billing/how-to-check-your-pricing-plans-and-discounts-in-remote",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_tos",
+      "title": "Terms of Service, updated 2026-08-03",
+      "url": "https://remote.com/policy/terms-of-service",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_of",
+      "title": "Order Form Terms and Conditions",
+      "url": "https://remote.com/policy/order-form-terms-and-conditions",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_of_pdf",
+      "title": "Order Form T&Cs PDF, 2026-04-30",
+      "url": "https://eu-assets.contentstack.com/v3/assets/bltbf56d62bc360c2d8/blte2fe3a4dc66c9759/6a6cb3bdd8f2edb17718e4b5/Order_Form_Terms_Updated_April_30_2026.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_calc",
+      "title": "Public employee cost calculator",
+      "url": "https://remote.com/resources/employee-cost-calculator",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_calc_api",
+      "title": "Public cost-calculator estimation API",
+      "url": "https://api.remote.com/api/v1/cost-calculator/estimation",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_calc_help",
+      "title": "Help: in-product cost calculator",
+      "url": "https://support.remote.com/pricing/client-pricing-and-billing/how-to-use-the-cost-calculator",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_demo",
+      "title": "Book a demo",
+      "url": "https://remote.com/request-demo",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_hris",
+      "title": "People analytics and HRIS price",
+      "url": "https://remote.com/global-hr/people-analytics",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_hris_blog",
+      "title": "HRIS selection guide, 2025-02-05",
+      "url": "https://remote.com/blog/hris/best-hris-systems-selection-guide",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_github",
+      "title": "remoteoss cost-calculator UI commit",
+      "url": "https://github.com/remoteoss/remote-flows/commit/4d3293088cecb45649cb1ae0f95efbd290019855",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_reserve_old",
+      "title": "Reserve payments for contractors, 2025-01-27",
+      "url": "https://remote.zendesk.com/hc/en-us/articles/12696118892301-Are-reserve-payments-required-for-contractors",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_cm_plus",
+      "title": "What is Contractor Management Plus",
+      "url": "https://remote.zendesk.com/hc/en-us/articles/22412673152013-What-is-Contractor-Management-Plus",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_archive",
+      "title": "Remote policy archive",
+      "url": "https://remote.com/policy/archive",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

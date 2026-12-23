@@ -1,0 +1,971 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Help Desk продаётся двумя способами: предоплата за лицензии агентов с безлимитными тикетами либо годовой фикс с квотой тикетов. AI, чат, голос, SMS, chatbot, Autopilot и Workflows — отдельные счета.",
+    "hidden_driver": "На агентских планах счёт держит купленное число лицензий и скачок на шестом агенте и на функциях Pro. На flat-планах драйвер — годовые тикеты, а рядом минуты, SMS-сегменты и успешные действия Autopilot.",
+    "main_risk": "Лицензии, добавленные в середине срока, оплачиваются до конца периода и не уменьшаются до следующего цикла. Для flat-плана не определены ни состав тикета, ни смысл ставки «/ticket/mo». Условия 2021 года всё ещё содержат минимум в пять агентов.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "HappyFox",
+    "version": "Help Desk list prices retrieved 2026-12-11. Terms last modified 2021-03-09 and still name older plans. Switching calculator prices checked 2026-10-27.",
+    "as_of": "2026-12-11",
+    "geography": "United States",
+    "currency": "USD",
+    "tax_mode": "exclusive",
+    "assumptions": [
+      "The homepage sells the help desk. CRM, Service Desk, Assist AI and AEO are separate products and are not added into the scenario totals.",
+      "No country, entity or tax mode was supplied. List prices and the terms are in USD and say fees are exclusive of tax.",
+      "Annual is the default commercial term on the help desk page. Monthly and two-year rates are recorded and not used in the scenario totals.",
+      "The 2026 price page and the switching calculator allow 1 to 5 Basic agents. The 2021 terms still contain a five-agent floor, which is kept as a contract risk and is not applied to this total.",
+      "Team is the first plan with multi-brand, custom domain and the usual support integrations. Agent-based plans advertise unlimited tickets.",
+      "At 50 agents the Pro seat bill exceeds the Scale flat fee, and 80,000 tickets sit inside the 150,000 ticket allowance.",
+      "The page prints $0.03, $0.02 and $0.01 /ticket/mo and does not define the month. Totals use one charge per overage ticket. A charge that repeats every month the ticket exists is recorded as unknown and is not multiplied in.",
+      "The Zendesk switching page defaults a 3-month credit and says to use only a credit that is in the written offer. It is not on the help desk price page.",
+      "Voice, SMS, HappyFox AI, Messaging, Chatbot, Autopilot and Workflows are optional products. Their rates are in the meters and are not added to low, base or high."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Help Desk headline price is $24 per agent per month on Basic, billed annually. Monthly is $29 and the two-year rate is $21. Basic stops at 5 agents.",
+      "Agent-based Basic, Team, Pro and Enterprise Pro advertise unlimited tickets. Unlimited-agent plans replace that with a yearly ticket allowance.",
+      "The pricing FAQ says the customer pays for each support agent actively managing tickets. The billing portal sells a number of Help Desk agent licenses, and invites stop when those seats are used up.",
+      "Growth is $1,999 per month, Scale $3,999 and Scale Plus $5,999, billed annually, with 20,000, 150,000 and 300,000 tickets a year. The FAQ says this is usually more economical above roughly 20 to 25 agents.",
+      "Ticket overage is printed as $0.03 /ticket/mo on Growth, $0.02 on Scale, and $0.01 on Scale Plus and Ultimate. The page does not define the month or what creates a ticket.",
+      "White-glove migration is included with any annual Help Desk subscription: mapping, workflow setup, testing, validation, cutover, training and 30 days of stabilization. The FAQ says there is no migration fee, no per-record charge and no minimum agent count for that service.",
+      "Web Messaging, AI, Workflows and BI are separate products. Messaging starts at $19 per agent per month. AI starts at $14 per agent per month. Workflows start at $199 per month. Autopilot is as low as $0.02 per successful action.",
+      "The pricing hub says the Contact Center Suite starts at $99 per agent per month with all AI products included and no additional per-seat fees. The suite page still bills voice per minute, prices chatbot in the order form, and prices Autopilot from $0.02 per action.",
+      "Pro and above, and every unlimited-agent plan, list an uptime SLA. The enterprise page states 99.9 percent. The terms disclaim uninterrupted service and do not publish a credit table.",
+      "The switching page says an eligible annual plan can include three months of HappyFox invoice credit, and a two-year upfront plan or a three-year contract can include six months. The credit is used only when it is in the offer."
+    ],
+    "formula": "Invoice = prepaid Base(plan, agents or flat fee, term) + Modules + Services - OfferCredit + PassThrough + Taxes. Agent-based tickets are not a priced meter. Unlimited-agent tickets add max(0, tickets - annual allowance) * printed overage under the one-charge reading. Storage has no unit rate. There is no single contractual minimum: the price page allows one Basic agent, and the 2021 terms still state a five-user floor on limited-agent plans.",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "public_working",
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://www.happyfox.com/helpdesk/pricing/ term toggle and feature tables",
+      "https://www.happyfox.com/pricing/ product hub and demo trial path",
+      "https://www.happyfox.com/zendesk-alternative/ switching-cost form and its public JavaScript",
+      "https://astro.www.happyfox.com/releases/bf36f460d1d1-production-gh-48088297044-1/_astro/SwitchingCostCalculator.astro_astro_type_script_index_0_lang.DeoGLyGx.js",
+      "AI, Messaging, Workflows, Chatbot, Autopilot, Contact Center, Service Desk, CRM and Assist AI pricing URLs",
+      "https://support.happyfox.com billing and usage articles; the in-app billing portal requires a login and was not opened",
+      "site:github.com HappyFox billing, plan, quota or limit, and an AWS Marketplace listing search; no HappyFox price calculator or marketplace SKU was found",
+      "No public HappyFox spreadsheet, PDF quote or partner calculator was found"
+    ],
+    "formula": "subscription = 12 * monthly; credit = creditMonths * monthly; chatbot usage = resolutions * 0.33; chatbot bundle = 499 + max(0, resolutions - 2000) * 0.25; addOns = 12 * (otherMonthly + chatbotMonthly); overlap = overlapMonths * currentMonthly; switching = subscription - credit + addOns + overlap + transitionCost. Agent plans set monthly = rate * agents. Growth, Scale and Scale Plus set monthly = account rate.",
+    "test_results": [
+      "Default 20 Team agents, run twice: subscription $11,760, 3-month credit $2,940, switching cost $14,220, savings $12,180, invoice after credit $8,820.",
+      "1 Basic agent without credit: $288 a year. 3 Basic agents without credit: $864. The form allows both.",
+      "6 Team agents without credit: $3,528. More than 5 Basic agents is blocked in the form.",
+      "50 Scale agents: $47,988. The account rate is not multiplied by agents, and tickets are not an input.",
+      "Chatbot usage at 1,000 resolutions: $330 per month and $3,960 annualized. Bundle stays $499 at 1,999 and 2,000 resolutions and becomes $624 at 2,500.",
+      "20 Team agents on the two-year rate with the default 6-month credit: upfront invoice after credit $14,040.",
+      "The help desk term toggle only swaps published rates. Enterprise Pro, Ultimate and the Chatbot page do not return a price."
+    ],
+    "discrepancies": [
+      "The embedded plan table matches the help desk page: Basic 24/21, Team 49/39, Pro 99/89, Growth 1999/1599, Scale 3999/3199, Scale Plus 5999/4799. Enterprise Pro and Ultimate are absent.",
+      "Basic blocks more than 5 agents in the form. The form allows 1 Basic agent and does not enforce the terms' five-agent minimum.",
+      "The default credit is 3 months on annual and 6 months on two-year. The published 20-agent example therefore shows an $8,820 invoice after credit, not the $11,760 list invoice.",
+      "Growth, Scale and Scale Plus ignore agent count and have no ticket input, so overage is not calculated.",
+      "Chatbot rates in this script differ from the Chatbot page and the terms, which say the price is set in the order form.",
+      "happyFoxMonthly is an editable field, so a user can replace the list rate before calculating."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Help Desk agent license",
+      "definition": "A purchased staff license for a person who logs in to handle tickets. The billing portal counts Help Desk agents. Invites stop when purchased seats are used. Pending invites remain pending until accepted. Deactivation removes access and keeps history. The account admin cannot be deactivated. Reassignment is allowed. Added licenses are prorated for the remaining term and take effect immediately. A reduction is scheduled for the next billing cycle and, under the terms, cannot take effect before the current term ends. Basic is capped at 5. Team, Pro and Enterprise Pro have no published agent cap. The FAQ's phrase 'actively managing tickets' describes who needs a license; the invoice uses the purchased count.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "agent",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_hd",
+        "src_terms",
+        "src_bill",
+        "src_agents",
+        "src_deact"
+      ]
+    },
+    {
+      "name": "Help Desk ticket on unlimited-agent plans",
+      "definition": "Growth, Scale, Scale Plus and Ultimate include 20,000, 150,000, 300,000 and 1,000,000 tickets per year. Printed overage is $0.03, $0.02, $0.01 and $0.01 /ticket/mo. What counts as a ticket, whether merged, imported, scheduled, spam or bot-created tickets count, and whether '/mo' means one charge or a charge for every month the ticket remains are not defined. Agent-based plans advertise unlimited tickets and do not print this rate.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.03,
+      "unit": "ticket",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_hd"
+      ]
+    },
+    {
+      "name": "Attachment store",
+      "definition": "Agent plans include 50 GB, 500 GB, 1 TB and 2 TB. Unlimited-agent plans include 1 TB, 2 TB, 2 TB and 5 TB. The terms give no per-gigabyte rate. If the cap is exceeded, HappyFox may after 30 days' notice suspend service unless the customer deletes attachments or upgrades. A data copy provided during the term excludes attachments.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "gigabyte",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_hd",
+        "src_terms"
+      ]
+    },
+    {
+      "name": "HappyFox AI interaction",
+      "definition": "Paid add-on. Standard is $14 per agent per month with 500 Copilot interactions per agent per month and no Knowledge or Resolve allowance. Premium is $29 with 2,000 Copilot interactions per agent, 500 Knowledge tickets and 2,500 Resolve interactions per month. Enterprise is $39 with 10,000, 2,000 and 10,000. No overage rate or hard-stop rule is published.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "interaction",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_ai"
+      ]
+    },
+    {
+      "name": "Autopilot successful action",
+      "definition": "Credits are consumed when an AI agent completes an action such as triage, tagging, a field update or duplicate detection. Published floor is $0.02 per successful action. There is no seat price. The rate above that floor, the size of a credit, and whether a rejected supervised action is free are not published.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "successful action",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_auto",
+        "src_cc"
+      ]
+    },
+    {
+      "name": "Chatbot resolution",
+      "definition": "The Chatbot product page and the terms say the price is custom, annual, and written in the order form. The switching calculator publishes a different illustration: $0.33 per resolution, or $499 per month including 2,000 resolutions and $0.25 for each resolution above 2,000. The In-App Chat SDK is separate. Which event is a resolution is not defined.",
+      "aggregation": "sum",
+      "quota": 2000,
+      "overage_rate": null,
+      "unit": "resolution",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_bot",
+        "src_calc",
+        "src_terms",
+        "src_js"
+      ]
+    },
+    {
+      "name": "Messaging agent",
+      "definition": "Optional live-chat add-on for an existing Help Desk customer, published as starting at $19 per agent per month. The 2021 service terms still describe Chat as unlimited staff users with a monthly cap on chats initiated, and an automatic upgrade to the next chat plan if that cap is exceeded.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "agent",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_msg",
+        "src_terms"
+      ]
+    },
+    {
+      "name": "Workflow action",
+      "definition": "Workflows plans cost $199, $499, $999 and $1,999 per month for 3, 10, 25 and 100 workflows and 5,000, 5,000, 25,000 and 50,000 actions per month. Agents are unlimited. No dollar price for actions above the allowance is published, and the page does not say whether runs stop. The terms still say Workflows pricing is custom and annual.",
+      "aggregation": "sum",
+      "quota": 5000,
+      "overage_rate": null,
+      "unit": "action",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_wf",
+        "src_terms"
+      ]
+    },
+    {
+      "name": "Voice minute",
+      "definition": "Contact Center usage, unavailable on Basic. US local inbound and outbound calls are $0.02 per minute. US toll-free inbound is $0.04. Calls are rounded up to the next full minute. Recording is $0.003 per minute and transcription is $0.01 per minute. AI IVR is an extra usage charge with no published rate. Rates vary by country.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.02,
+      "unit": "minute",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_usage",
+        "src_cc"
+      ]
+    },
+    {
+      "name": "Phone number",
+      "definition": "Each Contact Center number has a monthly fee. A US local number is $1.15 per month and a US toll-free number is $2.15 per month. Porting is supported through support and has no published fee.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": 1.15,
+      "unit": "number-month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_usage"
+      ]
+    },
+    {
+      "name": "SMS segment",
+      "definition": "Contact Center SMS is $0.02 per segment for US long-code and toll-free, inbound and outbound. One segment is 160 characters, or 153 characters once the message splits. A separate older SMS article uses a prepaid wallet and a $10 starter credit and does not print a segment rate. That article still names retired plans.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.02,
+      "unit": "segment",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_usage",
+        "src_sms"
+      ]
+    },
+    {
+      "name": "Custom field cap",
+      "definition": "Unlimited-agent plans cap custom fields at 20, 100, 200 and 300. No per-field price is published. Agent-based plans list ticket custom fields as included without a numeric cap on the price page.",
+      "aggregation": "max",
+      "quota": 20,
+      "overage_rate": null,
+      "unit": "field",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_hd"
+      ]
+    },
+    {
+      "name": "Service Desk asset block",
+      "definition": "Service Desk, not Help Desk, includes 500, 2,000 or 5,000 assets. Additional assets are $100 per month for every 500 assets, or $1,000 per month for unlimited assets, on every Service Desk plan. Help Desk Pro and the unlimited-agent plans instead advertise unlimited assets.",
+      "aggregation": "max",
+      "quota": 500,
+      "overage_rate": 100,
+      "unit": "500 assets per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_sd",
+        "src_hd"
+      ]
+    },
+    {
+      "name": "CRM AI credit",
+      "definition": "Separate CRM. Growth is $20 per user per month and Scale is $40, each with 2,000 credits per user in one monthly pool. Credits expire at month end. A top-up is $10 per 1,000 credits and is not charged unless an admin enables top-ups; otherwise frontier-model calls pause. Eligible startups get $0 per user for 12 months and 50,000 credits. This meter is not part of the Help Desk invoice.",
+      "aggregation": "sum",
+      "quota": 2000,
+      "overage_rate": 0.01,
+      "unit": "credit",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_crm"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Customer email on an agent-based Help Desk plan",
+      "chain": [
+        "inbound email",
+        "ticket",
+        "agent replies on the same ticket",
+        "optional Copilot interaction",
+        "optional workflow action"
+      ],
+      "billable_links": [
+        "inbound email -> ticket: billable=False, meter=m_ticket",
+        "ticket -> agent license: billable=False, meter=m_agent",
+        "ticket -> Copilot interaction: billable=True, meter=m_ai",
+        "ticket -> workflow action: billable=True, meter=m_wf"
+      ],
+      "factor": {
+        "low": 0,
+        "base": 0,
+        "high": 0
+      }
+    },
+    {
+      "business_action": "Customer request on Growth, Scale, Scale Plus or Ultimate",
+      "chain": [
+        "request",
+        "new ticket or reply on an existing ticket",
+        "yearly allowance",
+        "printed overage after the allowance"
+      ],
+      "billable_links": [
+        "request -> ticket: billable=None, meter=m_ticket",
+        "ticket -> overage charge: billable=True, meter=m_ticket"
+      ],
+      "factor": {
+        "low": 0.7,
+        "base": 1,
+        "high": 1.4
+      }
+    },
+    {
+      "business_action": "US local phone call inside Contact Center",
+      "chain": [
+        "call",
+        "rounded minutes",
+        "optional recording",
+        "optional transcription",
+        "ticket in the help desk"
+      ],
+      "billable_links": [
+        "call -> billed minute: billable=True, meter=m_voice",
+        "billed minute -> recording minute: billable=True, meter=m_voice",
+        "billed minute -> transcription minute: billable=True, meter=m_voice",
+        "call -> ticket: billable=None, meter=m_ticket"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 3,
+        "high": 8
+      }
+    },
+    {
+      "business_action": "Customer conversation that a chatbot resolves or hands off",
+      "chain": [
+        "conversation",
+        "resolution",
+        "optional handoff ticket",
+        "optional agent reply"
+      ],
+      "billable_links": [
+        "conversation -> resolution: billable=True, meter=m_bot",
+        "resolution -> handoff ticket: billable=None, meter=m_ticket"
+      ],
+      "factor": {
+        "low": 0,
+        "base": 0.2,
+        "high": 1
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 864,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 864
+        },
+        {
+          "name": "modules",
+          "amount": 0
+        },
+        {
+          "name": "usage_overage",
+          "amount": 0
+        },
+        {
+          "name": "migration",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 7056,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 7056
+        },
+        {
+          "name": "modules",
+          "amount": 0
+        },
+        {
+          "name": "usage_overage",
+          "amount": 0
+        },
+        {
+          "name": "migration",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 47988,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 47988
+        },
+        {
+          "name": "usage_overage",
+          "amount": 0
+        },
+        {
+          "name": "modules",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 3528,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "six_team_agents",
+          "amount": 3528
+        },
+        {
+          "name": "five_basic_agents",
+          "amount": 1440
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 9996,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "original_team_prepaid",
+          "amount": 7056
+        },
+        {
+          "name": "prorated_peak_agents",
+          "amount": 2940
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 7056,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 7056
+        },
+        {
+          "name": "included_migration",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 7056,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 7056
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "refund",
+          "amount": 0
+        },
+        {
+          "name": "export_fee",
+          "amount": null
+        },
+        {
+          "name": "replacement_implementation",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 7056,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Base scenario, 12 Team agents, annual list, $7,056 prepaid. This is the Help Desk subscription only."
+    },
+    {
+      "category": "onboarding",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Included white-glove Help Desk migration on an annual subscription. HappyFox states there is no migration service fee."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Professional services and training beyond the included migration are charged under a separate agreement. No public rate was found."
+    },
+    {
+      "category": "data_migration",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "The same included annual Help Desk migration covers supported data mapping and import. It is not a second fee. Knowledge-article file attachments are not imported."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "API and native integrations are included by plan, with rate limits. Customer build time is hours times a loaded rate, and neither input is known."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "No public partner implementation price card was found. A reseller marketplace SKU was not found."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "The customer still maps processes, reviews the test import and trains agents. HappyFox University is included. Hours and the internal hourly cost are unknown, so no dollar amount is estimated."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Knowledge base content and Smart Rules are customer work. No vendor content fee is published."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Not in the email-only scenario. If Contact Center is added, US local voice is $0.02 per rounded minute, a US local number is $1.15 per month, recording is $0.003 per minute, transcription is $0.01 per minute, and US SMS is $0.02 per segment."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "SOC 2 Type II is listed on every Help Desk plan. HIPAA and a BAA are discussed with sales and have no published price. The standard terms prohibit storing PHI. EU hosting is an optional included feature on Team and above, with no separate fee found; some product data can remain US-only."
+    },
+    {
+      "category": "support",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Email, chat and phone hours are included and differ by plan. Team email support is 24/5 Pacific. A customer success manager is not on Team. No extra support SKU price was found for the base plan."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "No published export fee. The contractual copy excludes attachments, refunds are $0, and deletion may be immediate. Replacement labor is unknown."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "The sixth agent cannot stay on Basic. Five Basic agents cost 5 * $24 * 12 = $1,440 a year. Six Team agents cost 6 * $49 * 12 = $3,528. The sixth license adds $2,088 for the year, then the seventh adds the normal $588. Against Pro, Growth at $23,988 is $228 more than 20 Pro agents ($23,760) and $960 less than 21 Pro agents ($24,948). Against Team, Growth stays more expensive until 41 agents: 40 Team agents are $23,520 and 41 are $24,108. The published '20 to 25 agents' guidance matches Pro, not Team. A 21st custom field on Growth has no unit price and the next priced plan is Scale at $47,988.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "The 2026 price page and calculator sell Basic from one agent up to five. The terms, which say they control over web pages, still require at least five authorized users on designated plans with a limited agent count. If that clause is applied to Basic, the low scenario rises from $864 to $1,440.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Agent plans bill a stock of licenses and advertise an unpriced ticket flow. Flat plans bill a stock-like annual fee plus a ticket flow. Voice minutes, SMS segments, AI interactions and workflow actions are additional flows. Attachment storage is a second stock with a suspension remedy instead of a unit price.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "peak_billing",
+      "explanation": "Agents added during an annual term are charged for the remaining days, not for the busy weeks. Ten Team agents added with six months left cost 10 * $49 * 6 = $2,940, and those licenses stay until the next billing cycle. A one-second US local call bills a full $0.02 minute.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "The subscription auto-renews unless either party gives 30 days' notice. Prepaid fees are not refunded, including after a termination for convenience on 30 days' notice. Seat and usage reductions wait until renewal and need 30 days' notice under the terms. A renewal increase, on 60 days' notice, may not exceed 5 percent above the published fees of the prior calendar year. That cap is tied to list price, so a discounted order is not promised a 5 percent cap against its own price. For 12 Team agents the list cap is $7,056 * 1.05 = $7,408.80 if the published rate is unchanged.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Uptime SLA, assets, tasks, IP restriction and password policy require Pro on the agent catalog, so a small team pays $99 rather than $49 to get them. Contact Center voice is unavailable on Basic. The sixth agent reprices every existing Basic license onto Team.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Voice, recording, transcription and SMS are usage prices on top of the seat or flat fee. Autopilot actions and the customer's own Slack, Teams and carrier subscriptions sit outside the Help Desk price. The terms also say HappyFox is not liable for third-party SaaS fees that an integration increases.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "Autopilot publishes a floor of $0.02 per successful action without a full rate card. Chatbot publishes calculator rates and, on its own page, an order-form price. CRM credits have a published top-up, and that model does not apply to Help Desk.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "The switching page's default three-month or six-month invoice credit is an offer, not the list price. The calculator shows it unless the credit field is cleared. Nonprofit and education discounts are real and unpublished.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "During the term, a data copy excludes attachments. At termination HappyFox may delete all data immediately. Prepaid annual fees are not returned. The Zendesk migration importer moves ticket attachments but does not move files attached to knowledge articles. No export fee is published.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "paid_security",
+      "explanation": "SSO, SOC 2 Type II, encryption and two-factor authentication are included from Basic. IP restriction, password policy and advanced audit logs are gated: IP and password policy start on Pro, advanced audit logs on Enterprise Pro or on Scale and above. There is no cheap security add-on that unlocks them.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Scheduled tickets, Smart Rules and Autopilot can create follow-on work. On a flat plan any of that work which creates a ticket would consume the yearly allowance. Imported historical tickets are not stated to be excluded. Both points are risks, not a measured rate.",
+      "evidence_status": "hypothesis"
+    },
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Unlimited tickets on agent plans sit next to attachment caps, brand caps, API rate limits and reporting-history windows. Unlimited agents on flat plans sit next to the ticket allowance and the custom-field cap. BI is marked included in the Help Desk comparison table and is also described as a separately priced product.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "double_counting",
+      "explanation": "One customer conversation can be a chatbot resolution, a handoff ticket, an agent license, a Copilot interaction, a voice minute and an SMS segment. These are separate meters. The suite headline does not collapse them into the $99 seat.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "A ticket can fan out into workflow actions, Autopilot actions, notifications and SMS segments. Help Desk Smart Rules have no published action price. Workflow actions and Autopilot actions become billable only when those products are purchased.",
+      "evidence_status": "inference"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по размеру команды: Basic обрывается на пяти агентах, Pro удваивает ставку Team ради функций, flat-цена становится выгоднее Pro примерно с 21 агента.",
+      "Land-and-expand: миграция на годовом Help Desk включена, а AI, чат, голос, chatbot и Workflows продаются отдельно.",
+      "Usage-based growth tax на flat-планах и на голосе, SMS и успешных действиях Autopilot.",
+      "Модульная монетизация и запирание предоплатой: уменьшение лицензий ждёт следующего цикла, выгрузка не включает вложения."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Ставки Basic, Team, Pro и трёх flat-планов опубликованы и совпадают с калькулятором. Enterprise Pro, Ultimate, договорная цена chatbot и поведение сверх лимитов AI закрыты. Строка overage не определена."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "Годовой агентский план предсказуем, пока не меняется число лицензий и не нужен более дорогой набор функций. Flat-план предсказуем внутри квоты тикетов. Голос, SMS и Autopilot предсказуемы только при известном объёме."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Число лицензий выбирает заказчик, но добавление в середине года нельзя отменить до следующего цикла. Тикеты, звонки и SMS создают клиенты и каналы. Состав тикета заказчик по документам не контролирует."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Лицензия агента связана с числом сотрудников поддержки, а не с числом обращений. Квота тикетов на flat-плане ближе к объёму работы, но при чтении ставки в 3 цента апгрейд ради тикетов не окупается. Успешное действие Autopilot ближе к результату, однако полная ставка не опубликована."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "До пяти агентов масштаб дешёвый, шестой умножает счёт. Дальше Team растёт линейно по $588 в год за агента. Flat-планы снимают плату за агента и ставят потолок по тикетам, полям и брендам."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Один разговор может одновременно задеть лицензию, тикет, резолюцию chatbot, взаимодействие Copilot, минуту голоса и SMS-сегмент. Заголовок suite за $99 эти счета не отменяет."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Действующий текст условий от 9 марта 2021 года расходится с прайсом 2026 года по минимуму агентов, названиям планов, чату и Workflows и при конфликте имеет приоритет над страницами. Предоплата не возвращается."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "high",
+        "rationale": "Остаток предоплаты не возвращается. Копия данных не включает вложения, а после окончания срока данные могут быть удалены сразу. Отдельной платы за экспорт не найдено, поэтому денежная часть выхода — уже оплаченный срок и работа по переносу."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Help Desk headline price is $24 per agent per month on Basic, billed annually. Monthly is $29 and the two-year rate is $21. Basic stops at 5 agents.",
+      "Agent-based Basic, Team, Pro and Enterprise Pro advertise unlimited tickets. Unlimited-agent plans replace that with a yearly ticket allowance.",
+      "The pricing FAQ says the customer pays for each support agent actively managing tickets. The billing portal sells a number of Help Desk agent licenses, and invites stop when those seats are used up.",
+      "Growth is $1,999 per month, Scale $3,999 and Scale Plus $5,999, billed annually, with 20,000, 150,000 and 300,000 tickets a year. The FAQ says this is usually more economical above roughly 20 to 25 agents.",
+      "Ticket overage is printed as $0.03 /ticket/mo on Growth, $0.02 on Scale, and $0.01 on Scale Plus and Ultimate. The page does not define the month or what creates a ticket.",
+      "White-glove migration is included with any annual Help Desk subscription: mapping, workflow setup, testing, validation, cutover, training and 30 days of stabilization. The FAQ says there is no migration fee, no per-record charge and no minimum agent count for that service.",
+      "Web Messaging, AI, Workflows and BI are separate products. Messaging starts at $19 per agent per month. AI starts at $14 per agent per month. Workflows start at $199 per month. Autopilot is as low as $0.02 per successful action.",
+      "The pricing hub says the Contact Center Suite starts at $99 per agent per month with all AI products included and no additional per-seat fees. The suite page still bills voice per minute, prices chatbot in the order form, and prices Autopilot from $0.02 per action.",
+      "Pro and above, and every unlimited-agent plan, list an uptime SLA. The enterprise page states 99.9 percent. The terms disclaim uninterrupted service and do not publish a credit table.",
+      "The switching page says an eligible annual plan can include three months of HappyFox invoice credit, and a two-year upfront plan or a three-year contract can include six months. The credit is used only when it is in the offer."
+    ],
+    "calculations": [
+      "3 * 24 * 12 = 864. 5 * 24 * 12 = 1440. 6 * 49 * 12 = 3528. The sixth agent adds 2088 for the year.",
+      "12 * 49 * 12 = 7056. 13 agents = 7644. 24 agents = 14112. 40 Team agents = 23520. 41 Team agents = 24108.",
+      "20 * 99 * 12 = 23760. Growth = 23988. 21 * 99 * 12 = 24948. 50 * 99 * 12 = 59400. Scale = 47988.",
+      "Ten Team agents for six remaining months = 10 * 49 * 6 = 2940, so the spike year is 9996.",
+      "Growth to Scale costs 24000 a year for 130000 more included tickets, about 0.1846 each. At 0.03 per ticket, overage stays cheaper until 800000 extra tickets. This uses the one-charge reading.",
+      "A 3-month credit on 12 Team agents is 1764 and would leave 5292. It is not included in the scenario totals.",
+      "If the published Team rate is unchanged, the contractual renewal cap is 7056 * 1.05 = 7408.80.",
+      "Calculator default and the repeated run both return subscription 11760, credit 2940 and invoice 8820. Chatbot usage of 1000 resolutions returns 330 per month."
+    ],
+    "inferences": [
+      "Agent plans bill a stock of licenses and advertise an unpriced ticket flow. Flat plans bill a stock-like annual fee plus a ticket flow. Voice minutes, SMS segments, AI interactions and workflow actions are additional flows. Attachment storage is a second stock with a suspension remedy instead of a unit price.",
+      "The subscription auto-renews unless either party gives 30 days' notice. Prepaid fees are not refunded, including after a termination for convenience on 30 days' notice. Seat and usage reductions wait until renewal and need 30 days' notice under the terms. A renewal increase, on 60 days' notice, may not exceed 5 percent above the published fees of the prior calendar year. That cap is tied to list price, so a discounted order is not promised a 5 percent cap against its own price. For 12 Team agents the list cap is $7,056 * 1.05 = $7,408.80 if the published rate is unchanged.",
+      "Unlimited tickets on agent plans sit next to attachment caps, brand caps, API rate limits and reporting-history windows. Unlimited agents on flat plans sit next to the ticket allowance and the custom-field cap. BI is marked included in the Help Desk comparison table and is also described as a separately priced product.",
+      "One customer conversation can be a chatbot resolution, a handoff ticket, an agent license, a Copilot interaction, a voice minute and an SMS segment. These are separate meters. The suite headline does not collapse them into the $99 seat.",
+      "A ticket can fan out into workflow actions, Autopilot actions, notifications and SMS segments. Help Desk Smart Rules have no published action price. Workflow actions and Autopilot actions become billable only when those products are purchased.",
+      "The renewal cap is measured against published fees, not against a discounted order. A discounted customer is not promised a five percent limit on their own price.",
+      "The FAQ range of roughly 20 to 25 agents is the crossover with Pro. It is not the crossover with Team, which is 41 agents."
+    ],
+    "hypotheses": [
+      "Imported historical tickets may consume a flat plan's yearly allowance. The migration description does not exclude them.",
+      "Scheduled tickets, Smart Rules and Autopilot can create extra tickets on a flat plan.",
+      "Per inbound request, a flat plan may count about 0.7, 1.0 or 1.4 tickets depending on replies, splits and new threads. This ratio is not published.",
+      "A chatbot handoff may create a second billable ticket. The share is unmeasured; the scenario factor uses 0, 0.2 and 1 only as a range.",
+      "CivicIQ's $11,178 Monterey payment is $6 above 19 Team annual licenses at $11,172. The summary does not establish that seat count.",
+      "Edina's $31,609.20 renewal is not an undiscounted Growth year of $23,988 or a Scale year of $47,988. The discount or add-on mix is not identifiable from the summary."
+    ],
+    "contradictions": [
+      "The terms require at least five authorized users on designated plans with a limited agent count and say the terms control over web pages. The 2026 Basic page and the switching calculator allow one to five agents. The terms were last modified March 9, 2021 and still name Mighty, Fantastic, Enterprise and Starter plans. Scenario totals follow the 2026 price page. A dispute would start from the terms.",
+      "The pricing FAQ says the customer pays for agents actively managing tickets. The billing portal and the terms bill a purchased authorized-user count that cannot be reduced until the next billing cycle or the end of the term.",
+      "The 2021 service terms price HappyFox Chat by chats initiated per month and automatically upgrade the plan when the cap is exceeded. The 2026 Messaging page starts at $19 per agent per month.",
+      "The Chatbot page and the terms say the price is custom in an annual order form. The switching calculator and its FAQ publish $0.33 per resolution or $499 per month for 2,000 resolutions and $0.25 thereafter.",
+      "The Help Desk feature table marks HappyFox Business Intelligence as included on every plan. The pricing FAQ says BI is a separate product. The terms price BI on the order form and auto-upgrade it when a usage limit is exceeded.",
+      "The Workflows page publishes monthly prices of $199, $499, $999 and $1,999. The terms say Workflows pricing is customized and the product is offered on an annual plan.",
+      "Pro and the enterprise page advertise an uptime SLA of 99.9 percent. The terms disclaim continuous or uninterrupted service and contain no credit schedule.",
+      "The pricing hub says the Contact Center Suite includes all AI products with no additional per-seat fees, starting at $99. The suite page bills voice per minute, keeps chatbot on a custom price, and prices Autopilot from $0.02 per action."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "ticket_definition_and_overage_period",
+      "potential_effect": "On a flat plan the same traffic can cost the printed cents once, or up to 12 times more if '/ticket/mo' repeats every month. Imported history could consume the yearly allowance in year one.",
+      "risk": "high",
+      "resolving_data": "Billing definition of a ticket, the measurement window, and whether migrated or scheduled tickets count."
+    },
+    {
+      "field": "five_agent_minimum_on_basic",
+      "potential_effect": "A 3-agent Basic year is $864 on the price page and $1,440 if the terms' floor is enforced.",
+      "risk": "high",
+      "resolving_data": "Current order form or a written statement that the 2021 five-user clause does not apply to Basic."
+    },
+    {
+      "field": "enterprise_pro_and_ultimate_price",
+      "potential_effect": "Security, audit, phone support and the 1,000,000-ticket plan cannot be compared with list math.",
+      "risk": "medium",
+      "resolving_data": "Order form for Enterprise Pro and Ultimate."
+    },
+    {
+      "field": "ai_and_workflow_overage_behavior",
+      "potential_effect": "Copilot, Knowledge, Resolve and workflow actions may stop, or may force an upgrade, once the allowance is used. No dollar rate was found.",
+      "risk": "medium",
+      "resolving_data": "What the product does at the allowance, and any overage SKU."
+    },
+    {
+      "field": "chatbot_binding_price",
+      "potential_effect": "The illustrated $0.33 and $499 bundle may not be the order-form price. At a constant 1,000 resolutions the illustration is $330 per month, or $3,960 a year.",
+      "risk": "high",
+      "resolving_data": "Chatbot order form and the definition of a resolution."
+    },
+    {
+      "field": "bi_price",
+      "potential_effect": "BI can be read as included or as an order-form product that auto-upgrades on a usage limit, including a limit based on revenue or ticket count.",
+      "risk": "medium",
+      "resolving_data": "Current BI price card or an order form."
+    },
+    {
+      "field": "autopilot_rate_above_floor",
+      "potential_effect": "Successful actions can cost more than $0.02. Failed or unapproved actions may or may not be free.",
+      "risk": "medium",
+      "resolving_data": "Credit definition, rate card, and the billing status of supervised actions that are rejected."
+    },
+    {
+      "field": "sla_credits",
+      "potential_effect": "A 99.9 percent claim without a credit table may not produce a payment remedy. The terms also disclaim uninterrupted service.",
+      "risk": "medium",
+      "resolving_data": "The SLA exhibit used with Pro and unlimited-agent orders, including the credit cap and exclusions."
+    },
+    {
+      "field": "professional_services_rate",
+      "potential_effect": "Work beyond the included Help Desk migration has an unknown vendor price. Service Desk migration is paid, which shows the waiver is product-specific.",
+      "risk": "medium",
+      "resolving_data": "Professional-services rate card or statement of work."
+    },
+    {
+      "field": "realized_discount",
+      "potential_effect": "Public payments of $31,609.20, $11,178 and $535.50 do not identify the plan, so a discount against list cannot be calculated. Negotiated price can differ from every scenario total.",
+      "risk": "medium",
+      "resolving_data": "The agenda packet or invoice showing plan, term, agent count and add-ons."
+    },
+    {
+      "field": "hipaa_baa_price",
+      "potential_effect": "A healthcare buyer cannot use the standard terms for PHI. A BAA may be unavailable or separately priced.",
+      "risk": "high",
+      "resolving_data": "Whether a BAA is offered and at what plan and price."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_home",
+      "title": "HappyFox homepage",
+      "url": "https://www.happyfox.com/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_hub",
+      "title": "HappyFox pricing hub",
+      "url": "https://www.happyfox.com/pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_hd",
+      "title": "Help Desk pricing",
+      "url": "https://www.happyfox.com/helpdesk/pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_terms",
+      "title": "Terms of Service",
+      "url": "https://www.happyfox.com/terms-services/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_ai",
+      "title": "HappyFox AI pricing",
+      "url": "https://www.happyfox.com/happyfox-ai/pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_auto",
+      "title": "Autopilot",
+      "url": "https://www.happyfox.com/autopilot/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_bot",
+      "title": "Chatbot pricing",
+      "url": "https://www.happyfox.com/chatbot/pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_msg",
+      "title": "Messaging pricing",
+      "url": "https://www.happyfox.com/live-chat/live-chat-pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_wf",
+      "title": "Workflows pricing",
+      "url": "https://www.happyfox.com/workflows/pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_cc",
+      "title": "AI Contact Center pricing",
+      "url": "https://www.happyfox.com/ai-contact-center/pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_usage",
+      "title": "Contact Center usage pricing",
+      "url": "https://support.happyfox.com/kb/article/1526-happyfox-ai-contact-center-usage-pricing-overview/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_bill",
+      "title": "Billing self-service portal",
+      "url": "https://support.happyfox.com/kb/article/1425-mastering-the-billing-self-service-portal/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_agents",
+      "title": "Manage agents",
+      "url": "https://support.happyfox.com/kb/article/43-manage-agents/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_deact",
+      "title": "Deactivate agent",
+      "url": "https://support.happyfox.com/kb/article/784-deactivate-agent/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sms",
+      "title": "Legacy HappyFox SMS",
+      "url": "https://support.happyfox.com/kb/article/403-happyfox-sms-sending-text-messages-from-tickets/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_calc",
+      "title": "Switching-cost calculator",
+      "url": "https://www.happyfox.com/zendesk-alternative/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_js",
+      "title": "Switching calculator script",
+      "url": "https://astro.www.happyfox.com/releases/bf36f460d1d1-production-gh-48088297044-1/_astro/SwitchingCostCalculator.astro_astro_type_script_index_0_lang.DeoGLyGx.js",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_ent",
+      "title": "Enterprise help desk page",
+      "url": "https://www.happyfox.com/helpdesk/solutions/enterprise/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sd",
+      "title": "Service Desk pricing",
+      "url": "https://www.happyfox.com/service-desk/pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_crm",
+      "title": "CRM pricing",
+      "url": "https://www.happyfox.com/crm/pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_assist",
+      "title": "Assist AI pricing",
+      "url": "https://www.happyfox.com/assist-ai/pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_edina",
+      "title": "Edina renewal summary",
+      "url": "https://civiciq.com/public-contract/46cc7f27-0faf-4e92-ac5f-8fb16ab283f3",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_mpusd",
+      "title": "Monterey Peninsula renewal summary",
+      "url": "https://civiciq.com/public-contract/monterey-peninsula-unified-ca-happyfox-technology-2026-06-23",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_lincoln",
+      "title": "Lincoln County payment summary",
+      "url": "https://civiciq.com/public-contract/lincoln-county-sd-happyfox-technology-2026-11-05",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

@@ -1,0 +1,963 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Подписка за пользователя плюс плата за платёжные рельсы. На британской странице 11 декабря 2026 Start стоит £8 за пользователя в месяц и биллится только помесячно. Build в позиции monthly стоит £14, в позиции yearly £12. Optimise: £18 и £16. У Build и Optimise минимум 3 пользователя. Поверх сидят FX 2,00% / 1,75% / 1,49%, локальные invoice-платежи £1,50 либо £0,95 после пакета, международные £8 или £6 и прямые возмещения 0,90%.",
+    "hidden_driver": "Счёт двигают два разных метра. Число мест фиксируется на пике срока и не падает до renewal. Доля трат, которая попадает под FX: help берёт и чужую валюту, и иностранного мерчанта при знакомой валюте. На базовом сценарии места дают £2 160 из £3 793,50 за год. Если весь карточный оборот Build уйдёт в FX, валютная маржа обгонит подписку.",
+    "main_risk": "Живая страница и UK MSA от 13 июля 2026 называют разные планы и разные FX. Страница: Start 2,00%, Build 1,75%, Optimise 1,49%. Приложение MSA: Starter 2,49%, Essential и Advanced 1,99%, Business 1,49%. Годовой Build или Optimise держит добавленных пользователей до конца срока. Cashback 0,5% есть только у eligible-клиентов, ограничен подпиской и сгорает в последнем периоде.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Pleo",
+    "version": "UK pricing page retrieved 2026-12-11; billing-cycle default monthly; UK MSA 13 July 2026; legacy help updated 22 October 2026",
+    "as_of": "2026-12-11",
+    "geography": "United Kingdom",
+    "currency": "GBP",
+    "tax_mode": "exclusive",
+    "assumptions": [
+      "Новый коммерческий клиент в Великобритании. Числа считаются по https://www.pleo.io/en/pricing. Евро-сетка 8/14/18 и 12/16 и американская сетка Build/Optimise в долларах в итог не входят.",
+      "Low: 1 карточный пользователь, Start, помесячно. Base: 15 карточных пользователей, Build, годовая ставка £12. High: 80 карточных пользователей, Optimise, годовая ставка £16. Срок 12 месяцев.",
+      "Каждый пользователь, включая первого, умножается на ставку страницы. Минимум плана поднимает число мест. Строка Included users: 1 не вычтена как бесплатное место.",
+      "Reimbursement-only пользователи в сценариях равны нулю: цена на странице не опубликована. Замены карт, chargeback и возврат остатка в сценариях не возникают.",
+      "Объёмы трат, счетов и возмещений заданы как допущение. FX-ставка сценария взята со страницы тарифов. Ставки приложения MSA посчитаны рядом и в итог не подставлены.",
+      "Cashback 0,5% и плата за AI review сверх пакета в итог не входят. НДС не начислен: FAQ пишет, что цены и fees указаны без VAT.",
+      "£3 793,50 и соседние суммы — list price по странице и допущениям объёма, не цена подписанного Order Form."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Карточки Start/Build/Optimise показывают цену за пользователя. FAQ той же страницы пишет, что Pleo берёт flat platform subscription, а дополнительных пользователей добавляют за отдельную плату.",
+      "Переключатель Billed yearly в JS снижает Build с £14 до £12 и Optimise с £18 до £16 за пользователя в месяц. Start остаётся £8 и помечен Monthly billing only. Атом цикла по умолчанию стоит в monthly, поэтому первый экран показывает £14 и £18.",
+      "На Start возмещения, mileage и approval workflows отсутствуют. Прямые возмещения на Build и Optimise стоят 0,90%. На Lead ставка возмещений 0%.",
+      "FAQ обещает 0,5% cashback с карточных покупок и потолок в размере подписки, включая platform fees и additional user fees. Страница помечает cashback как Included только для eligible customers на Optimise. Help от 9 октября 2026 отправляет за cashback к account manager и говорит о yearly Business plans.",
+      "Локальные платежи: Start £1,50 каждый. Build: 10 бесплатных в месяц, затем £0,95. Optimise: 20 бесплатных, затем £0,95. Международные: £8 на Start и £6 на Build и Optimise. Карточный и invoice FX на странице совпадают внутри плана.",
+      "ATM на Start £5 за снятие. На Build и Optimise снятие бесплатное, при этом tooltip предупреждает, что FX может примениться. Help по FX включает ATM withdrawals в типы, где FX fee виден в выписке.",
+      "FAQ страницы приводит chargeback, возврат e-money и замену физической карты в евро: €29/€19 и €15/€5. UK MSA приводит те же операции в фунтах для Starter/Essential/Advanced/Business: £29/£19 и £15/£5. Help от 1 сентября 2026 для Start/Build/Optimise даёт замену карты £10/£5/£5.",
+      "Scale и Lead на /en/pricing-m начинаются от £249 и £499 в месяц. Годовая цена в props равна месячной. Дополнительная ставка за пользователя на этих планах не опубликована. Premium Implementation и цена reimbursement-only пользователя отданы в sales или в MSA/order form.",
+      "Все цены и fees на странице исключают VAT. Подписка списывается с Pleo balance. MSA позволяет повышать fees не чаще раза в год, с уведомлением за 30 дней, не задним числом и не больше чем на 5%."
+    ],
+    "formula": "Invoice_t = max(MinimumUsers_plan, CommittedUsers_t) × UnitPrice(plan, billing_cycle) + LocalPayments_t + InternationalPayments_t + CardFx_t + InvoiceFx_t + Reimbursements_t + AdminFees_t + AddOns_t - Discounts_t + PassThrough_t + Taxes_t. Cashback по MSA оплачивается отдельно на кошелёк и не уменьшает сумму, которую клиент всё равно платит по подписке.",
+    "minimum": 8,
+    "currency": "GBP"
+  },
+  "calculator": {
+    "statuses": [
+      "hidden_public",
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://www.pleo.io/en/pricing и props PricingCardRowIsland / PricingTableIsland",
+      "https://www.pleo.io/48763899798/_astro/billing-cycle.b05USIZt.js",
+      "https://www.pleo.io/en/pricing-m",
+      "https://www.pleo.io/de/pricing",
+      "https://www.pleo.io/us/pricing",
+      "https://www.pleo.io/en/get-started",
+      "Help Centre: billing, minimum users, legacy plans, FX, cashback, cards",
+      "https://www.pleo.io/legal-documents/pleo-master-service-agreement-uk-pfs-13-07-2026.pdf",
+      "Внешний пересказ https://bstackradar.com/pricing-calculator/pleo",
+      "Поиск PDF/XLSX-калькулятора, marketplace и публичного order form"
+    ],
+    "formula": "displayed_unit = billing_cycle == yearly ? yearlyAmount : monthlyAmount. Атом инициализируется значением monthly. Формула не умножает ставку на пользователей, платежи или FX и не возвращает итог счёта.",
+    "test_results": [
+      "Два чтения https://www.pleo.io/en/pricing 11 декабря 2026 вернули одни и те же props: Start £8/£8, Build £14/£12, Optimise £18/£16.",
+      "billing-cycle.b05USIZt.js задаёт атом как monthly. Таблица выбирает yearlyPrice только когда атом равен yearly.",
+      "Немецкая страница в тот же день несёт ту же развилку: 14 € / 12 € и 18 € / 16 €. Это воспроизводит годовую ставку вне британского HTML.",
+      "Переключатель не считает 1, 15 или 80 пользователей. Signup modal с параметром pricing_plan не отправлялся: отправка создала бы регистрацию.",
+      "bstackradar повторяет £8/£14/£18 и оставляет reimbursement-only без цены. Это не калькулятор Pleo."
+    ],
+    "discrepancies": [
+      "Статический текст страницы ставит £14 и £18 рядом со словами Billed yearly. В props эти числа — monthlyAmount. Годовые суммы — £12 и £16.",
+      "Калькулятора счёта нет. Цена reimbursement-only пользователя, дополнительного пользователя Scale/Lead и Premium Implementation на странице не считается.",
+      "FAQ описывает платформенную подписку плюс плату за лишних пользователей. Карточка описывает одну ставку за пользователя."
+    ]
+  },
+  "meters": [
+    {
+      "name": "committed card users",
+      "definition": "Ставка страницы за пользователя в месяц: Start £8, Build £14 помесячно и £12 при годовом цикле, Optimise £18 и £16. Build и Optimise требуют минимум 3 пользователей. Help от 5 июня 2026: пользователь сверх минимума контракта биллится по цене order form или страницы до конца Initial или Renewal Term, даже если его потом удалили. Help от 27 августа 2026 отличает actual users от committed seats и приводит пример, где 21-е место становится новым commitment. SCIM-статья говорит, что пользователь становится billable после принятия приглашения и первого входа. Строка таблицы Included users равна 1 на Start, Build и Optimise. Отдельной цены «первое место внутри платформы» страница не даёт.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "user held for the rest of the term",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_uk",
+        "src_help_minimum",
+        "src_help_billing",
+        "src_help_scim"
+      ]
+    },
+    {
+      "name": "reimbursement-only users",
+      "definition": "Отдельная строка Build и Optimise: See price per user. Tooltip: сотрудник сдаёт траты без карты компании. Статья от 21 июля 2025 пишет, что такие люди входят в team member limit плана. Текущая таблица выносит их в собственную строку и не публикует ставку. На Scale в пакет входит 100, на Lead — unlimited.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "reimbursement-only user",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_uk",
+        "src_pricing_uk_m",
+        "src_help_reimb_user"
+      ]
+    },
+    {
+      "name": "vendor cards",
+      "definition": "Потолок виртуальных карт на повторяющиеся платежи поставщиков: Start 1, Build 15, Optimise 50, Scale 100, Lead 500. Ставки за карту сверх потолка нет. Следующий шаг — следующий план.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "vendor card entitlement",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_uk",
+        "src_pricing_uk_m"
+      ]
+    },
+    {
+      "name": "local invoice payments",
+      "definition": "Платёж через domestic clearing или SEPA. Start: £1,50 за платёж, бесплатного пакета нет. Build: 10 бесплатных в месяц, затем £0,95. Optimise: 20 бесплатных, затем £0,95. Scale и Lead: 50 и 100 бесплатных, затем £0,95. MSA ставит £1,50 и £0,95 и отдаёт пакет странице тарифов.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "invoice payment per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_uk",
+        "src_pricing_uk_m",
+        "src_msa_uk"
+      ]
+    },
+    {
+      "name": "international invoice payments",
+      "definition": "Платёж вне domestic clearing и вне SEPA. Start £8 за платёж. Build, Optimise, Scale и Lead £6 за платёж. Бесплатного пакета на странице нет. Те же £8 и £6 стоят в приложении UK MSA.",
+      "aggregation": "sum",
+      "quota": 0,
+      "overage_rate": null,
+      "unit": "international invoice payment",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_uk",
+        "src_pricing_uk_m",
+        "src_msa_uk"
+      ]
+    },
+    {
+      "name": "FX-eligible card and invoice volume",
+      "definition": "Процент Pleo сверх курса Mastercard. Страница: Start 2,00%, Build 1,75%, Optimise, Scale и Lead 1,49% и для карты, и для invoice. Help: fee возникает, если валюта платежа отличается от основной валюты компании или если эквайер либо мерчант находится вне страны, даже когда валюта выглядит знакомой. Мультивалютный баланс списывает совпадающую валюту и может убрать FX. Приложение MSA от 13 июля 2026 для старых имён планов даёт 2,49%, 1,99%, 1,99% и 1,49% и сноску, что иная ставка может стоять в Order Form.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "share of FX-eligible amount",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_uk",
+        "src_pricing_uk_m",
+        "src_help_fx",
+        "src_msa_uk"
+      ]
+    },
+    {
+      "name": "direct reimbursement amount",
+      "definition": "Выплата сотруднику за трату без карты. Start: функция отсутствует. Build и Optimise: 0,90%. Scale: 0,90%. Lead: 0%. MSA пишет 0,90% per reimbursement для Essential, Advanced и Business и N/A для Starter. В сценариях 0,90% применён к сумме выплаты.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "reimbursed amount",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_uk",
+        "src_pricing_uk_m",
+        "src_msa_uk"
+      ]
+    },
+    {
+      "name": "ATM withdrawals",
+      "definition": "Start: £5 за снятие. Build и Optimise: Free. MSA: £5 на Starter и £0 на Essential, Advanced и Business, для domestic и international. Tooltip страницы говорит, что FX может примениться к снятию. POS domestic и POS international в приложении MSA стоят NO FEE.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 5,
+      "unit": "withdrawal on Start",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_uk",
+        "src_msa_uk",
+        "src_help_fx"
+      ]
+    },
+    {
+      "name": "AI expense reviews",
+      "definition": "Optimise включает 100 review в месяц, Scale 200, Lead unlimited. Start и Build функцию не включают. Ставки за review сверх пакета на странице нет. Help описывает проверку карточных и out-of-pocket трат против spending guidelines и не называет цену превышения.",
+      "aggregation": "sum",
+      "quota": 100,
+      "overage_rate": null,
+      "unit": "AI expense review per month on Optimise",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_uk",
+        "src_pricing_uk_m",
+        "src_help_ai"
+      ]
+    },
+    {
+      "name": "eligible settled card spend for cashback",
+      "definition": "FAQ страницы: 0,5% с покупки по карте Pleo, потолок равен подписке, включая platform fees и additional user fees, и показывается снижением следующего инвойса. MSA: ставка берётся из Order Form или Pricing Page, считается по settled card spend за rolling 30 дней, кредит идёт на e-money, при этом полную подписку клиент всё равно платит. Инвойсы, возмещения, chargeback и непредставленные авторизации в базу не входят. Cashback можно прекратить с уведомлением за месяц. Траты периода прекращения договора сгорают. Help требует yearly Business plan и разговор с менеджером. На странице признак Included стоит у Optimise, Scale и Lead и сопровождается словами for eligible customers.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "settled card spend",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_uk",
+        "src_msa_uk",
+        "src_help_cashback",
+        "src_help_billing"
+      ]
+    },
+    {
+      "name": "inactivity after 13 months",
+      "definition": "MSA: £100 в месяц после 13 месяцев неактивности, одинаково для колонок приложения. После прекращения договора остаток можно вывести 13 месяцев. Затем Pleo вправе списывать inactivity fee, пока e-money счёт не опустеет. В течение договора возврат остатка платный по строке Available Funds Refund.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 100,
+      "unit": "month after 13 months of inactivity",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_msa_uk"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Сотрудник платит картой Pleo",
+      "chain": [
+        "Покупка у мерчанта",
+        "Авторизация и холд",
+        "Settlement",
+        "Запись траты и чек",
+        "AI review, если план и квота это включают",
+        "Экспорт в бухгалтерию"
+      ],
+      "billable_links": [
+        "Само место пользователя от одной покупки не растёт.",
+        "Domestic POS в приложении MSA стоит NO FEE. Покупка в основной валюте у местного мерчанта не создаёт FX-строку.",
+        "Чужая валюта или иностранный мерчант создаёт одну FX-строку: сумма settlement × ставка плана. Повторные попытки и отменённая авторизация в базу cashback не входят. Отдельной платы Pleo за неуспешную авторизацию в приложении нет.",
+        "AI review на Optimise списывает квоту 100 в месяц. Денежной ставки сверх квоты нет.",
+        "Хранение чека в договоре привязано к сроку соглашения. Отдельной storage-ставки нет."
+      ],
+      "factor": {
+        "low": 0,
+        "base": 0.15,
+        "high": 0.25
+      }
+    },
+    {
+      "business_action": "Сотрудник платит из своих денег, компания возвращает сумму через Pleo",
+      "chain": [
+        "Трата вне карты",
+        "Заявка в приложении",
+        "Одобрение, если сумма выше порога",
+        "Выплата с e-money",
+        "Запись возмещения"
+      ],
+      "billable_links": [
+        "На Start выплата через Pleo недоступна.",
+        "На Build и Optimise каждая выплата добавляет 0,90% от суммы. Lead ставит 0%.",
+        "Возмещение не входит в базу cashback.",
+        "Тот же человек может быть и карточным пользователем, и автором разовой заявки. Место и 0,90% считаются разными строками.",
+        "Reimbursement-only пользователь — отдельное место с непубличной ценой. Временная виртуальная карта для него живёт до 45 дней. Плата за такую карту на странице не указана."
+      ],
+      "factor": {
+        "low": 0,
+        "base": 1,
+        "high": 1
+      }
+    },
+    {
+      "business_action": "Компания платит счёт поставщика из Pleo",
+      "chain": [
+        "Инвойс и OCR",
+        "Одобрение",
+        "Локальный или международный платёж",
+        "Конвертация, если валюта не совпала",
+        "Запись платежа"
+      ],
+      "billable_links": [
+        "Каждый локальный платёж сверх месячного пакета стоит £1,50 или £0,95.",
+        "Каждый международный платёж стоит £8 или £6 и пакета не имеет.",
+        "Invoice FX считается отдельно от фиксированной платы за платёж, по той же процентной ставке плана, что и карта.",
+        "Потолок vendor cards ограничивает, скольким поставщикам можно выдать отдельную карту. Сам инвойсный платёж этот потолок не тратит."
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 1
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 282,
+      "currency": "GBP",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 96
+        },
+        {
+          "name": "local_invoice_payments",
+          "amount": 90
+        },
+        {
+          "name": "international_invoice_payments",
+          "amount": 0
+        },
+        {
+          "name": "card_fx",
+          "amount": 96
+        },
+        {
+          "name": "reimbursements",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 3793.5,
+      "currency": "GBP",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 2160
+        },
+        {
+          "name": "local_invoice_payments",
+          "amount": 342
+        },
+        {
+          "name": "international_invoice_payments",
+          "amount": 288
+        },
+        {
+          "name": "card_fx",
+          "amount": 787.5
+        },
+        {
+          "name": "reimbursements",
+          "amount": 216
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 25905,
+      "currency": "GBP",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 15360
+        },
+        {
+          "name": "local_invoice_payments",
+          "amount": 1140
+        },
+        {
+          "name": "international_invoice_payments",
+          "amount": 1080
+        },
+        {
+          "name": "card_fx",
+          "amount": 6705
+        },
+        {
+          "name": "reimbursements",
+          "amount": 1620
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 432,
+      "currency": "GBP",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 432
+        },
+        {
+          "name": "local_invoice_payments",
+          "amount": 0
+        },
+        {
+          "name": "international_invoice_payments",
+          "amount": 0
+        },
+        {
+          "name": "card_fx",
+          "amount": 0
+        },
+        {
+          "name": "reimbursements",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 7701,
+      "currency": "GBP",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 4320
+        },
+        {
+          "name": "local_invoice_payments",
+          "amount": 798
+        },
+        {
+          "name": "international_invoice_payments",
+          "amount": 576
+        },
+        {
+          "name": "card_fx",
+          "amount": 1575
+        },
+        {
+          "name": "reimbursements",
+          "amount": 432
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 3793.5,
+      "currency": "GBP",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 2160
+        },
+        {
+          "name": "local_invoice_payments",
+          "amount": 342
+        },
+        {
+          "name": "international_invoice_payments",
+          "amount": 288
+        },
+        {
+          "name": "card_fx",
+          "amount": 787.5
+        },
+        {
+          "name": "reimbursements",
+          "amount": 216
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 3793.5,
+      "currency": "GBP",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 2160
+        },
+        {
+          "name": "local_invoice_payments",
+          "amount": 342
+        },
+        {
+          "name": "international_invoice_payments",
+          "amount": 288
+        },
+        {
+          "name": "card_fx",
+          "amount": 787.5
+        },
+        {
+          "name": "reimbursements",
+          "amount": 216
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "GBP",
+      "components": [
+        {
+          "name": "notice_month_subscription_start",
+          "amount": 8
+        },
+        {
+          "name": "cancellation_fee",
+          "amount": 0
+        },
+        {
+          "name": "data_export",
+          "amount": null
+        },
+        {
+          "name": "available_funds_refund",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 2160,
+      "currency": "GBP",
+      "estimate_class": "formula",
+      "note": "Базовый год: 15 пользователей × £12 × 12. Ставка £12 — годовая позиция переключателя. Помесячная позиция тех же 15 пользователей дала бы £2 520. Это list price, не order form."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": 1633.5,
+      "currency": "GBP",
+      "estimate_class": "formula",
+      "note": "Базовый год по ставкам страницы: локальные платежи £342, международные £288, карточный FX £787,50, возмещения £216. Курс Mastercard в эту сумму не входит."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "GBP",
+      "estimate_class": "unknown",
+      "note": "FAQ: Assisted Onboarding — до двух живых сессий, Premium Implementation — отдельное сопровождение через sales. На карточке Scale и Lead assisted onboarding входит в план. Публичной цены Premium Implementation нет. Resource hub описывает 21 день trial при регистрации без плана."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "GBP",
+      "estimate_class": "unknown",
+      "note": "Публичной платы за импорт истории нет. Выгрузка при выходе лежит на клиенте."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": "GBP",
+      "estimate_class": "unknown",
+      "note": "Бухгалтерские интеграции входят в Start и выше. Premium integration на Scale помечен как purchasable add-on, на Lead входит в план. Цена add-on не опубликована. Внутренние часы на Xero, NetSuite или Business Central не заданы."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": "GBP",
+      "estimate_class": "unknown",
+      "note": "Обязательный платный партнёр в тарифе и MSA не найден. Каталог партнёров на сайте есть, прайса внедрения нет."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": "GBP",
+      "estimate_class": "unknown",
+      "note": "Часы финансовой команды на KYC, политики, коды НДС и разбор очереди не опубликованы. Формула часы × ставка часа остаётся без обоих множителей."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": "GBP",
+      "estimate_class": "unknown",
+      "note": "Чеки, заметки и spending guidelines ведут пользователи клиента. Отдельной платы Pleo за эти действия на странице нет. Трудозатраты клиента неизвестны."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": "GBP",
+      "estimate_class": "unknown",
+      "note": "Доступ к платежам начинается после проверки компании. Help оценивает разбор документов в 2–4 рабочих дня. Отдельной compliance-платы в тарифе нет. След на файле credit reference описан как identity check."
+    },
+    {
+      "category": "support",
+      "amount": 0,
+      "currency": "GBP",
+      "estimate_class": "exact_public_price",
+      "note": "На Build в план входят help center и email. Live chat начинается с Optimise. Отдельного SKU поддержки на Build страница не продаёт. Ноль относится к вендорской доплате на Build, не к времени клиента."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "GBP",
+      "estimate_class": "unknown",
+      "note": "Отмены как отдельного штрафа MSA не берёт. Клиент платит остаток текущего цикла и, при Order Form, остаток Initial или Renewal Term. Экспорт — обязанность клиента, grace period по усмотрению Pleo. Возврат остатка в течение договора стоит £29 или £19 в приложении MSA и €29 или €19 в FAQ. После 13 месяцев с окончания договора inactivity fee £100 в месяц, пока на счёте есть деньги."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "seat_minimum",
+      "explanation": "Build и Optimise открываются от 3 пользователей. Третий пустой seat на годовом Build стоит £144 в год. Пользователь сверх минимума остаётся в счёте до renewal, даже после удаления.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "peak_billing",
+      "explanation": "Help описывает committed seats как максимум, до которого дошли в сроке. Снижение actual users до renewal счёт не уменьшает. Добавление в середине цикла может быть prorated, после чего новое число держится до конца срока.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Vendor cards обрываются на 1, 15 и 50 без поштучной доплаты. AI review на Optimise обрывается на 100 в месяц. Локальные платежи дешевеют только внутри пакета 10 или 20, следующий платёж стоит £0,95. Шестнадцатая vendor card на Build переводит клиента на Optimise: при 15 пользователях годовая подписка растёт с £2 160 до £2 880.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Места — запас, который замирает на пике срока. Платежи, FX и возмещения — поток за период. Один сотрудник может приносить и место, и 0,90% с разовой выплаты.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Курс конвертации карты задаёт Mastercard и меняется в течение дня. Pleo добавляет собственный FX fee. Спред схемы в публичной ставке не раскрыт и в сценарии не включён.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "FX привязан не только к валюте покупки. Иностранный мерчант или эквайер может создать fee при знакомой валюте. Reimbursement-only пользователь вынесен в отдельную строку без цены. FAQ говорит о платформенной плате там, где карточка говорит о цене за пользователя.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "percentage_modules",
+      "explanation": "0,90% возмещений и FX-процент растут вместе с суммой, которую проводит клиент. Cashback тоже процент от карточного spend, но обрезан суммой подписки, поэтому крупный оборот не увеличивает кредит выше счёта за софт.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "Единственная публичная ставка текущего cashback на странице — 0,5%. Eligibility, отличие FAQ от формулировки Business plans в help и право отменить cashback за месяц оставляют кредит условным. В сценариях он не вычтен.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Возмещения и mileage начинаются с Build. Cashback, бюджеты, HRIS и AI review начинаются с Optimise. Multi-entity, телефон и customer success manager начинаются со Scale. Покупка одной функции поднимает ставку места, FX, пакет платежей и потолки карт вместе.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Help: срок часто 12 месяцев и может продлеваться сам, понижение commitment в середине срока ограничено. MSA: без Order Form клиент выходит с уведомлением за календарный месяц. С Order Form остаток срока остаётся к оплате. Повышение fees — не чаще раза в год, потолок 5%, уведомление за 30 дней, первое повышение не раньше чем через год. Cashback последнего периода при расторжении сгорает.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "При окончании договора клиент сам выгружает данные. Доступ Pleo прекращает в дату окончания. Льготный период на экспорт — право Pleo, не обязанность. Остаток e-money после 13 месяцев начинает таять на £100 в месяц. Цены и payment terms договор относит к конфиденциальной информации Pleo.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Если AI Expense Review включён, проверка траты запускается продуктом и ест месячную квоту 100 или 200. Денежная цена сверх квоты не опубликована. Это риск упереться в потолок, а не найденная ставка.",
+      "evidence_status": "hypothesis"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по размеру: Start для малого контура с одним админом, Build и Optimise с минимумом в три места, Scale и Lead как пол от £249 и £499 с непубличной ценой дополнительного места.",
+      "Плата за рост использования: места, FX, инвойсные платежи и возмещения растут вместе с головами и оборотом.",
+      "Перенос валютного и мерчант-риска на клиента: схема задаёт курс, Pleo добавляет процент, иностранный эквайер включает процент даже при знакомой валюте.",
+      "Связка функций в плане: cashback, бюджеты и AI сидят на более дорогом месте и на более низком FX, а не продаются отдельной галочкой.",
+      "Удержание на сроке: пик пользователей и годовой Order Form оставляют обязательство до renewal. Выход без order form короче, но данные и остаток денег клиент разбирает сам."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Ставки мест, платежей, FX, ATM и возмещений лежат на странице. Рядом нет цены reimbursement-only, цены места на Scale и Lead, денежной ставки AI сверх квоты и одного согласованного прайса замены карты. FAQ и карточка по-разному описывают, за что берётся база."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "Годовой цикл фиксирует ставку места, а пик мест фиксирует количество. FX и число инвойсов двигают переменную часть. Потолок индексации 5% ограничивает плановое повышение после первого года и не называет фактическую цену renewal."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент решает, кого приглашать, и может держать валюту на мультивалютном балансе. Удаление пользователя в середине срока commitment не снимает. Лимит овердрафта Pleo меняет сам. Квоты vendor cards и AI review клиент не докупает поштучно."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Место измеряет доступ человека, а не проведённую сумму. FX и 0,90% измеряют сумму. Cashback возвращает долю карточного spend и обрезается суммой подписки, поэтому при крупном обороте кредит перестаёт расти вместе с тратами."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "На Start, Build и Optimise место масштабируется линейно, пакет бесплатных платежей — нет. Vendor cards и AI review упираются в обрыв плана. На Scale и Lead опубликован пол, а ставка следующего места скрыта."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Выбор плана одновременно меняет цену места, FX, пакет платежей, ATM, доступ к возмещениям, потолок карт, квоту AI и право на cashback."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Order Form стоит выше MSA. Годовой срок, автопродление и запрет снизить commitment описаны в help как обычная практика. MSA оставляет Pleo право менять fees в пределах 5% и менять платёжные условия с уведомлением за два месяца. Приложение fees и живая страница расходятся по FX и именам планов."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Отдельного cancellation fee нет, и без Order Form достаточно месяца. С Order Form остаётся весь срок. Экспорт не нормирован по цене и сроку. Последний cashback сгорает. Деньги на счёте через 13 месяцев после окончания начинают списываться по £100."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "11 декабря 2026 props https://www.pleo.io/en/pricing: Start monthly £8 и yearly £8, Build £14 и £12, Optimise £18 и £16. Минимум пользователей 1, 3 и 3. Атом billing cycle инициализируется значением monthly.",
+      "Та же страница: локальные платежи £1,50 / 10×£0,95 / 20×£0,95, международные £8 / £6 / £6, карточный и invoice FX 2,00% / 1,75% / 1,49%, прямые возмещения на Build и Optimise 0,90%, ATM £5 только на Start, vendor cards 1 / 15 / 50, AI review на Optimise 100 в месяц.",
+      "FAQ страницы: cashback 0,5% с потолком в подписку; chargeback и refund €29 на Start и €19 на остальных; замена карты €15 и €5; цены без VAT; база описана как flat platform subscription.",
+      "UK MSA от 13 июля 2026, приложение GBP: планы STARTER, ESSENTIAL, ADVANCED, BUSINESS. FX 2,49% / 1,99% / 1,99% / 1,49%. Замена физической карты £15 и £5. Chargeback и refund £29 и £19. Inactivity £100. Возмещения 0,90%. Подписка указана как величина со страницы тарифов, а не из приложения.",
+      "Help от 5 июня 2026 и 27 августа 2026: добавленное место живёт до конца срока. Help от 9 октября 2026: cashback capped и подключается через менеджера. Help от 30 октября 2026: чтобы перейти на Start, нужно удалить пользователей сверх трёх.",
+      "https://www.pleo.io/en/pricing-m: Scale и Lead £249 и £499 и в monthly, и в yearly. Included users 3 и 5. Reimbursement-only 100 и unlimited. Lead: reimbursements 0% и AI reviews unlimited.",
+      "https://www.pleo.io/de/pricing в тот же день повторяет 8/14/18 и 12/16 в евро. https://www.pleo.io/us/pricing показывает только Build и Optimise в долларах, с теми же 14/12 и 18/16, без Start."
+    ],
+    "calculations": [
+      "Low, 12 месяцев: 1 × £8 × 12 = £96. Пять локальных платежей в месяц × £1,50 × 12 = £90. FX-объём £400 в месяц × 2,00% × 12 = £96. Итого £282. Эффективно £282 на одного карточного пользователя в год.",
+      "Base, годовой Build: 15 × £12 × 12 = £2 160. Локальные: (40 − 10) × £0,95 × 12 = £342. Международные: 4 × £6 × 12 = £288. FX: £3 750 × 1,75% × 12 = £787,50. Возмещения: £2 000 × 0,90% × 12 = £216. Итого £3 793,50. На пользователя в год £252,90. Одно лишнее место стоит £144 в год.",
+      "Та же база помесячным Build: 15 × £14 × 12 = £2 520 подписки и £4 153,50 всего. Разница годового переключателя на подписке £360.",
+      "High, годовой Optimise: 80 × £16 × 12 = £15 360. Локальные: (120 − 20) × £0,95 × 12 = £1 140. Международные: 15 × £6 × 12 = £1 080. FX: £37 500 × 1,49% × 12 = £6 705. Возмещения: £15 000 × 0,90% × 12 = £1 620. Итого £25 905. На пользователя £323,81 в год.",
+      "Порог пустого Build: 3 × £12 × 12 = £432 в год при нулевом обороте. Четвёртое место добавляет ещё £144.",
+      "Удвоение базы до 30 пользователей и двойного потока: подписка £4 320, локальные £798, международные £576, FX £1 575, возмещения £432. Итого £7 701, это 2,03 от £3 793,50. Бесплатные 10 платежей не удваиваются.",
+      "Если вместо ставок страницы подставить ближайшую колонку MSA, годовой FX low стал бы £119,52 вместо £96, а base £895,50 вместо £787,50. High при 1,49% не сдвигается. Эти суммы в итог сценария не входят.",
+      "Потолок индексации 5% на базовой подписке дал бы £2 268 вместо £2 160. На весь базовый счёт потолок равен £3 983,18. Steady оставляет текущий list price, потому что 5% — предел, а не объявленная цена второго года.",
+      "Cashback 0,5% на базовый карточный оборот £25 000 в месяц равен £1 500 в год и ниже подписки £2 160. На high оборот £150 000 в месяц даёт £9 000 в год при подписке £15 360. Кредит в итог не вычтен: eligibility не подтверждена, а MSA требует оплатить подписку полностью.",
+      "Пятнадцать пользователей на годовом Optimise вместо Build: подписка £2 880 вместо £2 160. При тех же объёмах FX падает до £670,50, локальные платежи до £228. Итог £4 282,50 против £3 793,50."
+    ],
+    "inferences": [
+      "Для нового британского клиента без order form применимый публичный прайс мест и переменных fees — страница /en/pricing. MSA само отправляет подписку на страницу тарифов и разрешает иную FX-ставку в Order Form. Приложение при этом остаётся подписанным расписанием старых имён планов.",
+      "Чтение «каждый пользователь стоит указанную ставку, минимум поднимает количество» согласовано с подписью Per user / month и с тем, как ту же сетку пересказывают Audit Friendly, SaaS Critique и bstackradar. Строка Included users: 1 этому чтению не противоречит, пока отдельная платформенная цена не опубликована.",
+      "Help, который требует удалить пользователей сверх трёх перед переходом на Start, описывает потолок перехода. Из него следует, что учётная запись с четырьмя активными пользователями на Start не переводится. Максимум пользователей внутри уже действующего Start в таблице тарифов отдельной цифрой не назван.",
+      "Домашний POS сам по себе дешёвый. Дорожает либо чужая география мерчанта, либо решение проводить возмещения и счета через Pleo, либо набор функций, который поднимает весь план."
+    ],
+    "hypotheses": [
+      "FAQ про flat platform subscription может означать, что £8, £14 и £18 — плата за первое место, а следующие места стоят иначе. Пока второй ставки нет, сценарии эту развилку не оценивают.",
+      "Включённый AI review может съесть 100 проверок на Optimise без отдельного действия финансиста. Денежный эффект неизвестен, потому что ставки сверх пакета нет.",
+      "Годовой цикл может списываться одним авансом за 12 месяцев. В props видна месячная ставка и подпись Billed yearly. Кратность инвойса не проверена.",
+      "Клиент, который примет PDF MSA без оговорки, может получить FX 2,49% или 1,99% вместо цифр страницы. Сноска приложения допускает иную ставку в Order Form и не говорит, что страница автоматически замещает приложение."
+    ],
+    "contradictions": [
+      "FX страницы Start/Build/Optimise: 2,00% / 1,75% / 1,49%. FX приложения UK MSA для Starter/Essential/Advanced/Business: 2,49% / 1,99% / 1,99% / 1,49%. Имена планов не совпадают, поэтому колонки нельзя склеить молча. Для нового клиента на сайте ближе страница. Для уже подписанного MSA ближе приложение, если Order Form не назвал другую ставку.",
+      "Замена карты: FAQ британской страницы €15 и €5, приложение MSA £15 и £5 для старых имён, help от 1 сентября 2026 £10 и £5 для Start/Build/Optimise.",
+      "Chargeback и возврат остатка: FAQ в евро на британской странице, приложение в фунтах. Суммы 29 и 19 совпадают, валюта нет.",
+      "Cashback: FAQ обещает 0,5% и снижение следующего инвойса. MSA зачисляет кредит на e-money и прямо говорит, что полную подписку клиент платит. Help зовёт это yearly Business plan и не публикует 0,5% в статье.",
+      "База: карточка и props считают за пользователя. FAQ говорит о платформенной подписке и дополнительной плате за пользователей. Scale устроен как пол £249 с 3 included users, и этот узор на Start не доказан.",
+      "Статья от 21 июля 2025 включает reimbursement-only в общий лимит команды. Таблица 11 декабря 2026 продаёт их отдельной строкой See price per user.",
+      "Немецкая альтернатива Spendesk на pleo.io пишет, что Starter бесплатен до двух пользователей. Текущая немецкая страница берёт 8 € за пользователя. Для нового клиента ближе текущая страница тарифов."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "reimbursement-only user price",
+      "potential_effect": "Компания, где карты есть у меньшинства, может получить второй счёт за каждого сотрудника без карты. Направление и размер ставки страница не задаёт.",
+      "risk": "high",
+      "resolving_data": "Строка order form или billing screen с ценой reimbursement-only user для Build и Optimise."
+    },
+    {
+      "field": "included users versus per-user headline",
+      "potential_effect": "Если £12 — плата только за первое место, а следующие места стоят иначе, базовые £2 160 разойдутся с инвойсом в обе стороны.",
+      "risk": "high",
+      "resolving_data": "Пример инвойса нового клиента Start или Build с числом пользователей больше одного и расшифровкой platform fee и additional users."
+    },
+    {
+      "field": "which FX schedule binds a new UK customer",
+      "potential_effect": "На базовом FX-объёме разница между 1,75% и 1,99% равна £108 в год. На Start разница между 2,00% и 2,49% на допущении low равна £23,52 в год и растёт линейно с оборотом.",
+      "risk": "high",
+      "resolving_data": "Order form либо скрин действующего fee schedule в приложении, где план назван Start, Build или Optimise."
+    },
+    {
+      "field": "Scale and Lead additional user price",
+      "potential_effect": "Пол £249 или £499 покрывает 3 или 5 пользователей. Компания на 50–1 000 человек не может собрать счёт из публичных цифр.",
+      "risk": "high",
+      "resolving_data": "Прайс дополнительного пользователя и multi-entity в order form Scale или Lead."
+    },
+    {
+      "field": "AI review overage",
+      "potential_effect": "На Optimise 101-я проверка в месяц может остановить функцию или создать строку счёта. Ни остановки, ни ставки страница не даёт.",
+      "risk": "medium",
+      "resolving_data": "Условие квоты: hard stop, rollover или цена за review."
+    },
+    {
+      "field": "cashback eligibility and invoice treatment",
+      "potential_effect": "На базовом обороте 0,5% равны £1 500 в год. Если клиент не eligible или cashback отменён за месяц до выхода, эта сумма не появляется. Вычитать её из инвойса заранее нельзя.",
+      "risk": "medium",
+      "resolving_data": "Подтверждение eligibility для Optimise и образец инвойса, где видно, уменьшает ли кредит сумму к оплате."
+    },
+    {
+      "field": "annual prepay versus monthly collection of the yearly rate",
+      "potential_effect": "Годовой Build на 15 пользователей может потребовать £2 160 сразу или £180 в месяц. Годовой итог сценария от этого не меняется, кассовый разрыв меняется.",
+      "risk": "medium",
+      "resolving_data": "График списания в Online Platform для цикла yearly."
+    },
+    {
+      "field": "card replacement, chargeback and refund currency",
+      "potential_effect": "Разовая замена карты может стоить £5, £10, £15 или €15. На сценарий с нулём замен это не влияет. На парк физических карт влияет.",
+      "risk": "medium",
+      "resolving_data": "Актуальный fee schedule в валюте счёта для плана Start, Build или Optimise."
+    },
+    {
+      "field": "Premium Implementation and premium integrations",
+      "potential_effect": "ERP-проект может добавить разовый счёт поверх подписки. Публичной суммы нет.",
+      "risk": "medium",
+      "resolving_data": "Прайс Premium Implementation и premium integration либо заявление, что для Xero и QuickBooks они не нужны."
+    },
+    {
+      "field": "VAT and invoicing entity",
+      "potential_effect": "FAQ исключает VAT из цен. Для британской компании счёт может прийти от датской Pleo Technologies A/S. Если на софт всё же ляжет налог, базовые £2 160 вырастут на эту ставку. Публичной налоговой строки нет.",
+      "risk": "medium",
+      "resolving_data": "Образец инвойса с VAT ID и налоговой строкой для UK VAT-registered покупателя."
+    },
+    {
+      "field": "data export grace period and cost",
+      "potential_effect": "В дату окончания доступ к данным прекращается. Если выгрузка не успевает, клиент зависит от усмотрения Pleo. Цены за экспорт нет.",
+      "risk": "medium",
+      "resolving_data": "Срок и формат выгрузки в help или order form и подтверждение, что плата за экспорт отсутствует."
+    },
+    {
+      "field": "renewal price and auto-renew notice",
+      "potential_effect": "Help описывает автопродление как обычный случай и не публикует окно уведомления в днях. MSA ограничивает повышение пятью процентами и не обещает, что renewal сохранится на £12.",
+      "risk": "medium",
+      "resolving_data": "Order form: initial term, renewal term, notice window и цена renewal."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_pricing_uk",
+      "title": "Pleo UK pricing, Start Build Optimise",
+      "url": "https://www.pleo.io/en/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pricing_uk_m",
+      "title": "Pleo UK pricing, Scale and Lead",
+      "url": "https://www.pleo.io/en/pricing-m",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pricing_de",
+      "title": "Pleo Germany pricing",
+      "url": "https://www.pleo.io/de/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pricing_us",
+      "title": "Pleo United States pricing",
+      "url": "https://www.pleo.io/us/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_billing_cycle_js",
+      "title": "Pleo billing cycle atom",
+      "url": "https://www.pleo.io/48763899798/_astro/billing-cycle.b05USIZt.js",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_msa_uk",
+      "title": "Pleo Master Service Agreement UK, 13 July 2026",
+      "url": "https://www.pleo.io/legal-documents/pleo-master-service-agreement-uk-pfs-13-07-2026.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_help_billing",
+      "title": "Billing & Contracts",
+      "url": "https://help.pleo.io/en/support/solutions/articles/103000404064-billing-contracts",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_help_minimum",
+      "title": "How billing works for your minimum number of users",
+      "url": "https://help.pleo.io/en/support/solutions/articles/103000404943-how-billing-works-for-your-minimum-number-of-users",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_help_legacy",
+      "title": "Legacy pricing plans",
+      "url": "https://help.pleo.io/en/support/solutions/articles/103000254600-what-s-included-in-pleo-s-legacy-pricing-plans-",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_help_fx",
+      "title": "How foreign transaction fees work",
+      "url": "https://help.pleo.io/en/support/solutions/articles/103000254730-how-foreign-transaction-fees-work",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_help_cashback",
+      "title": "How cashback works",
+      "url": "https://help.pleo.io/en/support/solutions/articles/103000254589-how-cashback-works",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_help_reimb_user",
+      "title": "Reimbursements-only employee versus cardholder",
+      "url": "https://help.pleo.io/en/support/solutions/articles/103000254639-how-is-a-reimbursements-only-employee-different-from-a-cardholder-",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_help_cards",
+      "title": "Replace your Pleo card",
+      "url": "https://help.pleo.io/en/support/solutions/articles/103000272749-replace-pleo-card",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_help_plan",
+      "title": "Manage your billing and plan",
+      "url": "https://help.pleo.io/en/support/solutions/articles/103000254619-manage-your-billing-and-plan",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_help_ai",
+      "title": "AI expense review",
+      "url": "https://help.pleo.io/en/support/solutions/articles/103000370241-ai-expense-review",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_help_scim",
+      "title": "User management through SCIM",
+      "url": "https://help.pleo.io/en/support/solutions/articles/103000308139-anv%C3%A4ndarhantering-genom-scim-med-okta",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_help_signup",
+      "title": "Sign up and get verified",
+      "url": "https://help.pleo.io/en/support/solutions/articles/103000316921-sign-up-and-get-verified-to-use-pleo",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_resource_hub",
+      "title": "Pleo resource hub, 21-day trial FAQ",
+      "url": "https://www.pleo.io/en/resource-hub",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_spendesk_de",
+      "title": "Pleo oder Spendesk, stale Starter claim",
+      "url": "https://www.pleo.io/de/spendesk-alternative",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_audit",
+      "title": "Audit Friendly, Pleo review",
+      "url": "https://www.auditfriendly.co/software/pleo",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_saascritique",
+      "title": "SaaS Critique, Pleo review, 21 November 2026",
+      "url": "https://saascritique.com/reviews/pleo/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_bstack",
+      "title": "bstackradar Pleo pricing calculator",
+      "url": "https://bstackradar.com/pricing-calculator/pleo",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

@@ -1,0 +1,602 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Две действующие модели. Toucan Crew (страница по ссылке, также Custom Apps) — годовой фикс за департамент или проект, сумма только в котировке. Toucan Core (бывший Studio) — публичная подписка Start 445 €/мес или Grow 990 €/мес, при годовом обязательстве 378 € и 842 €/мес, с месячным пулом AI-кредитов и паузой на нуле, без опубликованной ставки сверх лимита.",
+    "hidden_driver": "Не число пользователей, которое маркетинг называет безлимитным. У Crew это число департаментов и сноска на 2 000 вопросов в месяц. У Core это расход кредитов: обычный вопрос около 50, сложный до 100, self-service дашборд около 950. Для встройки в продукт опубликованный OEM-договор по умолчанию отдельно выставляет лицензии конечных пользователей поквартально.",
+    "main_risk": "Публичный список Core не является ценой сделки и не закрывает счёт. На одной странице Crew одновременно «2 000 вопросов» и «AI включён при любом объёме». Договоры 2022 и 2024 годов оставляют именованных пользователей, 10 ГБ, setup, невозвратную годовую предоплату и право поднять цену до 6% на продлении без уведомления. Для ISV квартальные end-user лицензии OEM могут перекрыть список в 10 104 €.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Toucan (formerly Toucan Toco)",
+    "version": "Crew quote page and Core Start/Grow list retrieved 2026-12-11. EULA 16 February 2022. SaaS terms and OEM terms 16 February 2024. Credit docs on docs.toucanai.cloud.",
+    "as_of": "2026-12-11",
+    "geography": "FR",
+    "currency": "EUR",
+    "tax_mode": "Not stated on the euro list. Published contracts say taxes are extra. Totals below exclude VAT.",
+    "assumptions": [
+      "New customer, one department or one Core organization, 12-month commitment, taxes not added.",
+      "A standard question is taken as about 50 credits, the indicative rate in the credit docs. That rate is not a contractual tariff.",
+      "Low is Core Start at 400 standard questions a month. Base is Core Grow at 1,500. High is Core Grow at 3,000, which crosses the 100,000-credit allowance.",
+      "Scenario totals are the published Core plan fee only. Setup, OEM end-user fees, storage above 10 GB and tax are excluded because their rates are not published, not because they are zero.",
+      "The US SaaS template (USD, US hosting) is not converted into the euro totals.",
+      "Crew, the product on the submitted URL, has no public price, so its invoice is not given a number."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Crew: one flat yearly price per department, AI tokens included, unlimited users, unlimited apps, unlimited iterations, no billable days.",
+      "The same Crew page footnotes the offer with 2,000 questions on your data every month, and the FAQ on that page says volume does not matter.",
+      "Core Start 445 € per month and Grow 990 € per month, shown as 378 € and 842 € per month on a yearly commitment. 14-day trial. Meta description says Studio from €445/mo and unlimited users on every plan.",
+      "A vendor blog updated 4 November 2026 still says published pricing starts at $890/mo, about $10,680 a year, and that the price does not move as end users do more.",
+      "Homepage cost claims, half the cost to run and a fraction of a first-year data hire, have no baseline and no euro amount.",
+      "There is no published per-credit euro overage. At zero credits, AI pauses until the billing reset or until an account manager increases the allowance."
+    ],
+    "formula": "Invoice = max(Minimum, Base(Core plan or quoted Crew department) + Modules + StorageOverage + UsageOverage + FixedExtras + Services) - Discounts + PassThrough + Taxes. The only closed public term is Core Base: 378*12 = 4,536 € for Start or 842*12 = 10,104 € for Grow. Minimum, storage, credit top-up, OEM end-user licenses, setup and VAT have no public rate.",
+    "minimum": null,
+    "currency": "EUR"
+  },
+  "calculator": {
+    "statuses": ["lead_form_only"],
+    "searched_locations": [
+      "https://www.toucantoco.com/pricing",
+      "https://www.toucantoco.com/en/plans",
+      "https://www.toucantoco.com/faq",
+      "https://www.toucantoco.com/hubfs/llms.txt",
+      "https://toucanai.cloud/auth/sign-up and its JavaScript bundle",
+      "https://docs.toucanai.cloud/core/credits-and-usage",
+      "Billing FAQ on docs.toucanai.cloud, page body empty",
+      "EULA, SaaS terms, OEM terms",
+      "AWS Marketplace seller profile",
+      "No public spreadsheet, PDF rate card or partner calculator"
+    ],
+    "formula": null,
+    "test_results": [
+      "Opening the Crew pricing page for one department returns a quote call and no number. Repeated fetch shows the same page.",
+      "The public signup shell and its JS bundle contain no price, allowance or Stripe amount. In-app billing was not opened.",
+      "Core prices are static sentences in the FAQ, not a calculator result: 445, 990, 378 and 842 euros."
+    ],
+    "discrepancies": [
+      "Crew footnote of 2,000 questions versus the same page's claim that AI volume is included without limit.",
+      "€445 / €990 versus $890 in the 4 November 2026 blog, $900 and 20 users on G2 (30 April 2026), €1,000 on Capterra, and a $1,500–$5,000 typical range in the June 2026 embed blog.",
+      "Live /en/plans is the Crew quote page. It does not show the older seat-pack grid."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Crew department or project",
+      "definition": "One yearly flat price per department on the pricing page, or per project in the FAQ and llms.txt. Another department is another price. The euro amount is not published. Users and apps inside that unit are marketed as included.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "department or project per year",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_faq", "src_llms"]
+    },
+    {
+      "name": "Questions on your data",
+      "definition": "Crew pricing footnote includes 2,000 questions per month. The FAQ on the same page says AI tokens are included at any volume. No euro rate above the footnote.",
+      "aggregation": "sum",
+      "quota": 2000,
+      "overage_rate": null,
+      "unit": "questions per month",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_credits"]
+    },
+    {
+      "name": "AI credits",
+      "definition": "Core meter, spent on messages and AI actions. Indicative: standard question ~50, complex up to 100, self-service dashboard ~950, metadata enrichment ~120. Start includes 50,000 per billing cycle, Grow 100,000. Balance resets on the billing date. At zero, AI pauses. Certified Answers also spends credits on embed conversations. No euro overage rate.",
+      "aggregation": "sum",
+      "quota": 50000,
+      "overage_rate": null,
+      "unit": "credits per billing cycle on Start; Grow includes 100,000",
+      "evidence_status": "fact",
+      "source_ids": ["src_credits", "src_certified"]
+    },
+    {
+      "name": "Authorized user",
+      "definition": "Named person in the 2022 EULA and 2024 SaaS terms. Logins cannot be shared. The count is the order form, not the marketing unlimited claim. Extra licenses are at the then-current public price, which is not published. An audit true-up adds interest from the overrun.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "named user",
+      "evidence_status": "fact",
+      "source_ids": ["src_eula", "src_saas"]
+    },
+    {
+      "name": "OEM end-user license",
+      "definition": "2024 OEM default: end users who activated the combined product in the previous quarter are billed on the first day of the next quarter, unless the purchase order says otherwise. Fee per user is not public. This is the embedded-distribution contract.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "activated end user per quarter",
+      "evidence_status": "fact",
+      "source_ids": ["src_oem"]
+    },
+    {
+      "name": "Stored data",
+      "definition": "EULA and SaaS terms cap hosted data at 10 GB. Extra storage or dedicated hosting needs another order at the rates then in force. OEM recurring charges generally include usage-based backup and storage priced in the purchase order. The 2026 credit docs do not restate the cap.",
+      "aggregation": "max",
+      "quota": 10,
+      "overage_rate": null,
+      "unit": "GB",
+      "evidence_status": "fact",
+      "source_ids": ["src_eula", "src_saas", "src_oem"]
+    },
+    {
+      "name": "Default compute",
+      "definition": "US SaaS template includes 2 vCPU and 4 GB RAM and allows an upward adjustment. The price of extra compute is not published. The France EULA does not state this pair.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "vCPU and GB RAM",
+      "evidence_status": "fact",
+      "source_ids": ["src_saas"]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Ask one data question in Core",
+      "chain": [
+        "business question",
+        "AI message debits about 50 credits",
+        "a complex multi-step question debits up to 100",
+        "a later Certified Answers run debits more credits for changed embed conversations"
+      ],
+      "billable_links": [
+        "Each question creates credits. The published indicative band is 50 to 100 before background analysis.",
+        "Distillation and clustering spend additional credits. The rate is not published, so it is not in the factor."
+      ],
+      "factor": {"low": 50, "base": 50, "high": 100}
+    },
+    {
+      "business_action": "Create one self-service dashboard",
+      "chain": [
+        "explorer creates a dashboard",
+        "about 950 credits",
+        "optional metadata enrichment of about 120 credits",
+        "subscription price does not change until the pool is empty"
+      ],
+      "billable_links": [
+        "One dashboard is about 19 standard questions of capacity (950/50) and about 1.9% of the Start pool.",
+        "The 1,070 high factor is 950 plus 120. It is the sum of two indicative rates, not a quoted bundle."
+      ],
+      "factor": {"low": 950, "base": 950, "high": 1070}
+    },
+    {
+      "business_action": "Invite another user or customer tenant",
+      "chain": [
+        "invite",
+        "Crew marketing adds no seat fee inside the department",
+        "named-user templates can require another license",
+        "OEM can bill the activation next quarter",
+        "that person's questions draw the shared credit pool"
+      ],
+      "billable_links": [
+        "Inside one Crew department the marketed seat factor is zero.",
+        "Under the OEM default each activated end user is a billable license at an unpublished price.",
+        "Questions still consume the shared 50,000 or 100,000 credits, or the 2,000-question footnote."
+      ],
+      "factor": {"low": 0, "base": 0, "high": null}
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 4536,
+      "currency": "EUR",
+      "components": [
+        {"name": "core_start_annual_list", "amount": 4536}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 10104,
+      "currency": "EUR",
+      "components": [
+        {"name": "core_grow_annual_list", "amount": 10104}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": null,
+      "currency": "EUR",
+      "components": [
+        {"name": "core_grow_annual_list", "amount": 10104},
+        {"name": "credit_top_up", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "threshold",
+      "total": 4536,
+      "currency": "EUR",
+      "components": [
+        {"name": "core_start_annual_list", "amount": 4536}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 10104,
+      "currency": "EUR",
+      "components": [
+        {"name": "core_grow_annual_list", "amount": 10104}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": null,
+      "currency": "EUR",
+      "components": [
+        {"name": "core_grow_annual_list", "amount": 10104},
+        {"name": "setup_or_implementation", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "steady",
+      "total": 10104,
+      "currency": "EUR",
+      "components": [
+        {"name": "core_grow_annual_list_if_unchanged", "amount": 10104}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "EUR",
+      "components": [
+        {"name": "non_refundable_prepay_at_risk", "amount": 10104},
+        {"name": "reversibility", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 4536,
+      "currency": "EUR",
+      "estimate_class": "formula",
+      "note": "Lowest published yearly Core commitment: Start 378 € x 12 = 4,536 €. Grow is 842 € x 12 = 10,104 €. Crew is on quote. This line is the Start floor, not a Crew invoice."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "SaaS terms require a setup fee set in the order form. The EULA excludes installation and setup from the subscription. Crew marketing says there are no billable days. A November 2026 blog illustrates about $2,500 and calls it a mix of list price and market rates, not a rate card."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "The Crew migration agent is described as included. No separate euro price. Core migration effort is not priced."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Crew needs read-only access and an IT contact. Hours and the hourly cost are both unpublished, so the labour cost is not computed."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "No public partner rate card. The AWS seller profile has no current price. UGAP is mentioned without a tariff."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "About one business hour a week for Crew, roughly 52 hours a year, times an unpublished fully loaded rate. Core also needs makers."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Crew changes are marketed as included, one delivery per business day, 10 in progress. A Core dashboard spends about 950 credits and can empty the pool. No separate services rate."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "SaaS hosting is included up to the contractual 10 GB. Self-host and dedicated hosting are extra at unpublished current rates."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "A customer security audit is at the customer's expense. SSO has no published surcharge. No priced compliance pack was found."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Support and the Crew expert are described as included. The SLA pays subscription days, not cash, and caps them at 10 days a month. France Travail's 33,500 € in 2022 was a bundled success plan, not a current rate."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Reversibility is charged at the rates then in force. No rate is public. Without a request, hosted data is deleted. Prepaid fees are not refunded."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "The flat Crew price is per department, with a question footnote. Core is flat only inside a credit pool. OEM embedding defaults to a quarterly end-user license on top of the basic subscription.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Contracts bill a stock of named users and a stock of gigabytes, and they also keep a flow of interactions. OEM adds activated end users and usage-based storage. Core adds a credit flow on a flat subscription.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "One business question is about 50 credits, a complex one up to 100, a dashboard about 950, and a later analysis of embed conversations spends more. One dashboard is about 19 standard questions of the Start allowance.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "At 50,000 or 100,000 credits there is no printed overage. AI stops, or an account manager sells a larger allowance at an unknown price. A second department starts a new Crew quote.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "Credit costs are indicative and may vary. Usage is visible and an admin can cap credits per user. There is no euro price per credit. The Crew page both includes credits in the flat price and prints a 2,000-question limit.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "Live pages say users are unlimited. The EULA and SaaS terms still count named users, and G2's April 2026 profile still shows 20 users at $900. Which of these a new checkout uses is not settled.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "MCP comes with Grow, not as an add-on. A new department is a second Crew subscription. The internal-use EULA forbids use on behalf of third parties, so customer-facing embedding is the OEM contract.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Dedicated hosting and storage above 10 GB need a separate order. Self-host shifts infrastructure cost to the customer. No public price for a sandbox, second region or extra environment.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "SaaS and OEM renew for the same term unless notice arrives three months early. An increase under 6% needs no notice. Above 6% it needs 30 days and acceptance. Fees are non-refundable. Early exit from the SaaS template makes the rest of the annual fee due. Crew's brief repeats the three-month notice.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Certified Answers spends the customer's credits on distillation and clustering of embed conversations, not only on the question just asked. Crew's daily agent runs are said to be inside the flat price, which conflicts with the question footnote.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Prepaid and unused fees are not refunded. Reversibility has no public price, and data is deleted if it is not requested. Definitions, apps and embed tokens sit on the platform. The EULA adds a 12-month non-solicit.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "Stored rows remain in the 10 GB cap. Legacy operations docs keep 20 daily backups. Credits do not accumulate: they reset each billing cycle.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Price discrimination by scope: Crew is quoted per department, Enterprise is a card without a price, and public awards sit far above the Core list.",
+      "Land and expand: a 14-day trial and a €445 Start plan, then Grow for MCP and a larger credit pool, then an account manager above the pool, then another department.",
+      "Usage-based growth tax with a hard stop: credits scale with questions and dashboards, but the overage is a pause and a negotiation rather than a printed rate.",
+      "Risk transfer onto the customer: annual prepay, non-refundable fees, a duty to buy more users or gigabytes after an overrun, and a renewal uplift of up to 6% without notice.",
+      "Lock-in: three-month notice, remaining annual fees due on early SaaS exit, reversibility at a future rate, and the metric layer stored in the product.",
+      "Subsidized self-serve list next to a sales-led department product. The €4,536 Start year is not the price evidenced by the 120–180 k€ public awards."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "low",
+        "rationale": "Core publishes four euro numbers and a credit table. Crew publishes none. The same site also shows $890, G2 shows $900, and three contract templates hide user, storage and setup rates in the order form."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "Inside a credit allowance the Core fee does not move when questions grow 10%. Past the allowance, and for any Crew department, the next euro is not knowable from public sources. Renewal can move the fee by under 6% with no notice."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "The customer controls how many questions are asked, and an admin can cap credits per user. The customer does not control indicative credit variance, Certified Answers jobs, or the OEM activation count of its own end users."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Questions and dashboards are closer to analytics value than a named seat. Credits are still a proxy, and the costs are indicative. A Crew department price does not move with use until the footnote or the next department."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "low",
+        "rationale": "More users are marketed as free, but more questions hit a hard pause, more departments start a new quote, and more OEM end users can be billed quarterly. Public awards of 120 k€ and 180 k€ show that a real deployment is not the Start list."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "One question, a dashboard, enrichment and a background analysis all draw one credit pool. Users, gigabytes and interactions are coupled in the contracts. Inviting end users can add an OEM license and credit burn at the same time."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Three live templates disagree on hosting country, currency, user billing and renewal. The ones that state commercial terms use non-refundable prepay, a three-month notice, a silent uplift under 6%, and audit true-up with interest."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "high",
+        "rationale": "The mechanism is expensive even though the euro fee is unknown: no refund, the rest of an annual SaaS fee can become due, reversibility is priced later, and data is deleted if no request is made."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Crew is a fixed subscription for one project or department, on quote, with unlimited users and apps in the marketing, and with three months' notice on the annual term in llms.txt.",
+      "The live pricing HTML includes both a 2,000-question monthly footnote and an FAQ answer that AI volume is included without limit. schema.org on that page is an Offer at 445 EUR.",
+      "Core Start is 445 €/month and Grow is 990 €/month. Yearly commitment prices are published as 378 € and 842 € per month. A 14-day trial is offered.",
+      "Start includes 50,000 AI credits per billing cycle and Grow 100,000. A standard question is about 50 credits, a complex one up to 100, a self-service dashboard about 950, metadata enrichment about 120. At zero, AI pauses.",
+      "Maker MCP and Explorer MCP are on the Grow plan. Data apps with an AI agent shipped to Start and Grow in December 2026. An Enterprise card exists on the billing page with no public price.",
+      "EULA of 16 February 2022: French company, hosting in France, 10 GB, named users, fees non-refundable and exclusive of setup and tax, order form prevails, no use on behalf of third parties.",
+      "SaaS terms of 16 February 2024: USD, US hosting, 10 GB, 2 vCPU, 4 GB RAM, setup plus full first year due at signature, auto-renewal, three months' notice, uplift under 6% without notice.",
+      "OEM terms of 16 February 2024: basic subscription plus quarterly billing of end-user licenses activated in the prior quarter, unless the purchase order says otherwise. Prices exclude VAT. Orders are non-refundable even if unused.",
+      "SLA target is 99.95%. The remedy is 1, 3 or 10 subscription days, not cash, capped at 10 days, and must be requested within a month. Excessive use is excluded.",
+      "AWS Marketplace has a seller profile and no current price in the fetched page. In August 2021 the reported Essential catalog was $73,500 a year for 2 studio seats and 50 consumer seats, plus $21,500 for 50 consumer seats, $36,000 for 100, and $1,300 per extra studio seat.",
+      "Public awards aggregated for SIREN 801300526: Hauts-de-Seine Habitat 120 k€, 120 k€ and 180 k€ for analytics design, deployment and operation, and France Travail 33,500 € in 2022 for a Customer Success Plan. Duration is not established per award."
+    ],
+    "calculations": [
+      "445 × 0.85 = 378.25, published as 378. 990 × 0.85 = 841.5, published as 842. The stated 15% is the rounding basis, not a second discount.",
+      "Start annual list = 378 × 12 = 4,536 €. Grow annual list = 842 × 12 = 10,104 €. Monthly run-rate without the commitment would be 445 × 12 = 5,340 € and 990 × 12 = 11,880 €.",
+      "Low: 4,536 / (400 × 12) = 0.945 € per standard question. Base: 10,104 / (1,500 × 12) = 0.5613 €. At the Start cap: 4,536 / 12,000 = 0.378 € per included standard question. A further 10% of questions inside Grow, 1,650 a month, stays at 10,104 €, or 0.5103 € per question.",
+      "400 × 50 = 20,000 credits, inside Start. 1,500 × 50 = 75,000, inside Grow. 1,650 × 50 = 82,500, still inside Grow. 1,000 × 50 = 50,000, the Start cap. 3,000 × 50 = 150,000, which is 50,000 credits over Grow.",
+      "50,000 / 50 = 1,000 standard questions, matching the docs' approximation. 100,000 / 50 = 2,000, the same count as the Crew footnote. 950 / 50 = 19 standard questions per dashboard.",
+      "The 2021 consumer add-on was 21,500 / 50 = $430 per seat-year, or 36,000 / 100 = $360. That catalog is five years old and is not used in the 2026 totals.",
+      "A renewal increase of 6% on the Grow list would be 606.24 € a year. The templates allow an increase below 6% with no notice. That is a right, not a scheduled charge."
+    ],
+    "inferences": [
+      "The FAQ euro prices are the applicable Core list on 2026-12-11 because they name Start and Grow, match the credit plans, and match the schema.org offer of 445 EUR. The $890 figure matches an older seat-shaped offer that G2 still showed in April 2026. A checkout was not executed, so this is a choice of the better-supported list, not a confirmed invoice.",
+      "The Crew footnote of 2,000 questions lines up with Grow's approximate 2,000 standard answers. That does not prove Crew includes the Grow credit pool.",
+      "For a French internal deployment the 2022 EULA is the closer template. For customer-facing embedding the 2024 OEM is the closer template. The 2024 SaaS terms describe a US-hosted USD service. They should not be added together."
+    ],
+    "hypotheses": [
+      "Self-serve Core checkout may have replaced named-user and OEM end-user billing for the €445 and €990 plans. The published OEM text still bills end users unless the purchase order opts out.",
+      "The 10 GB cap may no longer apply to toucanai.cloud. The 2026 docs do not repeat it, and the 2022 and 2024 contracts still do.",
+      "The illustrated $2,500 implementation in the Domo comparison is not what a Crew or Core order will charge.",
+      "Hauts-de-Seine Habitat's 120–180 k€ awards may be multi-year bundles of license and services. They are evidence that a public deployment is negotiated, not evidence of an annual unit price."
+    ],
+    "contradictions": [
+      "Crew pricing page: 2,000 questions per month, and AI included at any volume. llms.txt includes AI cost and does not repeat the cap. No source is chosen as controlling.",
+      "Core list is 445 € and 990 €. The 4 November 2026 blog says from $890/mo. G2 says from $900 for 20 users. Capterra says from 1,000 €. The June 2026 embed post says a typical $1,500–$5,000 a month. The euro FAQ is the better list for named Start and Grow plans.",
+      "Unlimited users in December 2026 marketing versus named users in the EULA and SaaS terms, quarterly OEM end users, and G2's 20-user tier. The signed order form decides.",
+      "FAQ and the public-sector page: hosting in France. SaaS terms: hosting in the United States and prices in USD. EULA: hosting in France. Different templates.",
+      "Crew: no billable days and an included expert. SaaS terms: a setup fee and training at the rates then in force."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "crew_quote",
+      "potential_effect": "The product on the submitted URL has no public price. A department quote, and the 120–180 k€ public awards, can sit far above the Core list.",
+      "risk": "high",
+      "resolving_data": "A written quote with the unit, the question allowance, the term, and the rule above 2,000 questions."
+    },
+    {
+      "field": "question_footnote_vs_unlimited_ai",
+      "potential_effect": "If 2,000 questions is a hard cap, a busy department stops or buys another commercial unit. If the FAQ controls, the footnote is not a meter.",
+      "risk": "high",
+      "resolving_data": "The order-form definition of a question and the consequence of exceeding 2,000 in a month."
+    },
+    {
+      "field": "core_overage_price",
+      "potential_effect": "Three thousand standard questions on Grow are about 50,000 credits over the allowance. That block has no public price, so the high scenario has no total.",
+      "risk": "high",
+      "resolving_data": "The billing-page price of a larger allowance or of Enterprise, and whether a top-up is automatic."
+    },
+    {
+      "field": "which_list_price_applies",
+      "potential_effect": "Choosing €445, $890, $900 or €1,000 changes the annual list by thousands. The $1,500–$5,000 range is a different claim again.",
+      "risk": "high",
+      "resolving_data": "The checkout or order form for the SKU sold on 2026-12-11, in one currency."
+    },
+    {
+      "field": "oem_end_user_rate",
+      "potential_effect": "An embedded deployment that signs the OEM default can owe a quarterly fee per activated end user. That line can exceed the 10,104 € Grow list as tenants grow.",
+      "risk": "high",
+      "resolving_data": "Whether the €445 and €990 plans replace the OEM end-user line, and the fee per activated end user if they do not."
+    },
+    {
+      "field": "contract_template_for_self_serve",
+      "potential_effect": "Silent 6% uplift, USD payment, US hosting, the 10 GB cap and quarterly end-user billing apply only to the template that is signed. Stacking them would misstate the invoice.",
+      "risk": "high",
+      "resolving_data": "The clickwrap behind toucanai.cloud and the paper attached to a Crew quote, including law and hosting region."
+    },
+    {
+      "field": "setup_fee",
+      "potential_effect": "Year-1 cash can exceed the subscription. The only current illustration is about $2,500, and it is not a rate card, so year-1 total is left unknown.",
+      "risk": "medium",
+      "resolving_data": "The setup line on a Core checkout and on a Crew quote."
+    },
+    {
+      "field": "storage_price_above_10gb",
+      "potential_effect": "Datasets above 10 GB, or OEM backup usage, add an unpublished fee. It is also unknown whether the cap still applies to Core.",
+      "risk": "medium",
+      "resolving_data": "The current storage schedule, and whether live connections stay outside the cap."
+    },
+    {
+      "field": "tax_treatment_of_445",
+      "potential_effect": "If 445 € is before VAT, French VAT at 20% is 89 € per month on monthly Start. It is not in the totals.",
+      "risk": "medium",
+      "resolving_data": "A checkout or invoice marked HT or TTC."
+    },
+    {
+      "field": "start_vs_grow_features",
+      "potential_effect": "The known gates are credits and MCP. SSO, embed and white label have no complete public matrix, so a required feature can force Grow or Enterprise.",
+      "risk": "medium",
+      "resolving_data": "The plan table from the in-app billing page."
+    },
+    {
+      "field": "public_award_scope",
+      "potential_effect": "The 120 k€, 180 k€ and 33,500 € figures are realized awards. Without duration and a license-versus-services split they are not an annual unit price.",
+      "risk": "medium",
+      "resolving_data": "The DECP notice with duration, lots and the price split."
+    },
+    {
+      "field": "reversibility_price_and_delay",
+      "potential_effect": "Exit cash and the time to receive data are unknown. The SaaS delay clause reads as a draft. Data is deleted if no request is made.",
+      "risk": "medium",
+      "resolving_data": "The current reversibility rate, format and timeline."
+    },
+    {
+      "field": "credit_variance",
+      "potential_effect": "Complex questions, dashboards and background distillation can empty Start or Grow while the count of business questions still looks modest.",
+      "risk": "medium",
+      "resolving_data": "A contractual rate table, including retries, errors and background jobs."
+    }
+  ],
+  "sources": [
+    {"id": "src_home", "title": "Toucan AI Crew homepage", "url": "https://www.toucantoco.com/en/", "retrieved_at": "2026-12-11"},
+    {"id": "src_pricing", "title": "Toucan pricing", "url": "https://www.toucantoco.com/pricing", "retrieved_at": "2026-12-11"},
+    {"id": "src_plans", "title": "Toucan plans", "url": "https://www.toucantoco.com/en/plans", "retrieved_at": "2026-12-11"},
+    {"id": "src_faq", "title": "Toucan FAQ", "url": "https://www.toucantoco.com/faq", "retrieved_at": "2026-12-11"},
+    {"id": "src_about", "title": "About Toucan", "url": "https://www.toucantoco.com/en/about", "retrieved_at": "2026-12-11"},
+    {"id": "src_llms", "title": "Official product brief", "url": "https://www.toucantoco.com/hubfs/llms.txt", "retrieved_at": "2026-12-11"},
+    {"id": "src_credits", "title": "Credits and usage", "url": "https://docs.toucanai.cloud/core/credits-and-usage", "retrieved_at": "2026-12-11"},
+    {"id": "src_mcp", "title": "Which MCP do I need", "url": "https://docs.toucanai.cloud/overview/which-mcp-do-i-need", "retrieved_at": "2026-12-11"},
+    {"id": "src_release", "title": "Toucan AI release notes", "url": "https://docs.toucanai.cloud/release-notes", "retrieved_at": "2026-12-11"},
+    {"id": "src_roles", "title": "Organization roles", "url": "https://docs.toucanai.cloud/core/govern/roles-and-permissions/organization-roles", "retrieved_at": "2026-12-11"},
+    {"id": "src_certified", "title": "Certified Answers", "url": "https://docs.toucanai.cloud/core/govern/ai-control-and-optimization/certified-answers", "retrieved_at": "2026-12-11"},
+    {"id": "src_eula", "title": "EULA 16 February 2022", "url": "https://www.toucantoco.com/fr/legal-eula", "retrieved_at": "2026-12-11"},
+    {"id": "src_saas", "title": "SaaS terms 16 February 2024", "url": "https://www.toucantoco.com/en/legal-services-saas", "retrieved_at": "2026-12-11"},
+    {"id": "src_sla", "title": "Service levels", "url": "https://www.toucantoco.com/en/legal-appendix", "retrieved_at": "2026-12-11"},
+    {"id": "src_oem", "title": "OEM terms 16 February 2024", "url": "https://www.toucantoco.com/en/legal-oem-2024", "retrieved_at": "2026-12-11"},
+    {"id": "src_blog_domo", "title": "Domo pricing comparison", "url": "https://www.toucantoco.com/en/blog/domo-pricing", "retrieved_at": "2026-12-11"},
+    {"id": "src_blog_embed", "title": "Embedded analytics pricing", "url": "https://www.toucantoco.com/en/blog/embedded-analytics-multi-tenancy-row-level-security-pricing", "retrieved_at": "2026-12-11"},
+    {"id": "src_g2", "title": "G2 pricing", "url": "https://www.g2.com/products/toucan/pricing", "retrieved_at": "2026-12-11"},
+    {"id": "src_capterra", "title": "Capterra", "url": "https://www.capterra.fr/software/175762/toucan-toco", "retrieved_at": "2026-12-11"},
+    {"id": "src_lemagit", "title": "LeMagIT, AWS catalog 2021", "url": "https://www.lemagit.fr/actualites/252505855/Toucan-Toco-setale-lui-aussi-sur-les-marketplaces-cloud", "retrieved_at": "2026-12-11"},
+    {"id": "src_aws", "title": "AWS Marketplace seller", "url": "https://aws.amazon.com/marketplace/seller-profile?id=8b0bf148-00c2-4c09-8c69-e0643ec7ec61", "retrieved_at": "2026-12-11"},
+    {"id": "src_decp", "title": "Public awards aggregator", "url": "https://dossiersgagnants.fr/entreprise/801300526-toucantoco", "retrieved_at": "2026-12-11"},
+    {"id": "src_public", "title": "Public sector page", "url": "https://www.toucantoco.com/fr/solutions/public-sector", "retrieved_at": "2026-12-11"},
+    {"id": "src_storage_docs", "title": "Legacy storage docs", "url": "https://docs.toucantoco.com/concepteur/power-apps-with-data/06-speed-up-app.html", "retrieved_at": "2026-12-11"},
+    {"id": "src_ops", "title": "Legacy backup docs", "url": "https://docs.toucantoco.com/it_manager/saas_details/02-ops_saas.html", "retrieved_at": "2026-12-11"},
+    {"id": "src_signup", "title": "Core signup", "url": "https://toucanai.cloud/auth/sign-up", "retrieved_at": "2026-12-11"}
+  ]
+}

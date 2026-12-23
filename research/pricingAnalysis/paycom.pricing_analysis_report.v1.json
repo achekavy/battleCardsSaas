@@ -1,0 +1,840 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Котировка собирается из месячной платы за уникального оплаченного сотрудника, фиксированной платы за каждый запуск payroll и платы за каждый чек, плюс невозвратное внедрение и отдельные строки за формы, фиды и разовые проверки. Публичного прайса нет.",
+    "hidden_driver": "Частота выплат и число чеков. В бумаге Bridgeton плата за сотрудника сама сидит на pay period, поэтому смена календаря меняет главную строку, а не только $0.95.",
+    "main_risk": "«Одна цена» — это упаковка переговоров. Стандартные условия позволяют изменить ставку уведомлением, не возвращают внедрение и оставляют Paycom проценты на зарплатные и налоговые деньги клиента.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Paycom",
+    "version": "FY2025 10-K, filed 2026-02-19; pricing page retrieved 2026-12-11; Park Forest quote 2026-07-08",
+    "as_of": "2026-12-11",
+    "geography": "United States",
+    "currency": "USD",
+    "tax_mode": "taxes excluded",
+    "assumptions": [
+      "geography: United States",
+      "currency: USD",
+      "tax_mode: sales, use and excise taxes excluded; client pays them on top",
+      "customer_status: new",
+      "segment: US employer, 60 to 275 paid people, municipal quotes as realized prices; 1,000-employee commercial rate unknown",
+      "base_case: Village of Park Forest quote: 215 employees, biweekly, quote finalized 2026-07-08",
+      "low_case: David City, about 60 people, approximately $21 per employee per month, setup $3,536.14",
+      "high_case: 1,000 employees, modules and payroll frequency unspecified, rate unknown",
+      "billing_view: annual cash view of monthly PEPM plus per-payroll charges",
+      "list_price: None"
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "«One price for your entire workforce»: одна цена на всю рабочую силу.",
+      "Core — минимум, который используют все клиенты. Complete добавляет инструменты. На странице нет цен ни для Core, ни для Complete.",
+      "Единая база данных даёт более предсказуемую цену, чем модульные HR-платформы. Клиент платит только за нужное, без неожиданных дополнений.",
+      "Сторонние интеграции не нужны, потому что база одна, и это помогает контролировать стоимость.",
+      "Разовый implementation fee «включён» в котировку, а выделенный специалист предоставляется без отдельной платы.",
+      "IWant и остальной AI включены всем клиентам без доплаты и без токенов."
+    ],
+    "formula": "Invoice = Implementation + (PEPM × unique employees paid × months) + (PayrollBase × runs) + (PerCheck × paychecks) + (PerExtraDD × extra distributions) + (Delivery × deliveries) + SFTP + (JurisdictionRate × extra jurisdictions × months) + (W2Rate × forms) + W3 + (Form1095 × forms) + Form1094 + (CarrierFeed × plan types) + per-use screens + other quoted charges − negotiated discounts + taxes. An observed alternate replaces the monthly PEPM with a per-employee per-pay-period rate. Rates are quote-specific. There is no published free quota.",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://www.paycom.com/pricing/ HTML on 2026-12-11: no dollar amounts, no calculator string, comparison cells are Green-check.svg and Orange-X.svg",
+      "Lead form #lead-form posts to /includes/demo-form/process.php and collects employee count plus international employees",
+      "https://www.paycom.com/demo/",
+      "https://www.paycom.com/agreements/ and linked service schedules",
+      "SEC FY2025 10-K",
+      "Public municipal proposals; these are sales quotes, not a calculator a buyer can rerun",
+      "No Paycom HCM listing with a public meter was found on a cloud marketplace in this pass"
+    ],
+    "formula": null,
+    "test_results": [
+      "No dollar amount and no calculator in the served HTML. Employee count is collected and no price is returned."
+    ],
+    "discrepancies": [
+      "The form is a meeting request. It was not submitted, because submission does not display a price and would create a sales lead."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Unique employees paid per month",
+      "definition": "В котировке Park Forest месячная строка HCM умножается на unique employees paid per month. В сообщении о Brown County сезонные и временные сотрудники тарифицируются только в месяцы, когда им платят. Это не лицензия на штатную единицу в оргструктуре и не число логинов.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "paid employee-month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_park",
+        "src_brown_news",
+        "src_10k"
+      ]
+    },
+    {
+      "name": "Payroll transaction base",
+      "definition": "Фиксированная сумма за каждый запуск payroll, не за сотрудника. В котировке Park Forest это $8.63. Та же сумма названа в двух отчётах о голосовании Brown County 20 августа 2026. Внеплановый запуск, включая бонус, увеличивает число запусков.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 8.63,
+      "unit": "payroll run",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_park",
+        "src_brown_news",
+        "src_brown_meet",
+        "src_10k"
+      ]
+    },
+    {
+      "name": "Paycheck or payroll distribution",
+      "definition": "Плата за каждый чек или распределение в запуске. В котировке Park Forest это $0.95. Та же ставка повторена в отчётах о Brown County. Это не квота: бесплатного пакета чеков в котировке нет.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.95,
+      "unit": "paycheck or distribution",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_park",
+        "src_brown_news",
+        "src_brown_meet"
+      ]
+    },
+    {
+      "name": "Additional direct deposit distribution",
+      "definition": "В таблице payroll costs котировки Park Forest дополнительное распределение direct deposit стоит $0.31. Первое распределение сидит в строке чека.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.31,
+      "unit": "additional distribution",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_park"
+      ]
+    },
+    {
+      "name": "Delivery",
+      "definition": "Котировка Park Forest ставит $20 за delivery. Клиент подтверждает, что delivery и check stuffing могут тарифицироваться и тогда, когда физический чек, paystub или отчёт не доставляются.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 20,
+      "unit": "delivery",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_park"
+      ]
+    },
+    {
+      "name": "W-2 and W-3",
+      "definition": "Годовая обработка форм. В котировке Park Forest W-2 стоит $6.95 за форму, W-3 — $75 за трансмиттал. 10-K относит годовые налоговые формы к recurring revenue первого квартала. Клиент может поручить не готовить формы и тогда снимает претензии к непроведению подачи.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 6.95,
+      "unit": "W-2 form; W-3 is $75 per transmittal",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_park",
+        "src_10k",
+        "src_gtc"
+      ]
+    },
+    {
+      "name": "ACA forms 1094 and 1095",
+      "definition": "В котировке Park Forest 1095 стоит $6.95 за форму, 1094 — $75. 10-K отдельно называет годовую подачу ACA фактором выручки первого квартала.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 6.95,
+      "unit": "1095 form; 1094 is $75",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_park",
+        "src_10k"
+      ]
+    },
+    {
+      "name": "SFTP feed",
+      "definition": "В котировке Park Forest внедрение SFTP стоит $3,000 разово, а ежемесячная строка quantity 1 стоит $573.30. Эта строка входит в месячный итог $7,909.10.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": 573.3,
+      "unit": "monthly line at quantity 1 in that quote; setup $3,000",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_park"
+      ]
+    },
+    {
+      "name": "Additional tax jurisdiction",
+      "definition": "Котировка Park Forest показывает $6.00 per additional jurisdiction. Эта ставка не входит в итог $7,909.10: 7,335.80 + 573.30 = 7,909.10. Для этой сделки дополнительных юрисдикций в итоге нет.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 6,
+      "unit": "additional jurisdiction per month",
+      "evidence_status": "calculation",
+      "source_ids": [
+        "src_park"
+      ]
+    },
+    {
+      "name": "Background check and drug test",
+      "definition": "Котировка Park Forest выносит Enhanced Background Checks и drug testing в per-use costs. Числовая ставка в текстовом извлечении повестки не восстановилась. На матрице pricing page оба пункта отмечены только в Complete, не в Core.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "screen",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_park",
+        "src_pricing"
+      ]
+    },
+    {
+      "name": "Benefits carrier feed",
+      "definition": "Котировка Park Forest: carrier feeds, per plan type, to be billed on completion, $650.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 650,
+      "unit": "plan type, billed on completion",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_park"
+      ]
+    },
+    {
+      "name": "Everyday daily pay",
+      "definition": "Отдельное fee-based расписание. Сотрудник выбирает ежедневную чистую выплату. Доллар за день или за участника в расписании не указан. На матрице Daily pay есть в Complete и отсутствует в Core.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": null,
+      "evidence_status": "unknown",
+      "source_ids": [
+        "src_everyday",
+        "src_pricing"
+      ]
+    },
+    {
+      "name": "Employee per pay period",
+      "definition": "Структура Bridgeton, июль 2025: плата за сотрудника за каждый платёжный период, отдельно от месячного PEPM. После торга ставка $9.78 вместо $13.26. Рядом база $206.21 за двухнедельный период. Это другая ось, чем unique employees paid per month в котировке 2026 года.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 9.78,
+      "unit": "employee per pay period, Bridgeton negotiated rate",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_bridgeton"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Регулярно платить сотруднику",
+      "chain": [
+        "человек получает оплату",
+        "unique employee paid в этом месяце",
+        "запуск payroll",
+        "чек или распределение",
+        "дополнительный direct deposit",
+        "годовая форма W-2",
+        "годовая форма 1095, если подаётся"
+      ],
+      "billable_links": [
+        "человек получает оплату → unique employee paid в этом месяце: тарифицируется",
+        "запуск payroll → payroll transaction base: тарифицируется",
+        "чек или распределение → paycheck fee: тарифицируется",
+        "дополнительный direct deposit → дополнительное распределение: тарифицируется",
+        "годовая форма W-2 → плата за форму: тарифицируется"
+      ],
+      "factor": {
+        "low": 12,
+        "base": 26,
+        "high": 52
+      }
+    },
+    {
+      "business_action": "Нанять человека",
+      "chain": [
+        "кандидат",
+        "background check",
+        "drug test",
+        "E-Verify",
+        "первый оплаченный месяц",
+        "carrier feed, если новый тип плана"
+      ],
+      "billable_links": [
+        "кандидат → background check: тарифицируется",
+        "кандидат → drug test: тарифицируется",
+        "E-Verify → отдельная строка счёта: не тарифицируется",
+        "первый оплаченный месяц → PEPM: тарифицируется",
+        "новый тип плана бенефитов → carrier feed: тарифицируется"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 2
+      }
+    },
+    {
+      "business_action": "Выплатить внеплановый бонус всем оплачиваемым сотрудникам",
+      "chain": [
+        "решение о бонусе",
+        "дополнительный payroll run",
+        "чек каждому включённому сотруднику"
+      ],
+      "billable_links": [
+        "дополнительный payroll run → payroll base: тарифицируется",
+        "чек каждому включённому сотруднику → per-check fee: тарифицируется"
+      ],
+      "factor": {
+        "low": 0,
+        "base": 1,
+        "high": 4
+      }
+    },
+    {
+      "business_action": "Спросить IWant",
+      "chain": [
+        "запрос пользователя",
+        "ответ из базы клиента"
+      ],
+      "billable_links": [
+        "запрос пользователя → ответ из базы клиента: не тарифицируется"
+      ],
+      "factor": {
+        "low": 0,
+        "base": 0,
+        "high": 0
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "setup",
+          "amount": 3536.14
+        },
+        {
+          "name": "recurring_annual",
+          "amount": null
+        }
+      ],
+      "evidence_status": "hypothesis"
+    },
+    {
+      "name": "base",
+      "total": 100444.08,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "hcm_pepm",
+          "amount": 88029.6
+        },
+        {
+          "name": "sftp",
+          "amount": 6879.6
+        },
+        {
+          "name": "payroll_runs_and_checks",
+          "amount": 5534.88
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "pepm",
+          "amount": null
+        },
+        {
+          "name": "payroll_processing",
+          "amount": null
+        },
+        {
+          "name": "implementation",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "threshold",
+      "total": 75288.46,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "per_employee_per_period",
+          "amount": 69927.0
+        },
+        {
+          "name": "payroll_base",
+          "amount": 5361.46
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 105978.96,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "hcm_pepm",
+          "amount": 88029.6
+        },
+        {
+          "name": "sftp",
+          "amount": 6879.6
+        },
+        {
+          "name": "payroll_runs_and_checks",
+          "amount": 11069.76
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 113488.49,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "recurring",
+          "amount": 100444.08
+        },
+        {
+          "name": "implementation",
+          "amount": 13044.41
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 100444.08,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "hcm_pepm",
+          "amount": 88029.6
+        },
+        {
+          "name": "sftp",
+          "amount": 6879.6
+        },
+        {
+          "name": "payroll_runs_and_checks",
+          "amount": 5534.88
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "data_export",
+          "amount": null
+        },
+        {
+          "name": "refund_of_setup",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 100444.08,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Годовая сумма котировки Park Forest для 215 сотрудников и 26 payroll: PEPM $88,029.60 + SFTP $6,879.60 + запуски и чеки $5,534.88. Это цена этой сделки, не тариф."
+    },
+    {
+      "category": "onboarding",
+      "amount": 10044.41,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Client Conversion в котировке Park Forest. Не возвращается. 10-K: обычно 10–30% годовой стоимости; здесь конвертация одна равна 10.0% годовых, а вместе с SFTP setup — 13.0%."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Отдельной цены миграции нет. Строка Client Conversion может её включать, но документ это не разбивает."
+    },
+    {
+      "category": "integration",
+      "amount": 3000,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "SFTP setup в котировке Park Forest, если нужен файловый обмен. Для той сделки фид был к Pace."
+    },
+    {
+      "category": "integration",
+      "amount": 6879.6,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "SFTP quantity 1 в котировке Park Forest, $573.30 × 12. Carrier feed $650 за тип плана — отдельное разовое событие, в эту строку не входит."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Paycom пишет, что внедрение не отдаёт сторонним консультантам. Обязательной партнёрской платы в источниках нет. Если клиент сам нанимает интегратора, цена неизвестна."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Клиент готовит данные, правила оплаты, политики и приёмку. Часы и ставка часа не заданы, поэтому сумма не считается. Оценка Park Forest о незамещённой должности бухгалтера $102,225 — их избегаемый расход, не цена Paycom."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Правила времени, бенефитов и политик остаются на клиенте. Стоимость этой работы не опубликована."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "10-K признаёт выручку от продажи time clocks отдельно от подписки. Публичной цены терминала нет. Доставка в котировке — $20 за delivery, число доставок неизвестно."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Если подачу делает Paycom: $6.95 за W-2, $75 за W-3, $6.95 за 1095, $75 за 1094. Для 215 форм W-2 это $1,569.25, и этой суммы нет в заявленных годовых $100,444.08. Клиент может отказаться от подачи."
+    },
+    {
+      "category": "support",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Выделенный специалист, обучение компании и последующие консультации заявлены без дополнительной платы. Их стоимость сидит внутри котировки, отдельной строки нет."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Плата и срок выгрузки данных не найдены. Уже оплаченный setup не возвращается. После остановки payroll налоговые депозиты и подачи немедленно возвращаются клиенту."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Форма просит employee count ещё до цены, но счёт идёт не по штатному расписанию, а по оплаченным людям, числу запусков, чекам, дополнительным распределениям, формам, юрисдикциям, доставкам и фидам. Частота payroll — отдельная ценовая ось: David City прямо сказал, что переход с месячной выплаты на два раза в месяц будет стоить дополнительно.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Один оплаченный человек в структуре Park Forest создаёт и месячный остаток unique employees paid, и поток чеков, и годовую форму. Это не два названия одной единицы.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "В структуре Bridgeton и ставка на сотрудника, и база привязаны к pay period. Переход с 26 на 52 периода при тех же ставках удваивает годовой счёт. В структуре Park Forest PEPM при этом не удваивается: удваиваются только база запуска и плата за чек. 10-K говорит, что часть HCM со временем будут считать помесячно независимо от цикла payroll, так что размер обрыва зависит от того, какие строки ещё сидят на цикле.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Core обязателен для всех клиентов. Beti, включая подтверждение чеков, назван обязательным компонентом payroll. Если клиент перестаёт обрабатывать payroll только в Paycom, Paycom может прекратить все услуги. При объединении биллинга аффилированных кодов каждый код получает счёт за все продукты, доступные группе.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "SFTP в котировке Park Forest — это $3,000 и затем $6,879.60 в год, хотя маркетинг говорит, что интеграции не нужны. Дополнительная налоговая юрисдикция стоит $6 в месяц. Для международных сумм Global Services Schedule оставляет Paycom выбор курса конвертации.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "Публичной вводной скидки нет, но три публичных покупателя описывают снижение уже после первого предложения: Bridgeton с $13.26 до $9.78 и минус около $10,000 setup; Brown County и David City — снижение, чтобы попасть в бюджет. Первая цитата не равна цене подписи.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Котировка Park Forest называет конец начального срока 15 ноября 2029 и продление на 3 года, и тут же говорит, что вся цена может измениться по письменному или электронному уведомлению. GTC разрешает изменить цену в течение срока таким уведомлением. Отчёты о Brown County говорят, что цена была зафиксирована на три года: это условие конкретной сделки, не стандартной формы.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Налоги, доставка, банковские и сторонние charges идут поверх fees. Carrier feed — $650 за тип плана по завершении. Проценты на налоговые и зарплатные деньги, которые Paycom держит обычно от 1 до 30 дней и иногда до 120, клиент уступает Paycom. В 2025 году эта статья дала $113.0 млн при среднем остатке $2.7 млрд. На счёте клиента её нет.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Клиент котировки Park Forest соглашается, что плата за delivery и check stuffing не требует физической доставки чека, paystub или отчёта. Годовые формы W-2 и ACA Paycom обрабатывает как отдельные платные события. Дополнительная плата возможна и за людей в системе, которым не платят в регулярном payroll.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Setup, конвертация и обучение не возвращаются. При прекращении payroll клиент немедленно сам отвечает за налоговые депозиты и подачи, включая прошлые периоды, которые ещё не закрыты. Стоимость и срок выгрузки данных в просмотренных документах не названы. Эксклюзивность payroll связывает остальные модули с зарплатным контрактом.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация цены по размеру, набору модулей и результату торга: PEPM в публичных сделках не один и тот же.",
+      "Land-and-expand: Core обязателен, Complete и дополнительные приложения продаются действующим клиентам.",
+      "Налог на рост usage: счёт растёт с числом оплаченных людей и с числом запусков payroll.",
+      "Метрика частично связана с ценностью обработки зарплаты и частично с событиями, которые задаёт сам вендор.",
+      "Модульная монетизация внутри рассказа про одну цену.",
+      "Удержание через эксклюзивный payroll, невозвратное внедрение и уступку процентов на клиентские деньги."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "low",
+        "rationale": "На сайте нет ставки. Структура названа в 10-K, а доллары появляются в индивидуальной котировке, которую GTC объявляет конфиденциальной."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "У подписанной построчной котировки арифметика линейная. Её ломают частота payroll, внеплановые запуски, сезонные оплаты, годовые формы и право изменить цену уведомлением."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент управляет тем, кому платит, как часто запускает payroll и какие фиды включает. Ставку, уступку процентов и эксклюзивность payroll он из счёта не убирает."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Плата за оплаченного человека и за чек связана с обработкой зарплаты. Доставка без физической доставки, фиксированный SFTP и проценты на чужие деньги с ценностью модуля не связаны."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "На карточке Park Forest добавление человека стоит $434.14 в год и не имеет объёмной скидки. Фиксированные $7,103.98 чуть снижают эффективную цену с ростом. Публичной шкалы для 1 000 сотрудников нет."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Один оплаченный человек одновременно попадает в PEPM, в чек и в годовую форму. Частота умножает поток. Аффилированные коды могут получить счёт за весь набор продуктов группы."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Цена меняется уведомлением, просрочка в два рабочих дня даёт право расторжения, внедрение не возвращается и может быть начислено повторно, проценты на средства клиента уступлены Paycom."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "high",
+        "rationale": "Право 30 дней снижает срок блокировки у многих клиентов. Не снижает его операционная часть: невозвратный setup, немедленный возврат налоговых обязанностей и неизвестная цена выгрузки."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "На pricing page нет долларовых ставок. Core обязателен, Complete добавляет инструменты, AI заявлен без доплаты и без токенов.",
+      "FY2025 10-K: выручка — фиксированная сумма за биллинговый период плюс плата за сотрудника или транзакцию. Период обычно равен циклу payroll. Внедрение обычно 10–30% годовой стоимости и не возвращается.",
+      "Котировка Park Forest от 8 июля 2026 сходится с заявленным итогом: 215 человек, 26 периодов, $34.12 PEPM, $8.63 + $0.95 за чек, SFTP $573.30 в месяц, год $100,444.08, внедрение $13,044.41, первый год $113,488.49.",
+      "Мемо Bridgeton от 8 июля 2025: $9.78 за сотрудника за период и база $206.21 дают заявленные $75,288.46 при 275 сотрудниках и 26 периодах.",
+      "GTC: налоги сверху, цена конфиденциальна и может быть изменена уведомлением, проценты на клиентские деньги уступлены Paycom, Beti обязателен, эксклюзивность payroll распространяется на остальные услуги.",
+      "В 2025 году проценты на средства клиентов составили $113.0 млн при среднем остатке $2.7 млрд."
+    ],
+    "calculations": [
+      "Park Forest: (8.63 + 0.95 × 215) × 26 + (34.12 × 215 + 573.30) × 12 = 100,444.08. С внедрением 113,488.49.",
+      "Добавление одного оплачиваемого сотрудника при 26 периодах на этой карточке: 34.12 × 12 + 0.95 × 26 = 434.14 в год. Эффективно на человека 100,444.08 / 215 = 467.18, потому что база запуска и SFTP не делятся.",
+      "Те же 215 человек и 52 запуска: 105,978.96, на 5,534.88 больше. PEPM не меняется.",
+      "Плюс 22 человека: +9,551.08 в год. Удвоение до 430 на тех же ставках: 193,784.18.",
+      "Bridgeton: 275 × 9.78 × 26 + 206.21 × 26 = 75,288.46. Внедрение 19,322.11 — это 25.7% этих годовых. Конвертация Park Forest 10,044.41 — это 10.0% её годовых.",
+      "Строка юрисдикции $6 не входит в месячные 7,909.10 котировки Park Forest."
+    ],
+    "inferences": [
+      "$8.63 и $0.95 повторяются в котировке Park Forest и в двух пересказах голосования Brown County. Это похоже на общий процессинговый тариф середины 2026 года для этих публичных сделок. PEPM при этом разный, значит торгуется отдельно.",
+      "Первая цитата завышена относительно подписанной: три публичных покупателя описывают снижение после переговоров.",
+      "Маркетинговое «included» про implementation fee означает, что плата есть внутри котировки, а не что внедрение бесплатно."
+    ],
+    "hypotheses": [
+      "Если ставка David City ровно $21 и штат ровно 60, год около $15,120 плюс setup $3,536.14. Протокол говорит «приблизительно».",
+      "Если ставки Bridgeton сохраняются при 52 периодах, год удваивается до $150,576.92. Контракт это не обещает. David City описывает смену частоты как отдельную доплату.",
+      "Перенос $34.12 PEPM на 1 000 сотрудников не подтверждён. 10-K рассматривает крупных клиентов как рост выручки на клиента.",
+      "Каждый день Everyday может оказаться отдельным платным запуском. Расписание подтверждает только то, что услуга платная, без ставки."
+    ],
+    "contradictions": [
+      "Страница pricing обещает одну цену и отсутствие неожиданных дополнений. Котировка Park Forest содержит PEPM, плату за запуск, плату за чек, direct deposit, доставку, SFTP, годовые формы и per-use строки и прямо предупреждает, что дополнительные processing fees могут применяться.",
+      "10-K говорит, что многие клиенты могут расторгнуть договор за 30 дней и что большинство договоров для выручки считаются месячными. Котировки Park Forest и David City печатают дату конца начального срока и продление на 3 года.",
+      "GTC и котировка Park Forest разрешают изменить цену уведомлением в течение срока. Отчёты о заседании Brown County говорят, что цена зафиксирована на три года.",
+      "Pricing page говорит, что сторонние интеграции не нужны. Котировка Park Forest берёт $3,000 и $573.30 в месяц за SFTP.",
+      "В июле 2025 Bridgeton платит за сотрудника за каждый pay period. В июле и августе 2026 Park Forest и Brown County платят месячный PEPM плюс плату за запуск и за чек. 10-K допускает обе конструкции, поэтому это разные коммерческие бумаги, а не две цифры одной ставки."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "commercial_list_or_private_company_rate",
+      "potential_effect": "PEPM в двух сделках 2026 года уже различается: $34.12 и заявленные $28.41. Частная компания иного размера может получить другую ставку. Перенос муниципальной цены в коммерческий TCO смещает счёт.",
+      "risk": "high",
+      "resolving_data": "Текущий order form или investment summary с построчными ставками для нужного числа сотрудников и набора модулей."
+    },
+    {
+      "field": "background_and_drug_unit_price",
+      "potential_effect": "Найм создаёт per-use события. Без ставки годовой счёт растущей компании не закрывается.",
+      "risk": "medium",
+      "resolving_data": "Колонка unit price в per-use блоке котировки."
+    },
+    {
+      "field": "everyday_daily_pay_rate",
+      "potential_effect": "Если каждый ежедневный платёж считается payroll transaction, недельная частота превращает $8.63 и $0.95 в ежедневные. Это не подтверждено.",
+      "risk": "high",
+      "resolving_data": "Ставка Everyday и правило, считается ли дневная выплата отдельным run и отдельным check."
+    },
+    {
+      "field": "which_hcm_lines_move_to_monthly_billing",
+      "potential_effect": "10-K говорит, что со временем больше клиентов будут платить за часть HCM помесячно независимо от цикла payroll. Для кого и какие строки — не сказано. Это меняет ценность перехода с недельной оплаты на двухнедельную.",
+      "risk": "medium",
+      "resolving_data": "Приложение к договору со списком строк, которые считаются помесячно, и строк, которые считаются за payroll."
+    },
+    {
+      "field": "time_clock_price",
+      "potential_effect": "Терминалы продаются отдельно. Для почасовых площадок это разовый капитал сверх подписки.",
+      "risk": "medium",
+      "resolving_data": "Прайс или строка котировки на нужную модель и число терминалов."
+    },
+    {
+      "field": "data_export_fee_and_window",
+      "potential_effect": "Стоимость выхода может быть операционной, даже если отдельного счёта за экспорт нет. Срок и формат неизвестны.",
+      "risk": "high",
+      "resolving_data": "Раздел order form или schedule про выгрузку при расторжении: формат, срок, плата, что происходит с налоговыми архивами."
+    },
+    {
+      "field": "cancellation_versus_stated_term",
+      "potential_effect": "30 дней у многих клиентов и напечатанный срок до 2029 года не могут одновременно описывать одну и ту же бумагу без текста о том, кто кого перекрывает.",
+      "risk": "high",
+      "resolving_data": "Подписанный PHCMSA и order form: срок, право 30 дней, и какой документ приоритетнее."
+    },
+    {
+      "field": "renewal_uplift",
+      "potential_effect": "Трёхлетнее продление без формулы индексации оставляет следующий цикл открытым. Уведомления достаточно, потолка нет.",
+      "risk": "high",
+      "resolving_data": "Формула изменения цены на продлении и срок уведомления в днях."
+    },
+    {
+      "field": "minimum_employees_or_spend",
+      "potential_effect": "Цель продаж 50+ не равна договорному минимуму. Маленький штат может получить отказ или другую структуру, а не пропорциональный PEPM.",
+      "risk": "medium",
+      "resolving_data": "Минимальный объём в order form."
+    },
+    {
+      "field": "sso_and_global_hcm_price",
+      "potential_effect": "SSO вынесен в отдельный schedule, Global HCM закрыт для Core. Цены нет. Международный штат и корпоративный вход могут добавить строки, которых нет в муниципальной котировке.",
+      "risk": "medium",
+      "resolving_data": "Single Sign-On schedule и строка Global HCM в котировке."
+    },
+    {
+      "field": "garnishment_and_other_per_use_rates",
+      "potential_effect": "Brown County получил скидку на garnishments, но базовая ставка не названа. Garnishment administration не входит в Core.",
+      "risk": "low",
+      "resolving_data": "Строка garnishment в investment summary."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_pricing",
+      "title": "src_pricing",
+      "url": "https://www.paycom.com/pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_10k",
+      "title": "src_10k",
+      "url": "https://www.sec.gov/Archives/edgar/data/1590955/000119312526059372/payc-20251231.htm",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_gtc",
+      "title": "src_gtc",
+      "url": "https://cdn.paycom.com/mkon/www/media/resources-content/General_Terms_and_Conditions.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_agreements",
+      "title": "src_agreements",
+      "url": "https://www.paycom.com/agreements/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_everyday",
+      "title": "src_everyday",
+      "url": "https://cdn.paycom.com/mkon/www/media/resources-content/Everyday_Service_Schedule.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_global",
+      "title": "src_global",
+      "url": "https://cdn.paycom.com/mkon/www/media/crr-content/Global_Services_Schedule.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_impl",
+      "title": "src_impl",
+      "url": "https://www.paycom.com/implementation/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_iwant",
+      "title": "src_iwant",
+      "url": "https://www.paycom.com/software/iwant/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_ai",
+      "title": "src_ai",
+      "url": "https://www.paycom.com/ai-information/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_park",
+      "title": "src_park",
+      "url": "http://www.villageofparkforest.com/AgendaCenter/ViewFile/Agenda/_07202026-728",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_bridgeton",
+      "title": "src_bridgeton",
+      "url": "https://www.bridgetonmo.com/DocumentCenter/View/3418/Bill-6499",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_david",
+      "title": "src_david",
+      "url": "https://www.davidcityne.com/vimages/shared/vnews/stories/694b17c2324d1/November%2012,%202026%20Minutes.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_brown_news",
+      "title": "src_brown_news",
+      "url": "https://bcdemocrat.com/2026/09/04/county-approves-paycom-payroll-system/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_brown_meet",
+      "title": "src_brown_meet",
+      "url": "https://browncounty.myopenindiana.org/meetings/2026-08-20-board-of-commissioners-august-20-2026-e9312ab9-8d50-4960-a608-25e322f68808",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

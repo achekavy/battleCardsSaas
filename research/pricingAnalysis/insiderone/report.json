@@ -1,0 +1,681 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "A direct Insider One contract is a prepaid order-form subscription sized to products, channels, and committed volumes, plus quarterly arrears overage on several usage meters and an uncapped third-party pass-through. The only public dollar price is an AWS Marketplace 1-month contract at 950 USD for 0–50,000 monthly tracked active users.",
+    "hidden_driver": "Purchased monthly tracked users set the Architect allowance at 1x, 3x, or 5x, while first-party file updates, unchanged attribute rewrites, Eureka keystrokes, undelivered SMS parts, and WhatsApp Max-Price weights consume quota without a matching completed outcome.",
+    "main_risk": "The direct invoice cannot be calculated, and the public $0 Migration promises are not the November 2026 MSA. Crossing a contracted limit, or 50,000 users on the marketplace SKU, leaves the published price. Fees start on the order-form date even if launch has not.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Insider One",
+    "version": "MSA last updated November 2026, retrieved 2026-12-11. DPA last updated October 2026. Usage docs dated through 9 Dec 2026. AWS listing retrieved the same day.",
+    "as_of": "2026-12-11",
+    "geography": null,
+    "currency": "USD",
+    "tax_mode": "exclusive",
+    "assumptions": [
+      "New customer. Buyer country was not specified. Governing law follows the unnamed Insider One signing entity.",
+      "Dollar scenarios use the AWS 0–50K band only. Direct order-form rates are null.",
+      "Low is 10,000 monthly tracked active users inside that band, base is 50,000, high is 50,001 or a direct multi-meter contract.",
+      "A 12-month view is twelve repetitions of the 1-month marketplace contract, not an annual enterprise order.",
+      "Tax is excluded. Message, data-point, Architect, and Eureka charges are not assumed to be inside the 950 USD."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "There is no public plan grid. https://insiderone.com/pricing returned 404. The commercial pages say pricing is account-based, by products, channels, and engagement volumes.",
+      "The $0 Migration page says the fee includes unlimited APIs, webhooks, integrations, users, data points, storage, brand instances, and administrators.",
+      "That page also says there are no messaging overages and no hidden credits, implementation and support are $0 extra, terms are one year with no forced renewal, and the first three months are fully refundable with no fine print.",
+      "Academy docs define contracted allowances and per-unit charges for data points, emails sent, SMS parts, WhatsApp quota units, Architect entries, and Eureka usage. Alerts start at 80%.",
+      "The November 2026 MSA makes fees non-cancelable and non-refundable, starts them on the order-form date regardless of launch, auto-renews unless notice is given 90 days ahead, blocks a mid-term decrease, and allows up to 15% on each anniversary.",
+      "The only published dollar figure is AWS Marketplace: 950 USD per month for Monthly Tracked Active User Amount 0–50K. What that SKU includes beyond the dimension name is not stated.",
+      "The CDP comparison's $50,000–$500,000+ sentence is a cross-vendor remark, not an Insider One rate card."
+    ],
+    "formula": "Invoice = OrderFormSubscription in advance + modules on the order form + usage overage quarterly in arrears + fixed extras and services on the order form − discounts + third-party pass-through + taxes. Marketplace band only: 950 USD per month while monthly tracked active users stay inside 0–50,000 and no separate meter is assumed.",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": ["lead_form_only"],
+    "searched_locations": [
+      "https://insiderone.com/ has no price",
+      "https://insiderone.com/pricing returned HTTP 404",
+      "https://insiderone.com/request-a-demo/ returns no usage inputs and no total",
+      "Migration page and MSA contain claims and contract rules, not a rate calculator",
+      "Academy usage, MTU, data points, SMS, WhatsApp, Architect, Eureka, retention, and offboarding docs",
+      "AWS Marketplace prodview-dc6vbfqmn2y3y is one fixed 950 USD dimension, not an input calculator",
+      "No public spreadsheet, PDF rate card, or partner calculator with formulas was found"
+    ],
+    "formula": null,
+    "test_results": [
+      "GET https://insiderone.com/pricing returned HTTP 404.",
+      "The demo page fetch contained no price, no usage fields, and no calculated total. The form was not submitted.",
+      "The homepage CTA asks for contact details so a growth expert will follow up."
+    ],
+    "discrepancies": [
+      "The AWS price table shows 950 USD without a sales call for one band. It does not price a direct order form.",
+      "AWS AI Insights describe stitched profiles and say channels do not change the count. Official docs count unique IDs, dedupe only after login, and still separate web, app, and first-party billing."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Order form subscription fee",
+      "definition": "Direct base fee on the order form. Unless that form says otherwise, it follows the purchased subscription rather than actual use, cannot be reduced during the term, is non-cancelable and non-refundable, and starts on the order-form start date even if integration or launch is unfinished.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "subscription term",
+      "evidence_status": "fact",
+      "source_ids": ["src_msa", "src_netcore"]
+    },
+    {
+      "name": "AWS Marketplace 0-50K monthly tracked active users",
+      "definition": "One-month contract sold by Insider One at 950 USD for Monthly Tracked Active User Amount 0–50K. Included channels and other meters are not listed. Above 50,000 the listing points to sales. AWS-generated AI Insights are not the unit definition.",
+      "aggregation": "max",
+      "quota": 50000,
+      "overage_rate": null,
+      "unit": "monthly tracked active user",
+      "evidence_status": "fact",
+      "source_ids": ["src_aws"]
+    },
+    {
+      "name": "Monthly tracked user",
+      "definition": "Unique user ID with at least one qualifying web or app action in a calendar month. Repeat activity by the same ID does not add another MTU. The October 2026 card shows one combined total. The July 2026 FAQ and the legacy page still bill web, app, and first-party separately, with first-party at an unpublished favorable rate. Cross-device IDs collapse only after login. Multiple domains share one limit.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "unique user ID per calendar month",
+      "evidence_status": "fact",
+      "source_ids": ["src_mtu", "src_mtu_legacy", "src_mtu_faq", "src_limits"]
+    },
+    {
+      "name": "First-party monthly tracked user",
+      "definition": "A profile updated that month by API, integration, or segment upload. Several updates in the month count once. A contact who never visits still qualifies in the month of the write. The FAQ says this category does not consume the other products' MTU limits.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "updated profile per calendar month",
+      "evidence_status": "fact",
+      "source_ids": ["src_mtu_faq", "src_mtu_legacy", "src_mtu"]
+    },
+    {
+      "name": "Data point",
+      "definition": "Monthly allowance of stored events and attributes. Session start and end, page and product history, purchases, cart events, standard profile attributes, and custom events and attributes count. Campaign interactions and device attributes do not. An attribute rewrite counts even if the value is unchanged. The per-write weight beyond 'it counts' is not published. This is a contractual allowance, not the unlimited data points claimed on the migration page, unless the order form removes it.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "counted event or attribute write",
+      "evidence_status": "fact",
+      "source_ids": ["src_datapoints", "src_limits", "src_retention"]
+    },
+    {
+      "name": "Architect journey entry",
+      "definition": "Users entering journeys during the month, across all journeys, including journeys with no message and including entries after the journey is deleted. Included volume is 1x, 3x, or 5x purchased MTU for Essential, Growth, and Enterprise. Repeat-entry cardinality is not defined. No package price is published.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "journey entry in the month",
+      "evidence_status": "fact",
+      "source_ids": ["src_architect", "src_limits"]
+    },
+    {
+      "name": "Email send",
+      "definition": "Email messages sent in the month. The docs do not exclude failed sends the way SMS excludes drops. Opens and clicks do not consume data points. A journey can bypass the frequency cap and send more. No per-email rate is published.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "email sent",
+      "evidence_status": "fact",
+      "source_ids": ["src_limits", "src_growth", "src_datapoints"]
+    },
+    {
+      "name": "SMS part",
+      "definition": "Message parts, including Architect parts and auto-replies. Over 160 characters is charged as two SMS. Undelivered parts are deducted because the provider charges them. Dropped messages are not. Monthly plans show a monthly quota; a combined plan is one pool not divided by month. No public rate card.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "SMS part",
+      "evidence_status": "fact",
+      "source_ids": ["src_sms_faq", "src_sms_usage", "src_limits"]
+    },
+    {
+      "name": "WhatsApp quota unit",
+      "definition": "Since 1 July 2025, charged per delivered template. Utility inside the 24-hour service window is free, and service messages are excluded. Failed delivery is not charged. Default consumption is 1 quota unit. Max-Price, a limited beta, burns 0.1x to 3.0x units per delivered marketing message without changing the contractual PPU. A country without coverage is dropped. No Insider One dollar rate is published.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "quota unit of a delivered charged template",
+      "evidence_status": "fact",
+      "source_ids": ["src_whatsapp_pricing", "src_whatsapp_usage", "src_whatsapp_max"]
+    },
+    {
+      "name": "Eureka usage unit",
+      "definition": "The measurement page says pricing is usage: instant-search keystrokes, facets, pages, and sorts each count as one, and autocomplete suggestions count as 0.2 per keystroke. Typing phone, one facet, and page 2 is 7. Total usage sums search, category, and suggestion. The limits page still says search queries, and Overall Analytics counts a completed search once.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "Eureka usage unit",
+      "evidence_status": "fact",
+      "source_ids": ["src_eureka", "src_eureka_analytics", "src_limits"]
+    },
+    {
+      "name": "Contractual overage unit",
+      "definition": "Above a stated limit, each additional unit can be charged and is invoiced quarterly in arrears. The growth guide also allows a service interruption or delivery pause. The choice and the unit price are unpublished. The in-product alert starts at 80%.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "additional contracted unit",
+      "evidence_status": "fact",
+      "source_ids": ["src_limits", "src_msa", "src_growth"]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "One identified person browses the site in a calendar month",
+      "chain": ["session start", "page views", "session end", "one web MTU if the ID is new that month", "optional journey and channel send"],
+      "billable_links": [
+        "Session start and session end each consume a data point.",
+        "The first qualifying activity in the month creates one web MTU. Later sessions by the same ID do not create another.",
+        "Logged-out devices can remain separate IDs until login, so one person can be more than one MTU."
+      ],
+      "factor": {"low": 1, "base": 1, "high": null}
+    },
+    {
+      "business_action": "Upload or refresh a first-party contact file",
+      "chain": ["upsert or segment upload", "first-party MTU", "data point per counted attribute write"],
+      "billable_links": [
+        "Each updated profile is one first-party MTU in that month, including a profile that never visits.",
+        "A repeated write of the same profile in the same month does not add another MTU.",
+        "Each counted attribute write, including an unchanged value, consumes a data point."
+      ],
+      "factor": {"low": 1, "base": null, "high": null}
+    },
+    {
+      "business_action": "Shopper types a 5-character instant search and refines results",
+      "chain": ["keystroke", "search usage", "optional suggestion usage", "facet or page"],
+      "billable_links": [
+        "Each instant-search keystroke is one search unit. The published phone-plus-facet-plus-page example is 7.",
+        "Autocomplete adds 0.2 per keystroke. Total Eureka usage is the sum, so both features can stack.",
+        "Overall Analytics still counts the finished query once and is not the pricing meter."
+      ],
+      "factor": {"low": 5, "base": 7, "high": null}
+    },
+    {
+      "business_action": "Send one WhatsApp template",
+      "chain": ["template send", "delivery", "quota unit", "optional Max-Price weight"],
+      "billable_links": [
+        "A delivered marketing or authentication template consumes one quota unit by default.",
+        "Failed delivery, service messages, and utility templates inside the 24-hour window do not.",
+        "With Max-Price on, one delivered marketing message consumes 0.1 to 3.0 quota units. The contractual PPU does not change."
+      ],
+      "factor": {"low": 0.1, "base": 1, "high": 3}
+    },
+    {
+      "business_action": "Send one SMS",
+      "chain": ["compose", "parts", "provider accept", "optional auto-reply"],
+      "billable_links": [
+        "A dropped SMS does not consume quota. An undelivered SMS does.",
+        "Over 160 characters is charged as two SMS messages.",
+        "An automatic reply, such as a STOP confirmation, is an extra deducted part."
+      ],
+      "factor": {"low": 0, "base": 1, "high": 2}
+    },
+    {
+      "business_action": "A person enters an Architect journey",
+      "chain": ["journey entry", "Architect allowance", "email, SMS, or WhatsApp step"],
+      "billable_links": [
+        "The entry counts toward a monthly allowance of 1x, 3x, or 5x purchased MTU, depending on Essential, Growth, or Enterprise.",
+        "Deleting the journey does not reduce the entered count.",
+        "A later email, SMS part, or delivered WhatsApp template is a separate meter. The entry factor itself is one, and repeat entry is undefined."
+      ],
+      "factor": {"low": 1, "base": 1, "high": null}
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 950,
+      "currency": "USD",
+      "components": [
+        {"name": "marketplace_dimension", "amount": 950},
+        {"name": "in_band_per_user_overage", "amount": 0},
+        {"name": "message_and_other_meters", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 950,
+      "currency": "USD",
+      "components": [
+        {"name": "marketplace_dimension", "amount": 950},
+        {"name": "in_band_per_user_overage", "amount": 0},
+        {"name": "message_and_other_meters", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "order_form_subscription", "amount": null},
+        {"name": "usage_overage", "amount": null},
+        {"name": "pass_through", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "threshold",
+      "total": 950,
+      "currency": "USD",
+      "components": [
+        {"name": "marketplace_at_cap", "amount": 950},
+        {"name": "next_user_or_contract_overage", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "quota_burn_multiplier", "amount": null},
+        {"name": "dollar_overage", "amount": null}
+      ],
+      "evidence_status": "hypothesis"
+    },
+    {
+      "name": "year_1",
+      "total": 11400,
+      "currency": "USD",
+      "components": [
+        {"name": "marketplace_platform", "amount": 11400},
+        {"name": "other_meters_and_services", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "prior_recurring_fee_times_up_to_1_15", "amount": null},
+        {"name": "pass_through_delta", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "published_export_fee", "amount": null},
+        {"name": "customer_migration_labor", "amount": null},
+        {"name": "forfeited_prepaid_fees", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 950,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Optional AWS 1-month contract for the 0–50K band. Not a direct enterprise price, and other meters are not shown as included."
+    },
+    {
+      "category": "subscription",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Direct order-form subscription, prepaid, plus quarterly overage if a limit is exceeded."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Marketing says vendor onboarding is included. The MSA leaves implementation to the customer unless the order form takes it on, and the fee starts whether or not launch has happened. Not recorded as zero."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Contract buyout and automatic migrators have no published cap. Eligible historical imports can consume data points, and events outside TTL are not kept unless TTL is extended."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "SDK, API, and feed work sit with the customer. Hours and hourly cost were not supplied."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "A preferred agency is allowed. The page does not say Insider One pays that agency."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Campaign, consent, and journey operations remain with the customer. No hour assumption was used."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Message content, consent records, and review of AI output are the customer's duty. No vendor content fee was found."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "SMS, WhatsApp, RCS, cloud, and AI-provider charges can be passed through. Sender registration is about 2–12 weeks. No carrier rate or markup was found. AWS says extra infrastructure costs may apply."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Consent, sender registration, and content legality are the customer's. Related fines and provider penalties are indemnified by the customer."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Support follows the order form. The MSA promises commercially reasonable 24/7 availability, with exceptions, and no public credit table."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "No export price. V2 allows 10 requests per UTC day, links last about 24 hours, and files are kept 7 days. Consent source, IP, and merge history are not exported. Deletion is within 180 days. Default MSA fees paid are not refunded."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "First-party file updates create MTUs without a visit. Unchanged attribute rewrites consume data points. Instant search bills keystrokes. Undelivered SMS still consumes quota. Max-Price can make one WhatsApp delivery consume up to three quota units.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "MTU, messages, Architect entries, and Eureka units are period flows. Profiles also expire 12 months after the last update. Rewriting a profile to keep it creates a new month of first-party MTU and new data points. No gigabyte price was found.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "peak_billing",
+      "explanation": "A busy calendar month sets that month's unique MTU. A combined SMS pool is not split by month, so a peak can consume the whole contract pool. The marketplace price is flat to 50,000 and unpublished after that.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "One journey entry is its own meter and can then create email, SMS, and WhatsApp units. Eureka total usage adds search, category, and suggestion units.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "double_counting",
+      "explanation": "Before login, web and app can be two IDs, and the legacy text keeps those categories separate when both are active. Max-Price separates quota units from delivered messages. Eureka usage counts keystrokes while Overall Analytics counts the query once.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "Purchases default to 730 days, many message events to 365 days, and custom events to three months. The Architect entered count survives deletion of the journey. Longer or indefinite TTL has no public price.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Alerts start at 80% of a contractual limit. The next unit can be an unpublished charge or an interruption. AWS stops at 50,000. Architect headroom jumps by package from 1x to 3x to 5x purchased MTU, with no public package price.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "There is no self-serve module menu. Purchased services are the order form, and Architect's included entries exist only as a multiple of purchased MTU on Essential, Growth, or Enterprise.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "No per-brand fee was found, and marketing says brand instances are unlimited. Extra domains still add their users to the same MTU limit and can cause overage.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "WhatsApp quota is 1:1 with a delivered charged template only by default. Max-Price turns the same allowance into a 0.1x–3.0x credit. Marketing says there are no hidden credits.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Auto-renewal uses 90 days' notice. Volume cannot fall during the term, and a smaller renewal is repriced. Recurring fees can rise up to 15% every anniversary, including mid multi-year term. Messaging escapes that cap only if the order form says so. There is no termination for convenience, and fees paid are not refunded.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Carrier, WhatsApp, RCS, cloud, storage, and AI increases, plus FX on non-USD invoices, can reprice fees and unit rates. The change sits outside the 15% cap and overrides a fixed order form unless the form excludes MSA 3.2.2 by name.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "The SDK's session start and session end both count as data points. An automatic SMS reply is deducted from the customer quota. Architect entries remain after the journey is deleted. Message throttling for spam or complaints does not create a fee credit.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Export has no published fee, but it is rate-limited and omits consent provenance and merge history. Journey copy stays inside the same account. Data is deleted within 180 days. Prepaid fees are not returned under the default MSA.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Price discrimination by order form: products, channels, and committed volume are quoted per account, and the order form is confidential.",
+      "Land-and-expand through included allowances that are multiples of purchased MTU, then unpublished overage.",
+      "Usage-based growth tax on messages, data points, journey entries, and search keystrokes, on top of a prepaid base that does not fall when usage does.",
+      "Pass-through of carrier, WhatsApp, cloud, and AI cost, so volume and provider-price risk sit with the customer.",
+      "Switching cost from export limits, incomplete consent history, and non-refundable prepaid fees, while the marketing site offers a migration subsidy whose terms are not in the MSA."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "low",
+        "rationale": "Meters are documented in the academy, but every direct rate is in a confidential order form. The migration page states the opposite of the MSA on overage, refunds, and renewal. The only public dollar price is one marketplace band."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "low",
+        "rationale": "The prepaid fee is fixed only until an anniversary increase, a third-party pass-through, or overage. Keystroke search, file refreshes, and Max-Price weights make the usage side hard to forecast. A combined pool can be consumed by one peak."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "The customer controls uploads, journeys, and sends, and can see 80% alerts. End users control visits and keystrokes. Insider One can pass through provider increases, throttle messages, and either bill or interrupt at the limit."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Monthly unique activity is closer to reach than a stored-contact count, and failed WhatsApp deliveries are not charged. Undelivered SMS, unchanged attribute writes, keystrokes, and auto-replies are charged without a completed business outcome."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "low",
+        "rationale": "No public curve exists past the 50,000 marketplace cap or for a direct deal. Architect headroom scales only with the MTU already purchased, and the next package price is unpublished."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Purchased MTU sets the Architect allowance. One entry then creates channel units. A file upload creates first-party MTU and data points. Extra domains share the MTU cap. Search and suggestion units add."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "The default MSA is non-cancelable, non-refundable, auto-renewing, and open to a 15% anniversary increase plus uncapped pass-through that overrides a fixed price unless excluded by name. Marketing concessions do not enter the contract unless the order form copies them."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "high",
+        "rationale": "There is no published export fee, but the export is rate-limited and incomplete, deletion follows within 180 days, and prepaid fees are not refunded under the MSA. The 3-month refund exists only as a webpage claim."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "MSA, November 2026: fees are the order form, prepaid in USD, non-cancelable and non-refundable, with excess usage quarterly in arrears. Entitlements cannot fall during the term. Auto-renewal notice is 90 days. Anniversary increases are capped at 15% and pass-through under section 3.2.2 is not.",
+      "AWS Marketplace, sold by Insider One: 950 USD per month for Monthly Tracked Active User Amount 0–50K on a 1-month contract.",
+      "MTU is a calendar-month unique ID with at least one qualifying activity. First-party updates are a separate billing category in the FAQ, at an unpublished favorable rate.",
+      "Counted data-point writes include session start and end, behavioral history, profile attributes, and custom events. Campaign interactions do not. Unchanged attribute updates still count.",
+      "Architect included entries are 1x, 3x, or 5x purchased MTU. Eureka instant search counts keystrokes. SMS over 160 characters counts as two, and undelivered SMS counts. WhatsApp charges delivered templates, with Max-Price burning 0.1x–3.0x quota units.",
+      "Export and deletion are available in term. After termination, Customer Data is deleted within 180 days. No export fee is published."
+    ],
+    "calculations": [
+      "Inside the AWS band the published price does not change between 10,000 and 50,000 users, so both months are 950 USD and the in-band marginal user is 0 USD.",
+      "Effective platform price on that SKU is 950/10,000 = 0.095 USD per monthly tracked active user at the low volume, and 950/50,000 = 0.019 USD at the cap. This divides only the marketplace dimension.",
+      "Twelve repetitions of that 1-month contract are 12 × 950 = 11,400 USD. This is not an annual enterprise order and excludes every unpublished meter.",
+      "The documented Eureka example is 5 keystrokes + 1 facet + 1 page = 7 usage units. Five suggestion keystrokes are 5 × 0.2 = 1 additional unit if autocomplete is also on."
+    ],
+    "inferences": [
+      "The order form, not the migration page, is the price that can be invoiced. MSA 2.1 and 6.2 keep public statements out of the warranty, and section 10.7 ranks the order form above the MSA.",
+      "The October 2026 unified MTU card changes the display. The July 2026 FAQ is the later billing statement that still separates web, app, and first-party prices.",
+      "The Eureka measurement page is the pricing definition where it conflicts with the looser 'search queries' label and with Overall Analytics.",
+      "Keeping a dormant profile alive past the 12-month TTL requires a new write, which creates a new first-party MTU and new data points. That couples retention to the flow meters even though storage itself has no public gigabyte price."
+    ],
+    "hypotheses": [
+      "Some signed order forms may copy the 3-month refund, the implementation inclusion, or an exclusion of MSA 3.2.2. Nothing public shows how often that happens.",
+      "Instant search and autocomplete add together when both are enabled, because total usage is defined as the sum. The page presents them as configurations, not as a tested combined UI.",
+      "A peak can produce a pause rather than only an invoice. The growth guide allows either outcome and does not say which wins.",
+      "The 950 USD SKU is a narrow published band. Nothing on the listing shows that it is the configuration behind a multi-channel order form."
+    ],
+    "contradictions": [
+      "Migration page versus MSA and academy: unlimited data points, no message overage, no forced renewal, and a 3-month refund versus allowances, quarterly overage, 90-day auto-renewal, and non-refundable fees. The MSA is the applicable default.",
+      "Unified MTU card versus FAQ and legacy page: one combined total on screen versus separate web, app, and first-party billing. The FAQ is the billing statement.",
+      "Eureka search queries and Overall Analytics versus keystroke usage. The measurement page is the pricing definition.",
+      "Growth-guide 'sends' versus WhatsApp delivered charged templates and SMS parts. Channel-specific pages control the unit.",
+      "Per-unit overage versus service interruption. Both are written, and neither page chooses.",
+      "Prepaid subscription versus excess usage. They combine: low usage does not reduce the fee, and usage above the entitlement is still billed.",
+      "One-to-two-week, four-to-six-week, and 14-day launch claims versus fees that start on the order-form date. The MSA timeline controls.",
+      "AWS AI Insights versus the academy MTU definition. The 950 USD cell is a price; the AI paragraph is not the meter."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "direct order form rates and included volumes",
+      "potential_effect": "The direct invoice cannot be computed. 950 USD must not be used as the enterprise price.",
+      "risk": "high",
+      "resolving_data": "A current order form with the base fee, each included meter, the overage rate, cadence, and included modules."
+    },
+    {
+      "field": "scope of the 950 USD AWS SKU",
+      "potential_effect": "Email, SMS, WhatsApp, data points, Architect, and Eureka may be extra. Treating 950 USD as the full stack understates the bill.",
+      "risk": "high",
+      "resolving_data": "The marketplace offer or private offer listing included services and overage treatment."
+    },
+    {
+      "field": "whether marketing concessions are written into the order form",
+      "potential_effect": "Unlimited data points, no message overage, a 3-month refund, no auto-renewal, and $0 implementation are not the default contract.",
+      "risk": "high",
+      "resolving_data": "The signed order form, including any schedule that copies the migration guarantee and excludes MSA 3.2.2."
+    },
+    {
+      "field": "first-party MTU rate versus web and app",
+      "potential_effect": "A large dormant upload may be cheaper than web MTU or may still sit in one combined cap. The card no longer shows the split.",
+      "risk": "high",
+      "resolving_data": "The order-form rate for each MTU category and whether the unified card changed billing or only the display."
+    },
+    {
+      "field": "overage rate and whether the service stops or bills",
+      "potential_effect": "A peak month can become an unpriced quarterly invoice, a paused channel, or both.",
+      "risk": "high",
+      "resolving_data": "The overage schedule and any hard-cap language."
+    },
+    {
+      "field": "Architect entry cardinality",
+      "potential_effect": "Re-entry or a second journey may consume the 1x, 3x, or 5x allowance faster than a unique-user reading.",
+      "risk": "medium",
+      "resolving_data": "A worked example of one person entering two journeys and entering one journey twice."
+    },
+    {
+      "field": "Eureka stacking and the contracted meter name",
+      "potential_effect": "Instant search plus autocomplete can add 1.2 units per keystroke. A contract that still says search queries would bill much less.",
+      "risk": "medium",
+      "resolving_data": "The order-form definition of Eureka usage and a combined-feature example."
+    },
+    {
+      "field": "data-point weight of a history event",
+      "potential_effect": "Page-view history consumes the allowance, but one page view may be one point or part of a batched object.",
+      "risk": "medium",
+      "resolving_data": "Points per event type from usage export or the account team."
+    },
+    {
+      "field": "Agent One and AI usage price",
+      "potential_effect": "No public Agent One meter. AI provider increases can still reprice fees under MSA 3.2.2.",
+      "risk": "medium",
+      "resolving_data": "Whether Agent One is included and whether prompts or resolutions are metered."
+    },
+    {
+      "field": "extended retention price",
+      "potential_effect": "TTL can be extended toward indefinite storage. Marketing calls storage unlimited. The extension price is unpublished.",
+      "risk": "medium",
+      "resolving_data": "The price, if any, of a longer user or event TTL."
+    },
+    {
+      "field": "SLA credits and support tier price",
+      "potential_effect": "Downtime may have no credit, or a credit and a paid tier may exist only on the order form.",
+      "risk": "medium",
+      "resolving_data": "The service-level schedule and credit formula."
+    },
+    {
+      "field": "realized enterprise price",
+      "potential_effect": "No public contract with a defined configuration was found. The cross-vendor range and the marketplace SKU are not a realized direct price.",
+      "risk": "high",
+      "resolving_data": "A public award or invoice with date, region, volume, and modules."
+    },
+    {
+      "field": "short code and sender registration fees",
+      "potential_effect": "Carrier fees and 2–12 weeks of registration can delay SMS while the subscription fee has already started.",
+      "risk": "medium",
+      "resolving_data": "Carrier and Insider One charges for the needed countries and sender types."
+    },
+    {
+      "field": "signing entity and tax",
+      "potential_effect": "Governing law, VAT, and withholding follow the signing entity. Withholding must be grossed up.",
+      "risk": "medium",
+      "resolving_data": "The legal name and country on the order form and the customer's tax residency."
+    }
+  ],
+  "sources": [
+    {"id": "src_home", "title": "Insider One homepage", "url": "https://insiderone.com/", "retrieved_at": "2026-12-11"},
+    {"id": "src_legal_index", "title": "Legal index", "url": "https://insiderone.com/legal/", "retrieved_at": "2026-12-11"},
+    {"id": "src_msa", "title": "Master Subscription Agreement, November 2026", "url": "https://insiderone.com/legal/msa/", "retrieved_at": "2026-12-11"},
+    {"id": "src_dpa", "title": "Data Processing Addendum, October 2026", "url": "https://insiderone.com/legal/dpa/", "retrieved_at": "2026-12-11"},
+    {"id": "src_migration", "title": "$0 Migration Movement", "url": "https://insiderone.com/the-zero-dollar-migration-movement/", "retrieved_at": "2026-12-11"},
+    {"id": "src_netcore", "title": "Insider One vs Netcore", "url": "https://insiderone.com/insider-one-vs-netcore/", "retrieved_at": "2026-12-11"},
+    {"id": "src_adobe", "title": "Insider One vs Adobe", "url": "https://insiderone.com/insider-one-vs-adobe-faster-time-value/", "retrieved_at": "2026-12-11"},
+    {"id": "src_cdp", "title": "Enterprise CDP comparison", "url": "https://insiderone.com/enterprise-cdp-comparison-insider-one-vs-competitors/", "retrieved_at": "2026-12-11"},
+    {"id": "src_demo", "title": "Request a demo", "url": "https://insiderone.com/request-a-demo/", "retrieved_at": "2026-12-11"},
+    {"id": "src_aws", "title": "AWS Marketplace listing", "url": "https://aws.amazon.com/marketplace/pp/prodview-dc6vbfqmn2y3y", "retrieved_at": "2026-12-11"},
+    {"id": "src_mtu", "title": "Monthly Tracked Users", "url": "https://academy.insiderone.com/docs/monthly-tracked-users-mtu", "retrieved_at": "2026-12-11"},
+    {"id": "src_mtu_legacy", "title": "Monthly Tracked Users, legacy", "url": "https://academy.insiderone.com/docs/monthly-tracked-users", "retrieved_at": "2026-12-11"},
+    {"id": "src_mtu_faq", "title": "Usage analytics FAQ", "url": "https://academy.insiderone.com/docs/faq-about-usage-analytics", "retrieved_at": "2026-12-11"},
+    {"id": "src_datapoints", "title": "Data points", "url": "https://academy.insiderone.com/docs/data-points", "retrieved_at": "2026-12-11"},
+    {"id": "src_limits", "title": "Exceeding usage limits", "url": "https://academy.insiderone.com/docs/exceeding-usage-limits", "retrieved_at": "2026-12-11"},
+    {"id": "src_architect", "title": "Architect usage analytics", "url": "https://academy.insiderone.com/docs/architect-usage-analytics", "retrieved_at": "2026-12-11"},
+    {"id": "src_eureka", "title": "Eureka usage measurement", "url": "https://academy.insiderone.com/docs/eureka-usage-measurement", "retrieved_at": "2026-12-11"},
+    {"id": "src_eureka_analytics", "title": "Eureka search usage analytics", "url": "https://academy.insiderone.com/docs/eureka-search-usage-analytics", "retrieved_at": "2026-12-11"},
+    {"id": "src_whatsapp_pricing", "title": "WhatsApp pricing changes", "url": "https://academy.insiderone.com/docs/whatsapp-pricing-changes", "retrieved_at": "2026-12-11"},
+    {"id": "src_whatsapp_usage", "title": "WhatsApp usage analytics", "url": "https://academy.insiderone.com/docs/whatsapp-usage-analytics", "retrieved_at": "2026-12-11"},
+    {"id": "src_whatsapp_max", "title": "WhatsApp Max-Price", "url": "https://academy.insiderone.com/docs/whatsapp-maximum-price-feature", "retrieved_at": "2026-12-11"},
+    {"id": "src_sms_faq", "title": "SMS FAQ", "url": "https://academy.insiderone.com/docs/faq-about-sms", "retrieved_at": "2026-12-11"},
+    {"id": "src_sms_usage", "title": "SMS usage analytics", "url": "https://academy.insiderone.com/docs/sms-usage-analytics", "retrieved_at": "2026-12-11"},
+    {"id": "src_retention", "title": "Data retention", "url": "https://academy.insiderone.com/docs/data-retention", "retrieved_at": "2026-12-11"},
+    {"id": "src_offboard", "title": "Export and offboarding", "url": "https://academy.insiderone.com/docs/export-your-data-and-plan-your-offboarding", "retrieved_at": "2026-12-11"},
+    {"id": "src_growth", "title": "Platform usage for efficient growth", "url": "https://academy.insiderone.com/docs/platform-usage-for-efficient-growth", "retrieved_at": "2026-12-11"}
+  ]
+}

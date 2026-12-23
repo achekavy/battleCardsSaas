@@ -1,0 +1,870 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Подписка с опубликованным полом: Grow $599 в месяц до $100k monthly billings в HTML страницы, Scale и модули — только через Order. Места не тарифицируются. Платежи Maxio идут отдельно по interchange-plus.",
+    "hidden_driver": "Неопределённый meter monthly billings и набор модулей. Живая страница прячет полосу $100k и пишет Starting at $599 и No overages, хотя в исходнике полоса остаётся.",
+    "main_risk": "Выход за $100k monthly billings или включение rev-rec, multi-entity, event billing, EU hosting либо SSO уводит счёт из $7,188 в год в непубличную цену. Правило mid-term true-up и потолок renewal не опубликованы.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Maxio",
+    "version": "Pricing HTML modified 2026-10-01; live experiment spz3018 observed 2026-12-11; Terms dated 2025-04-04",
+    "as_of": "2026-12-11",
+    "geography": "United States",
+    "currency": "USD",
+    "tax_mode": "exclusive",
+    "assumptions": [
+      "Новый покупатель в США, валюта опубликованной цены USD, налоги сверх Fees.",
+      "Оплата годовая, срок модели 12 месяцев. Monthly и quarterly существуют как premium options без ставки.",
+      "Low $20k, base $100k, high $250k monthly billings. Модули в low и base не докупаются. Maxio Payments в сценариях платформы выключен.",
+      "Сумма $7,188 — list price из HTML, а не цена подписанного Order."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Видимый текст обещает Starting at $599/month, No overages, unlimited users и no hidden fees.",
+      "HTML от 2026-10-01 одновременно фиксирует Grow ровно в $599/month до $100k monthly billings и Scale по квоте выше этой суммы.",
+      "Usage-based billing отмечен в обоих планах, а metering and rating и event-based billing на Grow не отмечены.",
+      "FAQ подтверждает безлимитные места, годовой дефолт, premium за дробную оплату и скидку за длинный срок без процентов.",
+      "Фактическая цена сделки живёт в Order. Публичные $599 — пол или цена полосы, в зависимости от того, какой слой страницы считать действующим."
+    ],
+    "formula": "Invoice_t = Base(band(monthly_billings_t)) + Modules(Order) + FixedExtras + Services - Discounts + PassThrough(Maxio Payments) + Taxes",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://www.maxio.com/pricing",
+      "https://www.maxio.com/wp-json/wp/v2/pages/1745",
+      "https://www.maxio.com/demo",
+      "https://www.maxio.com/sandbox",
+      "https://www2.maxio.com/l/699023/2026-09-30/2cq85j?spz=3018-pricing",
+      "docs.maxio.com queries for calculator, quote, pricing, quota, overage",
+      "AppExchange listing and Vendr marketplace page",
+      "page JavaScript: experiment spz3018 rewrites copy and does not return a price"
+    ],
+    "formula": null,
+    "test_results": [
+      "Публичная форма запрашивает имя, email, компанию и комментарий и не возвращает цену.",
+      "Скрипт эксперимента меняет формулировку карточек и не вычисляет сумму по объёму."
+    ],
+    "discrepancies": [
+      "Форма не принимает monthly billings, seats, modules или срок и не показывает сумму.",
+      "Живой заголовок Grow — Starting at $599/month, а сохранённый HTML — $599/month up to $100k."
+    ]
+  },
+  "meters": [
+    {
+      "name": "monthly billings",
+      "definition": "Полоса, которой страница тарифов отделяет Grow от Scale: up to $100k versus over $100k in monthly billings. Определение базы — выставленные счета, собранные деньги, MRR или пик — на странице, в Terms и в billing docs не дано. Внутри полосы Grow опубликованная цена не растёт на каждый дополнительный доллар. Выше полосы публичной ставки overage нет: план меняется на Scale и цену даёт Order.",
+      "aggregation": "unknown",
+      "quota": 100000,
+      "overage_rate": null,
+      "unit": "USD of monthly billings",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_cms",
+        "src_pricing_live"
+      ]
+    },
+    {
+      "name": "users",
+      "definition": "FAQ говорит, что места не тарифицируются. Документация Advanced Billing ставит жёсткий потолок: 1 000 пользователей на платном аккаунте и 10 на developer account. Публичной цены за пользователя сверх потолка нет.",
+      "aggregation": "unique",
+      "quota": 1000,
+      "overage_rate": null,
+      "unit": "user",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_cms",
+        "src_limits",
+        "src_sites"
+      ]
+    },
+    {
+      "name": "Maxio Payments card processing fee",
+      "definition": "Отдельный от подписки платформы pass-through. Карточная комиссия в кабинете описана как процент по бренду плюс flat fee плюс foreign conversion. Документ говорит, что обычно flat fee равен $0.30 и не берётся, если сумма транзакции меньше или равна этой комиссии. Процент, состав брендов и то, берутся ли decline и retry, в публичном прайсе не зафиксированы: ставка лежит в fee schedule на Order.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.3,
+      "unit": "successful card transaction, usual flat component",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_payments_page",
+        "src_payments_fees",
+        "src_payments_030",
+        "src_payments_terms"
+      ]
+    },
+    {
+      "name": "CSV import assistance hours",
+      "definition": "Помощь Maxio с CSV-импортом подписчиков в Advanced Billing. Самостоятельный CSV или API import — free of charge. Помощь с CSV — $150 в час.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 150,
+      "unit": "hour",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_migration_rates"
+      ]
+    },
+    {
+      "name": "API import assistance hours",
+      "definition": "Помощь разработчиков Advanced Billing с API-импортом: $250 в час. Самостоятельный API import бесплатный.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 250,
+      "unit": "hour",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_migration_rates"
+      ]
+    },
+    {
+      "name": "custom price points per live site",
+      "definition": "На live site не больше 30 custom price points. Это технический потолок, не строка счёта. Публичной платы за превышение нет: создание сверх лимита упирается в ограничение продукта.",
+      "aggregation": "max",
+      "quota": 30,
+      "overage_rate": null,
+      "unit": "custom price point",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_limits"
+      ]
+    },
+    {
+      "name": "test sites",
+      "definition": "Любой план может иметь не больше 10 test sites. Live/production sites по числу не ограничены и отдельной site fee в просмотренных документах не имеют. Test data не является долгосрочным хранилищем.",
+      "aggregation": "max",
+      "quota": 10,
+      "overage_rate": null,
+      "unit": "test site",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_limits",
+        "src_sites",
+        "src_test_sites"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Выставить клиентам ещё один доллар счетов внутри полосы Grow",
+      "chain": [
+        "customer invoice or billing run",
+        "monthly billings meter",
+        "Grow band check",
+        "Maxio platform invoice"
+      ],
+      "billable_links": [],
+      "factor": {
+        "low": 0,
+        "base": 0,
+        "high": null
+      }
+    },
+    {
+      "business_action": "Перейти monthly billings с $100k на сумму выше $100k",
+      "chain": [
+        "billing volume",
+        "Scale qualification",
+        "sales quote",
+        "Order"
+      ],
+      "billable_links": [
+        "billing volume -> Scale qualification",
+        "sales quote -> Order"
+      ],
+      "factor": {
+        "low": null,
+        "base": null,
+        "high": null
+      }
+    },
+    {
+      "business_action": "Принять оплату картой через Maxio Payments",
+      "chain": [
+        "end-customer payment",
+        "card capture",
+        "interchange and scheme fees",
+        "Maxio processing fee",
+        "optional refund or dispute"
+      ],
+      "billable_links": [
+        "end-customer payment -> card capture",
+        "card capture -> interchange and scheme fees",
+        "card capture -> Maxio processing fee",
+        "Maxio processing fee -> optional refund or dispute"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": null
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 7188,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 7188
+        },
+        {
+          "name": "modules",
+          "amount": 0
+        },
+        {
+          "name": "services",
+          "amount": null
+        },
+        {
+          "name": "pass_through",
+          "amount": 0
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 7188,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 7188
+        },
+        {
+          "name": "modules",
+          "amount": 0
+        },
+        {
+          "name": "services",
+          "amount": null
+        },
+        {
+          "name": "pass_through",
+          "amount": 0
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": null
+        },
+        {
+          "name": "modules",
+          "amount": null
+        },
+        {
+          "name": "services",
+          "amount": null
+        },
+        {
+          "name": "pass_through",
+          "amount": 0
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "threshold",
+      "total": 7188,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base_at_100000",
+          "amount": 7188
+        },
+        {
+          "name": "base_above_100000",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base_if_band_is_each_month",
+          "amount": null
+        },
+        {
+          "name": "base_if_band_is_average",
+          "amount": 7188
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "year_1",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 7188
+        },
+        {
+          "name": "implementation",
+          "amount": null
+        },
+        {
+          "name": "self_serve_migration",
+          "amount": 0
+        },
+        {
+          "name": "assisted_migration",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "steady",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base_if_list_unchanged",
+          "amount": 7188
+        },
+        {
+          "name": "renewal_uplift",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "standard_export",
+          "amount": 0
+        },
+        {
+          "name": "assisted_exit",
+          "amount": null
+        },
+        {
+          "name": "prepaid_fees_refund",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 7188,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "List price Grow при объёме до $100k monthly billings и годовой оплате: $599 × 12 = $7,188 в первый и стабильный год, если Order повторяет HTML страницы и цена не поднята на renewal. Это не цена сделки."
+    },
+    {
+      "category": "subscription",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "benchmark_or_hypothesis",
+      "note": "Vendr на 39 покупках: медиана $45,900 в год, диапазон $21,075–$68,939. Выборка не привязана к полосе $100k и противоречит утверждению той же страницы, что сайт цену не публикует. В итог сценариев не подставлено."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Стоимость implementation на сайте и в Terms не опубликована. Сложный перенос требует onboarding package или Professional Services. Часы и ставка пакета не даны."
+    },
+    {
+      "category": "data_migration",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Самостоятельный CSV/API import: $0, если файл примерно до 200 простых подписок и без иерархий, групп, custom pricing и открытых балансов."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "CSV assistance $150/час, API assistance $250/час. Число часов зависит от объёма и качества выгрузки и не задано."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "QuickBooks, Xero, NetSuite, Salesforce, HubSpot и Pipedrive отмечены в обоих планах. Смена QuickBooks file — отдельный платный проект на 2–3 business days без опубликованной суммы. Salesforce package имеет 14-дневный trial на одну лицензию; входит ли дальнейшая лицензия в $599, документ не говорит."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Публичного прайса обязательного интегратора нет. Партнёр нужен только если клиент сам выбирает внедрение не силами Maxio и своей команды."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Даже самостоятельный импорт требует человека, который сопоставит каталог и CSV. Часы и стоимость часа заказчиком не заданы, поэтому сумма не считается."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Каталог, dunning, признание выручки и сверка остаются операцией клиента. Включённая поддержка Maxio эту работу не обнуляет. Часы не заданы."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Свой шлюз оплачивается шлюзу. Maxio Payments добавляет interchange-plus и обычно $0.30 flat на транзакцию, если сумма больше комиссии. Процентная ставка в публичном документе не указана."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Enterprise SSO и EU/EMEA hosting — add-ons без цены. Terms запрещают хранить PHI и ряд чувствительных идентификаторов в обычных Services. Отдельного HIPAA-модуля с ценой не найдено."
+    },
+    {
+      "category": "support",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Standard support входит в Fees. Premium Support — paid add-on со сроками ответа 1–8 часов и 24/7 для Severity 1–2. Цена add-on не опубликована."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Premium Support сверх стандартного уровня."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Стандартный экспорт отдельной ценой не обложен. Окно после termination — до 60 дней, при расторжении за breach экспорт обусловлен оплатой всех Fees. Неизрасходованная предоплата в общем случае не возвращается. Удержание денег Maxio Payments — до 120 дней вне активного спора."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Единственный опубликованный количественный порог платформы — monthly billings $100k, но живой эксперимент прячет эту строку и пишет No overages и Starting at $599. Определение самого meter не опубликовано.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "На $100k monthly billings HTML ещё относит клиента к Grow за $599 в месяц. Выше этой суммы публичная цена заканчивается и начинается Scale Get a Quote. Промежуточной ставки за доллар сверх порога нет.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Usage-based billing отмечен в обоих планах, а Metering and rating и Event-based billing — только на Scale. Standard revenue recognition не включает performance obligations, SSPs, carveouts и multiple revenue books. Эти функции сидят в модулях без цены.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "paid_security",
+      "explanation": "Enterprise SSO выключен по умолчанию и включается Maxio как add-on после запроса в Customer Success. Публичной цены нет. Стандартная поддержка входит в подписку, Premium Support продаётся отдельно.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Число live sites не тарифицируется. EU hosting на таблице планов — optional module без цены, EMEA Hosting есть в каталоге add-ons. Бесплатная песочница даёт выбор US или EU, и этот выбор региона потом не меняется. Test sites ограничены десятью и чистятся.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Maxio Payments отдельно перекладывает interchange и scheme fees и добавляет собственную service fee по Order. Refund оставляет service fee на клиенте. Возможен месячный gateway или surcharge fee.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Maxio может изменить Fees со следующего Renewal Term, письменно предупредив минимум за 60 дней до конца текущего срока. Оплаченные Fees non-refundable, кроме узких случаев неисправленного дефекта гарантии и IP indemnity. Автопродление и окно отказа в Terms не расписаны: срок задаёт Order.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "Скидка за multi-year подтверждена качественно и не имеет опубликованной ставки. Надбавка за помесячную оплату тоже не опубликована. Поэтому сравнение $599 в месяц с фактическим первым счётом нельзя сделать без Order.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Стандартный CSV/API экспорт в продукте есть и отдельной ценой в docs не обложен. После termination доступ к данным — до 60 дней, дальше Maxio может их уничтожить. Исторические транзакции в Advanced Billing не импортируются. Сложный перенос и смена QuickBooks file — платный проект. Неподдержанный карточный шлюз может требовать one-time fee.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Платёжная полоса — поток monthly billings. Одновременно действуют складские потолки: 1 000 пользователей, 30 custom price points на live site, 10 test sites и лимиты тестовых записей. Поток двигает план, склад упирается в отказ, а не в опубликованный overage.",
+      "evidence_status": "inference"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по способности платить: один видимый пол и индивидуальный Order для объёма и модулей.",
+      "Налог на рост через полосу monthly billings, а не через места.",
+      "Модульная монетизация rev rec, A/R, multi-entity, event billing, hosting и SSO.",
+      "Перенос ценового риска Scale, renewal и платёжных комиссий на клиента.",
+      "Дешёвый относительно enterprise-биллинга вход внутри широкой полосы и непрозрачное продолжение после неё."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "low",
+        "rationale": "Опубликованы одно число, качественные скидки и список модулей без цен. Живой слой страницы ещё и скрывает полосу, которая объясняет это число."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "Внутри полосы Grow list price не зависит от каждого нового счёта. На границе $100k, на renewal и при включении модуля предсказуемость заканчивается."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Места и число live sites клиент не покупает поштучно. Объём счетов — это сам бизнес, а определение monthly billings клиенту не отдано."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Полоса billings связана с ценностью биллинга. Внутри неё эффективная цена падает с $0.02995 до $0.00599 на доллар годовых счетов, а сразу за ней ценность больше не имеет публичной цены."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "low",
+        "rationale": "Масштаб сверх $100k monthly billings оценивается только квотой. Технические потолки пользователей и custom price points добавляют отказ, а не линейную цену."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "medium",
+        "rationale": "Подписка платформы и Maxio Payments считаются разными формулами. Модули включаются потребностью в учёте, а не тем же счётчиком billings."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Цена, срок и автопродление сидят в Order. Terms дают смену Fees за 60 дней до renewal, невозврат Fees и приоритет Order над общим текстом."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Обычный экспорт есть. Окно данных — 60 дней, исторические транзакции в новый Advanced Billing не ввозятся, сложный выход и удержание платежей до 120 дней деньгами не оценены."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "HTML pricing page, изменённый 2026-10-01, показывает Grow $599/month до $100k monthly billings и Scale по квоте выше.",
+      "Живой DOM 2026-12-11 показывает Starting at $599/month и No overages; полоса $100k в DOM скрыта.",
+      "Форма Get pricing не считает цену.",
+      "Места в FAQ бесплатны; документация ставит потолок 1 000 пользователей на платном аккаунте.",
+      "CSV assistance $150/час, API assistance $250/час, самостоятельный импорт бесплатный.",
+      "Fees в Terms non-refundable, net 30, налог сверху, смена цены за 60 дней до renewal, данные после termination до 60 дней.",
+      "Maxio Payments — interchange-plus; обычный flat fee $0.30 не берётся с транзакции, которая не больше этой комиссии.",
+      "Enterprise SSO, EU/EMEA hosting и Premium Support — add-ons без публичной цены."
+    ],
+    "calculations": [
+      "599 × 12 = 7 188 USD list price в год для Grow, если Order повторяет плоскую цену HTML.",
+      "На $20k monthly billings это 7 188 / 240 000 = 0.02995 USD платформы на доллар годовых счетов.",
+      "На $100k monthly billings это 7 188 / 1 200 000 = 0.00599 USD на доллар годовых счетов.",
+      "Предельная платформенная цена дополнительного доллара внутри полосы при плоском Grow равна 0."
+    ],
+    "inferences": [
+      "No overages описывает отсутствие подолларной ставки внутри текущего плана, а не обещание, что Scale стоит столько же.",
+      "Starting at и спрятанная полоса вместе означают, что $599 — опубликованный пол, а не доказанная цена любой компании внутри $100k.",
+      "Галочки standard и пустые optional rows означают, что all-in-one на Grow не включает продвинутое признание выручки и event billing."
+    ],
+    "hypotheses": [
+      "Медиана Vendr $45 900 в год может отражать Scale и модули, но выборка не раскрывает объём и состав, поэтому в формулу не входит.",
+      "Один месяц выше $100k может перевести годовой контракт на Scale. Документа такого правила нет."
+    ],
+    "contradictions": [
+      "Сохранённый HTML pricing page от 2026-10-01 показывает Grow как $599/month до $100k monthly billings и Scale как квоту свыше $100k. Живой DOM 2026-12-11 экспериментом spz3018 скрывает полосу и показывает Starting at $599/month, No overages и Get pricing. AppExchange тоже пишет Starting at $599/Company/Month и полосу не упоминает. FAQ в HTML по-прежнему говорит о pricing bands.",
+      "FAQ обещает сколько угодно пользователей без доплаты. Документация Advanced Billing ограничивает платный аккаунт 1 000 пользователями, а developer account — 10.",
+      "В одной таблице строка Multi-entity support в сводке не отмечена на Grow, повторная строка внутри Billing & invoicing отмечена на обоих планах, а optional module Multi-entity на Grow не отмечен.",
+      "Сводка помечает A/R management как standard на Grow и advanced на Scale. Блок Optional modules не отмечает A/R management на Grow и отмечает его на Scale.",
+      "G2 указывает Grow $599 с единицей Other Per Year. Официальная страница показывает $599 в месяц.",
+      "TrustRadius описывает план Build за $0 на 30 дней. Текущая pricing page его не содержит. Документация описывает бесплатный developer account только с test sites, который удаляется после 120 дней неактивности, а не 30-дневный production trial.",
+      "Vendr пишет, что цена Maxio на сайте не опубликована и что платформа тарифицируется по MRR. Сайт публикует $599 и полосу monthly billings, а не процент MRR."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "definition of monthly billings",
+      "potential_effect": "Один и тот же бизнес может оказаться по разные стороны $100k в зависимости от того, считаются ли invoices, collections, credits, taxes или пиковый месяц.",
+      "risk": "high",
+      "resolving_data": "Определение в Order: база, валюта, gross или net, учёт void и credit, месяц календарный или billing period, среднее или максимум."
+    },
+    {
+      "field": "mid-term crossing of $100k",
+      "potential_effect": "Месячный всплеск может либо ничего не стоить до renewal, либо открыть Scale и пересчитать год. Публичного true-up нет.",
+      "risk": "high",
+      "resolving_data": "Положение Order о замерах, уведомлении и том, применяется ли новая цена ретроспективно."
+    },
+    {
+      "field": "Scale price and volume bands above $100k",
+      "potential_effect": "Весь рост счетов сверх полосы Grow не имеет публичной предельной цены.",
+      "risk": "high",
+      "resolving_data": "Письменный rate card Scale: фикс, процент или следующая полоса, и цена на $100,001, $250k и $1M monthly billings."
+    },
+    {
+      "field": "module and add-on prices",
+      "potential_effect": "Компания с несколькими юрлицами, ASC 606 allocation, event billing, EU residency или SSO может заплатить кратно полу $7,188.",
+      "risk": "high",
+      "resolving_data": "Прайс каждого optional module и add-on: фикс, процент от Base или включено в Scale."
+    },
+    {
+      "field": "Starting at versus flat $599",
+      "potential_effect": "Даже внутри полосы Grow счёт может быть выше $599, если Starting at — коммерческий пол, а не единственная цена полосы.",
+      "risk": "high",
+      "resolving_data": "Order, где для объёма не выше $100k и без модулей указана именно $599 в месяц."
+    },
+    {
+      "field": "monthly and quarterly premium",
+      "potential_effect": "Отказ от годовой предоплаты увеличивает цену на неизвестный процент и может быть обязателен для кассового разрыва.",
+      "risk": "medium",
+      "resolving_data": "Процент или фикс надбавки за monthly и quarterly cadence."
+    },
+    {
+      "field": "multi-year discount rate",
+      "potential_effect": "Экономия за 24–36 месяцев неизвестна, а право поднять цену на renewal остаётся.",
+      "risk": "medium",
+      "resolving_data": "Ставка скидки и потолок индексации на каждый год срока."
+    },
+    {
+      "field": "implementation package price",
+      "potential_effect": "Первый год может быть больше подписки. Почасовые $150 и $250 покрывают только помощь с импортом, не весь запуск.",
+      "risk": "high",
+      "resolving_data": "Фиксированный SOW: что входит в пакет, часы, ставка и доплата за объекты сверх 200 простых подписок."
+    },
+    {
+      "field": "Maxio Payments percentage and decline billing",
+      "potential_effect": "При собственном эквайринге Maxio переменная часть счёта растёт с числом и типом платежей отдельно от подписки.",
+      "risk": "high",
+      "resolving_data": "Fee schedule: процент и flat по бренду, ACH, dispute, monthly fees, и берутся ли decline и retry."
+    },
+    {
+      "field": "auto-renewal and cancellation window",
+      "potential_effect": "Клиент может остаться на новый срок, если окно отказа короткое и написано только в Order.",
+      "risk": "high",
+      "resolving_data": "Order: auto-renew да или нет, за сколько дней слать notice, можно ли уменьшить объём."
+    },
+    {
+      "field": "SLA credits",
+      "potential_effect": "Простой может не уменьшать оплаченную подписку: цель 99.9% сформулирована как commercially reasonable efforts.",
+      "risk": "medium",
+      "resolving_data": "Наличие или отсутствие service credit schedule в Order."
+    },
+    {
+      "field": "Salesforce license after 14 days",
+      "potential_effect": "Интеграция, отмеченная галочкой в обоих планах, может потребовать отдельную лицензию пакета.",
+      "risk": "medium",
+      "resolving_data": "Включена ли лицензия Salesforce package в Grow и сколько пользователей она покрывает."
+    },
+    {
+      "field": "API add-on scope",
+      "potential_effect": "Если API в каталоге Maxio Core — отдельный модуль, интеграции сверх стандартных коннекторов могут быть платными. Поштучной цены вызова не найдено.",
+      "risk": "medium",
+      "resolving_data": "Входит ли API Advanced Billing и API Maxio Core в Grow, и есть ли плата за объём вызовов."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_pricing_cms",
+      "title": "src_pricing_cms",
+      "url": "https://www.maxio.com/wp-json/wp/v2/pages/1745",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pricing_live",
+      "title": "src_pricing_live",
+      "url": "https://www.maxio.com/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_demo_form",
+      "title": "src_demo_form",
+      "url": "https://www2.maxio.com/l/699023/2026-09-30/2cq85j?spz=3018-pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_terms",
+      "title": "src_terms",
+      "url": "https://www.maxio.com/terms-and-conditions-april-4-2025",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_payments_terms",
+      "title": "src_payments_terms",
+      "url": "https://www.maxio.com/payments-terms-and-conditions",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_payments_page",
+      "title": "src_payments_page",
+      "url": "https://www.maxio.com/saas-payments",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_payments_fees",
+      "title": "src_payments_fees",
+      "url": "https://docs.maxio.com/payments/maxio-payments/payments-portal/manage-payments-settings",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_payments_030",
+      "title": "src_payments_030",
+      "url": "https://docs.maxio.com/payments/maxio-payments/credit-card-chargebacks/declines-escalations/understand-credit-card-processing-and-declines",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_support",
+      "title": "src_support",
+      "url": "https://docs.maxio.com/getting-started/support/support-policy",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sla_table",
+      "title": "src_sla_table",
+      "url": "https://docs.maxio.com/getting-started/support/contacting-support",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_limits",
+      "title": "src_limits",
+      "url": "https://docs.maxio.com/getting-started/maxio-platform-basics/advanced-billing-overview-and-resources/your-advanced-billing-account/understand-merchant-limits",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sites",
+      "title": "src_sites",
+      "url": "https://docs.maxio.com/configuration/advanced-billing/sites/sites-overview",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_test_sites",
+      "title": "src_test_sites",
+      "url": "https://docs.maxio.com/configuration/advanced-billing/sites/test-site-basics",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_go_live",
+      "title": "src_go_live",
+      "url": "https://docs.maxio.com/configuration/advanced-billing/sites/test-site-basics",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_migration_rates",
+      "title": "src_migration_rates",
+      "url": "https://docs.maxio.com/payments/additional-gateways/getting-started-with-gateways/introduction-to-gateways/migrate-to-advanced-billing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_onboarding",
+      "title": "src_onboarding",
+      "url": "https://docs.maxio.com/getting-started/quick-start-guides/data-migration/migrate-data-to-maxio",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_qb_ps",
+      "title": "src_qb_ps",
+      "url": "https://docs.maxio.com/accounting/general-ledger-integrations/quickbooks/using/change-or-convert-your-quickbooks-connection",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_export",
+      "title": "src_export",
+      "url": "https://docs.maxio.com/insights/data-export/understand-data-export",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_addons",
+      "title": "src_addons",
+      "url": "https://docs.maxio.com/getting-started/maxio-platform-basics/extend-maxio-with-add-ons",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sso",
+      "title": "src_sso",
+      "url": "https://docs.maxio.com/configuration/authentication-access/understand-enterprise-single-sign-on-sso",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sandbox",
+      "title": "src_sandbox",
+      "url": "https://www.maxio.com/sandbox",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_appexchange",
+      "title": "src_appexchange",
+      "url": "https://appexchange.salesforce.com/appxListingDetail?listingId=a0N30000009vx8dEAA",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sf_trial",
+      "title": "src_sf_trial",
+      "url": "https://docs.maxio.com/selling/salesforce-for-advanced-billing/overview/understand-the-salesforce-integration-for-advanced-billing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_llms",
+      "title": "src_llms",
+      "url": "https://www.maxio.com/llms.txt",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_vendr",
+      "title": "src_vendr",
+      "url": "https://www.vendr.com/marketplace/maxio",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_g2",
+      "title": "src_g2",
+      "url": "https://www.g2.com/products/maxio/reviews",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_trust",
+      "title": "src_trust",
+      "url": "https://www.trustradius.com/products/maxio/pricing",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

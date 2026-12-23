@@ -1,0 +1,813 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Предоплаченная помесячная подписка на кредиты. Starter заполняет полосы 15 кредитов по $2.00, затем 40 по $1.60, 100 по $1.20, 500 по $0.80 и 1 000 по $0.60. Успешный Process Run и Report Run стоят 0,1 кредита. Сверх пакета кредит стоит $2. Сайт параллельно показывает другую модель: без подписки, $0.20, затем $0.15 и $0.10 за run.",
+    "hidden_driver": "Не число аккаунтов и не коннектор. Счет растет от числа отчетов источника, частоты расписания, обновлений каждого назначения и блоков AI по 50 000 токенов. Девять рекламных аккаунтов за одним логином не умножают connector run.",
+    "main_risk": "Подписку нельзя уменьшить и нельзя прекратить досрочно, а превышение стоит $2 за кредит. Всплеск с 24 до 582 кредитов на базовой подписке дает счет $1 160,40, и поднятый пакет потом не снижается. Отдельно сайт для тех же 5 820 runs показывает $1 123 против $555,60 по сетке Starter.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "OWOX",
+    "version": "Terms и Pricing Details от 2025-01-01, коэффициент Consumption Units v0.8. Страница owox.com/pricing снята 2026-12-11 и в итог сценариев не подставлена.",
+    "as_of": "2026-12-11",
+    "geography": "OWOX, Inc., USD. Право Калифорнии, суды Kent County, Delaware. ACH указан для США.",
+    "currency": "USD",
+    "tax_mode": "Налоги не включены. При удержании клиент доплачивает до полной суммы.",
+    "assumptions": [
+      "New US legal entity, USD, taxes excluded, monthly card or ACH, Data Marts Cloud, no streaming, no SSO.",
+      "Terms effective 2025-01-01 and Pricing Details (Jan 01, 2025), ratio v0.8. The owox.com/pricing run ladder is recorded as a conflicting public offer and is not the scenario total.",
+      "Starter monthly. Partial tiers are allowed after the previous tier is filled. Low buys the first published band of 15 credits.",
+      "1 successful Process Run or Report Run = 0.1 credit. No streaming users in the scenarios.",
+      "5 sources, 7 source reports, 9 accounts, 1 sheet, daily, 30-day month: 210 connector runs + 30 report runs = 240 runs = 24 credits.",
+      "2 source reports and 1 sheet, daily: 90 runs = 9 credits, purchased as 15 credits.",
+      "7 reports hourly, 5 sheets daily, 20 AI questions a day, 1 Slack briefing daily: 5820 runs = 582 credits.",
+      "OWOX Storage, inside 100 GiB and 100 GiB/day. No customer warehouse bill in the totals.",
+      "30 one-time credits exist. Year-1 still prepays 24 credits every month, because the terms require payment after the trial if use continues, and prepaid credits do not shrink when one-time credits are spent first.",
+      "Extended support, consulting, onboarding credits, enterprise, agency, and taxes are excluded from scenario totals."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "The pricing page says Cloud has no subscription and starts at $0.20 per run, falling to $0.15 after 5,000 runs in a month and to $0.10 from run 10,001. The first 300 runs are free once.",
+      "The same page's example is 7 reports x 30 plus 30 sheet refreshes = 240 runs x $0.20 = $48 a month. Nine accounts do not change the count.",
+      "Marketing says there is no per-connector bill and a connector run covers every account behind one login.",
+      "The terms effective 1 January 2025 define the subscription as a monthly number of credits. The price is the pricing details of that date. Payment is prepaid. Unused credits do not roll over and fees are non-refundable.",
+      "Starter monthly rates per credit are $2.00, $1.60, $1.20, $0.80 and $0.60 across bands of 15, 40, 100, 500 and 1,000 credits. Annual rates are $1.60, $1.40, $1.00, $0.70 and $0.50. Lower bands must be bought first. A project gets at most 2 Starter seats.",
+      "Credits used above the purchased amount cost $2 each. The subscription cannot be decreased and cannot be ended early.",
+      "Ratio v0.8, linked from that price list, sets a Process Run and a Report Run at 0.1 credit, a server-side user at 0.001 and a client-side user at 0.00075. OWOX may change the ratio.",
+      "A free project receives 30 one-time credits. They are not refilled. The pricing page's 300 free runs equal those 30 credits at 0.1 credit per run.",
+      "Only successful executions count. Bytes do not. Manual and scheduled runs both count. An AI call includes 50,000 tokens and then another Process Run per extra 50,000. A preview does not count. A dated backfill counts once per calendar-month part.",
+      "Cloud editions say Starter starts at $30 a month, Team at $875, and Enterprise is custom. $30 equals the first Starter band, 15 credits at $2. $875 equals 25 Team M seats at $35, which the price list does not require.",
+      "No per-connector price is not an unlimited invoice. Each source report, each execution, each destination refresh and each AI token block is a run. Joins inside one mart are not an extra run on the pricing page."
+    ],
+    "formula": "Invoice = StarterMonthly(CreditsPurchased) + 2 * max(0, CreditsUsed - CreditsPurchased) + Consulting + OnboardingCredits + ExtendedSupport + PassThrough - 0 + Taxes. CreditsUsed = 0.1*ProcessRuns + 0.1*ReportRuns + 0.001*ServerSideUsers + 0.00075*ClientSideUsers. StarterMonthly fills bands 15@$2.00, 40@$1.60, 100@$1.20, 500@$0.80, 1000@$0.60. Taxes are excluded. The pricing-page alternative, not used as the scenario total, is Tier(max(0, Runs - remainingFree300)) at $0.20, then $0.15, then $0.10.",
+    "minimum": 30,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "not_found"
+    ],
+    "searched_locations": [
+      "https://www.owox.com/pricing",
+      "https://www.owox.com/pricing.md",
+      "https://www.owox.com/policies/terms-of-service",
+      "Pricing Details (Jan 01, 2025) linked from the terms",
+      "docs.owox.com billing, editions, storage",
+      "support.owox.com credits, upgrade, SLA",
+      "in-app Stripe plan checkout described in the changelog, not opened because it requires a project login",
+      "book-a-call form on the pricing page: name, email and notes only, so it is a contact form and not a calculator",
+      "GitHub OWOX/owox-data-marts license files",
+      "public marketplace, tender and invoice search, with no OWOX price list found"
+    ],
+    "formula": "Публичного калькулятора нет. Пример на сайте, 240 x $0.20 = $48, сходится арифметически и равен 24 кредитам по ставке превышения $2. Помесячный Starter на те же 24 кредита стоит $44.40: 15 x $2.00 + 9 x $1.60.",
+    "test_results": [
+      "15 кредитов = $30.00; 16-й кредит добавляет $1.60.",
+      "24 кредита = $44.40. Годовая ставка тех же 24 кредитов = $36.60 в месяц.",
+      "582 кредита = $555.60. Рекламная лестница на 5 820 runs = $1 123.00.",
+      "1 000 кредитов = $821.00 против $1 750.00 на странице за 10 000 runs.",
+      "Потолок Starter, 1 655 кредитов = $1 214.00.",
+      "Всплеск 582 кредита при подписке на 24: $44.40 + 558 x $2 = $1 160.40."
+    ],
+    "discrepancies": [
+      "owox.com/pricing sells Cloud as no subscription at $0.20, then $0.15, then $0.10 per run. The terms still in force price a prepaid credit subscription. At ratio 0.1, 240 runs are 24 credits: the page charges $48, while Starter monthly graduation charges $44.40. At 5,820 runs the page charges $1,123 and Starter charges $555.60.",
+      "Cloud editions say Team starts at $875 a month. The 2025 price list prices Team M at $35 per seat monthly and $29 annually and says any seat count can be bought. Twenty-five Team M seats at $35 equal $875, but that quantity is not stated as a minimum. The reporting-analyst page also says the tier starts at $65, which is not a row in the price list.",
+      "The consumption FAQ says reports keep running past the subscription and the excess is billed next month. The same FAQ says a project at its credit limit is Restricted and new runs stop. The changelog separately says an AI call is blocked with PROJECT_OPERATION_BLOCKED when the project cannot run AI Process Runs.",
+      "The terms say a mid-month start or stop is not recalculated. The upgrade guide says the first payment is prorated to the billing cycle.",
+      "The terms allow a price change on 30 days' notice and a unilateral change of the credit ratio, and a rejected terms update still binds at renewal. The upgrade guide says OWOX changes plan terms only to make them more favorable and that the subscription keeps the terms from signup.",
+      "The upgrade guide says annual billing saves up to 25%. On the 2025 Starter grid the monthly-to-annual gap at 24 credits is $44.40 to $36.60, about 17.6%. The largest Starter gap in the table is tier 1, $2.00 to $1.60, which is 20%.",
+      "Under the Corporate table the bands are 1,000 then 3,000 credits. The paragraph under that table says the first 15 credits and the next 40, which is the Starter sentence copied unchanged.",
+      "The help-center credit overview prints a $1.50-to-$0.20 tier table and says those dollars are only an illustration, with the real price fixed after a demo. The terms incorporate the 1 January 2025 price list, whose Starter and Team numbers are different, as the price."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Process Run",
+      "definition": "One successful import from a source into storage, one data-quality run, one transformation operation, or one OWOX AI call of up to 50,000 input plus output tokens. Failed executions do not count. On Cloud, one connector run is one Process Run for a source report across every account of one login. Ratio v0.8 prices it at 0.1 credit.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "run",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_consumption",
+        "src_ratio",
+        "src_pricing"
+      ]
+    },
+    {
+      "name": "Report Run",
+      "definition": "One successful delivery or read of a Data Mart: Sheets, Excel, Data Studio, HTTP API, email, Slack, Teams, Google Chat, or one successful MCP query_data_mart. Metadata calls, previews, and failed, cancelled or timed-out queries do not count. The docs also say every Google Sheet where the query runs is considered. Ratio v0.8: 0.1 credit. Self-managed report runs are reported to the Cloud project that issued the license key.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "run",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_consumption",
+        "src_ratio",
+        "src_changelog"
+      ]
+    },
+    {
+      "name": "Credit",
+      "definition": "Prepaid unit. One-time credits (30 on a free project) are spent before subscription credits and are not refilled. Subscription credits are granted each calendar month and expire at month end. Overage is $2 per credit. The ratio to runs can be changed by OWOX.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": 2,
+      "unit": "credit",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_price_2025",
+        "src_terms_2025",
+        "src_credits",
+        "src_ratio"
+      ]
+    },
+    {
+      "name": "Seat",
+      "definition": "An account with access. Starter includes at most 2 seats and is priced by credits, not by seat. Team M/L/XL include 20/30/50 credits per seat at a monthly seat fee of $35/$48/$60, or $29/$39/$49 annually. Any seat count is allowed at Team checkout according to the price list. Support seats are separate: 1 on Cloud Starter.",
+      "aggregation": "max",
+      "quota": 2,
+      "overage_rate": null,
+      "unit": "seat",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_price_2025",
+        "src_terms_2025",
+        "src_support"
+      ]
+    },
+    {
+      "name": "Client-Side User",
+      "definition": "Streaming meter, still in ratio v0.8 at 0.00075 credit per user. A user is a visitor whose BigQuery data was processed in the project during the month. Not included in the Data Marts scenarios.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "user",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_ratio",
+        "src_credits",
+        "src_terms_2025"
+      ]
+    },
+    {
+      "name": "Server-Side User",
+      "definition": "Streaming meter, still in ratio v0.8 at 0.001 credit per user per month. Not included in the Data Marts scenarios.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "user",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_ratio",
+        "src_credits"
+      ]
+    },
+    {
+      "name": "OWOX Storage size",
+      "definition": "Stock cap of 100 GiB per OWOX Storage, same on every plan. At the cap, new connector runs are refused. Selects and deletes still work. A higher cap is requested from support; no public price.",
+      "aggregation": "max",
+      "quota": 100,
+      "overage_rate": null,
+      "unit": "GiB",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_storage"
+      ]
+    },
+    {
+      "name": "OWOX Storage daily scan",
+      "definition": "US and EU storages of one project together may scan 100 GiB a day, including queries and connector loads. Each load counts as at least 10 MiB. The cap resets at midnight Pacific Time. Hitting it stops queries and loads until then. Same on every plan. No public price for a higher cap.",
+      "aggregation": "sum",
+      "quota": 100,
+      "overage_rate": null,
+      "unit": "GiB",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_storage"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Keep one marketing sheet current for a day",
+      "chain": [
+        "source report",
+        "connector process run",
+        "storage load",
+        "sheet refresh",
+        "optional AI question",
+        "optional chat or email briefing"
+      ],
+      "billable_links": [
+        "Отчет источника -> Process Run, 0,1 кредита, все аккаунты одного логина внутри одного run.",
+        "Обновление листа -> Report Run, 0,1 кредита.",
+        "Вопрос в MCP или доставка в Slack, почту, Teams или Chat -> еще один Report Run.",
+        "Вызов OWOX AI длиннее 50 000 токенов -> дополнительный Process Run на каждые 50 000.",
+        "Backfill по датам -> отдельный run на каждый календарный месяц.",
+        "Неуспешный run, отмененный запрос и preview кредитов не тратят."
+      ],
+      "factor": {
+        "low": 3,
+        "base": 8,
+        "high": 194
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 30,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "starter_subscription",
+          "amount": 30
+        },
+        {
+          "name": "overage",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 44.4,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "starter_subscription",
+          "amount": 44.4
+        },
+        {
+          "name": "overage",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 555.6,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "starter_subscription",
+          "amount": 555.6
+        },
+        {
+          "name": "overage",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 30,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "starter_subscription",
+          "amount": 30
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 1160.4,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "starter_subscription",
+          "amount": 44.4
+        },
+        {
+          "name": "overage",
+          "amount": 1116
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 532.8,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "starter_subscription",
+          "amount": 532.8
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 532.8,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "starter_subscription",
+          "amount": 532.8
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "future_fees_if_monthly_notice_is_on_time",
+          "amount": 0
+        },
+        {
+          "name": "storage_recovery",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 532.8,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Year 1 of base Starter, 12 x $44.40. One-time credits do not reduce this prepayment under the trial clause."
+    },
+    {
+      "category": "subscription",
+      "amount": 532.8,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Steady year of the same 24-credit Starter."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Onboarding credits use a separate tier card from $1.50 to $0.20 per credit, extras at $2. The required quantity is not published, so the line has no total."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "A dated backfill counts as one run per calendar-month part, so it spends credits. A separate migration fee is not published."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Custom SQL and connector scripting are excluded on every support tier, including Enterprise. Hours are not published."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "No public partner rate card for a Data Marts implementation was found."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Someone must own metric definitions and the warehouse or OWOX Storage. Hours and an hourly cost were not supplied, so this is not priced."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Schedules, prompts and data-quality checks are operated by the customer and create runs. No separate content fee is published."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Inside 100 GiB and 100 GiB/day, OWOX Storage is part of the subscription. A larger cap has no public price. A customer warehouse is billed by that cloud vendor and is excluded from the OWOX price."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "SSO and granular permissions are Enterprise or Corporate. No public price for that contract."
+    },
+    {
+      "category": "support",
+      "amount": 200,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Business support is 12% of the monthly fee and at least $200. On a $44.40 Starter the floor binds, so the optional line is $200 a month. Premium is at least $500. Community support is the terms default."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Consulting, if ordered: $95 per analytical hour or $130 per technical hour. The hour count is set by OWOX and is not known here."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "A monthly subscription already paid is not refunded. Timely notice stops the next period. OWOX Storage has no direct export, and deletion destroys the data. No recovery price is published."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Accounts and connectors are not the price. The invoice follows source reports, schedule frequency, destination refreshes and AI token blocks, converted at 0.1 credit. Adding ad accounts behind the same login does not add a connector run.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Runs are a monthly flow. Purchased credits are a stock that expires. OWOX Storage is a second stock, capped at 100 GiB, and history fills it without a separate storage line until loads are refused.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "One business question can become a connector run plus a sheet run plus a Slack, email or MCP run. An AI answer over 50,000 tokens becomes another Process Run per 50,000. A multi-month backfill becomes one run per calendar month.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "OWOX Storage keeps data until the customer deletes it. At 100 GiB, new loads stop. Deleted tables do not come back. A customer warehouse keeps history and moves the storage bill off OWOX.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Inside Starter the next credit gets cheaper, so the grid itself is not an upward cliff. The cliffs are elsewhere: a spike billed at $2 per credit, no right to reduce the subscription afterward, the jump to Corporate bands, and the editions page's $875 Team figure.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "Starter is capped at 2 seats and priced in credits. Team credits exist only as 20, 30 or 50 credits per purchased seat. Cloud Starter support allows 1 person to open requests.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Credits must be bought from the first band upward. Self-managed report runs still report to a Cloud license project. Enterprise code cannot be used to skip the subscription.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "paid_security",
+      "explanation": "SSO (SAML) and access permissions are marked Enterprise-only. Starter has no SLA in the editions table. The published streaming SLA covers BigQuery streaming, not Data Marts runs.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "The website sells runs. The contract sells credits, and OWOX may change the credit-to-run ratio. The help-center dollar table is labeled an illustration, while the 2025 price list is the tariff the terms point to.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "The free entrance is 30 one-time credits. Annual Starter is cheaper than monthly, by about 17.6% at 24 credits. The upgrade article's 'up to 25%' is not in the 2025 tables. One-time credits spent before subscription credits do not reduce a subscription that was already sized to usage.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "The term auto-renews unless either party gives written notice at least one month before the prepaid period ends. Early termination and a decrease of credits are not allowed. Unused credits expire. A price change needs 30 days' notice; objecting to a new terms version only lasts until the next renewal.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Warehouse compute and storage, the customer's own AI key, correspondent bank fees, and a withholding gross-up sit outside the OWOX credit invoice.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Schedules, data-quality runs, backfill parts and AI token splits are produced by the product after the customer turns them on. One help answer says runs continue past the credit limit and are billed later. Another says new runs become Restricted. Those cannot both be the operating rule.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "OWOX Storage has no direct access, and deleting it destroys the data. ELv2 forbids reselling the platform as a managed service and forbids bypassing the license key. Report runs from a self-hosted install still meter against the Cloud project.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Community self-hosting does not make report runs free: they are sent to the Cloud project. Agency and Enterprise self-managed editions are paid subscriptions. Process runs on a self-managed install are not sent to Cloud for billing.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по способности платить: Starter по кредитам, Team по местам, Corporate и Enterprise по договору.",
+      "Дешевый вход: 30 разовых кредитов и open-source коннекторы, затем предоплаченные полосы.",
+      "Налог на рост использования: расписание, число отчетов и AI увеличивают кредиты.",
+      "Перенос колебаний на клиента: превышение $2 и запрет уменьшить пакет после всплеска.",
+      "Модули: поддержка процентом от абонентки, консалтинг по часам, SSO только в старшем контуре.",
+      "Удержание: OWOX Storage без прямого доступа, лицензионный ключ для report runs, запрет обхода подписки."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "low",
+        "rationale": "Сайт, редации, страница аналитика и договорная сетка называют разные цены на один и тот же объем. Коэффициент кредитов вендор может сменить."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "При известном числе успешных runs формула Starter считается. Ее ломают расписание, число листов, токены AI и неснятый после всплеска пакет."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент задает расписание и число отчетов. Аккаунты за одним логином счет не увеличивают. Неуспешные runs и preview бесплатны. Автоматические проверки качества и backfill добавляет сам продукт."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Плата привязана к успешному обновлению, а не к объему байт. Она не привязана к решению или к выручке: часовой опрос тех же данных стоит в 24 раза дороже суточного."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "high",
+        "rationale": "Внутри Starter следующий кредит дешевле, до потолка 1 655 кредитов и $1 214 в месяц. Рекламная лестница на том же объеме заметно дороже договорной сетки."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Один рабочий день связывает Process Run, Report Run, токены AI и накопление в Storage. Streaming users остаются отдельным живым коэффициентом, если продукт включен."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Нет досрочного выхода и нет снижения пакета. Автопродление с уведомлением за месяц. Цена и коэффициент меняются вендором. Две публичные модели не сведены."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "high",
+        "rationale": "Оплаченный период не возвращается. В OWOX Storage нет прямой выгрузки, удаление уничтожает данные. Report runs self-hosted все равно считаются в Cloud-проекте."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "The pricing page says Cloud has no subscription and starts at $0.20 per run, falling to $0.15 after 5,000 runs in a month and to $0.10 from run 10,001. The first 300 runs are free once.",
+      "The same page's example is 7 reports x 30 plus 30 sheet refreshes = 240 runs x $0.20 = $48 a month. Nine accounts do not change the count.",
+      "Marketing says there is no per-connector bill and a connector run covers every account behind one login.",
+      "The terms effective 1 January 2025 define the subscription as a monthly number of credits. The price is the pricing details of that date. Payment is prepaid. Unused credits do not roll over and fees are non-refundable.",
+      "Starter monthly rates per credit are $2.00, $1.60, $1.20, $0.80 and $0.60 across bands of 15, 40, 100, 500 and 1,000 credits. Annual rates are $1.60, $1.40, $1.00, $0.70 and $0.50. Lower bands must be bought first. A project gets at most 2 Starter seats.",
+      "Credits used above the purchased amount cost $2 each. The subscription cannot be decreased and cannot be ended early.",
+      "Ratio v0.8, linked from that price list, sets a Process Run and a Report Run at 0.1 credit, a server-side user at 0.001 and a client-side user at 0.00075. OWOX may change the ratio.",
+      "Only successful executions count. Bytes do not. Manual and scheduled runs both count. An AI call includes 50,000 tokens and then another Process Run per extra 50,000. A preview does not count. A dated backfill counts once per calendar-month part.",
+      "Соотношение v0.8: Process Run и Report Run по 0,1 кредита.",
+      "Превышение — $2 за кредит. Снижение подписки и досрочное расторжение не разрешены.",
+      "OWOX Storage: 100 ГиБ и 100 ГиБ в сутки на проект, без прямого доступа.",
+      "Консалтинг: $95 или $130 за час. Расширенная поддержка: 12% и не меньше $200, либо 20% и не меньше $500."
+    ],
+    "calculations": [
+      "Starter monthly: 15 кредитов = $30; 24 кредита = $44.40; 582 кредита = $555.60; 1 000 кредитов = $821; 1 655 кредитов = $1 214.",
+      "База 240 runs = 24 кредита. Плюс 10% — $48.24. Удвоение до 480 runs — $82.80.",
+      "Рекламная лестница: 240 runs = $48; 5 820 runs = $1 123; 10 000 runs = $1 750; 10 001-й run добавляет $0.10.",
+      "Всплеск до 582 кредитов при пакете 24: $1 160.40. Год базы: 12 x $44.40 = $532.80. Годовая ставка тех же 24 кредитов: $36.60 в месяц.",
+      "25 мест Team M по $35 = $875. Это совпадение с фразой editions, не опубликованный минимум."
+    ],
+    "inferences": [
+      "A free project receives 30 one-time credits. They are not refilled. The pricing page's 300 free runs equal those 30 credits at 0.1 credit per run.",
+      "Cloud editions say Starter starts at $30 a month, Team at $875, and Enterprise is custom. $30 equals the first Starter band, 15 credits at $2. $875 equals 25 Team M seats at $35, which the price list does not require.",
+      "No per-connector price is not an unlimited invoice. Each source report, each execution, each destination refresh and each AI token block is a run. Joins inside one mart are not an extra run on the pricing page.",
+      "Для нового клиента, который принимает текущие terms, применим прайс от 2025-01-01, а не лестница со страницы pricing.",
+      "300 бесплатных runs и 30 разовых кредитов — одна и та же льгота при коэффициенте 0,1.",
+      "Разовые кредиты не уменьшают год, если подписка на 24 кредита куплена сразу: они тратятся первыми, а предоплаченные кредиты сгорают."
+    ],
+    "hypotheses": [
+      "Живая касса может уже брать лестницу $0.20/$0.15/$0.10, а договорный прайс отстает.",
+      "Slack и MCP на высоком сценарии могут потребовать Team или Enterprise, и тогда $555.60 не является доступной ценой.",
+      "Каждый лист книги и каждая проверка качества добавляют run сверх посчитанных сценариев."
+    ],
+    "contradictions": [
+      "owox.com/pricing sells Cloud as no subscription at $0.20, then $0.15, then $0.10 per run. The terms still in force price a prepaid credit subscription. At ratio 0.1, 240 runs are 24 credits: the page charges $48, while Starter monthly graduation charges $44.40. At 5,820 runs the page charges $1,123 and Starter charges $555.60.",
+      "Cloud editions say Team starts at $875 a month. The 2025 price list prices Team M at $35 per seat monthly and $29 annually and says any seat count can be bought. Twenty-five Team M seats at $35 equal $875, but that quantity is not stated as a minimum. The reporting-analyst page also says the tier starts at $65, which is not a row in the price list.",
+      "The consumption FAQ says reports keep running past the subscription and the excess is billed next month. The same FAQ says a project at its credit limit is Restricted and new runs stop. The changelog separately says an AI call is blocked with PROJECT_OPERATION_BLOCKED when the project cannot run AI Process Runs.",
+      "The terms say a mid-month start or stop is not recalculated. The upgrade guide says the first payment is prorated to the billing cycle.",
+      "The terms allow a price change on 30 days' notice and a unilateral change of the credit ratio, and a rejected terms update still binds at renewal. The upgrade guide says OWOX changes plan terms only to make them more favorable and that the subscription keeps the terms from signup.",
+      "The upgrade guide says annual billing saves up to 25%. On the 2025 Starter grid the monthly-to-annual gap at 24 credits is $44.40 to $36.60, about 17.6%. The largest Starter gap in the table is tier 1, $2.00 to $1.60, which is 20%.",
+      "Under the Corporate table the bands are 1,000 then 3,000 credits. The paragraph under that table says the first 15 credits and the next 40, which is the Starter sentence copied unchanged.",
+      "The help-center credit overview prints a $1.50-to-$0.20 tier table and says those dollars are only an illustration, with the real price fixed after a demo. The terms incorporate the 1 January 2025 price list, whose Starter and Team numbers are different, as the price."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "which_checkout_a_new_card_hits",
+      "potential_effect": "The scenario totals use the 2025 credit grid. If the live checkout instead charges the run ladder, base becomes $48 rather than $44.40, and high becomes $1,123 rather than $555.60.",
+      "risk": "high",
+      "resolving_data": "A current order form or an in-app Starter quote for 240 runs."
+    },
+    {
+      "field": "starter_minimum_credits",
+      "potential_effect": "Low is $30 if the smallest purchase is the 15-credit band. It is $18 if the slider sells 9 credits at $2.",
+      "risk": "medium",
+      "resolving_data": "The Starter credit slider's minimum."
+    },
+    {
+      "field": "runs_past_the_credit_limit",
+      "potential_effect": "Either new runs stop, or they continue and create a $2-per-credit bill. The stress total assumes they continue.",
+      "risk": "high",
+      "resolving_data": "The current product rule when a project has no remaining credits and no overdraft."
+    },
+    {
+      "field": "ai_and_destination_gates",
+      "potential_effect": "The high total assumes Starter can execute hourly connectors, MCP questions and a Slack briefing. If Insights require Team, the price becomes a seat package instead of $555.60.",
+      "risk": "high",
+      "resolving_data": "The edition required for Slack delivery and for MCP query_data_mart."
+    },
+    {
+      "field": "sheet_fan_out",
+      "potential_effect": "The docs say every sheet where a query runs is considered. The pricing page says one refresh is one report run. A workbook of many sheets could multiply the base.",
+      "risk": "medium",
+      "resolving_data": "Whether one scheduled workbook with N tabs is 1 or N report runs."
+    },
+    {
+      "field": "data_quality_runs",
+      "potential_effect": "Each successful data-quality run is another 0.1 credit and is not in the scenario volumes.",
+      "risk": "medium",
+      "resolving_data": "Whether a mart with a quality check adds a Process Run on every refresh."
+    },
+    {
+      "field": "storage_cap_price",
+      "potential_effect": "Above 100 GiB or 100 GiB/day, loads stop until support raises the cap. The price of that raise is unpublished.",
+      "risk": "medium",
+      "resolving_data": "The quote for a larger OWOX Storage cap."
+    },
+    {
+      "field": "team_875_and_analyst_65",
+      "potential_effect": "$875 matches 25 Team M seats but is not a minimum in the price list. $65 does not match any published band. A sales quote could use either number.",
+      "risk": "medium",
+      "resolving_data": "The current Team SKU list in checkout."
+    },
+    {
+      "field": "onboarding_quantity",
+      "potential_effect": "Hourly rates and the onboarding credit card are public. The hours and credits a project needs are not, so implementation TCO has no total.",
+      "risk": "medium",
+      "resolving_data": "A scoped hour estimate or onboarding credit count."
+    },
+    {
+      "field": "corporate_band_prose",
+      "potential_effect": "The Corporate table is 1,000 / 3,000 / 5,000 / 10,000 / 80,000 credits. The sentence under it repeats the Starter 15-then-40 rule. A Corporate quote could be read either way.",
+      "risk": "medium",
+      "resolving_data": "A Corporate order form, or a corrected price list."
+    },
+    {
+      "field": "proration",
+      "potential_effect": "The terms say a mid-month start is not recalculated. The upgrade article says the first invoice is prorated. The first invoice could be a full month or a stub.",
+      "risk": "medium",
+      "resolving_data": "The first Stripe invoice on a mid-month start."
+    },
+    {
+      "field": "public_realized_price",
+      "potential_effect": "No public invoice or marketplace price was found. List price is not a closed deal.",
+      "risk": "low",
+      "resolving_data": "An order form or invoice for a named volume and date."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_home",
+      "title": "src_home",
+      "url": "https://www.owox.com/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pricing",
+      "title": "src_pricing",
+      "url": "https://www.owox.com/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_terms_index",
+      "title": "src_terms_index",
+      "url": "https://www.owox.com/policies/terms-of-service",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_terms_2025",
+      "title": "src_terms_2025",
+      "url": "https://owox.fibery.io/@public/Public/OWOX-Terms-of-Service-(Jan-01,-2025)-5673",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_price_2025",
+      "title": "src_price_2025",
+      "url": "https://owox.fibery.io/Public/Pricing-Details-(Jan-01,-2025)-5674?sharing-key=b307f476-d984-4233-a17f-17b50ce18526",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_ratio",
+      "title": "src_ratio",
+      "url": "https://vizydrop-svc.fibery.io/svc/vizydrop/shared/drop/673db46b0963c6c99f9c8c5d?authkey=e02dc40c6ca74f645ede",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_consumption",
+      "title": "src_consumption",
+      "url": "https://docs.owox.com/docs/getting-started/billing/consumption-units/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_editions",
+      "title": "src_editions",
+      "url": "https://docs.owox.com/docs/editions/owox-cloud-editions/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_storage",
+      "title": "src_storage",
+      "url": "https://docs.owox.com/docs/storages/supported-storages/owox-storage/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_credits",
+      "title": "src_credits",
+      "url": "https://support.owox.com/hc/en-us/articles/12522535777428-Credits-and-Consumption-Units-Overview",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_support",
+      "title": "src_support",
+      "url": "https://support.owox.com/hc/en-us/articles/115000216754-Support-Options",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_upgrade",
+      "title": "src_upgrade",
+      "url": "https://support.owox.com/hc/en-us/articles/220357427-Upgrading-from-FREE-to-Paid-Plan-A-Step-by-Step-Guide",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sla",
+      "title": "src_sla",
+      "url": "https://support.owox.com/hc/en-us/articles/222225328-OWOX-BI-Streaming-Service-level-agreement",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_analyst",
+      "title": "src_analyst",
+      "url": "https://www.owox.com/solutions/reporting-data-analyst",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_changelog",
+      "title": "src_changelog",
+      "url": "https://docs.owox.com/docs/changelog/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_ai",
+      "title": "src_ai",
+      "url": "https://docs.owox.com/docs/project/credentials/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sync",
+      "title": "src_sync",
+      "url": "https://support.owox.com/hc/en-us/articles/23593747951636-Synchronizing-billing-cycles-with-consumption-periods-in-OWOX-BI",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_elv2",
+      "title": "src_elv2",
+      "url": "https://docs.owox.com/licenses/elasticv2/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_ee",
+      "title": "src_ee",
+      "url": "https://docs.owox.com/licenses/ee/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_self",
+      "title": "src_self",
+      "url": "https://www.owox.com/editions/self-managed",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_self_docs",
+      "title": "src_self_docs",
+      "url": "https://docs.owox.com/docs/editions/self-managed-editions/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_ownership",
+      "title": "src_ownership",
+      "url": "https://www.owox.com/features/data-ownership",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

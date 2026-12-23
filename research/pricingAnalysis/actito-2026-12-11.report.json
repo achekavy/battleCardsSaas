@@ -1,0 +1,956 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Sales-led лицензия с двумя потолками, Standard и Advanced. Счёт задаётся квотой профилей и мест, а годовой объём email, print, social и call center ограничен произведением контрактного максимума профилей на разрешённое среднее число interactions. SMS и WhatsApp оплачиваются отдельно.",
+    "hidden_driver": "Невыведенное в прайс среднее число interactions на профиль. Одна interaction — это одна кампания, отправленная одному профилю, включая сценарные и транзакционные письма. Открытия в этот счётчик не входят.",
+    "main_risk": "Превышение квоты не останавливает отправку и не имеет опубликованной ставки: следующий шаг — разговор с account manager. Рядом непрозрачная цена SMS и WhatsApp и граница пакета на 100 000 профилей и 10 местах, размер ценового скачка которой не опубликован.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Actito (Actito S.A., с 5 февраля 2026 в составе платформы Ibexa)",
+    "version": "Прайс Standard/Advanced снят 2026-12-11. Сравнение с Brevo помечено ноябрём 2026. Документация потребления лицензии без номера версии. Security statement от 25.09.2023.",
+    "as_of": "2026-12-11",
+    "geography": "ЕС, продавец в Бельгии. Публичные контракты Франции использованы как реализованные цены других покупателей.",
+    "currency": "EUR",
+    "tax_mode": "не опубликован",
+    "assumptions": [
+      "Новый клиент в ЕС, продавец Actito S.A. в Бельгии, валюта сценария EUR, налог не опубликован.",
+      "Low: 25 000 профилей, 4 места, 12 маркетинговых писем на профиль в год, без SMS.",
+      "Base: потолок Standard, 100 000 профилей и 10 мест, 24 маркетинговых письма на профиль в год.",
+      "High: потолок Advanced, 500 000 профилей, 25 мест, 52 письма на профиль в год плюс внешние каналы.",
+      "Период учёта interactions обычно год. Кассовая периодичность оплаты не опубликована.",
+      "Каталожные from €599 и €500 в итоги сценариев не подставлены."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "The pricing page headline says plans are transparent and adjusted to use. The page prints two package ceilings and no euro rate, tax, term or overage.",
+      "Actito states that Standard and Advanced are sized by active profiles, and on the Salesforce comparison also by seats, and that pricing is on quote.",
+      "Standard is published as up to 100,000 active profiles, email, SMS, RCS and WhatsApp, and 10 seats. Advanced is published as up to 500,000 active profiles, the wider channel set, and unlimited seats.",
+      "Agentic Core is labeled included on both plans. The homepage says a first group of customers already uses the agents and that general release is 12 January 2027.",
+      "Advanced lists 'Transactional email and SMS included' as a feature line. Standard lists Email and SMS as channels and does not carry that line.",
+      "G2's vendor-supplied text says the price is based on profiles and that interactions such as emails and web-form participations are included, with competitive pricing for SMS.",
+      "G2, last updated 1 July 2026, and the English Capterra page show a starting figure of €599 per month. Neither page shows the volume at which that figure applies.",
+      "The Salesforce comparison says automatic data purge runs after the customer's retention period. The dashboard says the default licence retention is 24 months.",
+      "The Brevo comparison lists MFA by default and SSO inside the security line. No separate SSO price is published.",
+      "Actito says several brands, markets and databases can sit under one licence, with data partitioned when the customer wants that."
+    ],
+    "formula": "Invoice_t = max(Minimum, Base(contracted_profiles, allowed_avg_interactions_per_profile, plan) + Modules + StorageOverage_t + UsageOverage_t + FixedExtras + Services) - Discounts + PassThrough + Taxes. Allowance_interactions = contracted_max_profiles × allowed_avg_interactions_per_profile, summed over a billing period that is usually one year. Every euro coefficient in this expression is unpublished.",
+    "minimum": null,
+    "currency": "EUR"
+  },
+  "calculator": {
+    "statuses": [
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://actito.com/en/pricing HTML: the price node contains only the text Agentic Core included",
+      "https://actito.com/fr/tarifs",
+      "HubSpot form on the pricing page, fields first name, last name, email, phone, company, job title, consent; POST /en/ajax/submit-form; no profile, seat or message input",
+      "https://actito.com/en/about-us-page/demo-request",
+      "https://www.g2.com/products/actito/pricing",
+      "https://www.capterra.com/p/155349/ACTITO/ and the French Capterra page",
+      "https://www.softwareadvice.com/customer-data-platform/actito-profile/",
+      "Licence, SMS, WhatsApp and export documentation",
+      "Web search for calculator, spreadsheet, AWS Marketplace and Azure Marketplace listings",
+      "site:github.com Actito billing, quota and pricing"
+    ],
+    "formula": null,
+    "test_results": [
+      "HTML карточки Standard, 2026-12-11: числовой цены нет, в блоке цены текст Agentic Core included, пакет до 100k active profiles, Email SMS RCS и WhatsApp, 10 seats.",
+      "HTML карточки Advanced: числовой цены нет, пакет до 500k active profiles, все каналы плюс ads, wallet и in-app, места без лимита.",
+      "Форма на странице: имя, фамилия, email, телефон, компания, должность, согласие. Поля объёма нет. Форма не отправлялась. Ответ страницы в состоянии успеха — заявка принята, не цена."
+    ],
+    "discrepancies": [
+      "The official price node has no euro amount. G2 and English Capterra show from €599 per month.",
+      "French Capterra shows from €500 per month. Software Advice shows €500 per user per month and also a category line of €500 per month.",
+      "G2 describes one edition and says interactions are included. The official page describes two plans, and the licence docs cap interactions."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Profiles",
+      "definition": "The licence app counts the number of profiles across all profile databases and compares it with the contract. The pricing page sells a ceiling of active profiles, 100,000 on Standard and 500,000 on Advanced, and does not define active. The email-activity report uses a different word: a profile who opened an email within a default of 90 days. Deletion removes the person immediately. The count is refreshed daily. Yellow starts at 80 percent of the contracted profile threshold, and crossing the threshold does not block new profiles.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "profile",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_licence",
+        "src_pricing",
+        "src_activity",
+        "src_incremental",
+        "src_delete"
+      ]
+    },
+    {
+      "name": "Channel interactions",
+      "definition": "One interaction is one campaign sent to one profile. The annual allowance, usually one year from the contract date or from 1 January, equals the contracted maximum number of profiles times the allowed average interactions per profile. Both multipliers are contractual and unpublished. Tracked channels are marketing email, including one-shot, scenarized and A/B campaigns, transactional email, print, social, and call center. Opens and clicks are reporting events. Push, RCS, WhatsApp, in-app and wallet are not in this published list. Overflow does not stop the next send. Yellow is 80 percent, and only for interactions and profiles.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "campaign-profile send",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_licence",
+        "src_licence_es",
+        "src_dashboard"
+      ]
+    },
+    {
+      "name": "Active users",
+      "definition": "The licence app counts active users, defined as every user with direct access to the platform interface, against the contract. The pricing page expresses the same commercial ceiling as 10 seats on Standard and unlimited seats on Advanced. API users are a separate counter. DMA operators use another login and are stored as profiles, so they are not described as these interface users.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "user",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_licence",
+        "src_pricing",
+        "src_pricing_fr",
+        "src_dma"
+      ]
+    },
+    {
+      "name": "API users",
+      "definition": "Technical users with access to Actito web services. Counted separately from interface users and compared with a contractual threshold. No public rate.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "api user",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_licence"
+      ]
+    },
+    {
+      "name": "SMS credits",
+      "definition": "SMS sends require a prepaid credit balance on the licence, or, in the method the WhatsApp article calls preferred, billing on the CM.com account. Credits are bought by asking support or the account contact. A test SMS is debited at the normal rate. The targeting screen compares the number of targeted profiles with the remaining credits. A message over 160 characters can be split into at most 6 parts of 150 characters, or 60 in Unicode. The docs do not state that each part debits one credit. Sending stops when credits are exhausted. Filtered profiles, including STOP, pressure and control groups, are reported as not sent. Whether a filtered attempt debits a credit is not stated.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "SMS credit",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_sms_send",
+        "src_sms_add",
+        "src_wa",
+        "src_whatsnew",
+        "src_pressure"
+      ]
+    },
+    {
+      "name": "WhatsApp messages via CM and Meta",
+      "definition": "WhatsApp does not draw Actito SMS credits. CM.com bills the customer. Meta applies a lower rate to transactional templates than to marketing templates. If Meta reclassifies a transactional template, the send continues and the marketing rate applies. Actito notifies the customer in the report, the notification center and the WhatsApp module.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "WhatsApp message",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_wa",
+        "src_wa_create",
+        "src_whatsnew"
+      ]
+    },
+    {
+      "name": "Entities, domains and data-model objects",
+      "definition": "The same consumption app caps entities, email sending domains, profile tables, custom tables, subscriptions, active forms, active goals, active scenarios, active segmentation rules, active daily exports and active newsletters. Thresholds come from the contract. Crossing them does not block creation. No public unit price. Goal triggers are recorded each time a profile hits a goal and are also shown per profile.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "active resource",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_licence",
+        "src_export"
+      ]
+    },
+    {
+      "name": "Dedicated SMS shortcode",
+      "definition": "Optional, and mandatory for recipients in Canada and the USA and in Italy above an unpublished volume. Setup cost plus operating cost, lead time 2 to 3 months, one shortcode per destination country, price varies with throughput. The alphanumeric sender alias is described as free of charge where the destination country allows it.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "shortcode",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_shortcode"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "One stored profile in the annual email program",
+      "chain": [
+        "Profile stored in a profile database",
+        "Marketing email campaign sent to that profile",
+        "One channel interaction",
+        "Open and click stored on the campaign",
+        "Click can enter a scenario",
+        "Scenario can send another email"
+      ],
+      "billable_links": [
+        "Profile stored → Profile stock: creates_billable_unit=True, meter=m_profiles, units_per_event=1",
+        "Marketing email sent → Channel interaction: creates_billable_unit=True, meter=m_interactions, units_per_event=1",
+        "Open or click → Channel interaction: creates_billable_unit=False, meter=m_interactions, units_per_event=0",
+        "Scenario follow-up email → Channel interaction: creates_billable_unit=True, meter=m_interactions, units_per_event=1"
+      ],
+      "factor": {
+        "low": 12,
+        "base": 24,
+        "high": 52
+      }
+    },
+    {
+      "business_action": "One commerce order that emits status mail",
+      "chain": [
+        "Order event in the commerce system",
+        "Ibexa connector triggers an Actito transactional campaign",
+        "One transactional email interaction per sent notice",
+        "Further status events can send further notices"
+      ],
+      "billable_links": [
+        "Order event → Transactional email send: creates_billable_unit=True, meter=m_interactions, units_per_event=1",
+        "Enabled status catalogue → Several notices per order: creates_billable_unit=True, meter=m_interactions, units_per_event=None"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 3,
+        "high": 6
+      }
+    },
+    {
+      "business_action": "One SMS campaign to one mobile number",
+      "chain": [
+        "Targeted profile with a valid number",
+        "Credit check",
+        "Test send debited at the normal rate",
+        "Live send",
+        "Optional split into as many as 6 parts"
+      ],
+      "billable_links": [
+        "Test SMS → SMS credit: creates_billable_unit=True, meter=m_sms, units_per_event=None",
+        "Live SMS at or under 160 GSM characters → SMS credit: creates_billable_unit=True, meter=m_sms, units_per_event=None",
+        "Multi-part SMS → SMS credit: creates_billable_unit=None, meter=m_sms, units_per_event=None"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 6
+      }
+    },
+    {
+      "business_action": "One WhatsApp template send",
+      "chain": [
+        "Actito campaign",
+        "CM.com route",
+        "Meta rates the template as transactional or marketing",
+        "Reclassification keeps the send and applies the marketing rate"
+      ],
+      "billable_links": [
+        "WhatsApp send → CM and Meta charge: creates_billable_unit=True, meter=m_whatsapp, units_per_event=1",
+        "WhatsApp send → Actito SMS credits: creates_billable_unit=False, meter=m_sms, units_per_event=0"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 1
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": null,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "base",
+          "amount": null
+        },
+        {
+          "name": "usage_overage",
+          "amount": null
+        },
+        {
+          "name": "pass_through",
+          "amount": null
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "base",
+      "total": null,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "base",
+          "amount": null
+        },
+        {
+          "name": "usage_overage",
+          "amount": null
+        },
+        {
+          "name": "pass_through",
+          "amount": null
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "high",
+      "total": null,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "base",
+          "amount": null
+        },
+        {
+          "name": "modules",
+          "amount": null
+        },
+        {
+          "name": "usage_overage",
+          "amount": null
+        },
+        {
+          "name": "pass_through",
+          "amount": null
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "threshold",
+      "total": null,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "base",
+          "amount": null
+        },
+        {
+          "name": "usage_overage",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "stress",
+      "total": null,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "usage_overage",
+          "amount": null
+        },
+        {
+          "name": "pass_through",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "year_1",
+      "total": null,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "base",
+          "amount": null
+        },
+        {
+          "name": "services",
+          "amount": null
+        },
+        {
+          "name": "pass_through",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "steady",
+      "total": null,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "base",
+          "amount": null
+        },
+        {
+          "name": "pass_through",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "exit",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": null,
+      "currency": "EUR",
+      "estimate_class": "unknown",
+      "note": "Quote sized by active profiles and seats. No euro rate on the official page. Directory floors conflict: €599 per month on G2 (1 July 2026) and English Capterra, €500 per month on French Capterra, €500 per user per month on Software Advice. None of these is used as the scenario price."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "EUR",
+      "estimate_class": "benchmark_or_hypothesis",
+      "note": "2026 pages describe expert onboarding and a few weeks to first operation. The only euro figure is a 2021 interview: integration with an Actito consultant from 5,000 EUR. That figure is not treated as a 2026 price."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "EUR",
+      "estimate_class": "unknown",
+      "note": "A full migration is described as typically 3 to 6 months of joint work. No fee schedule."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": "EUR",
+      "estimate_class": "unknown",
+      "note": "API access exists. API users are a capped licence resource. Advanced lists advanced connectors. No connector price."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": "EUR",
+      "estimate_class": "unknown",
+      "note": "CM.com for WhatsApp and the preferred SMS path. Raptor is named inside Advanced scores and is also a separate Ibexa CDP. Printer and call-center suppliers receive files. No partner rate card found."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": "EUR",
+      "estimate_class": "unknown",
+      "note": "Marketers run the licence. Hours and internal cost were not supplied, so the line stays a formula of hours times a loaded rate."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": "EUR",
+      "estimate_class": "unknown",
+      "note": "Templates, segments and journeys are customer work. G2 reviews mention training time. No Actito content-production fee was found."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "EUR",
+      "estimate_class": "unknown",
+      "note": "SMS credits or CM invoices, Meta WhatsApp rates, and dedicated shortcode setup plus operations. Amounts unpublished. A shortcode is mandatory for US and Canadian recipients."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": "EUR",
+      "estimate_class": "unknown",
+      "note": "ISO 27001, GDPR and NIS 2 are marketing claims. The security statement of 25 September 2023 describes controls and does not price an audit, a DPA or a penetration test."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": "EUR",
+      "estimate_class": "unknown",
+      "note": "2026 comparisons include email, chat, phone and an account manager. A 2021 interview distinguished standard support from a premium customer-success contact. Whether premium is still a paid tier is unpublished."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "EUR",
+      "estimate_class": "unknown",
+      "note": "Exports are a product feature. GDPR extract is free of a stated fee and available 10 days. Default retention 24 months. No termination fee was found in public terms because no SaaS MSA is public."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "The page sells active profiles. The contract allowance that actually bounds email, print, social and call-center volume is profiles times an unpublished average number of interactions per profile. G2's phrase interactions included describes a bundled allowance, while the licence app still counts every send.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Profiles are a stock measured across databases. Interactions are a flow summed over the billing period. The flow ceiling is computed from the contracted profile maximum, so a smaller live database does not by itself shrink the allowance, and a larger one does not by itself raise it.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "A scenario or an Ibexa commerce connector can turn one business event into several transactional emails. Each email that is sent is another interaction. A click can start the next send. SMS and WhatsApp add a second bill on another meter.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Active scenarios and newsletters send on a schedule or on a profile event after the user has configured them. Each of those email sends counts as an interaction. The daily consumption job, not a person pressing send, is what accumulates the annual total.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "Profiles stay in the stock until someone deletes them. Campaigns and the interactions hanging from them stay for the contractual retention period. The dashboard default for that window is 24 months.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "The published boundary is 100,000 profiles or 10 seats for Standard, and 500,000 profiles for Advanced. The euro step between those packages is not published. The 11th interface user and the 100,001st profile are visible in the consumption app and are not described as a hard block.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Call center, print, wallet, in-app, ads audiences, Raptor scores and the transactional feature line are listed on Advanced. Standard's channel line is email, SMS, RCS and WhatsApp. A buyer who needs transactional email as a product feature is pointed at Advanced even though transactional sends, once enabled, still consume the shared interaction pool.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Entities, sending domains, API users, extra profile tables and the Distributed Marketing app are separate contractual resources. Marketing copy says several brands can share one licence. The consumption app still counts entities. DMA logins are a second user population.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "SMS credits have no public euro rate. The customer asks support or the account manager to add them. The balance, including a per-entity split since June 2026, is visible. The debit of a multi-part message is not specified beyond the 6-part ceiling.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "WhatsApp is billed by CM.com at Meta's template rate. The preferred SMS path is also on CM. A dedicated shortcode has its own setup and operating cost. Print and call-center execution are files handed to another supplier.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Usage can pass the contracted threshold without a block. The documented next step is a conversation about aligning consumption with the contract. The docs do not publish a retroactive rate, a true-up formula, or a right to stay on the old price.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Profile and campaign exports exist, and a one-person GDPR file is kept for 10 days. No export fee was found. History available to take away is bounded by the retention window, default 24 months. Rebuilding journeys is customer work. The 2021 routing award was later placed with another supplier, which shows the email-routing scope can move.",
+      "evidence_status": "inference"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по размеру базы и набору каналов через два пакета на квоте.",
+      "Sales-led quote: публичная ставка отсутствует, вход через демо.",
+      "Объём отправок упакован в контрактный допуск, а не в открытую цену за письмо.",
+      "Телеком и мессенджер вынесены в кредиты и pass-through.",
+      "Модульный барьер: часть каналов и Raptor-скоры стоят на Advanced."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "low",
+        "rationale": "Потолки профилей и мест опубликованы. Евроставка, среднее число interactions, ставка SMS и текст договора не опубликованы. Слово transparent на странице тарифов относится к названиям пакетов."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "low",
+        "rationale": "Годовая формула допуска известна по структуре и неизвестна по коэффициенту. Превышение не блокирует email и не имеет прайса. WhatsApp может сменить класс тарифа Meta по ходу отправки."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент решает, кому слать, может включить pressure rules и удалить профиль. Сценарии и рассылки копят interactions сами. SMS имеет жёсткий стоп по кредитам. Реклассификация WhatsApp происходит на стороне Meta."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Сток профилей и поток отправок связаны с размером аудитории и частотой контакта. Открытие, которое ближе к результату кампании, в interaction не входит. Определение active на витрине и в отчёте активности расходятся."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "Технически объём сверх квоты продолжается. Коммерчески граница 100 000 профилей и 10 мест переводит разговор на другой пакет, цена которого не опубликована. Выше 500 000 профилей публичной ступени нет."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Допуск interactions прямо умножается на контрактный максимум профилей. Email, print, social и call center делят один пул. SMS, WhatsApp, места, API-пользователи и сущности считаются рядом и могут вырасти от той же кампании."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Публичного MSA нет. Порог ведёт к разговору об alignment, без формулы true-up. У одного французского заказчика сумма была ревизуемой. Сайт регулируется бельгийским правом, это условия сайта, не заказ."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Выгрузки есть, отдельная плата за них не найдена. Окно истории по умолчанию 24 месяца, GDPR-файл одного профиля живёт 10 дней. Стоимость пересборки сценариев не оценена."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "На 2026-12-11 страница тарифов показывает Standard и Advanced без суммы в евро.",
+      "Interaction — это 1 кампания, отправленная 1 профилю. Каналы пула: marketing email, transactional email, print, social, call center.",
+      "Допуск interactions = максимум профилей по договору × разрешённое среднее на профиль, обычно за год.",
+      "Превышение порога не блокирует создание. Жёлтый статус — 80% для профилей и interactions.",
+      "Тестовый SMS списывает кредит по обычному тарифу. При нуле кредитов SMS не уходит.",
+      "WhatsApp не тратит кредиты Actito и считается CM.com по тарифу Meta.",
+      "С 5 февраля 2026 Actito входит в платформу Ibexa; пост говорит, что действующие договоры сохраняются.",
+      "Дефолт хранения данных в лицензии для окна дашборда — 24 месяца."
+    ],
+    "calculations": [
+      "100,000 × 24 = 2,400,000 marketing-email interactions if every stored profile receives 24 sends. Whether that fits the contract depends on the unpublished allowed average.",
+      "500,000 × 52 = 26,000,000 marketing-email interactions before transactional, print, social and call-center sends. Euro total unpublished.",
+      "The usage app flags profiles and interactions at 80 percent of the contracted threshold. Applied to the published Standard ceiling of 100,000 profiles, that flag would sit at 80,000 profiles, only if the contract cap equals the marketed ceiling.",
+      "172,120 EUR / 48 months = 43,030 EUR per year for the Réseau Canopé award notified 2023-11-18. The amount is revisable and the object is maintenance, operation and hosting. It is a realized public contract, not the 2026 list price.",
+      "145,520 EUR / 48 months = 36,380 EUR per year for the France Médias Monde email-routing award notified 2021-07-21. The amount is firm and the scope is routing. A 2025 award for the same object went to another supplier at 54,120 EUR over 4 years."
+    ],
+    "inferences": [
+      "Применимая коммерческая версия на дату анализа — два пакета со страницы тарифов. Каталожные from €599 и €500 — чужие витрины с конфликтующей единицей измерения.",
+      "Строка Transactional email and SMS included на Advanced означает доступность функции. Транзакционное письмо всё равно является interaction, а SMS остаётся кредитом или счётом CM.",
+      "Живой остаток профилей ниже контрактного максимума сам по себе не уменьшает годовой допуск, потому что множитель — максимум из договора.",
+      "Потолки 100 000 и 10 мест — граница пакета. Еврошаг между Standard и Advanced не вычислен."
+    ],
+    "hypotheses": [
+      "Каждая из максимум 6 частей длинного SMS может списывать отдельный кредит. Документ задаёт нарезку и не задаёт дебет за часть.",
+      "Профили таблицы пользователей Distributed Marketing могут попадать в общий счётчик профилей лицензии.",
+      "Полная подписка Raptor CDP может быть вторым договором поверх строки скоров в Advanced.",
+      "Разговор с account manager после красного статуса может изменить цену текущего или следующего периода. Ретроактивная ставка в документации не записана.",
+      "Цифра от 5 000 EUR за интеграцию из интервью 2021 года не является ценой внедрения 2026 года."
+    ],
+    "contradictions": [
+      "The pricing page says active profiles. The licence app counts profiles across all profile databases. The activity report defines an active profile as someone who opened an email within a default of 90 days, and that window is editable. These are three different populations.",
+      "G2's vendor text says interactions are included in the profile price. The licence documentation caps interactions at contracted profiles times an allowed average and flags overflow for a contract discussion.",
+      "The official pricing page prints no euro amount and two plans. G2 and English Capterra show from €599 per month and G2 speaks of a single edition. French Capterra shows from €500 per month. Software Advice shows €500 per user per month.",
+      "Advanced says transactional email and SMS are included. The licence app counts every transactional email as an interaction, and an SMS still requires credits or a CM.com bill."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "euro_rate_standard_and_advanced",
+      "potential_effect": "The licence can sit anywhere above a directory floor of a few hundred euro a month, or on the historical public-contract band of roughly 36 to 43 kEUR a year for narrow scopes. The 2026 quote for 25k, 100k or 500k profiles is not determined.",
+      "risk": "high",
+      "resolving_data": "Order form with plan, profile ceiling, seat ceiling, term and currency."
+    },
+    {
+      "field": "definition_of_active_profile",
+      "potential_effect": "If the quote uses the 90-day opener definition, a large inactive database is cheaper than the licence app's all-profile count. If it uses every stored profile, imports and DMA user rows can raise the stock.",
+      "risk": "high",
+      "resolving_data": "Contract definition of the profile meter, including inactive, imported and non-customer tables."
+    },
+    {
+      "field": "allowed_average_interactions_per_profile",
+      "potential_effect": "This multiplier sets the annual send pool. A low average turns a normal weekly newsletter into an over-threshold position even when the profile count is inside the plan.",
+      "risk": "high",
+      "resolving_data": "The contracted average and the list of channels inside the pool."
+    },
+    {
+      "field": "overage_price_and_true_up",
+      "potential_effect": "Overflow continues to send. The commercial alignment can reprice the current term or only the renewal. That difference is the main invoice risk.",
+      "risk": "high",
+      "resolving_data": "Order form clause on overage, true-up, and whether the rate applies backward."
+    },
+    {
+      "field": "sms_euro_per_credit_and_multipart_debit",
+      "potential_effect": "SMS cost is outside the licence quote. Multi-part and Unicode can multiply carrier units up to 6, and tests debit the balance. Destination country changes the rate and can force a shortcode.",
+      "risk": "high",
+      "resolving_data": "Credit price list by destination, debit rule per part, and shortcode quote."
+    },
+    {
+      "field": "push_rcs_inapp_wallet_ads_meter",
+      "potential_effect": "These channels are sold on the plans and are absent from the published interaction list. They may be bundled, or they may have a rate that is only on the order form.",
+      "risk": "medium",
+      "resolving_data": "Order form schedule for push, RCS, in-app, wallet and audience sync."
+    },
+    {
+      "field": "dma_price_and_whether_dma_users_count",
+      "potential_effect": "A retail network can have hundreds of local logins. If they count as the 10 Standard seats, or if their profile rows count as customer profiles, the package ceiling is crossed by staff rather than by customers.",
+      "risk": "high",
+      "resolving_data": "DMA module price and the counting rule for the DMA user table."
+    },
+    {
+      "field": "msa_term_renewal_indexation_notice",
+      "potential_effect": "Term, notice, price-change rights and auto-renewal are invisible. The Canopé award was revisable, which shows at least one public buyer accepted a revisable price.",
+      "risk": "high",
+      "resolving_data": "MSA and order form: term, notice window, indexation, downgrade and refund."
+    },
+    {
+      "field": "cash_cadence_and_minimum",
+      "potential_effect": "Usage is usually annual. Directories talk about a monthly starting price. Prepay versus monthly billing changes cash timing and the moment a threshold is discussed.",
+      "risk": "medium",
+      "resolving_data": "Invoice schedule and any minimum commit."
+    },
+    {
+      "field": "implementation_price_2026",
+      "potential_effect": "The 2021 floor of 5,000 EUR can understate a 2026 multi-brand implementation. Duration alone, a few weeks to six months, does not price the work.",
+      "risk": "medium",
+      "resolving_data": "Statement of work with days and rates."
+    },
+    {
+      "field": "raptor_included_scope",
+      "potential_effect": "Advanced includes predictive scores with Raptor. A full Raptor CDP subscription may still be a second contract.",
+      "risk": "medium",
+      "resolving_data": "Quote line that states whether Raptor CDP is included or sold separately."
+    },
+    {
+      "field": "above_500k_profiles",
+      "potential_effect": "The published grid stops at 500,000. A larger database has no public package.",
+      "risk": "medium",
+      "resolving_data": "Enterprise schedule above the Advanced ceiling."
+    },
+    {
+      "field": "export_fee_and_sla_credit",
+      "potential_effect": "Exit and downtime compensation cannot be priced. The security statement has no uptime percentage.",
+      "risk": "medium",
+      "resolving_data": "MSA clauses on export assistance, termination and service credits."
+    },
+    {
+      "field": "filtered_and_test_email_counting",
+      "potential_effect": "The interaction unit is a campaign sent to a profile. Pressure-filtered profiles do not receive the message. It is unstated whether an attempt, a test email or an error still counts. Test SMS is explicitly debited.",
+      "risk": "medium",
+      "resolving_data": "Billing specification for attempts, tests, bounces and control groups."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_home",
+      "title": "src_home",
+      "url": "https://actito.com/en",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pricing",
+      "title": "src_pricing",
+      "url": "https://actito.com/en/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pricing_fr",
+      "title": "src_pricing_fr",
+      "url": "https://actito.com/fr/tarifs",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_brevo",
+      "title": "src_brevo",
+      "url": "https://actito.com/en/comparison/actito-vs-brevo",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sfmc",
+      "title": "src_sfmc",
+      "url": "https://actito.com/en/comparison/actito-vs-salesforce-marketing-cloud",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_licence",
+      "title": "src_licence",
+      "url": "https://cdn1.actito.com/fe/actito-documentation-client/campaign/en/Monitoring_Licence_Usages.html",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_licence_es",
+      "title": "src_licence_es",
+      "url": "https://cdn3.actito.com/fe/actito-documentation/es/docs/Monitoring_Licence_Usages/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sms_send",
+      "title": "src_sms_send",
+      "url": "https://cdn1.actito.com/fe/actito-documentation-client/campaign/en/Sending_an_SMS.html",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sms_add",
+      "title": "src_sms_add",
+      "url": "https://cdn1.actito.com/fe/actito-documentation-client/campaign/en/Adding_SMS_Credits.html",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_shortcode",
+      "title": "src_shortcode",
+      "url": "https://cdn1.actito.com/fe/actito-documentation-client/campaign/en/Understanding_SMS_shortcodes.html",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_wa",
+      "title": "src_wa",
+      "url": "https://cdn3.actito.com/fe/actito-documentation/docs/Getting_started_with_Whatsapp/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_wa_create",
+      "title": "src_wa_create",
+      "url": "https://cdn3.actito.com/fe/actito-documentation/docs/Creating_a_Whatsapp_Campaign/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_activity",
+      "title": "src_activity",
+      "url": "https://cdn3.actito.com/fe/actito-documentation/docs/Understanding_DB_Reporting/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_dashboard",
+      "title": "src_dashboard",
+      "url": "https://cdn3.actito.com/fe/actito-documentation/docs/Dashboard/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pressure",
+      "title": "src_pressure",
+      "url": "https://cdn3.actito.com/fe/actito-documentation/docs/Manage_Commercial_Pressure/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_delete",
+      "title": "src_delete",
+      "url": "https://cdn3.actito.com/fe/actito-documentation/docs/v4-profiles-1by1-calls/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_export",
+      "title": "src_export",
+      "url": "https://cdn3.actito.com/fe/actito-documentation/docs/Understanding_the_Different_Export_Types/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_gdpr",
+      "title": "src_gdpr",
+      "url": "https://cdn3.actito.com/fe/actito-documentation/fr/docs/Requesting_Data_Portability/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_dma",
+      "title": "src_dma",
+      "url": "https://cdn3.actito.com/fe/actito-documentation/docs/Manage_DMA_Users/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_print",
+      "title": "src_print",
+      "url": "https://cdn3.actito.com/fe/actito-documentation/docs/Creating_Print_and_Call_Center_Campaigns/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_whatsnew",
+      "title": "src_whatsnew",
+      "url": "https://cdn3.actito.com/fe/actito-documentation/whats-new-in-actito/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_g2",
+      "title": "src_g2",
+      "url": "https://www.g2.com/products/actito/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_capterra",
+      "title": "src_capterra",
+      "url": "https://www.capterra.com/p/155349/ACTITO/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_capterra_fr",
+      "title": "src_capterra_fr",
+      "url": "https://www.capterra.fr/software/155349/actito",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_softwareadvice",
+      "title": "src_softwareadvice",
+      "url": "https://www.softwareadvice.com/customer-data-platform/actito-profile/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_canope",
+      "title": "src_canope",
+      "url": "https://www.macellum.fr/marche/5bc72436d3a8fbc294e9f3dcab51c916effe0492-maintenance-exploitation-hebergement-la-solution-marketing-automation-actito",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_canope_case",
+      "title": "src_canope_case",
+      "url": "https://actito.com/fr/nos-success-stories/reseau-canope",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_fmm",
+      "title": "src_fmm",
+      "url": "https://www.macellum.fr/marche/316a541dc383f6c3dafca090fb602c34e3e5de7b-prestations-routage-courriers-electroniques",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_fmm_2025",
+      "title": "src_fmm_2025",
+      "url": "https://www.macellum.fr/marche/6773151a8f7e3c4a972647d5b7a6bc4cae8c4740-prestations-routage-courriers-electroniques",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_cartelis",
+      "title": "src_cartelis",
+      "url": "https://www.cartelis.com/crm-marketing/logiciels/avis-actito/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_demo",
+      "title": "src_demo",
+      "url": "https://actito.com/en/about-us-page/demo-request",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_privacy",
+      "title": "src_privacy",
+      "url": "https://actito.com/en/legal-pages/privacy-policy",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_security",
+      "title": "src_security",
+      "url": "https://actito.com/en/legal-pages/security",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_ibexa",
+      "title": "src_ibexa",
+      "url": "https://actito.com/en/blog/actito-is-now-part-of-the-ibexa-orchestration-platform",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_ibexa_tx",
+      "title": "src_ibexa_tx",
+      "url": "https://github.com/ibexa/documentation-developer/blob/master/docs/commerce/transactional_emails/transactional_emails.md",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_incremental",
+      "title": "src_incremental",
+      "url": "https://cdn3.actito.com/fe/actito-documentation/fr/docs/Creating_Incremental_Exports/",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

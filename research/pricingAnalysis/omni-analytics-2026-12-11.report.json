@@ -1,0 +1,840 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Годовой sales-led контракт без публичной ставки. Платформа завязана на именные лицензии Viewer, Standard и Administrator/Developer, которые считаются по максимальной роли, плюс непубличный объём scope. Сверх включённого пакета Omni-managed AI стоит $1.00 за кредит после отдельного согласия. Склад и собственный ключ LLM платятся мимо Omni.",
+    "hidden_driver": "Не число людей само по себе, а максимальная connection role каждого человека и агентный расход кредитов. Один Querier поднимает лицензию, один вопрос порождает несколько AI-шагов и SQL в складе. Размер кредитного пакета и курс токена в кредит не опубликованы.",
+    "main_risk": "Смету для заданной команды посчитать нельзя: ставки мест нет, а выборка Vendr $23 000–$54 079 не привязана к местам. На границе пакета AI либо останавливается, либо включается по $1 за непрозрачный кредит, и этот расход может догнать платформу.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Omni Analytics, Inc.",
+    "version": "Публичный Cover Page от 2025-08-14 и Standard Terms на базе Common Paper CSA 2.1. Отдельный подписанный Cover Page их заменяет. Прайс-листа версии нет.",
+    "as_of": "2026-12-11",
+    "geography": "Юридически Калифорния, fees по умолчанию USD. Хостинг AWS: US, Canada, EU, Australia, India; Azure: US, UK, Australia. Региональных цен нет.",
+    "currency": "USD",
+    "tax_mode": "Налоги не включены. Клиент платит duties, sales, use, VAT, GST и withholding.",
+    "assumptions": [
+      "Новый клиент, прямой договор, срок 12 месяцев, счёт ежегодно. Объём пользователь не задал.",
+      "Low: 5 Viewer, 2 Standard, 1 Admin, без embed, overage 0 кредитов. Base: 25 / 12 / 3, embed вне scope, overage неизвестен. High: 100 / 35 / 15, embed в scope, его единица неизвестна.",
+      "Медиана Vendr $27 976 не делится на эти места. Это другая совокупность, без состава сделки.",
+      "Примеры кредитных лимитов в документации не считаются пакетом плана."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Прайс-листа нет, цена по users and scope. Это совпадает с 404 на /pricing и с тремя лицензиями в документации. Доллара за роль нет.",
+      "Статья апреля 2026 называет модель transparent per-seat. Прозрачна форма, не ставка. Ноябрьские статьи вендора это уточняют.",
+      "Slack-поддержка включена всем и не стоит отдельно. Договор обещает только commercially reasonable basic support и не даёт SLA с кредитами.",
+      "Кэш без дополнительной платы. Свежая доставка и промах кэша всё равно запускают SQL, который оплачивает склад клиента.",
+      "AI встроен и управляется кредитами Omni либо своим ключом. Сверх пакета — $1 за кредит, но только после согласия админа. Omni AI, отдельная early-access модель, кредиты не тратит.",
+      "AWS показывает $0.001 за 12 месяцев. Это плейсхолдер Contact Us, не цена пользователя."
+    ],
+    "formula": "Invoice_t = max(Minimum, Platform(license_mix_t, scope, term) + Modules_t + AIOverage_t + FixedExtras_t + Services_t) - Discounts_t + PassThrough_t + Taxes_t; AIOverage_t = max(0, OmniCredits_t - IncludedAllotment) * 1.00 USD, только после согласия админа на overage billing. Minimum, ставки мест, IncludedAllotment, Modules, FixedExtras, Services и Discounts в публичных источниках не заданы. Запросы Omni AI добавляют 0. Own-key расход и склад в Invoice Omni не входят, их платят провайдерам клиента.",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://omni.co/pricing — HTTP 404 на 2026-12-11",
+      "https://omni.co/ — нет цены, плана и расчёта",
+      "https://omni.co/terms и Standard Terms PDF — формула договора без ставок",
+      "https://docs.omni.co/ai/settings/usage — ставка overage, не калькулятор мест",
+      "https://aws.amazon.com/marketplace/pp/prodview-6ohhb7zzk5brq — Contact Us, не расчёт",
+      "Поиск site:omni.co calculator/estimate/quote — публичного калькулятора нет",
+      "Скачиваемого rate card, JSON-конфига цен и архивного калькулятора не найдено"
+    ],
+    "formula": null,
+    "test_results": [
+      "https://omni.co/ на 2026-12-11 не показывает план и итог.",
+      "https://omni.co/pricing возвращает 404.",
+      "AWS Marketplace, измерение Contact Us на 12 месяцев, воспроизводимо показывает $0.001. Это не расчёт."
+    ],
+    "discrepancies": [
+      "Плейсхолдер $0.001 нельзя принимать за минимальный контракт.",
+      "Текст Vendr про опубликованные Starter и Professional цены расходится с сайтом Omni и в калькулятор не входит."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Viewer license",
+      "definition": "Именная лицензия пользователя, чья максимальная connection role — Viewer: может смотреть дашборды на topics и не может запрашивать topics, писать SQL или менять модель. Organization Admin всегда получает Administrator/Developer, даже если где-то стоит Viewer. External user с этой ролью входит в license usage. Email-only получатель доставки не входит ни в одну лицензию. Ставка не опубликована.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "named user",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_permissions",
+        "src_external",
+        "src_email_only",
+        "src_okta"
+      ]
+    },
+    {
+      "name": "Standard license",
+      "definition": "Именная лицензия, если максимальная connection role — Restricted Querier или Querier. Restricted Querier создаёт и смотрит контент и запрашивает topics, включая UI и AI, без SQL. Querier дополнительно пишет SQL. Одна Querier-роль на любом подключении поднимает всего пользователя до Standard. Ставка не опубликована.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "named user",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_permissions",
+        "src_okta",
+        "src_embed_arch"
+      ]
+    },
+    {
+      "name": "Administrator/Developer license",
+      "definition": "Именная лицензия Organization Admin либо пользователя с максимальной ролью Modeler или Connection Admin. Modeler меняет shared model. Connection Admin ещё меняет настройки подключения. Ставка не опубликована.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "named user",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_permissions"
+      ]
+    },
+    {
+      "name": "Omni AI credit",
+      "definition": "Единица Omni-managed AI. Каждый вызов AI — вопрос, summary, правка модели, MCP — тратит токены провайдера, и Omni сворачивает их в кредиты. Число кредитов зависит от сложности, размера контекста модели, класса LLM и thinking level. Один промпт порождает несколько tool calls, каждый пишется отдельно. Примеры 100, 2 000 и 500 000 в документации — примеры API и UI, не размер пакета. Включённый пакет — Omni credits only. Own-key доллары в него не входят, но учитываются в клиентских cap, если для ключа задана цена. Запросы Omni AI стоят 0 кредитов. Запросы сотрудников Omni не считаются. Сброс: 1-е число, 00:00 UTC; дневной лимит — ежедневно в 00:00 UTC. Кредиты пулятся на billing account и управляются по organization.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 1,
+      "unit": "credit",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_ai_usage",
+        "src_omni_ai",
+        "src_routines",
+        "src_changelog",
+        "src_security"
+      ]
+    },
+    {
+      "name": "Embed user",
+      "definition": "Пользователь, созданный программно для встроенного Omni. Права приходят из connectionRoles или modelRoles в URL, не из base access. Предназначенные роли — Viewer и Restricted Querier. Документация не говорит, что embed user входит в license usage, в отличие от external user. AWS listing говорит, что цена идёт от числа пользователей и что embedding входит в ту же подписку. Коммерческое правило не установлено.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "embed user",
+      "evidence_status": "unknown",
+      "source_ids": [
+        "src_embed_users",
+        "src_embed_arch",
+        "src_permissions",
+        "src_aws",
+        "src_unwind"
+      ]
+    },
+    {
+      "name": "Warehouse query",
+      "definition": "Omni не хранит данные клиента и не выставляет счёт за строки. SQL исполняется в складе клиента: Snowflake, BigQuery, Databricks, Redshift и другие. Агрегации идут по полному датасету. Лимит 1 000 строк, настраиваемый до 50 000, ограничивает выдачу в UI, не скан. Доставка по умолчанию игнорирует кэш и запускает свежий запрос. Это pass-through счёт склада, не meter Omni.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "warehouse query",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_warehouse",
+        "src_row_limit",
+        "src_deliveries",
+        "src_sigma"
+      ]
+    },
+    {
+      "name": "Bring-your-own-key LLM spend",
+      "definition": "Если организация задала цену собственного ключа в USD за миллион input, output, cache-read и cache-write токенов, Omni считает этот расход в кредитных cap и в графике usage. В включённый пакет Omni credits эти доллары не входят. Счёт провайдеру модели платит клиент. Это pass-through, не ставка Omni.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "USD of configured token rates",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_ai_usage",
+        "src_changelog"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Пользователь задаёт один вопрос в AI",
+      "chain": [
+        "бизнес-вопрос",
+        "промпт чата",
+        "tool calls агента",
+        "SQL в складе клиента",
+        "визуализация и summary",
+        "кэш summary"
+      ],
+      "billable_links": [
+        "бизнес-вопрос → промпт чата: тарифицируемая единица: кредит Omni, число единиц на событие не опубликовано",
+        "промпт чата → tool calls агента: тарифицируемая единица: кредит Omni, число единиц на событие не опубликовано",
+        "tool calls агента → SQL в складе клиента: не увеличивает инвойс Omni; запрос склада клиента, не строка инвойса Omni",
+        "SQL в складе клиента → визуализация и summary: тарифицируемая единица: кредит Omni, число единиц на событие не опубликовано",
+        "визуализация и summary → кэш summary: не увеличивает инвойс Omni; отдельной платы Omni нет"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 4,
+        "high": null
+      }
+    },
+    {
+      "business_action": "Команда ставит AI routine на расписание",
+      "chain": [
+        "расписание или проверка условия",
+        "прогон промпта",
+        "SQL в складе",
+        "доставка email, Slack или webhook"
+      ],
+      "billable_links": [
+        "расписание или проверка условия → прогон промпта: тарифицируемая единица: кредит Omni, число единиц на событие не опубликовано",
+        "прогон промпта → SQL в складе: не увеличивает инвойс Omni; запрос склада клиента, не строка инвойса Omni",
+        "SQL в складе → доставка email, Slack или webhook: не увеличивает инвойс Omni; отдельной платы Omni нет"
+      ],
+      "factor": {
+        "low": null,
+        "base": null,
+        "high": null
+      }
+    },
+    {
+      "business_action": "Админ выдаёт пользователю более широкую connection role или включает SCIM",
+      "chain": [
+        "назначение роли или push из IdP",
+        "максимальная роль по всем подключениям",
+        "тип лицензии"
+      ],
+      "billable_links": [
+        "назначение роли или push из IdP → максимальная роль по всем подключениям: меняет тип лицензии, ставка и момент списания не опубликованы",
+        "максимальная роль по всем подключениям → тип лицензии: тарифицируемая единица: лицензия по максимальной роли, доллар не опубликован"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 1
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "platform",
+          "amount": null
+        },
+        {
+          "name": "ai_overage",
+          "amount": 0
+        },
+        {
+          "name": "warehouse",
+          "amount": null
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "base",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "platform",
+          "amount": null
+        },
+        {
+          "name": "ai_overage",
+          "amount": null
+        },
+        {
+          "name": "warehouse",
+          "amount": null
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "high",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "platform",
+          "amount": null
+        },
+        {
+          "name": "embed",
+          "amount": null
+        },
+        {
+          "name": "ai_overage",
+          "amount": null
+        },
+        {
+          "name": "warehouse",
+          "amount": null
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "threshold",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "marginal_omni_credit",
+          "amount": 1
+        },
+        {
+          "name": "included_allotment",
+          "amount": null
+        }
+      ],
+      "evidence_status": "fact"
+    },
+    {
+      "name": "stress",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "platform_after_doubling",
+          "amount": null
+        },
+        {
+          "name": "ai_overage_after_doubling",
+          "amount": null
+        },
+        {
+          "name": "warehouse_after_doubling",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "year_1",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "vendr_sample_low",
+          "amount": 23000
+        },
+        {
+          "name": "vendr_sample_median",
+          "amount": 27976
+        },
+        {
+          "name": "vendr_sample_high",
+          "amount": 54079
+        },
+        {
+          "name": "ai_overage_inside_those_contracts",
+          "amount": null
+        },
+        {
+          "name": "warehouse",
+          "amount": null
+        }
+      ],
+      "evidence_status": "hypothesis"
+    },
+    {
+      "name": "steady",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "renewed_platform",
+          "amount": null
+        },
+        {
+          "name": "ai_overage",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "export_fee",
+          "amount": null
+        },
+        {
+          "name": "prepaid_fee_refund",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 27976,
+      "currency": "USD",
+      "estimate_class": "benchmark_or_hypothesis",
+      "note": "Наблюдённые годовые контракты Vendr на 2026-12-11: низ $23 000, медиана $27 976, верх $54 079, n=37. Состав мест и overage не раскрыт. Это не цена low/base/high смеси и не list price."
+    },
+    {
+      "category": "subscription",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "AI overage: $1.00 за Omni credit сверх непубличного пакета, после согласия админа. До согласия AI останавливается, кроме аудитории Omni AI, которая тратит 0 кредитов. Сумма за год не считается без пакета и фактических кредитов."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Slack и solutions engineering заявлены как включённые в контракт. Отдельной цены onboarding нет. Отзыв описывает участие команды Omni во внедрении, это не прайс."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Один отзыв G2 от 2026-10-16: миграция с Looker около 7–8 недель, Omni плюс консалтинг плюс своя команда. incident.io: несколько недель. Стоимость часов и консалтинга не опубликована."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "dbt, git, SAML/SCIM, Slack, warehouse PrivateLink описаны как настройка продукта. Цены интеграции нет."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "В отзыве о миграции упомянута консалтинговая команда. Прайс партнёра не найден."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Модель, права, кредитные лимиты и проверка AI остаются на клиенте. Часы и стоимость часа не заданы, поэтому сумма не считается."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Дашборды, topics и AI context поддерживает клиент. Вендорной ставки за контент нет."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "SQL исполняется в складе клиента. Omni этот счёт не публикует и не включает. AI-агент может породить много запросов на один вопрос. Сумма зависит от тарифа склада."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "ISO 27001, SOC 2 Type II и заявка HIPAA-аудита опубликованы как свойства платформы, без отдельной цены. Terms по умолчанию запрещают PHI, номера счетов и государственные ID, пока order form это не разрешит. BAA в публичном Cover Page нет."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Базовая поддержка обещана в Cover Page как commercially reasonable efforts. Маркетинг говорит, что Slack включён без доплаты для всех клиентов. Цены premium-уровня не найдено, поэтому ноль не ставится."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Плата за экспорт не найдена. По запросу после окончания вендор удаляет Customer Content за 60 дней. Предоплата возвращается только в узких случаях: неисправленная гарантия функциональности, force majeure от 30 дней, IP-indemnity. Git уменьшает стоимость выноса модели, не контента и embed."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "opaque_credits",
+      "explanation": "Кредит — свёртка токенов, а не вопрос и не токен. Публично известна только цена сверх пакета, $1 за кредит. Размер пакета и курс токен→кредит не опубликованы. Длинный контекст и более сильная модель увеличивают расход того же вопроса. Примеры чисел в API не являются пакетом.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Клиент покупает не кнопку Viewer, а максимальную connection role. Querier на одном подключении делает Standard весь аккаунт пользователя. SCIM создаёт место до входа; first-login provisioning описан как способ это контролировать. Email-only местом не является.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Лицензия — stock именных пользователей на срок. Кредиты — flow за календарный месяц. Запросы склада — отдельный flow, который платится не Omni. Оба потока растут от одной и той же работы аналитика.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "Документация прямо говорит, что один промпт может дать несколько шагов: поиск полей, сборка запроса, визуализация, summary. Routine повторяет промпт по расписанию. Смена данных под дашбордом заново считает AI summary. Каждый такой шаг — кредиты, а порождённый SQL — счёт склада.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Routine и пересчёт summary при изменении данных создаёт кредиты без нового вопроса человека. Доставка по умолчанию сама запускает свежий SQL. Сотрудники Omni, наоборот, в кредиты клиента не входят. Предложение более дорогой модели тратит кредиты только после согласия пользователя.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Склад и собственный ключ LLM оплачиваются вне инвойса Omni. Ключ при этом попадает в cap Omni, так что клиент может упереться в лимит от расхода, который Omni ему не выставляет.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "На границе включённого пакета AI выключается, пока админ не примет поправку overage. После согласия предельная цена — $1 за кредит, и cap снимается со всех organizations аккаунта. Высота обрыва в долларах неизвестна, потому что пакет не опубликован.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Договор сам продлевается на следующий Subscription Period, если не уведомить минимум за 30 дней. Годовые fees невозвратны, кроме узких случаев расторжения. Право поднять цену на продлении в Standard Terms не записано и не опровергнуто: изменение договора требует подписи обеих сторон, но новый период может прийти с новым order form.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Отдельной платы за выгрузку не найдено. Модель можно вести в git, это снижает плату за сам semantic layer. Контент, embed и интеграции остаются работой клиента. После окончания вендор удаляет Customer Content в течение 60 дней по запросу. Денежный exit fee неизвестен.",
+      "evidence_status": "hypothesis"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "AWS listing относит embedding, API и семантический слой к одной user-based подписке. Независимый разбор пишет, что embed для внешних клиентов оценивается отдельно. Order form, который выбрал бы одно из двух, не опубликован.",
+      "evidence_status": "hypothesis"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация ценой через sales: одна и та же роль не имеет публичной ставки, scope сделки определяет order form.",
+      "Land-and-expand на ролях: расширение прав и SCIM увеличивают тип лицензии без отдельного прайса.",
+      "Налог на рост AI: включённый непрозрачный пакет, затем $1 за кредит, плюс склад как внешний расход.",
+      "Субсидированный AI-вход: Omni AI за 0 кредитов в early access и остановка на границе пакета, пока клиент сам не включит overage.",
+      "Годовой prepaid и автопродление удерживают контракт сильнее, чем технический lock-in модели: модель можно вести в git."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "low",
+        "rationale": "Ставок мест нет, /pricing отдаёт 404, кредит не определён в токенах, а вторичные страницы дописывают несуществующие планы."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "low",
+        "rationale": "Роли можно пересчитать, но без ставки это не бюджет. Кредиты одного и того же вопроса плавают из-за контекста, модели и числа tool calls. Продление не имеет опубликованной цены."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Есть cap, downgrade на дешёвую модель, лимиты пользователя, группы и embed entity, first-login provisioning и email-only без лицензии. Агентные routines и максимальная роль легко увеличивают счёт без отдельной покупки."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Тип лицензии совпадает с правом менять модель, писать SQL или только смотреть. Кредит совпадает с работой LLM лишь грубо: клиент не видит, сколько токенов в долларе. Ценность запроса ещё и в складе, вне инвойса Omni."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "unknown",
+        "rationale": "Объёмной скидки в публичных условиях нет. Узкая выборка Vendr не доказывает ни пол, ни потолок большой сделки."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Вопрос связывает кредиты и SQL. Роль на одном подключении задаёт лицензию целиком. Routine связывает расписание, кредиты и склад. Свой ключ бьёт в cap, хотя платится другому провайдеру."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "medium",
+        "rationale": "Автопродление за 30 дней, невозвратная годовая предоплата, usage задним числом и потолок ответственности 0.5 годовых fees. Числового SLA нет. Цену продления terms не фиксируют."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Плата за экспорт не найдена, git забирает модель, удаление контента — 60 дней по запросу. Перенос дашбордов, прав и embed остаётся работой клиента неизвестной стоимости. Предоплата возвращается только в узких случаях расторжения."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "omni.co/pricing на 2026-12-11 — 404. Вендор в ноябре 2026: публичных list prices нет, котировка по users and scope.",
+      "Лицензии Viewer, Standard, Administrator/Developer считаются по максимальной connection role. External users входят, email-only не входят.",
+      "Overage Omni-managed AI — $1.00 за кредит после согласия админа. Сброс 1-го числа в 00:00 UTC. Omni AI — 0 кредитов и выключен по умолчанию.",
+      "Публичный Cover Page: 1 год, годовой инвойс, net 30, уведомление за 30 дней, автопродление, fees non-refundable, ответственность 0.5 fees за 12 месяцев.",
+      "Omni не хранит данные клиента как цену строк. SQL идёт в склад клиента. Лимит UI по умолчанию — 1 000 строк, максимум настройки — 50 000.",
+      "AWS Marketplace показывает единственное измерение Contact Us за $0.001 на 12 месяцев."
+    ],
+    "calculations": [
+      "0 кредитов сверх пакета стоят $0 по опубликованной ставке. Это единственная денежная строка low, и она не делает итог известным.",
+      "Следующий Omni credit после согласия на overage стоит $1. Итог месяца равен неизвестному пакету плюс превышение, поэтому сумма порога не закрыта."
+    ],
+    "inferences": [
+      "Прозрачный per-seat в апрельской статье означает отсутствие capacity-ступеньки, а не наличие прайса.",
+      "Публичный Cover Page не задаёт Use Limitations, значит по разделу 13.1 это ограничение на клик-врап не действует, пока его не внесёт другой Cover Page.",
+      "SCIM — прокси мест: пользователь создаётся до входа. First-login provisioning прямо описан как контроль seat usage.",
+      "Кэш без доплаты не обнуляет склад: доставка по умолчанию выполняет свежий запрос."
+    ],
+    "hypotheses": [
+      "Медиана $27 976 и диапазон $23 000–$54 079 по 37 покупкам Vendr — ориентир реализованной годовой суммы неизвестного состава, не цена 8, 40 или 150 пользователей.",
+      "Embed может быть включён в подписку или оценён отдельно. Источники расходятся, order form не опубликован.",
+      "Год 2 может прийти с новой ценой, хотя одностороннего права менять действующий договор в Standard Terms нет.",
+      "Выход стоит в основном внутренних часов, а не вендорного тарифа на экспорт."
+    ],
+    "contradictions": [
+      "Ноябрь 2026: у Omni нет публичного прайса, цена по users and scope. Апрель 2026: Omni назван transparent per-seat вместе с Looker и Sigma. Применима ноябрьская формулировка плюс 404 на /pricing: форма мест есть, опубликованной ставки нет.",
+      "Vendr на 2026-12-11 показывает медиану $27 976 и диапазон $23 000–$54 079 по 37 покупкам, а ниже утверждает опубликованные планы Starter, Professional и Enterprise по $50–75 и $75–100 за пользователя. Сайт Omni таких планов не содержит. В расчёт взяты только три числа выборки.",
+      "Снимок Vendr у AgentSQL на 2026-10-14: 36 покупок, $22 500–$55 066, та же медиана $27 976. Страница Vendr на 2026-12-11: 37 покупок, $23 000–$54 079. Для текущего ориентира взята страница Vendr от даты анализа.",
+      "AWS listing относит embedding к той же подписке по числу пользователей. Unwind Data пишет, что embedded analytics для клиентов заказчика оценивается отдельно. Ни один из источников не является order form.",
+      "Страница безопасности заявляет независимый HIPAA-аудит. Standard Terms запрещают PHI, пока это прямо не разрешит order form. Аудит не равен разрешению загружать PHI."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "seat_rates_by_license",
+      "potential_effect": "Весь платформенный счёт для 8, 40 и 150 пользователей не восстанавливается. Удвоение команды нельзя перевести в доллары.",
+      "risk": "high",
+      "resolving_data": "Order form со ставками Viewer, Standard и Administrator/Developer, правилом named versus active и тем, что происходит при смене роли в середине года."
+    },
+    {
+      "field": "included_ai_allotment_and_token_conversion",
+      "potential_effect": "При $1 за кредит даже небольшой неизвестный курс токен→кредит делает годовой overage либо нулевым, либо сопоставимым с платформой. Примеры 2 000 и 500 000 кредитов в доках нельзя принимать за пакет.",
+      "risk": "high",
+      "resolving_data": "Размер included allotment в order form и таблица, сколько кредитов списывается с Omni-managed модели на типичный вопрос."
+    },
+    {
+      "field": "embed_commercial_unit",
+      "potential_effect": "Внешние зрители продукта могут оказаться бесплатными внутри подписки, отдельной строкой или обычными Viewer. Для customer-facing аналитики это меняет порядок суммы.",
+      "risk": "high",
+      "resolving_data": "Order form: считаются ли embed users, entities и tenants, и есть ли отдельная embed-платформа."
+    },
+    {
+      "field": "renewal_price_and_true_up",
+      "potential_effect": "Год 2 может остаться равным году 1 или вырасти новым order form. Без true-up рост ролей может остаться бесплатным до продления либо быть выставлен задним числом, если это добавят в Cover Page.",
+      "risk": "high",
+      "resolving_data": "Условие продления о цене и наличие true-up или shelf-discount в order form."
+    },
+    {
+      "field": "extra_organization_and_environment_price",
+      "potential_effect": "Отдельные prod и dev organizations или регион EU/US могут быть вторым контрактом. Динамические environments используют склады клиента и сами по себе цену Omni не показывают.",
+      "risk": "medium",
+      "resolving_data": "Цена дополнительной organization, региона хостинга и non-production instance."
+    },
+    {
+      "field": "implementation_and_partner_fees",
+      "potential_effect": "Включённый Slack не доказывает, что миграция с Looker равна нулю. 7–8 недель с консалтингом могут стоить больше годовой лицензии.",
+      "risk": "medium",
+      "resolving_data": "Statement of work: что входит в подписку, ставка solutions engineering и типичная цена партнёра."
+    },
+    {
+      "field": "warehouse_dollars",
+      "potential_effect": "Полный TCO аналитики может сидеть в Snowflake, BigQuery или Databricks, особенно если AI и доставки множат запросы. В инвойсе Omni этой строки нет.",
+      "risk": "medium",
+      "resolving_data": "Оценка склада на фактическом числе запросов, объёме скана и доле cache hit."
+    },
+    {
+      "field": "vendr_composition",
+      "potential_effect": "Узкий диапазон $23–54 тыс. может описывать маленькие сделки, а не потолок. Текст Vendr про Starter $50–75 и Enterprise $150–250 тыс. противоречит сайту Omni и не используется как ставка.",
+      "risk": "medium",
+      "resolving_data": "Выборка с числом мест, ролями, сроком и годом сделки, либо собственный quote."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_terms",
+      "title": "Terms of Use, Cover Page",
+      "url": "https://omni.co/terms",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_standard_terms",
+      "title": "Omni Analytics Standard Terms",
+      "url": "https://omni.co/pdfs/Omni-Analytics-Inc-Standard-Terms.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pricing_404",
+      "title": "omni.co/pricing",
+      "url": "https://omni.co/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_home",
+      "title": "Omni homepage",
+      "url": "https://omni.co/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_finance",
+      "title": "Best BI tools for finance teams, 2026",
+      "url": "https://omni.co/articles/best-bi-tools-for-finance-teams-2026",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sigma",
+      "title": "Best Sigma alternatives, 2026",
+      "url": "https://omni.co/articles/best-sigma-alternatives-2026",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pbi",
+      "title": "Best Power BI alternatives, 2026",
+      "url": "https://omni.co/articles/best-power-bi-alternatives-for-modern-bi-teams-2026",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_viz",
+      "title": "Best BI tools for data visualization, 2026",
+      "url": "https://omni.co/articles/best-bi-tools-for-data-visualization-2026-governed-charts-custom-viz-and-ai-dashboard-builders",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_ai_usage",
+      "title": "Managing AI credit usage",
+      "url": "https://docs.omni.co/ai/settings/usage",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_permissions",
+      "title": "Connection permissions and license types",
+      "url": "https://docs.omni.co/administration/users/permissions",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_external",
+      "title": "External users",
+      "url": "https://docs.omni.co/administration/users/external-users",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_email_only",
+      "title": "Email-only users",
+      "url": "https://docs.omni.co/administration/users/email-only",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_embed_users",
+      "title": "Managing embed users",
+      "url": "https://docs.omni.co/embed/admin/users",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_embed_arch",
+      "title": "Embed environment architecture",
+      "url": "https://docs.omni.co/guides/embed/embed-development-production-setup",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_omni_ai",
+      "title": "Omni AI model",
+      "url": "https://docs.omni.co/ai/settings/model-providers/omni-ai",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_routines",
+      "title": "AI Routines",
+      "url": "https://docs.omni.co/ai/routines",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_deliveries",
+      "title": "Schedules and alerts",
+      "url": "https://docs.omni.co/share/deliveries",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_warehouse",
+      "title": "Running Omni on billions of rows",
+      "url": "https://omni.co/blog/running-omni-on-billions-of-rows-of-data",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_row_limit",
+      "title": "default_row_limit",
+      "url": "https://docs.omni.co/modeling/models/default-row-limit",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_security",
+      "title": "Security",
+      "url": "https://omni.co/security",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_support",
+      "title": "Customer support",
+      "url": "https://omni.co/customer-support",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_metabase",
+      "title": "Omni versus Metabase",
+      "url": "https://omni.co/omni-vs-metabase",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_okta",
+      "title": "Okta authentication",
+      "url": "https://docs.omni.co/administration/authentication/okta",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_changelog",
+      "title": "Product updates",
+      "url": "https://docs.omni.co/changelog",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_aws",
+      "title": "AWS Marketplace listing",
+      "url": "https://aws.amazon.com/marketplace/pp/prodview-6ohhb7zzk5brq",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_vendr",
+      "title": "Vendr Omni Analytics",
+      "url": "https://www.vendr.com/marketplace/omni-analytics",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_agentsql",
+      "title": "AgentSQL Omni pricing note, 2026-10-14",
+      "url": "https://agentsql.com/omni-analytics-pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_unwind",
+      "title": "Unwind Data Omni pricing",
+      "url": "https://unwinddata.com/omni-pricing",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

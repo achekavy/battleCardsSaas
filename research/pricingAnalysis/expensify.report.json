@@ -1,0 +1,383 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Два плана с помесячным счетом в конце месяца. Collect для нового клиента — $5 за каждого добавленного участника. Control annual — $18 за каждое место в годовом обязательстве плюс $36 за каждого активного сверх этого размера. Control без обязательства — $36 за активного. Доля одобренных USD-расходов на карте Expensify снижает ставку Control вплоть до половины.",
+    "hidden_driver": "Рекламные $9 — это не прайс Control, а пол скидки. Без карты ставка $18 или $36. Скидка равна доле трат на карте и останавливается на 50%, то есть $9 и $18. На Collect счет растет от неактивных участников, а не от числа чеков.",
+    "main_risk": "Годовой размер нельзя уменьшить, а любое увеличение начинает новые 12 месяцев. Auto-increase превращает разовый всплеск активных в новый годовой пол. У self-serve Expensify может сменить цену за 15 дней до следующего цикла, если нет statement of work.",
+    "confidence": "high"
+  },
+  "scope": {
+    "vendor": "Expensify",
+    "version": "Current New Expensify price table for a first workspace created on or after 2025-04-01. Terms of Service last updated 2026-09-10. Classic receipt lines and legacy Collect are recorded and excluded from the totals.",
+    "as_of": "2026-12-11",
+    "geography": "United States",
+    "currency": "USD",
+    "tax_mode": "exclusive",
+    "assumptions": [
+      "New customer, one workspace, one billing owner, taxes excluded.",
+      "Low: Collect pay-per-use, 15 unique members.",
+      "Base: Control annual, 50 committed seats, 50 active members, no card spend.",
+      "High: Control annual, 200 committed seats, 240 active members, no card spend.",
+      "The 30-day trial is not subtracted from the 12 paid months.",
+      "GBP, EUR, AUD and NZD list prices are fixed local rates and are not converted into these totals."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Страница говорит: планы от $5 за участника в месяц, а Control — custom pricing as low as $9.",
+      "Диалог Control называет цены estimated: annual $18 без карты и from $9 с картой; pay-per-use $36 и from $18. Надбавку $36 сверх размера обязательства диалог не показывает.",
+      "FAQ говорит, что annual дает 50% скидку committed members. Это скидка $36 к $18, отдельно от карточной скидки $18 к $9.",
+      "Collect в FAQ — $5 per member. В биллинге это unique member: платят и те, кто в этом месяце ничего не делал.",
+      "SmartScan заявлен безлимитным, и отдельной платы за сканы нет. Travel заявлен как unlimited bookings, но поездка стоит $15 или $25.",
+      "Submit бесплатен и не включает согласования, оплату и учетные интеграции. Платные планы идут после 30-дневного trial.",
+      "Отдельной платы за внедрение, платформу и SSO нет. SSO, ERP и многоуровневые согласования доступны только на Control."
+    ],
+    "formula": "Invoice_month = Base + TripFees + CardBillPayFees + VenmoFees - CardCashBack_if_applied + Taxes. Collect (новый клиент) = unique_members * 5. Control annual = size * 18 * (1-d) + max(0, active - size) * 36 * (1-d). Control pay-per-use = active * 36 * (1-d). d = min(0.50, доля одобренных USD-расходов на карте Expensify); на Collect d = 0. Долгового минимума нет.",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": ["public_working", "lead_form_only"],
+    "searched_locations": [
+      "https://use.expensify.com/savings-calculator",
+      "https://www.expensify.com/pricing and the Control details dialog",
+      "Demo email field on the pricing page",
+      "https://use.expensify.com/resource-center/tools/business-expense-calculator was found and not run",
+      "Help billing articles, terms, travel fees, and bill pay",
+      "No public order form, spreadsheet, or confirmed AWS Marketplace price"
+    ],
+    "formula": "Members below 20: plan = members * $5, and the card percent does not change it. Members of 20 or more: plan = members * $18 * (1 - min(0.50, card_percent/100)). Cash back is 1% of card spend, or 2% of the whole amount once card spend is at least $250,000. The page also adds assumed time savings of $74 per member and 30% of travel spend. It has no input for a committed seat floor or the $36 overage.",
+    "test_results": [
+      "50 members, 0% card, USD: plan $900. Repeated once: $900 again. That is 50 * $18.",
+      "Same 50 members and $100,000 spend: plan is $810 at 10% card, $675 at 25%, $450 at 50% and at 100%. That is a 1:1 discount capped at 50%.",
+      "19 members cost $95. 20 members cost $360. One member stays $5 even at 100% card share.",
+      "Cash back at 100% card share: $2,499.99 on $249,999 and $5,000.00 on $250,000.",
+      "$5,000 of travel spend produced $1,500 of travel savings. That 30% is not an invoice credit.",
+      "GBP, 50 members, 0% card, displayed £900. The help price for that seat is £14, which would be £700."
+    ],
+    "discrepancies": [
+      "The calculator never applies the contractual $36 rate for active members above the annual commitment.",
+      "It moves a customer from $5 to $18 at 20 members. The contract does not. Collect is still offered for teams of 5 to 200.",
+      "Non-USD currencies keep the USD arithmetic and change the symbol. Help publishes different fixed local rates.",
+      "The calculator's card share is a percent of total company spend. Billing help uses approved USD expenses.",
+      "The pricing-page demo form collects an email and does not calculate a price."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Unique member",
+      "definition": "Каждый человек, добавленный в Collect, независимо от действий в месяце. Участник архивного workspace считается только если совершил тарифицируемое действие, например экспорт отчета. Метр действует, если первый workspace организации создан 1 апреля 2025 или позже.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": 5,
+      "unit": "member-month",
+      "evidence_status": "fact",
+      "source_ids": ["src_understand", "src_terms_defs", "src_cancel"]
+    },
+    {
+      "name": "Active member",
+      "definition": "Участник, который за месяц создал, изменил, отправил, согласовал или экспортировал данные расхода либо написал Concierge. Control без обязательства считает всех таких людей. Control annual считает только тех, кто сверх размера подписки. Classic-справка добавляет более длинный список действий, порог в два сообщения, copilots и автоматические действия Concierge.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": 36,
+      "unit": "active member-month",
+      "evidence_status": "fact",
+      "source_ids": ["src_terms_defs", "src_understand", "src_classic_overview"]
+    },
+    {
+      "name": "Subscription size",
+      "definition": "Число мест, которое владелец фиксирует на Control annual. Эти места оплачиваются каждый месяц срока, даже если люди неактивны. Размер можно увеличить в любой момент, уменьшить нельзя. Увеличение начинает новый 12-месячный срок.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": 18,
+      "unit": "committed member-month",
+      "evidence_status": "fact",
+      "source_ids": ["src_understand", "src_annual", "src_cancel"]
+    },
+    {
+      "name": "Expensify Card expense share",
+      "definition": "Доля одобренных USD-расходов workspace за месяц, прошедших по карте Expensify. Это не плата, а множитель скидки Control от 0% до потолка 50%. На Collect подписку карта не удешевляет. У карты UK/EU нет американского cash back.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "share of approved USD expenses",
+      "evidence_status": "fact",
+      "source_ids": ["src_understand", "src_card_perks", "src_calc"]
+    },
+    {
+      "name": "Trip",
+      "definition": "Одна поездка со всеми перелетами, отелями и авто. Плата один раз за поездку: $15 при самостоятельном бронировании и $25, если бронирует, меняет или отменяет поддержка.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 15,
+      "unit": "trip",
+      "evidence_status": "fact",
+      "source_ids": ["src_trips", "src_travel_change"]
+    },
+    {
+      "name": "Card-paid vendor bill",
+      "definition": "Оплата счета поставщика картой через Expensify: 2.9% от суммы. ACH внутри Expensify без опубликованной платы. Это отдельно от платы за участников.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "percent of USD paid",
+      "evidence_status": "fact",
+      "source_ids": ["src_bills"]
+    },
+    {
+      "name": "Card cash back",
+      "definition": "Кредит, не плата. 1% с покупок US-картой и 2% со всей суммы, когда месячные траты по карте достигают $250 000. По умолчанию идет в счет Expensify. Сноска на pricing говорит over $250K, калькулятор переключает ставку ровно на $250 000.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "percent of US card purchases",
+      "evidence_status": "fact",
+      "source_ids": ["src_card_perks", "src_pricing", "src_calc"]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Добавить сотрудника в Collect",
+      "chain": ["Сотрудника добавили в workspace", "Он становится unique member", "Каждый месяц, пока он в списке, он в счете", "Число его чеков отдельную плату не создает"],
+      "billable_links": [
+        "Добавление создает 1 unique member.",
+        "Бездействие месяц не снимает плату.",
+        "Повторные чеки того же человека не добавляют второго участника."
+      ],
+      "factor": {"low": 1, "base": 1, "high": 3}
+    },
+    {
+      "business_action": "Отправить один отчет на Control",
+      "chain": ["Сотрудник создает или отправляет отчет", "Он становится active member на этот месяц", "Согласующий, который сам ничего не сдавал, становится еще одним active member", "Экспорт админом или чат с Concierge может добавить следующего", "Число чеков в отчете плату не умножает"],
+      "billable_links": [
+        "Одно касание отчета в месяце = один active member на человека.",
+        "Согласующий и экспортер вне круга сдающих — дополнительные места.",
+        "Сто чеков одного человека в том же месяце остаются одним active member."
+      ],
+      "factor": {"low": 1, "base": 1.15, "high": 1.4}
+    },
+    {
+      "business_action": "Забронировать поездку из нескольких сегментов",
+      "chain": ["Бронь перелета", "Отель и авто в той же поездке", "Одна trip fee", "Помощь поддержки поднимает ее до $25"],
+      "billable_links": [
+        "Несколько броней внутри одной поездки не создают несколько trip fee.",
+        "Самостоятельная поездка — $15. Поддержка — $25, или +$10, если $15 уже списаны."
+      ],
+      "factor": {"low": 15, "base": 15, "high": 25}
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 900,
+      "currency": "USD",
+      "components": [
+        {"name": "15 unique members * $5 * 12", "amount": 900},
+        {"name": "card discount", "amount": 0},
+        {"name": "taxes", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 10800,
+      "currency": "USD",
+      "components": [
+        {"name": "50 committed seats * $18 * 12", "amount": 10800},
+        {"name": "overage", "amount": 0},
+        {"name": "same 50 seats at a full card discount, $9", "amount": 5400},
+        {"name": "taxes", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 60480,
+      "currency": "USD",
+      "components": [
+        {"name": "200 committed seats * $18 * 12", "amount": 43200},
+        {"name": "40 overage members * $36 * 12", "amount": 17280},
+        {"name": "taxes", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 11232,
+      "currency": "USD",
+      "components": [
+        {"name": "50 committed seats * $18 * 12", "amount": 10800},
+        {"name": "the 51st active member * $36 * 12", "amount": 432}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 19440,
+      "currency": "USD",
+      "components": [
+        {"name": "auto-increase from 50 to 90 seats, new 12-month term at $18", "amount": 19440},
+        {"name": "the same one-month spike if auto-increase is off: 40 * $36", "amount": 1440}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 10800,
+      "currency": "USD",
+      "components": [
+        {"name": "twelve paid months of the base case", "amount": 10800},
+        {"name": "30-day trial", "amount": 0},
+        {"name": "vendor implementation fee", "amount": 0}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 10800,
+      "currency": "USD",
+      "components": [
+        {"name": "second year at the current list, if the price is not changed", "amount": 10800}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": 5400,
+      "currency": "USD",
+      "components": [
+        {"name": "six unused months of the base commitment if cancellation is refused", "amount": 5400},
+        {"name": "export fee", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    }
+  ],
+  "tco": [
+    {"category": "subscription", "amount": 10800, "currency": "USD", "estimate_class": "formula", "note": "Base year: 50 Control seats at $18, billed monthly in arrears. A full card discount on the same seats is $5,400."},
+    {"category": "onboarding", "amount": 0, "currency": "USD", "estimate_class": "exact_public_price", "note": "Expensify publishes no setup or implementation fee. Internal setup time is a separate unknown."},
+    {"category": "data_migration", "amount": null, "currency": "USD", "estimate_class": "unknown", "note": "No priced migration package was found."},
+    {"category": "integration", "amount": null, "currency": "USD", "estimate_class": "unknown", "note": "The API has no published fee and a rate limit of 5 requests per 10 seconds. NetSuite, Sage Intacct and SAML require Control rather than a module price. Customer build hours are unknown."},
+    {"category": "partners", "amount": null, "currency": "USD", "estimate_class": "exact_public_price", "note": "ExpensifyApproved US clients are $18 per seat without the card and as low as $9 with it, with no annual commitment. Partners receive 0.5% of client card volume. Not included in the direct totals."},
+    {"category": "internal_team", "amount": null, "currency": "USD", "estimate_class": "unknown", "note": "Admin hours are not published, so no loaded-cost figure is used."},
+    {"category": "content_operations", "amount": null, "currency": "USD", "estimate_class": "unknown", "note": "The calculator's $74 per member is an assumed labor saving, not a cost."},
+    {"category": "external_infrastructure", "amount": null, "currency": "USD", "estimate_class": "formula", "note": "Trip fee $15 or $25. Card-paid vendor bills 2.9%. ACH bill pay has no published fee. No volume was assumed."},
+    {"category": "compliance", "amount": null, "currency": "USD", "estimate_class": "unknown", "note": "GDPR, PCI and SOC 2 are listed without a separate fee. A customer audit cost was not found."},
+    {"category": "support", "amount": 0, "currency": "USD", "estimate_class": "exact_public_price", "note": "Chat and email are included. An account manager is noted from 100 members. A Concierge chat can make that person an active member on Control."},
+    {"category": "exit", "amount": 5400, "currency": "USD", "estimate_class": "formula", "note": "Remaining six months of the base plan if early cancellation is refused. CSV and API export have no published fee. This is not a full exit cost, because deletion work is unknown."}
+  ],
+  "patterns": [
+    {"pattern": "hidden_proxy_meter", "explanation": "Витрина показывает $9. Договорная ставка — $18 или $36, умноженная на единицу минус доля одобренных USD-расходов на карте, с потолком скидки 50%.", "evidence_status": "fact"},
+    {"pattern": "flow_and_stock", "explanation": "Годовой Control одновременно берет плату за запас мест и за поток активных сверх запаса по двойной ставке. Collect берет только запас unique members.", "evidence_status": "fact"},
+    {"pattern": "seat_minimum", "explanation": "Минимальной численности нет. Годовой размер — это пол: неактивные включенные места все равно оплачиваются, и пол нельзя опустить до конца срока.", "evidence_status": "fact"},
+    {"pattern": "threshold_cliff", "explanation": "51-й активный при размере 50 стоит $36 в месяц вместо $18. Cash back переоценивает весь месяц с 1% на 2% на пороге $250 000. Скачок калькулятора с $95 на 19 людях до $360 на 20 в договор не входит.", "evidence_status": "calculation"},
+    {"pattern": "peak_billing", "explanation": "Включенный auto-increase поднимает размер до пика активных и открывает новый годовой срок. Один высокий месяц превращается в двенадцать месяцев по новой численности.", "evidence_status": "fact"},
+    {"pattern": "renewal_trap", "explanation": "Auto-renew включен по умолчанию. Выключение оставляет pay-per-use по $36 за активного. Рост мест перезапускает 12 месяцев. Досрочный отказ после первого счета решается Expensify. Цену self-serve можно изменить за 15 дней.", "evidence_status": "fact"},
+    {"pattern": "forced_bundle", "explanation": "Цена $9 требует и годового обязательства, и карточной доли на уровне потолка. SSO, ERP и несколько карточных лент не продаются отдельно: они внутри Control.", "evidence_status": "fact"},
+    {"pattern": "paid_security", "explanation": "У SAML нет своей строки в счете. Его нет на Collect, поэтому контроль входа оплачивается переходом с $5 на сетку Control.", "evidence_status": "fact"},
+    {"pattern": "pass_through", "explanation": "Поездки, 2.9% при оплате счетов картой и 3% Venmo идут мимо цены места. ACH без опубликованной платы. Cash back — кредит.", "evidence_status": "fact"},
+    {"pattern": "vendor_generated_usage", "explanation": "Сообщение Concierge входит в billable activity. Classic дополнительно считает автоматические действия Concierge и переписку после двух сообщений.", "evidence_status": "fact"},
+    {"pattern": "double_counting", "explanation": "Classic считает и copilota, и того, за кого он действует. New-определение это правило не повторяет. Считается ли один человек в двух workspace одного владельца дважды, не сказано.", "evidence_status": "hypothesis"},
+    {"pattern": "fan_out", "explanation": "Один отчет может сделать активными сдающего, согласующего и экспортера. Дополнительные чеки того же человека в том же месяце новых мест не дают.", "evidence_status": "inference"},
+    {"pattern": "switching_tax", "explanation": "Неиспользованные месяцы годового срока не возвращаются. Архивация срок не прекращает, а экспорт из архива остается тарифицируемым. Отдельной платы за CSV и API нет.", "evidence_status": "fact"},
+    {"pattern": "opaque_credits", "explanation": "Калькулятор вычитает $74 на человека и 30% travel spend. Это не кредиты счета. Договорные кредиты — карточная скидка и US cash back.", "evidence_status": "fact"}
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по готовности платить: витрина показывает пол цены, а список $18 и $36 лежит в справке и в диалоге.",
+      "Субсидированный вход на Collect и дорогой Control для SSO, ERP и сложных согласований.",
+      "Usage-based growth tax через активных сверх обязательства и через перезапуск срока при росте.",
+      "Перенос колебаний на клиента: карточная доля каждый месяц меняет ставку, а всплеск активных либо стоит вдвое, либо фиксирует новый пол.",
+      "Lock-in годовым полом, запретом уменьшения и невозвратом."
+    ],
+    "assessment": [
+      {"criterion": "transparency", "rating": "medium", "rationale": "Ставки $5, $18, $36, $9 и $18 опубликованы, и калькулятор воспроизводит наклон скидки. Страница при этом называет Control custom и estimated и ведет с $9."},
+      {"criterion": "predictability", "rating": "medium", "rationale": "При фиксированном размере, выключенном auto-increase и стабильной доле карты счет линеен. Доля карты и число активных меняются каждый месяц, а self-serve цена не зафиксирована на срок."},
+      {"criterion": "controllability", "rating": "medium", "rationale": "Клиент решает, кого добавить, какой размер обязать и включен ли auto-increase. Активность, чат с Concierge и доля карты зависят от сотрудников."},
+      {"criterion": "value_alignment", "rating": "medium", "rationale": "Число чеков цену не умножает. На Control платят люди, которые трогают процесс, включая согласующих. На годовом плане платят и за молчащие места внутри обязательства. На Collect платят за весь список."},
+      {"criterion": "scalability", "rating": "medium", "rationale": "Рост внутри уже оплаченного размера ничего не добавляет. Рост сверх него стоит $36 вместо $18, а увеличение обязательства перезапускает год. Отдельной оптовой ступени сверх карточной скидки нет."},
+      {"criterion": "meter_coupling", "rating": "high", "rationale": "Доля расходов на карте меняет ставку места. Касание отчета другим человеком добавляет место. Один владелец объединяет все свои workspace в одну подписку."},
+      {"criterion": "contract_risk", "rating": "high", "rationale": "Годовой пол, перезапуск срока, автопродление, невозврат и право изменить цену за 15 дней. Досрочный выход после первого счета не гарантирован. Statement of work имеет приоритет над terms и свой срок уведомления в 90 дней."},
+      {"criterion": "exit_cost", "rating": "medium", "rationale": "Платы за выгрузку не найдено. Остаток годового срока оплачивается. Архивный экспорт может снова создать active member. Коммерческие данные по калифорнийскому графику могут храниться до 10 лет после договора."}
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Новый Collect с 1 апреля 2025: $5 за unique member в месяц, только pay-per-use, без карточной скидки на подписку.",
+      "Control annual USD: $18 за место внутри размера и $36 за активного сверх размера. Полная карточная скидка снижает эти ставки до $9 и $18.",
+      "Control pay-per-use: $36 за активного, с картой as low as $18.",
+      "Счет выставляется помесячно за прошлый месяц. Налоги в цены не включены. Локальные цены GBP, EUR, AUD и NZD фиксированы, а не пересчитываются по курсу.",
+      "Увеличение годового размера начинает новый 12-месячный срок. Auto-renew по умолчанию включен. Досрочная отмена автоматически одобряется только после одного счета и при нулевом балансе.",
+      "Terms от 10 сентября 2026 позволяют изменить цену за 15 дней до следующего цикла, если statement of work не говорит иного. Оплаченное не возвращается. При конфликте statement of work главнее terms.",
+      "Поездка: $15 самостоятельно и $25 через поддержку. Оплата счета поставщика картой: 2.9%. ACH без платы. US cash back: 1%, и 2% от $250k+ в месяц.",
+      "Публичной платы за внедрение, API, CSV-экспорт и SSO нет. SSO и ERP находятся на Control."
+    ],
+    "calculations": [
+      "Low: 15 * 5 * 12 = $900 в год. Следующий unique member стоит $5 в месяц.",
+      "Base без карты: 50 * 18 * 12 = $10,800. Та же конфигурация при полной карточной скидке: 50 * 9 * 12 = $5,400.",
+      "High без карты: 200 * 18 * 12 + 40 * 36 * 12 = $43,200 + $17,280 = $60,480. Смешанная цена $21 за активного в месяц.",
+      "Порог: 50 мест и 51 активный каждый месяц = $11,232 в год. Маржа 51-го человека — $36 в месяц против $18 внутри размера.",
+      "Плюс 10% активных при том же размере 50: 5 * 36 = $180 в месяц, то есть счет $1,080 вместо $900, плюс 20%. Увеличение обязательства до 55 дает 55 * 18 = $990 и новый годовой срок.",
+      "Удвоение до 100 активных без увеличения размера: 50 * 18 + 50 * 36 = $2,700 в месяц, втрое к базе $900. Увеличение размера до 100: $1,800 в месяц, ровно вдвое, плюс перезапуск срока.",
+      "Stress при auto-increase до 90: 90 * 18 * 12 = $19,440. Тот же всплеск при выключенном auto-increase — $1,440 сверх базы в одном месяце.",
+      "Выход после шести оплаченных месяцев базы, если отмену не одобрили: 6 * 900 = $5,400. Калькулятор на 50 местах и 0% карты дал те же $900 в месяц, дважды.",
+      "Наклон скидки на ставке $18: 10% карты дают $16.20 на человека, 25% дают $13.50, 50% и выше дают $9. Это совпадает с d = min(50%, доля)."
+    ],
+    "inferences": [
+      "Тот же коэффициент d применяется к надбавке $36 и к pay-per-use, потому что справка говорит о скидке на subscription prices и показывает полную скидку на обеих ставках. Калькулятор этот участок не считает.",
+      "Один отчет делает активным каждого, кто его трогает, но не каждого чека. Поэтому коэффициент активных к сдающим около 1.0–1.4, а не число чеков.",
+      "Для крупной компании, где за месяц активна примерно треть людей, Collect по всему списку дороже Control annual с полной карточной скидкой по активной трети: $5 на человека списка против $9 на активную треть, то есть около $3 на человека списка. Без карты Control стоит около $6 на человека списка и уже дороже Collect.",
+      "Высокий коэффициент 3 для Collect — это перевернутая оценка CEO, что у крупных клиентов активна примерно треть компании, если в workspace добавлены все, а не только сдающие."
+    ],
+    "hypotheses": [
+      "Правило Classic, что copilot считается за двоих, может все еще действовать в New Expensify. В новом определении его нет.",
+      "Один человек в двух workspace одного владельца может попасть в счет дважды. Текст говорит, что владелец платит за участников всех своих workspace, и не говорит о дедупликации.",
+      "Строка чека ExpensifyApproved 50% off — это обозначение партнерской ставки $18 или $9, а не вторая скидка поверх нее. Складывать их нельзя, пока нет чека.",
+      "Скачок калькулятора на 20 участниках — модельное допущение витрины, а не правило, которое применит биллинг."
+    ],
+    "contradictions": [
+      "Текущая справка снижает скидку пропорционально доле карты с потолком 50%. Classic, perks карты и AI disclosure от 9 сентября 2026 описывают 50% при доле не ниже половины. Калькулятор показывает, что 50% доли — это точка потолка, а не обрыв с нуля.",
+      "Шаблон Classic-чека все еще содержит Collect annual $10, intro $5 и extra Collect $20. Текущая таблица для нового Collect — плоские $5, для legacy — $5 внутри размера и $10 сверх него либо $10 pay-per-use.",
+      "New и Classic по-разному задают billable activity, включая copilots и порог сообщений.",
+      "Калькулятор с 20 человек считает всех по $18 и не знает ставки $36. Договор позволяет остаться на Collect и берет $36 только за активных сверх годового размера.",
+      "Калькулятор подставляет символ GBP, EUR, AUD или NZD к долларовой арифметике. Справка публикует другие фиксированные ставки.",
+      "Порог 2% cash back: сноска pricing говорит over $250K, perks говорят $250k+, калькулятор включает ровно $250,000.",
+      "Пост от 8 мая 2025 относит Gusto и Zenefits к Collect. Текущее сравнение планов относит HR и payroll-интеграции к Control.",
+      "Classic говорит, что добавление пользователей продлевает срок. Текущая справка говорит, что увеличение начинает новый 12-месячный срок от даты увеличения."
+    ]
+  },
+  "unknowns": [
+    {"field": "Частичная карточная скидка на ставке $36", "potential_effect": "При доле карты 25% калькулятор режет ставку $18 на четверть. Та же четверть на надбавке и на pay-per-use правдоподобна, но отдельным расчетом не подтверждена.", "risk": "medium", "resolving_data": "Чек с известной долей карты ниже 50% и со строкой overage или pay-per-use."},
+    {"field": "Один человек в двух workspace", "potential_effect": "Мультиорганизационный клиент может платить за членство в каждом workspace, а не за уникального человека.", "risk": "high", "resolving_data": "Чек, где один и тот же человек состоит в двух workspace одного владельца."},
+    {"field": "Copilot и порог чата в New Expensify", "potential_effect": "Делегирование и переписка с поддержкой могут добавлять активных сверх сдающих.", "risk": "medium", "resolving_data": "Текст нового чека для действия copilot и для сообщений Concierge."},
+    {"field": "Фактическая цена сделки", "potential_effect": "Все суммы здесь — list price. Statement of work может заменить ставки и одновременно зафиксировать право менять цену.", "risk": "high", "resolving_data": "Order form или statement of work с числом мест, сроком и условием по карте."},
+    {"field": "Gusto на Collect", "potential_effect": "Если синхронизация уехала на Control, покупатель Collect с Gusto переходит на сетку $18/$36.", "risk": "medium", "resolving_data": "Текущая ячейка матрицы для Gusto и Zenefits."},
+    {"field": "Налог и плата за возмещение сотруднику", "potential_effect": "Налог увеличивает каждый итог. Отдельной платы за next-day ACH сотруднику не найдено; если она есть, это второй метр.", "risk": "medium", "resolving_data": "Налоговый режим плательщика и строка чека за employee reimbursement."},
+    {"field": "Первый оплачиваемый месяц после trial и SLA", "potential_effect": "Trial может убрать один месяц из первого года. Кредита за простой в просмотренных документах нет.", "risk": "low", "resolving_data": "Правило биллинга trial и service level schedule."}
+  ],
+  "sources": [
+    {"id": "src_pricing", "title": "Expensify pricing page, USD view and FAQ", "url": "https://www.expensify.com/pricing", "retrieved_at": "2026-12-11"},
+    {"id": "src_modal", "title": "Control plan pricing details dialog", "url": "https://www.expensify.com/pricing", "retrieved_at": "2026-12-11"},
+    {"id": "src_understand", "title": "Understand Expensify Pricing", "url": "https://help.expensify.com/articles/new-expensify/billing-and-subscriptions/explore-plans-subscriptions-and-pricing/Understand-Expensify-Pricing", "retrieved_at": "2026-12-11"},
+    {"id": "src_terms_defs", "title": "Billing terms and definitions", "url": "https://help.expensify.com/articles/new-expensify/billing-and-subscriptions/Learn-About-Billing-Terms-and-Definitions", "retrieved_at": "2026-12-11"},
+    {"id": "src_annual", "title": "Manage annual subscription settings", "url": "https://help.expensify.com/articles/new-expensify/billing-and-subscriptions/manage-your-subscription-and-billing/manage-subscription/Manage-Annual-Subscription-Settings", "retrieved_at": "2026-12-11"},
+    {"id": "src_cancel", "title": "Cancel an annual subscription", "url": "https://help.expensify.com/articles/new-expensify/billing-and-subscriptions/manage-your-subscription-and-billing/manage-subscription/Cancel-an-Annual-Subscription", "retrieved_at": "2026-12-11"},
+    {"id": "src_compare", "title": "Compare Collect and Control", "url": "https://help.expensify.com/articles/new-expensify/billing-and-subscriptions/explore-plans-subscriptions-and-pricing/Compare-Collect-and-Control-Plans", "retrieved_at": "2026-12-11"},
+    {"id": "src_classic_overview", "title": "Classic billing overview", "url": "https://help.expensify.com/articles/expensify-classic/expensify-billing/Billing-Overview", "retrieved_at": "2026-12-11"},
+    {"id": "src_receipt_classic", "title": "Classic receipt breakdown", "url": "https://help.expensify.com/articles/expensify-classic/expensify-billing/Receipt-Breakdown", "retrieved_at": "2026-12-11"},
+    {"id": "src_card_perks", "title": "Expensify Card perks", "url": "https://help.expensify.com/articles/new-expensify/expensify-card/Expensify-Card-Perks", "retrieved_at": "2026-12-11"},
+    {"id": "src_terms", "title": "Terms of Service, updated 2026-09-10", "url": "https://www.expensify.com/terms", "retrieved_at": "2026-12-11"},
+    {"id": "src_privacy", "title": "Privacy Policy, updated 2026-04-01", "url": "https://www.expensify.com/privacy", "retrieved_at": "2026-12-11"},
+    {"id": "src_ai", "title": "Company profile and AI disclosure, verified 2026-09-09", "url": "https://use.expensify.com/ai-disclosure", "retrieved_at": "2026-12-11"},
+    {"id": "src_blog", "title": "Collect plan pricing update, 2025-05-08", "url": "https://use.expensify.com/blog/collect-plan-pricing-update", "retrieved_at": "2026-12-11"},
+    {"id": "src_partner", "title": "ExpensifyApproved partner billing", "url": "https://help.expensify.com/articles/expensify-classic/expensify-partner-program/Partner-Billing-Guide", "retrieved_at": "2026-12-11"},
+    {"id": "src_calc", "title": "Public savings calculator", "url": "https://use.expensify.com/savings-calculator", "retrieved_at": "2026-12-11"},
+    {"id": "src_trips", "title": "Creating trips", "url": "https://help.expensify.com/articles/travel/managing-trips/Creating-Trips", "retrieved_at": "2026-12-11"},
+    {"id": "src_travel_change", "title": "Canceling travel", "url": "https://help.expensify.com/articles/travel/managing-trips/Canceling-Travel-Arrangements", "retrieved_at": "2026-12-11"},
+    {"id": "src_bills", "title": "Pay vendor bills", "url": "https://help.expensify.com/articles/expensify-classic/bank-accounts-and-payments/payments/Receive-and-Pay-Bills", "retrieved_at": "2026-12-11"},
+    {"id": "src_how", "title": "How billing and subscriptions work", "url": "https://help.expensify.com/articles/new-expensify/billing-and-subscriptions/Learn-How-Billing-and-Subscriptions-Work", "retrieved_at": "2026-12-11"},
+    {"id": "src_api", "title": "Expensify API", "url": "https://help.expensify.com/articles/new-expensify/connections/Expensify-API", "retrieved_at": "2026-12-11"},
+    {"id": "src_export", "title": "Export expenses and reports", "url": "https://help.expensify.com/articles/expensify-classic/spending-insights/Export-Expenses-And-Reports", "retrieved_at": "2026-12-11"},
+    {"id": "src_close", "title": "Close your account", "url": "https://help.expensify.com/articles/new-expensify/settings/Close-Your-Expensify-Account", "retrieved_at": "2026-12-11"},
+    {"id": "src_sso", "title": "Set up SAML SSO", "url": "https://help.expensify.com/articles/new-expensify/domains/Set-Up-SAML-SSO", "retrieved_at": "2026-12-11"}
+  ]
+}

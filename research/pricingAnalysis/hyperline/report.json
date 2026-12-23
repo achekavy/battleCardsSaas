@@ -1,0 +1,758 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Launch is a monthly platform fee plus 0.7% of revenue processed, inside two eligibility gates. Growth and Scale are custom quotes. The marketed usage-billing product sits on the unpublished tiers.",
+    "hidden_driver": "The undefined base called revenue processed, plus the cliffs at $2M annual revenue and 100 active subscriptions, where the only public formula ends.",
+    "main_risk": "A buyer who needs usage billing, revenue recognition, Salesforce or more than 100 subscriptions cannot compute the bill. A Launch customer who crosses either gate leaves the published price for a quote.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Hyperline",
+    "version": "Pricing page retrieved 2026-12-11. Terms last updated August 2026. List prices in USD, vendor Hyperline SAS, Paris.",
+    "as_of": "2026-12-11",
+    "geography": "FR",
+    "currency": "USD",
+    "tax_mode": "exclusive",
+    "assumptions": [
+      "New customer. Buyer country not specified. Scenarios use the published USD list price and exclude tax.",
+      "Billing is monthly because that is the only published cadence. Year totals are 12 × $299 plus 0.7% of annual revenue processed.",
+      "Low $250k and 20 subscriptions, base $1M and 50, high $2M and 100, all on Launch with no add-ons.",
+      "Revenue processed is assumed equal to that billed revenue, ex-tax, summed over the year. Hyperline does not define the base.",
+      "Term of 12 months is assumed only to apply the renewal clause. The real term is the order form."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Launch list price is $299/month + 0.7% of revenue processed, capped in the plan card at $2M annual revenue and 100 active subscriptions.",
+      "Growth and Scale are pricing on request. Growth is $2M–$20M and up to 1,000 subscriptions. Scale is above $20M with unlimited subscriptions.",
+      "Usage-based billing, credits and real-time metering are marketed as the product. On the price page they are added at Growth, together with revenue recognition, advanced reporting and Salesforce.",
+      "Dunning is included in every plan. Accounts receivable and Customer intelligence are separate add-ons with no published price.",
+      "The homepage says the team quotes the price. Every plan button on the pricing page goes to /talk-to-sales.",
+      "99.97% uptime is a marketing statement. The SLA annex is not public.",
+      "Hyperline does not process payments. Provider fees sit outside the 0.7%."
+    ],
+    "formula": "Launch ex-tax: Invoice_month = 299 + 0.007 × RevenueProcessed_month, while the account stays inside $2M annual revenue and 100 active subscriptions and buys no add-on. Invoice_year = 3588 + 0.007 × RevenueProcessed_year under that same assumption. Above either gate, or for usage billing: Invoice = OrderForm, unpublished.",
+    "minimum": 299,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://www.hyperline.co/pricing HTML on 2026-12-11: static $299 and 0.7%, no calculator widget, no price function",
+      "https://www.hyperline.co/talk-to-sales",
+      "https://www.hyperline.co/ FAQ answer on cost",
+      "https://www.hyperline.co/privacy-policy Pricing Builder by Hyperline in ChatGPT",
+      "docs.hyperline.co metering, rate limits, sandbox, imports, exports",
+      "https://trust.hyperline.co/documents",
+      "site search for calculator, estimate, quote, order form PDF",
+      "https://www.usagepricing.com/blueprint/hyperline editorial mention of a calculator",
+      "AWS Marketplace listing for Hyperline: not found"
+    ],
+    "formula": null,
+    "test_results": [
+      "Launch, Growth and Scale buttons in the 2026-12-11 pricing HTML all target https://www.hyperline.co/talk-to-sales.",
+      "The page displays $299/month and 0.7% as static copy. No calculator request and no price function were found.",
+      "The demo form was not submitted. Its fields render on the client and were not read.",
+      "Pricing Builder in the privacy policy is a ChatGPT lead tool for the prospect's own pricing benchmark, not a Hyperline invoice calculator."
+    ],
+    "discrepancies": [
+      "The sales form returns no number, so it cannot be checked against $299 + 0.7%.",
+      "usagepricing.com mentions a Hyperline pricing calculator. That page is an editorial site, not Hyperline, and was not treated as a vendor calculator."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Launch platform fee",
+      "definition": "Fixed monthly fee for the Launch plan, published as $299/month. It is a recurring subscription charge, not a usage meter. No annual price is published.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_terms"
+      ]
+    },
+    {
+      "name": "Revenue processed",
+      "definition": "Launch adds 0.7% of revenue processed. Hyperline does not publish whether the base is invoiced or collected, gross or net, inclusive of tax, reduced by credits, refunds or failed payments, or in which currency. No per-event rate is published.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.007,
+      "unit": "USD of revenue processed",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing"
+      ]
+    },
+    {
+      "name": "Annual revenue band",
+      "definition": "Eligibility gate, not a unit price. Launch is listed up to $2M annual revenue, Growth for $2M–$20M, Scale above $20M. The page does not say whether this is the client's total revenue or revenue processed through Hyperline, nor the measurement window.",
+      "aggregation": "unknown",
+      "quota": 2000000,
+      "overage_rate": null,
+      "unit": "USD annual revenue",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_terms"
+      ]
+    },
+    {
+      "name": "Active subscriptions",
+      "definition": "Eligibility gate. Launch up to 100 active subscriptions, Growth up to 1,000, Scale unlimited. No per-subscription price is published. The page does not define active: trial, paused, past_due, or ended subscriptions are unspecified. Aggregation (point in time versus peak) is unpublished.",
+      "aggregation": "unknown",
+      "quota": 100,
+      "overage_rate": null,
+      "unit": "active subscription",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing"
+      ]
+    },
+    {
+      "name": "Usage events ingestion rate",
+      "definition": "Technical fair-use limit on the events API, not a priced Hyperline meter. POST /v1/events/batch allows 50,000 events per 10 seconds per account and 5,000 events per request. Excess requests receive HTTP 429. Higher limits are discussed in in-app chat with no published price. On Launch, complex usage billing is not in the plan.",
+      "aggregation": "sum",
+      "quota": 50000,
+      "overage_rate": null,
+      "unit": "events per 10 seconds",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_docs_ratelimit",
+        "src_pricing"
+      ]
+    },
+    {
+      "name": "Accounts receivable and Customer intelligence add-ons",
+      "definition": "Optional modules that can be added to any plan, subscribed for the same term as the plan unless stated otherwise, and invoiced separately when subscribed. No public price. Dunning is already included in Launch, so the accounts-receivable module is an additional product, not the included dunning line.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "module",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_terms",
+        "src_home"
+      ]
+    },
+    {
+      "name": "Separate plan per affiliated entity",
+      "definition": "Terms §5: the client shall not use the Services to issue invoices for an affiliated entity. That entity must subscribe to a separate Plan. This is a contractual quantity of subscriptions, not a usage meter. Scale's multi-entity feature does not, by itself, show a waiver: the contract prevails over annexes.",
+      "aggregation": "unique",
+      "quota": 1,
+      "overage_rate": null,
+      "unit": "plan per affiliated legal entity",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_terms",
+        "src_pricing"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "The client invoices its own customer through Hyperline",
+      "chain": [
+        "commercial agreement",
+        "invoice issued",
+        "payment collected or failed",
+        "credit note or refund",
+        "revenue processed"
+      ],
+      "billable_links": [
+        "Whether the issued invoice, the collected payment, or both increment revenue processed is unpublished.",
+        "Whether a credit note or a failed payment reduces the 0.7% base is unpublished."
+      ],
+      "factor": {
+        "low": 0.85,
+        "base": 1.0,
+        "high": 1.2
+      }
+    },
+    {
+      "business_action": "The client sends product usage events into Hyperline",
+      "chain": [
+        "product action",
+        "usage event",
+        "aggregator",
+        "invoice to the client's customer",
+        "revenue processed"
+      ],
+      "billable_links": [
+        "An event consumes the technical rate limit and does not have a published per-event price on Launch.",
+        "The event can raise the Hyperline bill only later, if it increases the revenue Hyperline counts as processed. That link is a hypothesis."
+      ],
+      "factor": {
+        "low": 0,
+        "base": 0,
+        "high": null
+      }
+    },
+    {
+      "business_action": "The client bills an affiliated legal entity",
+      "chain": [
+        "affiliate needs invoices",
+        "separate Hyperline plan"
+      ],
+      "billable_links": [
+        "Terms require a separate plan for the affiliate. That is one additional subscription. Its price is the affiliate's order form."
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 1
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 5338,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "platform_fee",
+          "amount": 3588
+        },
+        {
+          "name": "revenue_processed_fee",
+          "amount": 1750
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 10588,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "platform_fee",
+          "amount": 3588
+        },
+        {
+          "name": "revenue_processed_fee",
+          "amount": 7000
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 17588,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "platform_fee",
+          "amount": 3588
+        },
+        {
+          "name": "revenue_processed_fee",
+          "amount": 14000
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "platform_fee",
+          "amount": null
+        },
+        {
+          "name": "revenue_processed_fee",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "stress",
+      "total": 3099,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "platform_fee",
+          "amount": 299
+        },
+        {
+          "name": "revenue_processed_fee",
+          "amount": 2800
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 10588,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "platform_fee",
+          "amount": 3588
+        },
+        {
+          "name": "revenue_processed_fee",
+          "amount": 7000
+        },
+        {
+          "name": "add_ons",
+          "amount": null
+        },
+        {
+          "name": "implementation",
+          "amount": null
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        },
+        {
+          "name": "payment_provider_fees",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "platform_fee_if_list_unchanged",
+          "amount": 3588
+        },
+        {
+          "name": "revenue_processed_fee_if_rate_unchanged",
+          "amount": 7000
+        },
+        {
+          "name": "renewal_uplift",
+          "amount": null
+        }
+      ],
+      "evidence_status": "hypothesis"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "data_retrieval_after_termination",
+          "amount": null
+        },
+        {
+          "name": "reimplementation_elsewhere",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 10588,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Launch list: $3,588 per year + 0.7% of revenue processed. Base assumption $1,000,000 gives $10,588 ex-tax. Growth and Scale amounts are the order form."
+    },
+    {
+      "category": "subscription",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Accounts receivable and Customer intelligence add-ons. Price unpublished. Same term as the plan unless stated otherwise."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Pricing page describes a dedicated implementation team and does not list a fee. Review sites say simple deployments have no setup fee and complex ones depend on scope. That fee is not in the terms."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "API import of customers, subscriptions and invoices is documented. Historical invoices do not post to the ledger unless Hyperline replays them. Vendor claims 300+ migrations. No price."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Core accounting and CRM connectors are in Launch. Salesforce starts on Growth. NetSuite and custom integrations start on Scale. Engineering time is not priced."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "To collect cards or direct debit the client pays its payment provider. Rates are the provider's, not Hyperline's. Anrok and Sphere, if used, bill separately."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Catalog, quotes, event instrumentation and reconciliation stay with the client. Hours and hourly cost were not provided, so no internal cost is computed."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Price books, clauses, dunning copy and credit rules are configured by the client. No vendor operations fee is published beyond the plan."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Usage ingestion can read BigQuery, Snowflake, MongoDB or Postgres. Those warehouses are the client's. Launch does not include complex usage billing, so a Launch-only subscription may not need them."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "SOC 2 Type II and ISO 27001:2022 are vendor certifications. Reports and the DPA are on request. No customer-facing compliance SKU price. The client's own audit effort is unpublished."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Support is part of the services. Priority support is listed on Growth. A dedicated success manager and custom SLAs are listed on Scale. No standalone support price."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Access ends at termination. Invoices are available for a rolling 12 months during the contract. Exports exist before exit. Post-termination retrieval cost is in the unpublished DPA. No refund of fees already paid."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "The priced variable is revenue processed, and the page does not define the base. Annual revenue and active-subscription count are visible eligibility gates that select the plan. Together they decide both the rate and whether a public rate exists at all.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Launch bills a flow (0.7% of revenue processed) and enforces two stock gates (annual revenue band and active subscriptions). The stock gates have no per-unit price. Crossing either one leaves the published formula.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "At $2,000,000 annual revenue or 100 active subscriptions, Launch's published formula stops. The next plan, Growth, has no public price and no published statement that 0.7% continues. The following visible band is 1,000 subscriptions and $20M, then Scale.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Usage-based and hybrid pricing, complex usage billing, revenue recognition, advanced reporting, multi-currency and Salesforce are on Growth. Advanced approvals, NetSuite, custom integrations, multi-entity and a dedicated success manager are on Scale. A buyer who needs those capabilities cannot stay on the only published price.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "The contract auto-renews for a period equal to the initial term unless either party gives written notice at least 30 days before expiry. Fees are non-refundable. After the fee period on the order form, Hyperline may change fees; the client then has 30 days to terminate. Silence accepts amended terms at renewal. If Hyperline terminates for the client's breach, fees remain payable until the original end date.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Payment collection fees sit with Stripe, Adyen, GoCardless, Mollie or Airwallex. Hyperline's 0.7% is a separate percentage on revenue processed. Tax-engine subscriptions for Anrok or Sphere are not priced on the Hyperline page.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Sandbox is included as test mode on the account and is not a separate SKU. An affiliated legal entity that needs invoices must buy its own plan. Multi-entity consolidation is a Scale feature with an unpublished price.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "During the contract, issued invoices stay available for a rolling 12 months only, and Hyperline says it is not a legal archive. On termination, platform access stops and the fate of client data is in the DPA, which is issued on request. CSV, API and PostgreSQL exports exist while the contract is active, and no export fee is published.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "double_counting",
+      "explanation": "If revenue processed counts an invoice and also the later collection, or counts a gross amount and does not subtract a credit note, the same commercial outcome would be measured twice. The public page does not resolve this. It is a definition risk, not a confirmed rule.",
+      "evidence_status": "hypothesis"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Price discrimination by the customer's revenue band and active-subscription count.",
+      "Usage-based growth tax on Launch: 0.7% of revenue processed on top of a flat fee.",
+      "Land and expand: one published entry price, and usage billing, revenue recognition and enterprise controls on a quote.",
+      "A value proxy (share of revenue running through the platform) combined with hard eligibility cliffs.",
+      "Volume risk sits with the customer. The vendor can also reprice after the initial fee period.",
+      "Modular add-ons with unpublished prices, and a separate plan per affiliated entity.",
+      "Switching cost from billing data: 12-month invoice availability and access that ends with the contract."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "low",
+        "rationale": "Launch prints two numbers and withholds the definition of revenue processed. Two of three plans, both add-ons, implementation and the SLA annex have no public price or text. The list price is not a realized deal price."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "low",
+        "rationale": "Inside Launch the marginal rate is a flat 0.7%, so the variable part is linear. The bill still moves with an undefined base, and at $2M or 100 subscriptions the public formula ends. After the initial fee period the vendor may change the price."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "The client decides how much revenue and how many subscriptions run through Hyperline, and sandbox is included. The client does not control the unpublished definition of the 0.7% base, mid-term treatment of the cliffs, or affiliate-plan rules."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "A percentage of revenue processed tracks billing volume for a subscriptions customer on Launch. The usage-billing capability the site leads with is sold on a custom tier, so the public price is aligned with a narrower product than the homepage."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "low",
+        "rationale": "The published formula covers a band and then stops. There is no public marginal price for the next subscription, the next dollar above $2M, or for events. Effective list cost falls from 2.135% of revenue at $250k to 0.879% at $2M, then becomes unknown."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "One flow fee, two stock gates, plan-gated modules, and a per-entity plan are coupled. Usage events are not priced per event on Launch, but the invoices they create may feed revenue processed."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Auto-renewal on 30 days' notice, non-refundable fees, a post-term price-change right, silence-as-acceptance of amended terms, fees due through the original end date on a client breach, French law, and a liability cap of 12 months of fees."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "CSV, API and PostgreSQL export exist during the term, which gives a planned exit a path. Invoices are kept only 12 months rolling, Hyperline disclaims archival, and post-termination return of data is in a DPA that is not public. The cash cost of exit is unknown, not zero."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "On 2026-12-11 the pricing page shows Launch at $299/month + 0.7% of revenue processed, up to $2M annual revenue and 100 active subscriptions.",
+      "Growth and Scale say Pricing on request. Growth is $2M–$20M and up to 1,000 active subscriptions. Scale is above $20M and unlimited subscriptions.",
+      "Compare table: complex usage billing, advanced reporting, revenue recognition and Salesforce are offered on two of three plans. Advanced approval flows, NetSuite and custom integrations are offered on one plan. The plan cards place those additions on Growth and Scale.",
+      "Every plan CTA in the pricing HTML points to /talk-to-sales.",
+      "Terms updated August 2026: fees from the order form, exclusive of tax, non-refundable, fixed for the annex period, then changeable with 30 days to terminate. Auto-renewal with 30 days' notice. Invoices available 12 months rolling. Affiliates need a separate plan. French law.",
+      "Hyperline states it is not a payment processor and names Stripe, Adyen, GoCardless, Mollie and Airwallex.",
+      "Events API: 50,000 events per 10 seconds per account. Sandbox is included as test mode. Exports to PostgreSQL, CSV, XLSX and JSON exist during the subscription.",
+      "SOC 2 Type II and ISO 27001:2022 are claimed. The reports and the DPA are on request."
+    ],
+    "calculations": [
+      "Launch year, ex-tax = 3588 + 0.007 × revenue processed. Low $250,000 → $5,338. Base $1,000,000 → $10,588. High $2,000,000 → $17,588.",
+      "Effective list rate: low 2.1352% of revenue, base 1.0588%, high 0.8794%.",
+      "The 0.7% exceeds the $3,588 platform fee once annual revenue processed exceeds $512,571.43.",
+      "Plus 10% revenue on the base case ($1.1M) → $11,288. The increment is $700, which is 0.7% of $100,000.",
+      "Doubling the base case from $1M to $2M stays on Launch and moves the bill from $10,588 to $17,588.",
+      "A single month with $400,000 processed, still inside the annual gate, is $3,099 that month (299 + 2,800).",
+      "At $0 revenue processed the published Launch floor is $299 per month, $3,588 per year, ex-tax."
+    ],
+    "inferences": [
+      "The pricing page, not the homepage, is the applicable description of what the published $299 buys.",
+      "Active subscriptions and the revenue band are gates. They are not multiplied by a unit price in the public formula.",
+      "Hyperline user seats are not a published meter.",
+      "List price and a signed order form are different. No public Hyperline invoice was found to show a realized price.",
+      "Dunning in Launch and the accounts-receivable add-on are different line items."
+    ],
+    "hypotheses": [
+      "UsagePricing describes a few days in late July 2026 when Launch was a flat $599 and then returned to $299 + 0.7%. The current page matches the later price. The swing itself was not checked in an archive and rests on one editorial source.",
+      "Review sites say simple implementations have no setup fee and quote a 99.80% contractual SLA. Neither figure is in the public terms or price page.",
+      "Revenue-processed factor 0.85 / 1.0 / 1.2 is a range around an undefined base, not a measured coefficient.",
+      "A Growth order form might price events, drop the 0.7%, or keep both. None of those is published."
+    ],
+    "contradictions": [
+      "The homepage and the usage product page present usage-based billing as a core product. The pricing page places usage-based and hybrid pricing, and complex usage billing, on Growth and Scale, which have no public price. Launch, the only priced plan, lists subscriptions, CPQ, invoicing, dunning and core integrations.",
+      "Marketing pages state 99.97% uptime. quote-to-cash-software.com states a contractual 99.80% monthly availability SLA with service credits. The terms list an SLA annex and do not publish the percentage, so the contractual commitment is not established by either number."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "revenue_processed_definition",
+      "potential_effect": "The 0.7% base can move the Launch bill by the tax gross-up, refunds, credits and failed payments. On the base scenario that is $7,000 before any definition adjustment.",
+      "risk": "high",
+      "resolving_data": "Order form or billing schedule that defines revenue processed, the measurement window, currency conversion, and the treatment of credit notes and failed charges."
+    },
+    {
+      "field": "growth_and_scale_price",
+      "potential_effect": "Any buyer above $2M revenue, above 100 active subscriptions, or needing usage billing, revenue recognition, Salesforce or NetSuite has no public price. The entire bill is a quote.",
+      "risk": "high",
+      "resolving_data": "Order form or written quote for Growth and Scale, including whether a revenue percentage remains."
+    },
+    {
+      "field": "addon_prices",
+      "potential_effect": "Accounts receivable and Customer intelligence can add an unpublished recurring fee for the whole plan term.",
+      "risk": "medium",
+      "resolving_data": "Module price list or order-form lines for the two add-ons."
+    },
+    {
+      "field": "mid_term_band_crossing",
+      "potential_effect": "A spike that pushes annual revenue through $2M, or the 101st active subscription, may force a Growth quote. The terms freeze fees during the order-form period, so the timing of the reprice is unresolved.",
+      "risk": "high",
+      "resolving_data": "Order form clause on eligibility true-up, upgrade, and whether the 0.7% survives the upgrade."
+    },
+    {
+      "field": "implementation_fee",
+      "potential_effect": "A scoped migration can be a one-time services charge or included. Review sites say simple deployments are free; the vendor page does not state a price either way.",
+      "risk": "medium",
+      "resolving_data": "Statement of work with implementation, migration and training fees."
+    },
+    {
+      "field": "sla_credits",
+      "potential_effect": "Marketing uptime is 99.97%. A review site says the contract is 99.80% with credits. Without Annex 2, service credits and exclusions are unknown. Scale advertises custom SLAs.",
+      "risk": "medium",
+      "resolving_data": "Annex 2 SLA, including the availability percentage, exclusions and credit schedule."
+    },
+    {
+      "field": "exit_data_retrieval",
+      "potential_effect": "After termination the client may lose platform access to invoices older than the rolling 12-month window and to data whose return is specified only in the DPA. Rebuilding billing history elsewhere is an unpriced exit cost.",
+      "risk": "high",
+      "resolving_data": "DPA deletion and return clause, plus a written list of datasets available for export and for how long after notice."
+    },
+    {
+      "field": "renewal_price",
+      "potential_effect": "Year-2 list price can change. The client can leave on 30 days' notice after a fee change, and unpaid term fees still run to the end date.",
+      "risk": "medium",
+      "resolving_data": "Order form fee period, renewal cap, and notice mechanics."
+    },
+    {
+      "field": "vat",
+      "potential_effect": "Tax is extra. A French taxable supply would add VAT on top of the USD or EUR fee. The rate is not in the public terms.",
+      "risk": "medium",
+      "resolving_data": "Invoice or tax clause for the client's country and VAT number."
+    },
+    {
+      "field": "realized_deal_price",
+      "potential_effect": "No public order form or invoice of Hyperline's own fee was found. The $299 + 0.7% figure is list price. A negotiated order form can differ.",
+      "risk": "medium",
+      "resolving_data": "Executed order form or invoice for a comparable volume and date."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_home",
+      "title": "Hyperline homepage",
+      "url": "https://www.hyperline.co/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pricing",
+      "title": "Hyperline pricing",
+      "url": "https://www.hyperline.co/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_terms",
+      "title": "Hyperline terms and conditions",
+      "url": "https://www.hyperline.co/terms-and-conditions",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sales",
+      "title": "Hyperline talk to sales",
+      "url": "https://www.hyperline.co/talk-to-sales",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_usage",
+      "title": "Hyperline usage-based billing",
+      "url": "https://www.hyperline.co/products/usage-based",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_q2c",
+      "title": "Hyperline quote-to-cash",
+      "url": "https://www.hyperline.co/products/platform-capabilities/quote-to-cash",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_privacy",
+      "title": "Hyperline privacy policy",
+      "url": "https://www.hyperline.co/privacy-policy",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_security",
+      "title": "Hyperline security docs",
+      "url": "https://docs.hyperline.co/security",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_trust",
+      "title": "Hyperline trust center documents",
+      "url": "https://trust.hyperline.co/documents",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_docs_metering",
+      "title": "Hyperline usage metering docs",
+      "url": "https://docs.hyperline.co/docs/subscriptions/metering",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_docs_sandbox",
+      "title": "Hyperline sandbox docs",
+      "url": "https://docs.hyperline.co/docs/getting-started/sandbox",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_docs_ratelimit",
+      "title": "Hyperline API rate limits",
+      "url": "https://docs.hyperline.co/developers/rate-limiting",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_docs_import",
+      "title": "Hyperline historical import guide",
+      "url": "https://docs.hyperline.co/guides/importing-historical-data",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_docs_export",
+      "title": "Hyperline automated exports",
+      "url": "https://docs.hyperline.co/docs/analytics/automated-exports",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_docs_reports",
+      "title": "Hyperline reports",
+      "url": "https://docs.hyperline.co/docs/analytics/reports",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_usagepricing",
+      "title": "UsagePricing Hyperline blueprint",
+      "url": "https://www.usagepricing.com/blueprint/hyperline",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_orb",
+      "title": "Orb blog: Hyperline pricing",
+      "url": "https://www.withorb.com/blog/hyperline-pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_qtc",
+      "title": "Quote-to-Cash Scorecard Hyperline review",
+      "url": "https://quote-to-cash-software.com/reviews/hyperline/",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

@@ -1,0 +1,794 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Две опубликованные модели. Basic, Pro и Plus: безлимитные разговоры и плата за каждый логин сотрудника, 29, 49 или 69 USD в месяц, годовая предоплата минус 10%. Starter и непрозрачные Volume Pro и Volume Plus: безлимитные сотрудники и лимит активных разговоров, Starter 59 USD за 500. Сверху отдельный meter AI Agent: 0,85 USD за resolution, с маленькой включённой квотой только на seat-планах.",
+    "hidden_driver": "На seat-планах счёт двигают логины, включая просмотр без ответа, и AI resolutions после 5, 10 или 20 на место. На Starter счёт двигает первый клиентский ответ человека, чатбота или автоответчика, а каждый AI resolution стоит 0,85 USD без включённой квоты.",
+    "main_risk": "Автоответ и AI Agent на Starter превращают входящий поток сразу в два meter: разговор в пакете по 15 USD за 100 штук, если действует листинг Shopify, и 0,85 USD за каждое полное закрытие AI. Годовая предоплата не возвращается и продлевается по текущей цене.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Re:amaze (Lantirn, Inc., компания GoDaddy)",
+    "version": "Публичная сетка на 2026-12-11. Terms of Service от 2025-10-03. DPA от 2024-07-10. Годовой блог от 2023-06-09 сохранён как старая версия скидки.",
+    "as_of": "2026-12-11",
+    "geography": "США, list price в USD для нового клиента. Отдельного странового прайса нет.",
+    "currency": "USD",
+    "tax_mode": "List price без налога. Terms допускают местные сборы и налоги сверху суммы checkout.",
+    "assumptions": [
+      "Новый клиент, сегмент ecommerce helpdesk. Объёмы в запросе не заданы и взяты как low, base и high.",
+      "Low: Starter, 4 сотрудника, 400 разговоров, AI overage выключен.",
+      "Base: Pro, 5 сотрудников, 40 AI resolutions при включённых 50.",
+      "High: Plus, 20 сотрудников, 800 AI resolutions при включённых 400.",
+      "Порог Starter посчитан по пакетам Shopify: 15 USD за каждые 100 разговоров сверх 500. Страница pricing этот пакет не печатает.",
+      "Счета Twilio, Aircall и других каналов в итог Re:amaze не входят."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Страница pricing показывает Basic 29, Pro 49 и Plus 69 USD за team member в месяц и годовые 26,10, 44,10 и 62,10 при подписи Save 10%.",
+      "Там же: без контракта, без обязательств, без карты на старте, отмена в любой момент без cancellation fee.",
+      "Email и соцканалы помечены Unlimited на всех трёх seat-планах. Бренды: 1 на Basic и Unlimited на Pro и Plus.",
+      "Billing-статья: на seat-планах безлимитны разговоры, платят за staff users. Пользователь — любой логин, который управляет разговорами или только смотрит их.",
+      "Starter на странице: 59 USD flat, все функции Basic, безлимит сотрудников, лимит 500 responded conversations. В годовом положении тумблера блок Starter скрыт.",
+      "AI Agent входит в Basic, Pro и Plus: 5, 10 и 20 resolutions на пользователя в месяц, дальше 0,85 USD. На volume-планах квоты нет, каждая resolution стоит 0,85 USD.",
+      "Trial 14 дней включает функции Basic, Pro и Plus и не выставляет счёт, пока аккаунт не продолжают.",
+      "Shopify-листинг добавляет то, чего нет на pricing: пакеты Starter по 100 разговоров за 15 USD, 1000 бесплатных push на Basic и 2000 на Plus."
+    ],
+    "formula": "Invoice_t = Base(plan, seats or Starter) + ConversationPacks_t + AIResolutions_t + CustomAddons + Services - Discounts + ExternalChannelBills + Taxes. User-based monthly Base = seats x {Basic 29, Pro 49, Plus 69}. User-based annual prepay = seats x monthly x 0.90 x 12, which is 313.20, 529.20, or 745.20 per seat. AIResolutions on user plans = max(0, resolutions - seats x {5, 10, 20}) x 0.85. Starter Base = 59. Shopify packs = ceil(max(0, conversations - 500) / 100) x 15. Volume AIResolutions = resolutions x 0.85 with no included quantity. Volume Pro, Volume Plus, and named add-ons such as Multi-Brand have no public rate. External SMS and voice bills are paid to the customer's own providers. Taxes are extra when a locality charges them.",
+    "minimum": 29,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "not_found"
+    ],
+    "searched_locations": [
+      "https://www.reamaze.com/pricing HTML price grid and annual/monthly toggle",
+      "https://www.reamaze.com/calculator, /estimate, /quote, and /pricing/calculator return the homepage shell, not a pricing tool",
+      "Request a Demo modal on the marketing site: company, URL, current helpdesk, current spend, ecommerce platform, agent buckets 1-3, 4-6, 7-10, 10+. It submits a demo request and returns no price",
+      "https://support.reamaze.com/kb/plan-settings/managing-your-subscription-and-payment-method",
+      "https://apps.shopify.com/reamaze static plan cards",
+      "No public spreadsheet, PDF quote, or partner calculator with formulas was found"
+    ],
+    "formula": "На публичной странице нет ввода мест или разговоров. Годовая цена в вёрстке равна месячной × 0,9: 29 × 0,9 = 26,10; 49 × 0,9 = 44,10; 69 × 0,9 = 62,10. Годовой итог одного места: 313,20, 529,20 и 745,20. Форма Request a Demo спрашивает текущий расход, платформу и корзину агентов 1–3, 4–6, 7–10, 10+ и цену не возвращает.",
+    "test_results": [
+      "HTML pricing, тумблер Annually по умолчанию: Basic 26,10, Pro 44,10, Plus 62,10. Monthly скрыт, блок Starter скрыт.",
+      "Тот же HTML при monthly: Basic 29, Pro 49, Plus 69, Starter 59 flat.",
+      "Shopify listing повторяет годовые итоги 313,20, 529,20 и 745,20, то есть unit × 12. Повтор того же ввода даёт те же числа: это статическая сетка, не серверный расчёт.",
+      "URL /calculator, /estimate, /quote и /pricing/calculator отдают оболочку главной, не калькулятор."
+    ],
+    "discrepancies": [
+      "Калькулятора с вводом объёма нет. Сетка и тумблер только переключают уже напечатанную цену места.",
+      "Billing-статья пишет годовую скидку 5%. Страница и Shopify сходятся на 10%.",
+      "Pricing пишет лимит Starter 500 без цены превышения. Shopify пишет пакеты по 15 USD."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Staff user",
+      "definition": "On Basic, Pro, and Plus, anyone with login credentials to manage or view conversations. The billing example is five Basic users at $29 = $145. Rates are Basic $29, Pro $49, Plus $69 per user per month, or $26.10, $44.10, and $62.10 when billed annually. Activity is not part of the definition. Volume plans do not charge this meter and allow unlimited staff. Each person needs their own login; deleting a user is permanent, and archiving requires support.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "staff user / month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_billing",
+        "src_staff",
+        "src_shopify"
+      ]
+    },
+    {
+      "name": "Active / responded conversation",
+      "definition": "On Starter, Volume Pro, and Volume Plus this is the primary meter. The billing article defines an active conversation as any conversation with at least one customer-facing reply from a staff member, chatbot, or autoresponder. Starter includes 500 per month and Basic features. The pricing page and the Shopify listing call the same allowance responded conversations. User-based plans state that conversation volume is unlimited.",
+      "aggregation": "sum",
+      "quota": 500,
+      "overage_rate": 15,
+      "unit": "pack of 100 conversations above 500 on Starter",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_billing",
+        "src_shopify",
+        "src_states",
+        "src_delete"
+      ]
+    },
+    {
+      "name": "AI Agent resolution",
+      "definition": "One conversation thread handled entirely by the AI Agent and not escalated to a human. Multiple messages in the thread count once. Escalated threads count zero. Basic, Pro, and Plus include 5, 10, and 20 resolutions per staff seat per month. Further resolutions are $0.85. If Usage Overage is off, classic chatbots continue at no AI charge. Volume plans include no allowance and bill every resolution at $0.85.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": 0.85,
+      "unit": "resolution",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_ai",
+        "src_shopify"
+      ]
+    },
+    {
+      "name": "Push campaign send",
+      "definition": "A send to a subscribed device. Invalid devices are excluded and removed. Every subscribed account gets 1,000 sends per month. Plus gets 2,000. The allowance resets on the account payment date. An audience larger than the remainder is truncated. No paid overage rate is published. The Shopify card lists 1K free push on Basic and 2K free on Plus.",
+      "aggregation": "sum",
+      "quota": 1000,
+      "overage_rate": null,
+      "unit": "send",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_push",
+        "src_shopify"
+      ]
+    },
+    {
+      "name": "Brand",
+      "definition": "Basic includes 1 brand. Pro and Plus include unlimited brands. A custom plan can add Multi-Brand to a lower plan. The add-on price is not published. The trial includes multi-brand during the 14 days.",
+      "aggregation": "unique",
+      "quota": 1,
+      "overage_rate": null,
+      "unit": "brand on Basic",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_billing",
+        "src_trial"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "A customer starts a support thread on Starter or another volume plan",
+      "chain": [
+        "Inbound message opens a conversation",
+        "The first customer-facing reply from a person, chatbot, or autoresponder marks it active",
+        "Further messages in that thread stay one conversation for the AI meter",
+        "A full AI close also creates one AI resolution",
+        "A later customer reply to a Done thread reopens it"
+      ],
+      "billable_links": [
+        "First staff, chatbot, or autoresponder reply → Active conversation: 1 x meter_conversation",
+        "AI Agent closes the thread with no human → AI resolution: 1 x meter_ai_resolution"
+      ],
+      "factor": {
+        "low": 0.6,
+        "base": 1.0,
+        "high": 1.2
+      }
+    },
+    {
+      "business_action": "A customer thread on Basic, Pro, or Plus with the AI Agent enabled",
+      "chain": [
+        "The thread does not add a seat and does not consume a conversation allowance",
+        "A full AI close adds one resolution",
+        "Included resolutions equal seats times 5, 10, or 20",
+        "Resolutions past that allowance cost $0.85",
+        "Turning Usage Overage off stops the $0.85 meter and leaves classic chatbots running"
+      ],
+      "billable_links": [
+        "Full AI close → AI resolution: 1 x meter_ai_resolution",
+        "Extra staff seat → Included AI allowance: 10 x meter_ai_resolution"
+      ],
+      "factor": {
+        "low": 0.05,
+        "base": 0.2,
+        "high": 0.5
+      }
+    },
+    {
+      "business_action": "Send one push campaign",
+      "chain": [
+        "The campaign addresses every subscribed device",
+        "Invalid devices are removed and not counted",
+        "Sends stop at the remaining monthly allowance"
+      ],
+      "billable_links": [
+        "Campaign send → Push send: 1 x meter_push"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 1
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 59,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "starter_subscription",
+          "amount": 59
+        },
+        {
+          "name": "conversation_packs",
+          "amount": 0
+        },
+        {
+          "name": "ai_resolutions",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 245,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "seats",
+          "amount": 245
+        },
+        {
+          "name": "ai_overage",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 1720,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "seats",
+          "amount": 1380
+        },
+        {
+          "name": "ai_overage",
+          "amount": 340
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 74,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "starter_subscription",
+          "amount": 59
+        },
+        {
+          "name": "conversation_pack",
+          "amount": 15
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 484,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "starter_subscription",
+          "amount": 59
+        },
+        {
+          "name": "ai_resolutions",
+          "amount": 425
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 2646,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "annual_seat_prepay",
+          "amount": 2646
+        },
+        {
+          "name": "ai_overage",
+          "amount": 0
+        },
+        {
+          "name": "vendor_onboarding_fee",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 2646,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "annual_seat_prepay",
+          "amount": 2646
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "suspend_vendor_charge",
+          "amount": 0
+        },
+        {
+          "name": "forfeited_prepaid_time",
+          "amount": null
+        },
+        {
+          "name": "outbound_migration",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 245,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "required, vendor, recurring. Base case is Pro monthly, 5 staff, AI inside the allowance: 245 USD per month, 2940 USD over 12 monthly invoices. The same seats prepaid annually are 2646 USD. Low case Starter is 59 USD per month. High case Plus 20 staff plus 400 AI resolutions over the allowance is 1720 USD per month."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "optional, vendor, one_time. The public offer is a 14-day trial of Plus-level features, no credit card, and a support extension on request. No implementation SKU or setup fee was found. G2's review aggregate says implementation time is 1 month and publishes no dollar fee."
+    },
+    {
+      "category": "data_migration",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "optional, vendor, one_time. Native import from Gorgias is free."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "optional, partner, one_time. Help Desk Migration, linked from Re:amaze help, charges by selected records plus optional filtering and custom development. A 20-record demo is free. The per-record price is not on the Re:amaze page."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "optional, customer, one_time. The REST API and a per-user token are included on every account. The per-minute limit is unpublished. Customer engineering hours are not priced."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "optional, partner, recurring. SMS and voice providers bill the customer directly once those channels are connected. Re:amaze publishes no carrier rate."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "required, customer, recurring. People who log in are the seat meter on user plans. Their wages are outside the vendor invoice. Hours and a fully loaded hourly cost were not supplied."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "optional, customer, recurring. Help-center articles train the AI Agent. No vendor content-service price was found, and no hour estimate was supplied."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "optional, customer, recurring. Twilio, ClickSend, Aircall, and the other connected carriers are separate subscriptions. Amount depends on the customer's own carrier plan."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "optional, vendor, one_time. The DPA is incorporated by accepting the Terms. No paid audit, pen-test, or SSO SKU was found. SAML settings exist; the price and plan gate are unpublished."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "optional, vendor, recurring. Support is reached at support@reamaze.com. No paid support tier, success package, or SLA credit schedule was found. Incremental support price is therefore unpublished, not a confirmed zero."
+    },
+    {
+      "category": "exit",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "optional, vendor, one_time. Suspension for up to 6 months has no subscription charge and is read-only. After that, data is deleted. Closing deletes data immediately. This zero is only the vendor charge during suspension."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "optional, customer, one_time. Forfeited unused prepaid time, API export effort, and any third-party outbound migration have no public price. Volume plans cannot delete conversations inside the product before exit."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "The seat definition includes anyone who can view conversations, so a read-only manager is a paid user on Basic, Pro, and Plus. On volume plans the billable event is a customer-facing reply, so an autoresponder or chatbot reply consumes the 500-conversation allowance even when no person answered.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "User plans charge a stock of logins and leave conversation flow unlimited, then add a flow meter for AI resolutions. Volume plans charge conversation flow, leave the staff stock unlimited, and still charge every AI resolution.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "double_counting",
+      "explanation": "On a volume plan a thread that the AI Agent closes can count once as an active conversation, because the AI reply is a customer-facing chatbot reply, and once as an AI resolution at $0.85. The two articles define the two meters separately and do not say one replaces the other.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Autoresponders, classic chatbots, and the AI Agent create the events that increment the conversation meter or the resolution meter. The customer can turn Usage Overage off and keep classic chatbots off the $0.85 rate.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Starter's published allowance is 500 conversations. The Shopify listing then sells 100-conversation packs at $15, so the first conversation past 500 costs $15 if that listing applies. A second brand is unavailable on Basic, so the comparable move is the Pro seat rate. Push has a hard stop at 1,000 or 2,000 sends with no published paid step.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "SMS and voice channels, live visitor view, custom domain, and the status page require Pro. Departments, custom roles, CSAT, video, and Peek require Plus. Included AI resolutions scale with seats, so a larger allowance is bought by adding logins or by moving up a plan. Multi-Brand can be added à la carte at an unpublished price.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Every service auto-renews for the same term at the then-current rate. Annual user plans are prepaid and non-refundable. A monthly cancel takes effect immediately and leaves the unused days unpaid-back. Downgrades, plan-family switches, and annual/monthly switches go through support. Price changes for a term purchase apply at renewal.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Pro unlocks SMS and voice inside Re:amaze, and the message and minute charges stay with Twilio, ClickSend, RingCentral, SMSBump, Aircall, JustCall, or AT&T. Those bills are outside the Re:amaze subscription.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Closing deletes conversations, contacts, and configuration. A suspend window of 6 months is free and read-only, then the data is deleted. Conversation deletion inside the product exists only on seat-based plans. Outbound migration has no published Re:amaze fee; the API is included and can be used to read conversations. Unused prepaid time is non-refundable. Uninstalling the Shopify app does not cancel the subscription.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "Terms allow additional fees for excessive space and bandwidth and do not publish the threshold. Volume plans cannot delete conversations, so stored history can only be removed by closing the account. This is a reserved fee, not a listed storage rate.",
+      "evidence_status": "hypothesis"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "The live annual discount is 10% for the prepaid year, and renewal uses the then-current rate. The June 2023 blog sold annual at about 5% ($27.55, $46.55, $65.55). A buyer on the older rate is not shown a grandfathering rule.",
+      "evidence_status": "inference"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по способности платить через три seat-тира и отдельные volume-планы, из которых публично оценён только Starter.",
+      "Land and expand: trial на 14 дней со всеми функциями Plus, затем выбор плана. Pro подписан как самый популярный.",
+      "Usage-based рост на AI resolutions и, по листингу Shopify, на пакеты разговоров Starter. На seat-планах рост тикетов сам по себе подписку не увеличивает.",
+      "Риск всплеска AI и автоответов лежит на клиенте. Usage Overage можно выключить, и тогда классические чатботы не идут по 0,85 USD.",
+      "Модули SMS, voice, мультибренда, ролей и CSAT заперты в Pro или Plus. Отдельный add-on существует, его цена не опубликована.",
+      "Удержание: годовая предоплата без возврата, автопродление по текущей цене, удаление данных при закрытии, отмена через Shopify app не останавливает подписку."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Цены мест, квота AI и ставка 0,85 USD опубликованы на сайте, в help и в Shopify и сходятся. Скидка 10% против 5% в help, пакеты Starter и цены Volume Pro, Volume Plus и add-on не сходятся или отсутствуют."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "Счёт Pro при стабильном штате и AI внутри квоты линеен: 49 USD за логин. Starter предсказуем ниже 500 разговоров и становится ступенчатым на пакетах. Продление идёт по цене на дату renewal."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент сам создаёт логины и может выключить AI overage. Автоответчик на volume-плане расходует квоту без участия агента. Понижение плана и смена семейства идут через поддержку."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Seat-плата следует за числом логинов, а не за закрытыми обращениями. Разговорный meter ближе к объёму поддержки и при этом считает ответ бота. AI resolution привязан к треду, который AI закрыл целиком."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "На Pro удвоение тикетов не меняет подписку, удвоение штата удваивает её. Starter дешевеет на человека и упирается в 500 разговоров. Дальнейший volume-прайс не опубликован."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Каждое новое место добавляет 5, 10 или 20 включённых resolutions. На volume-плане один тред может съесть и разговор, и resolution. Второй бренд на Basic поднимает все места на цену Pro, если add-on не куплен отдельно."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Автопродление, невозвратная предоплата, немедленная потеря остатка месяца, право сменить цену к renewal, право доначислить за место и трафик без опубликованного порога и право прекратить доступ без уведомления."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Шесть месяцев паузы бесплатны и только для чтения. Закрытие удаляет данные. API для выгрузки входит в аккаунт. Плата за вывоз к другому вендору не опубликована, а неиспользованный год не возвращается."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "На 2026-12-11 сетка: Basic 29, Pro 49, Plus 69 USD за сотрудника в месяц. Годовой показ: 26,10, 44,10, 62,10 и подпись Save 10%.",
+      "Starter: 59 USD в месяц, функции Basic, безлимит сотрудников, 500 разговоров. Годового Starter в billing-статье нет, и скрипт страницы прячет Starter в годовом виде.",
+      "Пользователь для биллинга — логин, который управляет разговорами или просматривает их. Пять Basic-пользователей в статье равны 145 USD.",
+      "Активный разговор volume-плана — тред с хотя бы одним клиентским ответом сотрудника, чатбота или автоответчика.",
+      "AI resolution — один тред, закрытый AI Agent без эскалации человеку. Квоты 5, 10 и 20 на место. Сверх квоты и все resolutions на volume-планах стоят 0,85 USD. При выключенном Usage Overage классические чатботы бесплатны.",
+      "Shopify-листинг того же вендора: годовые итоги 313,20, 529,20 и 745,20 USD за одно место и пакеты Starter по 100 разговоров за 15 USD. Push: 1000 отправок, на Plus 2000, без цены превышения.",
+      "Terms от 2025-10-03: оплата в момент заказа, суммы невозвратны, автопродление на тот же срок по текущей цене, месячная отмена сразу и без возврата остатка, checkout в USD плюс возможные местные налоги.",
+      "Нативный импорт из Gorgias бесплатен. Пауза аккаунта до 6 месяцев без оплаты. Удаление разговоров внутри продукта есть только на seat-планах."
+    ],
+    "calculations": [
+      "29 × 0,9 = 26,10; × 12 = 313,20. 49 × 0,9 = 44,10; × 12 = 529,20. 69 × 0,9 = 62,10; × 12 = 745,20. Совпадает с Shopify.",
+      "Base: 5 × 49 = 245 USD в месяц. Год помесячно: 2940. Годовая предоплата: 5 × 529,20 = 2646. Разница 294 USD, ровно 10%.",
+      "Включённые resolutions на base: 5 × 10 = 50. При 40 resolutions доплата 0.",
+      "High: 20 × 69 = 1380. Включено 20 × 20 = 400. Сверх квоты 400 × 0,85 = 340. Итого 1720 USD в месяц, 86 USD на место.",
+      "Low: 59 USD. На 400 разговоров это 0,1475 USD за разговор. Следующий сотрудник и следующий разговор внутри 500 стоят 0.",
+      "Порог по правилу Shopify: 600 разговоров = 59 + 15 = 74. Первый разговор после 500 стоит 15 USD, следующие 99 в пакете стоят 0 до 600.",
+      "Stress: 500 AI resolutions на Starter = 500 × 0,85 = 425, плюс 59 = 484 USD. Те же 500 resolutions на Pro с 5 местами: включено 50, сверх 450 × 0,85 = 382,50, плюс 245 = 627,50 USD.",
+      "Плюс 10% мест к base: 6 × 49 = 294, прирост 49 USD и +20% к счёту. Удвоение тикетов на Pro при тех же 5 местах оставляет 245. Удвоение разговоров Starter с 400 до 800: три пакета, 59 + 45 = 104.",
+      "Скачок бренда: 5 × Basic = 145 против 5 × Pro = 245, плюс 100 USD в месяц за мультибренд и каналы Pro, если add-on не оценён отдельно."
+    ],
+    "inferences": [
+      "Живая цена годового цикла — 10%. Статья со скидкой 5% описывает ставку эпохи блога 2023 года. Для нового checkout применимы страница pricing и Shopify.",
+      "Пакет 15 USD за 100 разговоров — самое конкретное опубликованное правило превышения Starter. Страница pricing по-прежнему говорит о жёстком лимите, поэтому порог посчитан отдельно и помечен как расхождение.",
+      "Один AI-закрытый тред на volume-плане попадает и в определение активного разговора, и в определение resolution. Документы не говорят, что один meter гасит другой.",
+      "Shopify пишет, что usage-based charges идут каждые 30 дней. Годовая предоплата в help описана для мест и апгрейда плана. AI overage на годовом плане, вероятнее всего, остаётся отдельным периодическим счётом.",
+      "Customer Intent на Basic подтверждают таблица сравнения, карточка Shopify Basic и список trial. Буллет Pro «AI Intents» этому составу противоречит. В сценарии отдельная цена за intents не заложена."
+    ],
+    "hypotheses": [
+      "Коэффициенты 0,6 / 1,0 / 1,2 активного разговора на входящий тред и 0,05 / 0,2 / 0,5 AI resolution на тред — допущения о доле автоответов и доле полного закрытия, не опубликованные конверсии.",
+      "Повторное открытие Done-треда может съесть второй разговор Starter в том же месяце. Правило не найдено.",
+      "Удаление места в середине предоплаченного года не создаёт кредит. Написано только про доплату за добавление и апгрейд.",
+      "Порог места и трафика в Terms может превратиться в доначисление для большого архива вложений. Ставки нет.",
+      "Цифра enterprise «около 899 USD» со страницы Gorgias от 2026-03-05 не использована: это конкурент, и та же страница ошибается насчёт существования AI Agent."
+    ],
+    "contradictions": [
+      "The pricing page and the Shopify listing give a 10% annual discount: $26.10, $44.10, and $62.10, and annual totals of $313.20, $529.20, and $745.20. The billing article still says the annual discount is 5%. The June 2023 blog priced annual at $27.55, $46.55, and $65.55, which is 5% off $29, $49, and $69. The live checkout display and the marketplace totals match 10%. The 5% article matches an older published rate.",
+      "The pricing page says Starter is limited to 500 responded conversations per month and prints no overage price. The Shopify listing says additional conversations are available in 100-count packs for $15. The billing article says volume plans can be customized with a higher monthly allowance and defines the unit as an active conversation, including a chatbot or autoresponder reply.",
+      "The Pro feature list names AI Intents as a Pro addition. The comparison table checks Customer Intent on Basic, Pro, and Plus. The Shopify Basic card lists Trainable AI Intents. The trial feature list includes Customer Intents together with the rest of the product.",
+      "The Shopify listing says recurring and usage-based charges are billed every 30 days. The Terms set the monthly billing date from the purchase day, with a month-end adjustment after the 28th.",
+      "The pricing FAQ says there is no contract and no cancellation fee. The Terms auto-renew the current term, make fees non-refundable, forfeit unused days on an immediate monthly cancel, and allow the vendor to end access without notice.",
+      "A Gorgias article updated March 5, 2026 says Re:amaze does not have an AI agent that fully resolves tickets. The current Re:amaze billing article defines and prices that resolution."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "volume_pro_and_volume_plus_rates",
+      "potential_effect": "A team that outgrows 500 conversations and wants Pro or Plus features with unlimited staff cannot price that path from public pages.",
+      "risk": "high",
+      "resolving_data": "A current order form or subscription screen for Volume Pro and Volume Plus with the conversation allowance and the monthly fee."
+    },
+    {
+      "field": "starter_overage_versus_hard_stop",
+      "potential_effect": "At 501 conversations the bill is either 59 plus a 15 pack, a custom allowance, or still 59 with sending or replying blocked. The first extra thread is worth $15 if the pack rule applies.",
+      "risk": "high",
+      "resolving_data": "The subscription screen text for Starter when the monthly count passes 500, or an invoice that shows a 100-conversation pack."
+    },
+    {
+      "field": "monthly_seat_add_timing",
+      "potential_effect": "Adding a seat mid-month on a monthly plan may wait until the next cycle or may bill a full seat with no proration. Annual adds are prorated.",
+      "risk": "medium",
+      "resolving_data": "An invoice or billing article that shows the charge timestamp for a staff user added on a monthly plan."
+    },
+    {
+      "field": "annual_seat_removal_credit",
+      "potential_effect": "Removing seats during a prepaid year may leave the cash already paid in place until renewal.",
+      "risk": "medium",
+      "resolving_data": "The proration rule for a decrease, or an invoice credit after a user is deleted on an annual plan."
+    },
+    {
+      "field": "custom_addon_prices",
+      "potential_effect": "Multi-Brand on Basic, and any other higher-tier feature sold à la carte, could be cheaper or dearer than moving every seat to Pro or Plus.",
+      "risk": "medium",
+      "resolving_data": "The add-on menu with prices, or a quote for Multi-Brand on Basic."
+    },
+    {
+      "field": "reopen_counts_as_new_conversation",
+      "potential_effect": "A customer reply that reopens a Done thread may consume a second Starter conversation in the same month.",
+      "risk": "medium",
+      "resolving_data": "The counting spec for a reopened thread against the monthly active-conversation allowance."
+    },
+    {
+      "field": "ai_overage_on_annual_plans",
+      "potential_effect": "Annual prepay may cover seats only, with $0.85 resolutions still invoiced every 30 days.",
+      "risk": "medium",
+      "resolving_data": "A billing article or invoice that shows an AI overage line on an annual subscription."
+    },
+    {
+      "field": "storage_and_bandwidth_thresholds",
+      "potential_effect": "An account with a large attachment history can receive an unpublished extra fee or be terminated.",
+      "risk": "medium",
+      "resolving_data": "The allowed space and bandwidth figures and the fee schedule."
+    },
+    {
+      "field": "saml_plan_and_price",
+      "potential_effect": "Staff SSO may require a custom or higher plan that is not on the price grid.",
+      "risk": "low",
+      "resolving_data": "The plan comparison row or settings gate for SAML/SSO."
+    },
+    {
+      "field": "api_rate_numeric_limit",
+      "potential_effect": "A busy integration can hit HTTP 429. There is no published way to buy a higher limit.",
+      "risk": "low",
+      "resolving_data": "The per-token per-minute number and any paid limit increase."
+    },
+    {
+      "field": "enterprise_899",
+      "potential_effect": "A competitor page says enterprise starts around $899 a month. That figure is not on Re:amaze's price page, and the same page is wrong about the AI Agent. It is not used in the scenarios.",
+      "risk": "low",
+      "resolving_data": "A Re:amaze quote or order form that names an enterprise or Volume Plus fee."
+    },
+    {
+      "field": "realized_discount",
+      "potential_effect": "Public pages show list price. Negotiated discounts for large teams were not found, so the scenarios are list price, not a closed deal.",
+      "risk": "medium",
+      "resolving_data": "A redacted invoice or order form with the sold rate, term, and seat count."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_home",
+      "title": "live homepage",
+      "url": "https://www.reamaze.com/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pricing",
+      "title": "live pricing page, annual toggle default, copyright 2026",
+      "url": "https://www.reamaze.com/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_billing",
+      "title": "live help article",
+      "url": "https://support.reamaze.com/kb/plan-settings/managing-your-subscription-and-payment-method",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_ai",
+      "title": "live help article",
+      "url": "https://support.reamaze.com/kb/using-the-ai-agent/how-ai-agent-resolutions-are-counted-and-billed",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_shopify",
+      "title": "Shopify App Store listing, developer Reamaze, Tempe AZ",
+      "url": "https://apps.shopify.com/reamaze",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_tos",
+      "title": "Terms of Service, last revised 10/3/2025",
+      "url": "https://www.reamaze.com/tos",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_dpa",
+      "title": "DPA last revised July 10, 2024",
+      "url": "https://www.reamaze.com/dpa",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_privacy",
+      "title": "Global Privacy Notice, last revised November 30, 2023",
+      "url": "https://www.reamaze.com/privacy",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_trial",
+      "title": "live help article",
+      "url": "https://support.reamaze.com/kb/plan-settings/reamaze-free-trial-policy",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_suspend",
+      "title": "live help article",
+      "url": "https://support.reamaze.com/kb/plan-settings/suspend-or-close-your-reamaze-account",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_staff",
+      "title": "live help article",
+      "url": "https://support.reamaze.com/kb/account-settings/managing-your-staff",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_push",
+      "title": "live help article",
+      "url": "https://support.reamaze.com/kb/push-campaigns/push-campaign-send-limits",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sms",
+      "title": "live help article",
+      "url": "https://support.reamaze.com/kb/channel-settings/how-sms-and-mms-mobile-channels-work",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_voice",
+      "title": "live help article",
+      "url": "https://support.reamaze.com/kb/channel-settings/voice-channels-aircall-ringcentral-justcall",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_api",
+      "title": "API introduction",
+      "url": "https://www.reamaze.com/api",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_states",
+      "title": "live help article",
+      "url": "https://support.reamaze.com/kb/everything-about-conversations/understanding-conversation-states",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_delete",
+      "title": "live help article",
+      "url": "https://support.reamaze.com/kb/everything-about-conversations/how-to-delete-conversations-messages-and-attachments",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_migration",
+      "title": "live help article",
+      "url": "https://support.reamaze.com/kb/3rd-party-integrations/migrating-and-importing-data-from-another-helpdesk-platform-to-reamaze",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_gorgias_import",
+      "title": "live help article",
+      "url": "https://support.reamaze.com/kb/automation/migration-tools",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_blog_annual",
+      "title": "Blog, last updated June 9, 2023",
+      "url": "https://www.reamaze.com/blog/sign-up-for-reamazes-annual-plan-save-offer-available-inside/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sso",
+      "title": "Blog, November 7, 2018",
+      "url": "https://www.reamaze.com/blog/introducing-reamaze-samlsso-integration/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_g2",
+      "title": "G2 profile, pricing provided by Re:amaze, last updated November 4, 2026",
+      "url": "https://www.g2.com/products/re-amaze/reviews",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_gorgias_blog",
+      "title": "Competitor blog, updated March 5, 2026",
+      "url": "https://www.gorgias.com/blog/reamaze-pricing",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

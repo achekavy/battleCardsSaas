@@ -1,0 +1,624 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Облачный Service Management Professional продаётся пакетом enabled admins на год. Ставка USD падает порогами и применяется ко всем агентам: 10–19 по $89, 20–39 по $79, 40–69 по $69, 70–100 по $59 в месяц. Ниже 10 агентов план не продаётся, выше 100 и весь Enterprise считаются по запросу. Заявки и end users в эту ставку не входят. Рядом на той же странице Dex продаётся за техника, $89 или $189 в месяц при годовой оплате, а недельные токены при исчерпании ставят работу на паузу.",
+    "hidden_driver": "Слайдер спрашивает только агентов. Второй драйвер — enabled assets после включённых 250 и пакеты Workato после 100K: обе цены не опубликованы. На самой шкале агентов скрытый эффект — порог, который переписывает ставку каждого уже посчитанного места.",
+    "main_risk": "Карточка обещает AI без лимитов и без сюрпризов в счёте. Договор от 30 июня 2026 оставляет за SysAid право ограничить AI и сменить прайс к продлению, годовой срок продлевается сам, а отказ нужен за 60 дней. Счёт реального парка устройств и автоматизаций слайдер не показывает.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "SysAid Technologies Ltd.",
+    "version": "Страница цены Pricing Plans V3 на 2026-12-11. Cloud Terms и SLSA обновлены 30 июня 2026. Документ лицензий Spaces обновлён 30 июля 2026. Отдельного номера тарифной версии нет.",
+    "as_of": "2026-12-11",
+    "geography": "Сценарии по USD-шкале страницы. У той же формулы есть шкалы Europe и UK.",
+    "currency": "USD",
+    "tax_mode": "Налог в слайдер не входит. Cloud Terms оставляют налоги клиента сверх суммы, если order form не включает их.",
+    "assumptions": [
+      "Новый прямой клиент облака, годовая предоплата, без согласованной скидки. List price — не цена сделки.",
+      "Сценарии считают Service Management Professional. Dex, Enterprise и on-prem в итоги не смешаны.",
+      "Low: 10 агентов, $89. Base: 25 агентов, порог $79. High: 80 агентов, порог $59. Активы внутри 250, Workato внутри 100K, аддоны не куплены.",
+      "Год равен 12 месячным ставкам. Отдельного бесплатного месяца на странице нет.",
+      "Вне суммы сценария: налог, пакеты активов, пакеты кредитов, Splashtop, патчи, Lansweeper, Qlik сверх включённого, sandbox, private AWS, Silver, Gold и проект миграции."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Заголовок «от $59 за агента» — ставка порога 70–100 агентов. Серверный HTML при 70 агентах показывает $4 130 в месяц и $49 560 в год. Вход в Professional, 10 агентов, стоит $89 и $10 680 в год.",
+      "Текст «unlimited agentic AI, no usage caps, no surprise invoices» стоит на карточке. Приложение AI в Cloud Terms допускает ограничения использования и смену цены. Workato ограничен 100K на Professional и 300K на Enterprise. Активы ограничены 250 включёнными.",
+      "FAQ считает цену из администраторов, активов, модулей, Basic или Full и cloud или on-prem и пишет, что end users безлимитны. Текущая страница продаёт Professional и Enterprise. Документ Spaces допускает лимит end users у редакции.",
+      "FAQ обещает 100% uptime. SLSA ставит 99,8% для Professional и 99,9% для Enterprise.",
+      "Время ответа Professional совпадает с Bronze: 24/6, почта, P1 3 часа, P2 5, P3 7, запрос 8. Чат, callback и panic в матрице у Professional выключены. У Enterprise они включены, время ответа совпадает с Gold, и Gold Service Package входит в план.",
+      "Главная страница говорит, что команду внедряет сам клиент. Silver и Gold на Professional — платные пакеты без публичной ставки. Gold входит в Enterprise.",
+      "Dex на вкладке: сотрудники не лицензируются, токены обновляются в понедельник, при нуле работа встаёт на паузу и не тарифицируется. Там же написано, что отмена идёт без срока уведомления. Cloud Terms для SaaS требуют 60 дней и считают оплату невозвратной, если заказ не говорит иное."
+    ],
+    "formula": "ServiceManagement_year = Agents × BandRate(Agents, currency) × 12 + AssetPacks + WorkatoPacks + AddOnModules + SupportPackages + Environments + Services − Discounts + Taxes. BandRate USD для всех агентов заказа: 89 при 10–19, 79 при 20–39, 69 при 40–69, 59 при 70–100. Europe: 79, 70, 61, 52. UK: 69, 61, 53, 46. Ниже 10 план не продаётся. Выше 100 ставка не опубликована. Dex_year = сумма по техникам (89 или 189) × 12. Токены Dex строку счёта не добавляют.",
+    "minimum": 10680,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": ["public_working", "lead_form_only"],
+    "searched_locations": [
+      "https://www.sysaid.com/pricing и data-agent-pricing",
+      "Гео-ставки UK и Europe в том же конфиге, data-geo-price у Dex",
+      "Модальное окно цитаты: почта, имя, компания, страна, телефон, число админов",
+      "https://www.sysaid.com/roi-calculator",
+      "https://www.sysaid.com/support/upgrade-account",
+      "Cloud Terms, SLSA, backup, DPA, FAQ, документация админов, активов и Workato"
+    ],
+    "formula": "Месяц = число агентов × ставка порога. Год = месяц × 12. При числе меньше 10 кнопка покупки выключена. При числе больше 100 показывается Custom. Слайдер начинается с 9.",
+    "test_results": [
+      "Серверный HTML до гео-скрипта, 70 агентов: $59, $4 130 в месяц, $49 560 в год.",
+      "Europe, 9 агентов: From €79, покупка выключена, текст что Professional начинается с 10.",
+      "Europe, 10: €79, €790 в месяц, €9 480 в год. 19: €1 501 и €18 012. 20: €70, €1 400 и €16 800.",
+      "Europe, 39: €2 730 и €32 760. 40: €61, €2 440 и €29 280. 69: €4 209 и €50 508. 70: €52, €3 640 и €43 680. 100: €5 200 и €62 400.",
+      "Europe, 101 и 150: Custom, подпись про volume pricing. UK на экране не переключался, ставки фунта прочитаны из того же JSON.",
+      "Форма цитаты спрашивает число админов и не показывает цену. Заявка не отправлялась.",
+      "ROI-калькулятор собирает число агентов, компенсацию и maintenance fees и считает экономию. Подписную ставку он не выдаёт.",
+      "Страница апгрейда без входа в аккаунт показывает Grand Total 0.00. Каталог упоминает TeamViewer Admins и BI Analytics, цены строк не видны."
+    ],
+    "discrepancies": [
+      "Расчёт агентов идёт в браузере из data-agent-pricing. Сервер цену заказа не возвращает.",
+      "Европейская геолокация заменила доллар страницы на евро. Формула и границы порогов совпали с JSON.",
+      "Слайдер не прибавляет активы, кредиты, удалённый доступ, патчи и пакеты поддержки. FAQ на странице по-прежнему говорит, что цена зависит и от активов."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Enabled Admin (agent)",
+      "definition": "Одна лицензия на каждую enabled-запись администратора. Права ставку не меняют. Disabled Admin место не занимает. End User место админа не занимает. Платится купленное количество на год, не одновременная сессия и не заявка.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "enabled admin",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_admins", "src_faq"]
+    },
+    {
+      "name": "Professional volume band",
+      "definition": "Ставка порога умножается на всех агентов. USD: 10–19 = 89, 20–39 = 79, 40–69 = 69, 70–100 = 59 в месяц. Europe: 79, 70, 61, 52. UK: 69, 61, 53, 46. Ниже 10 не продаётся. Выше 100 публичной ставки нет.",
+      "aggregation": "max",
+      "quota": 100,
+      "overage_rate": null,
+      "unit": "USD per agent per month",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing"]
+    },
+    {
+      "name": "Managed asset",
+      "definition": "Enabled-устройство инвентаря: станция, сервер, принтер, мобильное, маршрутизатор и другое сетевое или SNMP-устройство по FAQ. Disabled не входит в лимит. Включено 250 на Professional и Enterprise. Дальше пакеты без размера и цены. Входят ли записи CMDB в те же 250, страница не говорит. Сканирование и импорт создают записи.",
+      "aggregation": "max",
+      "quota": 250,
+      "overage_rate": null,
+      "unit": "enabled asset",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_assets", "src_faq"]
+    },
+    {
+      "name": "Workato task",
+      "definition": "Успешное действие коннектора в recipe, включая дочерние задания и повторы. На карточке 100K у Professional и 300K у Enterprise. Период этих чисел и цена следующего пакета не опубликованы.",
+      "aggregation": "sum",
+      "quota": 100000,
+      "overage_rate": null,
+      "unit": "task",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_workato"]
+    },
+    {
+      "name": "End user",
+      "definition": "Пользователь портала. Лицензию админа не занимает. FAQ называет end users безлимитными. Документ Spaces говорит, что у редакции может быть свой лимит, и тогда disabled end users в него не входят.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "end user",
+      "evidence_status": "fact",
+      "source_ids": ["src_faq", "src_admins", "src_pricing"]
+    },
+    {
+      "name": "Patch Management asset",
+      "definition": "Отдельная годовая лицензия на число активов, для которых включены патчи. Нужна действующая лицензия актива. Цена не опубликована.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "patch-enabled asset",
+      "evidence_status": "fact",
+      "source_ids": ["src_faq", "src_pricing"]
+    },
+    {
+      "name": "Advanced Qlik BI power user",
+      "definition": "Место автора Qlik. В Professional его нет. Enterprise включает 1. Дополнительные места — аддон. Дашборды и BI analytics отмечены включёнными в оба плана. История визуализации на странице — 36 месяцев.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "power user",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing"]
+    },
+    {
+      "name": "Sandbox environment",
+      "definition": "Отдельная среда. У Professional её нет, у Enterprise включена 1. Private AWS — аддон только Enterprise. Цен нет.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "environment",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing"]
+    },
+    {
+      "name": "Tailor-made AI agent",
+      "definition": "Индивидуальные AI-агенты: у Professional прочерк, у Enterprise 3. Это запас штук, не токены.",
+      "aggregation": "max",
+      "quota": 3,
+      "overage_rate": null,
+      "unit": "custom AI agent",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing"]
+    },
+    {
+      "name": "Service data retention",
+      "definition": "Срок хранения сервисных данных до автоматического удаления: 2 года на Professional и 7 лет на Enterprise. Платы за гигабайт нет.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "year",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing"]
+    },
+    {
+      "name": "Dex technician",
+      "definition": "Место техника Autonomous IT Engineer. Standard $89, Max $189 в месяц при годовой оплате в USD. Europe €79 и €169, UK £69 и £149. Сотрудники в чатах место не занимают. Минимум мест на вкладке не задан.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "technician",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing"]
+    },
+    {
+      "name": "Dex token",
+      "definition": "Недельная ёмкость: Standard 10 000 на техника плюс 10 000 в общий пул, Max 30 000 и 30 000. Обновление в понедельник. При нуле работа встаёт на паузу, отдельная плата за токен не выставляется. Страница даёт примеры около 40, 400 и 1 280 токенов на запрос и называет их слегка отредактированными.",
+      "aggregation": "sum",
+      "quota": 10000,
+      "overage_rate": 0,
+      "unit": "token per technician per week",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing"]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Сотрудник присылает обращение в почту, портал или Teams",
+      "chain": [
+        "Обращение сотрудника",
+        "Запись заявки",
+        "Ответ Copilot или статья базы",
+        "Действие AI-агента во внешней системе",
+        "Task рецепта Workato",
+        "Запись обнаруженного устройства как enabled asset"
+      ],
+      "billable_links": [
+        "Заявка и ответ Copilot место агента не добавляют.",
+        "Связь действия AI-агента с task Workato на странице не доказана. Это гипотеза: task списывается на успешное действие коннектора, дочернее задание и повтор.",
+        "Обнаруженное и оставленное enabled устройство занимает 1 место в лимите 250."
+      ],
+      "factor": {"low": 0, "base": 0, "high": 0}
+    },
+    {
+      "business_action": "Сотрудник просит Dex выполнить работу в чате",
+      "chain": [
+        "Запрос сотрудника",
+        "Списание токенов из недельного пула",
+        "Пауза при нуле",
+        "Перевод техника на Max или ещё одно место"
+      ],
+      "billable_links": [
+        "Токены списываются, но строку счёта не увеличивают.",
+        "Счёт вырастает, когда клиента переводят со Standard на Max: с $89 до $189 за техника в месяц, то есть с $1 068 до $2 268 в год за это место.",
+        "Примеры страницы: низкий запрос около 40 токенов, средний решённый около 400, тяжёлый около 1 280. Это иллюстрации, не тариф."
+      ],
+      "factor": {"low": 40, "base": 400, "high": 1280}
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 10680,
+      "currency": "USD",
+      "components": [
+        {"name": "base", "amount": 10680},
+        {"name": "modules", "amount": 0},
+        {"name": "storage_overage", "amount": 0},
+        {"name": "usage_overage", "amount": 0},
+        {"name": "services", "amount": null},
+        {"name": "taxes", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 23700,
+      "currency": "USD",
+      "components": [
+        {"name": "base", "amount": 23700},
+        {"name": "modules", "amount": 0},
+        {"name": "storage_overage", "amount": 0},
+        {"name": "usage_overage", "amount": 0},
+        {"name": "services", "amount": null},
+        {"name": "taxes", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 56640,
+      "currency": "USD",
+      "components": [
+        {"name": "base", "amount": 56640},
+        {"name": "modules", "amount": 0},
+        {"name": "storage_overage", "amount": 0},
+        {"name": "usage_overage", "amount": 0},
+        {"name": "services", "amount": null},
+        {"name": "taxes", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 49560,
+      "currency": "USD",
+      "components": [
+        {"name": "69_agents", "amount": 57132},
+        {"name": "70_agents", "amount": 49560},
+        {"name": "cliff_delta", "amount": -7572}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "100_agents_last_published", "amount": 70800},
+        {"name": "101_agents", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "year_1",
+      "total": 23700,
+      "currency": "USD",
+      "components": [
+        {"name": "base", "amount": 23700},
+        {"name": "onboarding_if_purchased", "amount": null},
+        {"name": "migration_if_purchased", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 23700,
+      "currency": "USD",
+      "components": [
+        {"name": "base_at_current_list", "amount": 23700},
+        {"name": "renewal_uplift", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "export_fee", "amount": null},
+        {"name": "unused_term_refund", "amount": 0}
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 23700,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Базовый сценарий: 25 агентов Professional, $79, 12 месяцев, без аддонов и налога. Эффективно $948 за агента в год."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Silver и Gold на Professional продаются отдельно. Состав работ описан, ставки нет. Настройка силами клиента на главной странице тоже описана."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Импорт старых заявок FAQ называет специальным проектом через support."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "API входит в план. Цена пакетов Workato и подписки внешних систем, к которым ведут рецепты, не входят в $23 700."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Покупка через партнёра возможна. Публичного прайса интегратора в этом разборе нет."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Часы своей команды и стоимость часа не заданы, сумма не считается."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "База знаний, правила AI и проверка агентов остаются на клиенте. Отдельной лицензии на статьи нет."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Интернет клиента обязателен. Private AWS, GFI, Splashtop и Lansweeper — аддоны без ставки."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "На странице заявлены SOC 2, ISO, GDPR, MFA, SSO и DPA. Отдельной цены SSO или аудита нет."
+    },
+    {
+      "category": "support",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Отдельной платы за уровень, совпадающий с Bronze, на Professional нет: он сидит внутри подписки. Gold как аддон Professional цены не имеет."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Плата за выгрузку не опубликована. Политика backup называет ежедневную выгрузку по тикету бесплатной, а матрица планов ставит Backup delivery в Enterprise. Общее правило: предоплата не возвращается. Возврат остатка есть при расторжении из-за трёх месяцев подряд ниже uptime."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "В USD год на 19 агентах — $20 292, на 20 — $18 960. На 39 — $36 972, на 40 — $33 120. На 69 — $57 132, на 70 — $49 560. Семидесятый агент в этой арифметике уменьшает годовой счёт на $7 572.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Форма и слайдер спрашивают агентов. Активы после 250 и кредиты Workato после включённого объёма имеют неизвестную цену.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "Professional начинается с 10 агентов, Enterprise с 20. У Gold VIP в ячейке Professional указан минимум 20 агентов.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Professional уже включает процессы, портал, Copilot и 250 активов. Патчи, Splashtop, Lansweeper и расширенный license manager покупаются отдельно.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Год оплачивается за запас админов и запас активов. Tasks Workato и токены Dex суммируются как поток.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "Один запуск recipe списывает task на каждое успешное действие, дочернее задание и повтор.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "double_counting",
+      "explanation": "Лицензия патчей покупается отдельно и только на активах, у которых уже есть лицензия актива.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "У 100K и 300K Workato нет периода и цены пакета. У токенов Dex есть недельный объём и примеры, точная функция видна клиенту в usage.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Sandbox на Professional, дополнительные среды и private AWS продаются отдельно. Custom URL и backup delivery в матрице отмечены у Enterprise.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Цена начального срока фиксируется. Дальше год продлевается сам, уведомление за 60 дней, прайс можно сменить к новому сроку. Кредит SLA идёт в будущий счёт и не выплачивается деньгами.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Отдельной платы за выгрузку в документах нет. После срока данные держат до 3 месяцев и удаляют. Ссылка на backup живёт неделю. На Professional сервисные данные удаляются через 2 года ещё во время договора.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Импорт и сканирование создают записи активов, enabled-запись входит в лимит. Списание Workato самим AI-действием остаётся гипотезой.",
+      "evidence_status": "hypothesis"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по размеру IT-команды: ставка падает на крупных порогах, а Enterprise и заказы больше 100 агентов уходят в цитату.",
+      "Налог на рост через порог, который переоценивает все места сразу, и через второй meter активов.",
+      "Субсидированный вид входа: заголовок $59 соответствует команде от 70 агентов, минимум для покупки — 10 агентов по $89.",
+      "Модульная монетизация поверх пакета: патчи, удалённый доступ, discovery, аналитики-авторы, среды и пакеты услуг.",
+      "Перенос риска продления на клиента: цена срока зафиксирована, следующий прайс выбирает вендор.",
+      "У Dex риск пиковой недели не переносится в счёт: недельный запас сгорает в паузу, а не в overage."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Шкала агентов публичная и воспроизводится из JSON страницы. Цены активов, кредитов, аддонов, Enterprise и заказов больше 100 агентов закрыты. FAQ описывает другую конструкцию тарифа."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "Внутри порога год считается умножением. На границах 20, 40 и 70 счёт меняется скачком на весь штат. Продление может прийти с новым прайсом."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент освобождает место админа, отключая запись. Активы увеличивает ещё и обнаружение. Поток Workato растёт от рецептов, а период 100K неизвестен."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Плата ITSM привязана к людям, которые ведут сервис, и не растёт от числа сотрудников компании. Ценность парка устройств и автоматизаций вынесена в метры без ставки."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "До 100 агентов ставка снижается. На 101 агенте публичная шкала кончается. Удвоение команды около границы порога стоит дешевле удвоения мест, пока заказ не уходит в цитату."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Один заказ одновременно держит число админов, порог этого числа, активы, патчи на тех же активах, кредиты интеграций, места аналитиков, среды и уровень поддержки."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Автопродление, 60 дней, невозврат предоплаты, 1,5% в месяц за просрочку, смена прайса на продлении и приоритет order form над страницей цены. Маркетинг Dex про отмену без уведомления с этими пунктами расходится."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Плата за выгрузку не найдена, путь backup описан. Срок на выгрузку короткий: ссылка живёт неделю, после договора данные удаляют примерно через 3 месяца. Двухлетнее удаление на Professional начинается ещё в подписке."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Конфиг Professional на странице цены задаёт пороги, минимум 10, максимум публичной шкалы 100, 12 месяцев и три валюты.",
+      "Enabled Admin занимает одну лицензию независимо от прав. Disabled Admin не занимает. End User лицензию админа не занимает.",
+      "В матрице 250 активов, 100K и 300K Workato, 2 и 7 лет хранения, 3 tailor-made AI agents на Enterprise, 1 sandbox и 1 место Qlik на Enterprise.",
+      "Cloud Terms от 30 июня 2026 фиксируют цену начального срока, продлевают договор на год и требуют уведомление за 60 дней.",
+      "SLSA от 30 июня 2026 задаёт 99,8% и 99,9%, кредиты 5%, 10% и 25% месячной доли и уровни Bronze, Silver, Gold, Gold VIP.",
+      "Dex Standard и Max стоят $89 и $189, €79 и €169, £69 и £149 за техника в месяц при годовой оплате. Токены при нуле не тарифицируются."
+    ],
+    "calculations": [
+      "USD, год: 10 × 89 × 12 = 10 680; 25 × 79 × 12 = 23 700; 80 × 59 × 12 = 56 640.",
+      "Пороги USD: 19 × 89 × 12 = 20 292 и 20 × 79 × 12 = 18 960, разница −1 332. 39 × 79 × 12 = 36 972 и 40 × 69 × 12 = 33 120, разница −3 852. 69 × 69 × 12 = 57 132 и 70 × 59 × 12 = 49 560, разница −7 572. 100 × 59 × 12 = 70 800.",
+      "Эффективная цена места в год: $1 068 при 10, $948 при 25, $708 при 70 и при 80.",
+      "Рост базы с 25 до 28 агентов остаётся в пороге $79 и добавляет 3 × 948 = $2 844 в год. Удвоение 25 до 50 переводит заказ в порог $69: 50 × 69 × 12 = 41 400, это на $17 700 больше базы.",
+      "Проверенные евро-итоги слайдера совпали с произведением числа, региональной ставки и 12.",
+      "Один техник Dex: Standard 89 × 12 = 1 068, Max 189 × 12 = 2 268 в год."
+    ],
+    "inferences": [
+      "Времена ответа Professional совпадают с Bronze, времена Enterprise и включённый Gold — с уровнем Gold в SLSA. Имя Bronze на странице цены не написано.",
+      "Перевод техника Dex на Max в середине года, если заказ подчинён Cloud Terms, должен считаться дополнительной услугой пропорционально остатку срока. Страница подтверждает только то, что смена применяется в тот же день."
+    ],
+    "hypotheses": [
+      "Действие предсобранного AI-агента во внешней системе может списывать Workato task. Страница показывает обе возможности рядом и не связывает их формулой.",
+      "Сканирование может само довести парк до пакета активов, если найденные записи остаются enabled.",
+      "Если Dex продаётся по Cloud Terms, текст вкладки про отмену без уведомления не заменяет 60 дней."
+    ],
+    "contradictions": [
+      "Слайдер считает агентов и пороги. FAQ считает администраторов, активы, модули, Basic или Full и cloud или on-prem. Ближе к текущей витрине страница цены; состав заказа всё равно задаёт order form.",
+      "FAQ: 100% uptime. SLSA: 99,8% и 99,9%. Для договора ближе SLSA от 30 июня 2026.",
+      "Карточка обещает AI без лимитов и без сюрпризов. Приложение AI допускает лимиты и смену цены, матрица лимитирует Workato и активы. Ближе к обязательству Cloud Terms.",
+      "Политика backup предлагает ежедневную выгрузку по тикету без платы. Матрица ставит Backup delivery только в Enterprise. Какой режим действует для Professional, источники вместе не закрывают.",
+      "FAQ Dex разрешает отмену без срока уведомления. Cloud Terms требуют 60 дней и невозврат. Ближе к договору Cloud Terms, если order form Dex их не заменяет.",
+      "FAQ называет end users безлимитными. Документ Spaces допускает лимит редакции. Матрица цен отдельного лимита не показывает.",
+      "FAQ включает одну одновременную лицензию своего remote control и выносит BI в аддон. Текущая матрица включает дашборды и показывает удалённую поддержку как Splashtop. Ближе к текущей витрине матрица цены."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "asset_pack_price_and_size",
+      "potential_effect": "После 250 enabled assets к году добавляется неизвестная сумма. На большом парке она может стать больше строки агентов.",
+      "risk": "high",
+      "resolving_data": "Размер пакета, цена и список типов записей, включая CMDB, принтеры и найденные устройства."
+    },
+    {
+      "field": "workato_period_and_pack_price",
+      "potential_effect": "От периода 100K зависит, хватает ли автоматизации на год или пакет без цены нужен каждый месяц.",
+      "risk": "high",
+      "resolving_data": "Определение кредита, дата сброса, цена пакета и признак, списывает ли AI-действие task."
+    },
+    {
+      "field": "enterprise_and_over_100_price",
+      "potential_effect": "С 101 агента и для любого Enterprise публичной суммы нет. Последняя открытая точка — 100 агентов и $70 800 в год.",
+      "risk": "high",
+      "resolving_data": "Цитата Professional на 101 агента и Enterprise на 25 и 80 агентов при том же составе."
+    },
+    {
+      "field": "addon_and_services_rates",
+      "potential_effect": "Патчи, удалённый доступ, discovery, Qlik, sandbox, private AWS, Silver, Gold и миграция могут добавить неизвестную сумму к $23 700.",
+      "risk": "high",
+      "resolving_data": "Прайс аддонов и оценка внедрения."
+    },
+    {
+      "field": "renewal_uplift",
+      "potential_effect": "Второй год может стоить иначе. Потолка повышения в Cloud Terms нет.",
+      "risk": "high",
+      "resolving_data": "Потолок индексации и сохранение порога в order form."
+    },
+    {
+      "field": "midterm_band_change",
+      "potential_effect": "Неясно, падает ли ставка всех мест, если в середине года число переходит 20, 40 или 70.",
+      "risk": "medium",
+      "resolving_data": "Правило true-up: все места или только новые, и с какой даты."
+    },
+    {
+      "field": "downgrade_and_unused_agents",
+      "potential_effect": "Отключение админа освобождает место в продукте. Возврат денег за купленное и неиспользуемое место не описан.",
+      "risk": "medium",
+      "resolving_data": "Можно ли уменьшить купленное количество внутри срока и к продлению."
+    },
+    {
+      "field": "end_user_cap_on_current_plan",
+      "potential_effect": "Если заказ зафиксирует лимит сотрудников портала, рост компании станет отдельной лицензией.",
+      "risk": "medium",
+      "resolving_data": "Строка order form про end users."
+    },
+    {
+      "field": "dex_contract_vs_cloud_terms",
+      "potential_effect": "Отмена Dex без уведомления может не действовать, если заказ подчинён Cloud Terms.",
+      "risk": "high",
+      "resolving_data": "Какой документ главный в заказе Dex и как считается перевод на Max в середине года."
+    },
+    {
+      "field": "realized_discount",
+      "potential_effect": "Цена слайдера может отличаться от цены сделки. Подтверждённого счёта этого состава в разборе нет.",
+      "risk": "medium",
+      "resolving_data": "Order form или счёт того же года, региона и набора модулей."
+    }
+  ],
+  "sources": [
+    {"id": "src_home", "title": "SysAid homepage", "url": "https://www.sysaid.com/", "retrieved_at": "2026-12-11"},
+    {"id": "src_pricing", "title": "SysAid Pricing", "url": "https://www.sysaid.com/pricing", "retrieved_at": "2026-12-11"},
+    {"id": "src_terms", "title": "Cloud Terms and Conditions", "url": "https://www.sysaid.com/support/sysaid-documentation/cloud-terms-and-conditions", "retrieved_at": "2026-12-11"},
+    {"id": "src_slsa", "title": "Service Level and Support Agreement", "url": "https://www.sysaid.com/support/sysaid-documentation/service-level-and-support-agreement", "retrieved_at": "2026-12-11"},
+    {"id": "src_backup", "title": "Data Backup Policy", "url": "https://www.sysaid.com/support/sysaid-documentation/data-backup-policy", "retrieved_at": "2026-12-11"},
+    {"id": "src_dpa", "title": "Data Processing Addendum", "url": "https://www.sysaid.com/support/sysaid-documentation/data-processing-addendum-dpa", "retrieved_at": "2026-12-11"},
+    {"id": "src_faq", "title": "SysAid FAQ", "url": "https://www.sysaid.com/support/faq", "retrieved_at": "2026-12-11"},
+    {"id": "src_admins", "title": "Managing Admins and End Users", "url": "https://documentation.sysaid.com/docs/managing-admins-and-end-users", "retrieved_at": "2026-12-11"},
+    {"id": "src_assets", "title": "Asset List", "url": "https://documentation.sysaid.com/docs/asset-list", "retrieved_at": "2026-12-11"},
+    {"id": "src_workato", "title": "SysAid Integrations Powered by Workato", "url": "https://documentation.sysaid.com/docs/sysaid-integrations-powered-by-workato", "retrieved_at": "2026-12-11"},
+    {"id": "src_upgrade", "title": "Upgrade Account", "url": "https://www.sysaid.com/support/upgrade-account", "retrieved_at": "2026-12-11"},
+    {"id": "src_services", "title": "Professional Services Packages", "url": "https://www.sysaid.com/support/professional-services-packages", "retrieved_at": "2026-12-11"},
+    {"id": "src_roi", "title": "ROI Calculator", "url": "https://www.sysaid.com/roi-calculator", "retrieved_at": "2026-12-11"},
+    {"id": "src_eula", "title": "Installed software EULA", "url": "https://cdn.sysaid.com/wp-content/uploads/eula-installed.pdf", "retrieved_at": "2026-12-11"}
+  ]
+}

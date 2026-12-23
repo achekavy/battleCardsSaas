@@ -1,0 +1,708 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Индивидуальная месячная лицензия по составу модулей и сложности проекта плюс разовое внедрение. Ниже порога открытий счёт не растёт от использования.",
+    "hidden_driver": "Оффер собирает модули, роли, интеграции и сложность правил в одну сумму без ставки. Отдельно AGB считает каждое открытие конфигуратора и после повторяемого превышения 100 000 в месяц разрешает переписать плату.",
+    "main_risk": "Публичные «от 697 €» и примеры не являются ценой сделки. Ставка fair use, доплата за пользователя и час услуг не опубликованы, а договор продлевается на год и индексируется.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Combeenation GmbH",
+    "version": "AGB от 2 февраля 2026; прайс без номера версии, снят 11 декабря 2026",
+    "as_of": "2026-12-11",
+    "geography": "Австрия, право и суд Линца; цены в EUR для B2B",
+    "currency": "EUR",
+    "tax_mode": "не указан на страницах цен",
+    "assumptions": [
+      "Новый B2B-клиент, sales-led CPQ, не self-serve после trial.",
+      "Валюта EUR. НДС не начислялся, потому что страницы не говорят, включён ли он.",
+      "Первый срок принят за 12 месяцев, потому что автопродление идёт на год. Точный срок сидит в оффере.",
+      "Объёмы открытий для эффективной цены: 1 000, 10 000 и 50 000 в месяц. Все ниже порога 100 000.",
+      "Low/base/high — парные примеры вендора «от», не инвойсы."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "От 697 €/месяц и «только за используемые модули». Ставок модулей нет, сумма назначается оффером.",
+      "«Число конфигураций не ограничено». Каждое открытие считается, а повторяемое превышение 100 000 даёт право изменить плату или урезать сервис.",
+      "«Минимальная доплата за пользователя» и «без скачка при росте команды». Размер доплаты не опубликован.",
+      "Счёт — лицензия плюс разовое внедрение. Внедрение при этом фактурируется помесячно, коридор около 10 000–100 000+ €.",
+      "30 дней платформы бесплатны и сами не продлеваются. Цена платформы после trial не названа и не равна автоматически полу 697 €."
+    ],
+    "formula": "Invoice_t = License(OfferScope) + UserAdder(seats) + FairUseAdjustment_t + Services_t - Discounts + Taxes. License задаётся оффером. Публичный пол простой лицензии — 697 EUR/месяц. FairUseAdjustment_t = 0, пока открытия не превысили 100000 в двух месяцах подряд или более чем в четырёх месяцах года; иначе сумма пересмотра не опубликована. Первый индекс — не раньше 1 января после первых 12 месяцев.",
+    "minimum": 697,
+    "currency": "EUR"
+  },
+  "calculator": {
+    "statuses": [
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://www.combeenation.com/en/pricing/",
+      "https://www.combeenation.com/preise/",
+      "https://www.combeenation.com/konfigurator-aufwand-rechner/",
+      "https://www.combeenation.com/en/effort-calculator/",
+      "https://portal.combeenation.com/Cfgr/COMBEENATIONSERVICES/EFFORTCALCULATORV2",
+      "публичные cfgr.js и fedl.json сборки EFFORTCALCULATORV2",
+      "поиск site:combeenation.com calculator/estimate/Aufwand",
+      "Pimcore Store",
+      "GitHub Combeenation: billing-конфига с ценами нет",
+      "AWS Marketplace и публичные xlsx/pdf-калькуляторы не найдены"
+    ],
+    "formula": null,
+    "test_results": [
+      "Минимальный путь (только Sales, только Rules & Dependencies, без интеграций и допмодулей) дошёл до экрана результата.",
+      "На экране шкала с файлом Icons/low_middle. Евро и часы не показаны.",
+      "Дальше форма HubSpot: имя, фамилия, компания, email. Форма не отправлялась.",
+      "Повтор того же входа не завершён, воспроизводимость не подтверждена."
+    ],
+    "discrepancies": [
+      "Страница обещает часы и стоимость. На экране результата для этого входа показана качественная шкала low_middle, без евро и без часов.",
+      "Числовая формула в обёртке cfgr.js не восстановлена: слоты Min_price, Max_price, Min_hours, Max_hours есть, правила Hive в публичном JS не лежат.",
+      "Повтор того же входа не доведён до экрана результата, воспроизводимость шкалы не подтверждена.",
+      "Калькулятор оценивает трудоёмкость проекта. Он не считает месячную лицензию по AGB и не заменяет оффер."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Aufruf des Konfigurators",
+      "definition": "Одно открытие конфигуратора. AGB считает открытие использованием, даже если внутри сессии ничего не меняли. Порог «больше 100 000» за календарный месяц даёт вендору право пересмотреть месячную плату или ограничить услуги, если порог взят два месяца подряд или больше чем в четырёх отдельных месяцах года. Разовый всплеск из‑за DDoS вне контроля клиента исключён. Ставка пересмотра не опубликована.",
+      "aggregation": "sum",
+      "quota": 100000,
+      "overage_rate": null,
+      "unit": "open",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_agb"
+      ]
+    },
+    {
+      "name": "дополнительные пользователи",
+      "definition": "Прайс говорит, что за дополнительных пользователей есть минимальная доплата. Ставка, шаг, активные и неактивные пользователи, а также включённый минимум мест не опубликованы. Роли sales и developer описаны в документации. Роль admin выдаётся только по отдельной договорённости.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "user",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_de",
+        "src_docs_roles"
+      ]
+    },
+    {
+      "name": "модули и сложность оффера",
+      "definition": "Месячная лицензия назначается оффером. Публичные драйверы: модули Configurator, Price Management, Quote Management, Distributor, Lead, Contact; роли и права; интеграции ERP, CRM, PIM; сложность правил, вариантов и скидок; согласования и генерация документов; 3D. Отдельной цены модуля нет.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "offer_scope",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_en",
+        "src_agb"
+      ]
+    },
+    {
+      "name": "configurator stages",
+      "definition": "Stage — встраиваемая тестовая версия с полными функциями, включая checkout. Число stages зависит от подписки. У stage есть отдельный лимит созданных configurations за период. Оба числа не опубликованы. Черновиков не больше 10 на конфигуратор; удалённый черновик можно вернуть 30 дней.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "stage",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_docs_create"
+      ]
+    },
+    {
+      "name": "export в другую company",
+      "definition": "Копирование конфигураторов и asset bundles в другую company на платформе доступно в зависимости от pricing tier. Это перенос внутри Combeenation, не описанный как выгрузка правила в переносимый формат при расторжении.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "export",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_docs_start"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Дилер или покупатель открывает встроенный конфигуратор и доходит до цены и документа КП",
+      "chain": [
+        "открытие конфигуратора",
+        "изменения опций внутри того же открытия",
+        "расчёт цены",
+        "КП, спецификация или чертёж",
+        "передача в shop или ERP"
+      ],
+      "billable_links": [
+        "Открытие конфигуратора создаёт 1 единицу Aufruf. Изменения внутри этого открытия вторую единицу не создают.",
+        "Расчёт цены, КП, BOM и передача в shop/ERP в публичных документах отдельным usage-meter не тарифицируются."
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 2
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 19600,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "base",
+          "amount": 9600
+        },
+        {
+          "name": "services",
+          "amount": 10000
+        },
+        {
+          "name": "usage_overage",
+          "amount": 0
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 49200,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "base",
+          "amount": 19200
+        },
+        {
+          "name": "services",
+          "amount": 30000
+        },
+        {
+          "name": "usage_overage",
+          "amount": 0
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 105880,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "base",
+          "amount": 35880
+        },
+        {
+          "name": "services",
+          "amount": 70000
+        },
+        {
+          "name": "usage_overage",
+          "amount": 0
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 49200,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "base",
+          "amount": 19200
+        },
+        {
+          "name": "services",
+          "amount": 30000
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 19200,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "base",
+          "amount": 19200
+        },
+        {
+          "name": "services",
+          "amount": 0
+        },
+        {
+          "name": "usage_overage",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 1600,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "base",
+          "amount": 1600
+        },
+        {
+          "name": "usage_overage",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": null,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "base",
+          "amount": 1600
+        },
+        {
+          "name": "usage_overage",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "exit",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 19200,
+      "currency": "EUR",
+      "estimate_class": "formula",
+      "note": "Базовый пример 1 600 EUR × 12 = 19 200 EUR в год как старт «от». Коридор вендора для большинства проектов 800–2 500 EUR/месяц, то есть 9 600–30 000 EUR в год. Пол прайса 697 EUR/месяц."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "EUR",
+      "estimate_class": "confirmed_range",
+      "note": "Для sales-led CPQ внедрение — часть оффера. Опубликованный коридор около 10 000–100 000+ EUR, чаще 30 000–60 000. Парный базовый пример начинается с 30 000. Счета по проекту — помесячные. Self-serve сборка своими разработчиками эту строку не обязана включать."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "EUR",
+      "estimate_class": "unknown",
+      "note": "Клиент отвечает за качество продуктовых данных. Импорт CSV/XLS/XLSX и REST описан. Отдельной цены миграции нет; она может сидеть внутри внедрения."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": "EUR",
+      "estimate_class": "unknown",
+      "note": "ERP, CRM, PIM и shop названы ценовым фактором внедрения. Отдельной ставки интерфейса нет. На интерфейсы к третьим системам гарантии нет."
+    },
+    {
+      "category": "partners",
+      "amount": 3588,
+      "currency": "EUR",
+      "estimate_class": "exact_public_price",
+      "note": "Расширение Pimcore Store: 3 588 EUR в год при автопродлении, в тексте также 299 EUR/месяц, и нужна коммерческая лицензия Pimcore. Это не замена CPQ-лицензии с пола 697 EUR. Стоимость самой лицензии Pimcore здесь не искалась как цена Combeenation."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Вендор пишет, что со стороны клиента обычно хватает одного контактного лица на воркшопы, данные и обратную связь. Часы и полная стоимость часа не заданы, поэтому сумма не считается. Self-serve требует web/JavaScript-разработчика."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": "EUR",
+      "estimate_class": "confirmed_range",
+      "note": "3D-модели для веба: опубликованные ориентиры 80–7 900 EUR за пример, затем фиксированный оффер. Правила продукта клиент может вести сам."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Платформа хостится вендором на Azure и в лицензию входит как облачный SaaS. Отдельный счёт Azure клиенту не описан. Сайт или shop клиента — его инфраструктура, цены Combeenation на неё нет."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "DPA по Art. 28 обязателен и подписывается. Плата за DPA, пентест или аудит в шаблоне не указана. Данные могут обрабатываться в EU и в США на инфраструктуре американских провайдеров, с SCC."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": "EUR",
+      "estimate_class": "unknown",
+      "note": "Документация, форум и туториалы есть у всех платформенных пользователей. E-mail и personal account manager зависят от аккаунта; прайс этих уровней не найден, хотя FAQ отсылает к «Preisübersicht». Новые функции сверх оффера оплачиваются отдельно. Час услуг индексируется, ставка не названа."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Персональные данные по DPA возвращаются или удаляются по выбору контролёра, цена не указана. Логика конфигуратора — IP вендора. Export внутри платформы зависит от tier. Плата и формат выхода в переносимый вид не найдены."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Месячная цена выглядит фиксированной, но AGB считает каждое открытие конфигуратора. Ставка за пользователя тоже существует и не опубликована. Сложность правил меняет оффер, хотя отдельным meter в инвойсе не названа.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Лицензия продаётся как запас модулей и пользователей. Параллельно считается поток открытий. Ниже порога поток не меняет евро, после повторяемого превышения может изменить всю месячную плату.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Порог 100 000 открытий в месяц не включает линейный overage. После двух месяцев подряд или более четырёх месяцев в году вендор может переписать плату «angemessen» либо ограничить сервис. Один пиковый месяц условие не запускает.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Число stages завязано на подписку, у stage свой непоказанный лимит конфигураций. Export между company тоже зависит от tier. Черновики упираются в технический потолок 10.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "paid_security",
+      "explanation": "Роли и права перечислены среди ценовых факторов. Роль admin, которая приглашает людей и меняет права, выдаётся только по отдельной договорённости с вендором.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Договор продлевается ещё на год, если не расторгнут за 3 месяца. После первых 12 месяцев цена индексируется каждый 1 января, в обычном случае не больше чем на 3%; доля инфляции Австрии выше 10% добавляется сверху. Вендор может отказаться от договора за 12 месяцев без причины. Смена контроля у клиента — основание для немедленного расторжения.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Платформа и код остаются у Combeenation. Клиент сохраняет права на свой контент. Export копирует конфигуратор в другую company Combeenation и зависит от tier. DPA обязывает вернуть или удалить персональные данные, без цены и без формата выгрузки правил.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "30 дней платформы бесплатны и сами не становятся подпиской. Первые 12 месяцев лицензии не индексируются. Это заморозка и trial, не опубликованная скидка с прайса. Отдельной first-year скидки на странице цен нет.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация цены по сложности продукта и набору модулей, а не по числу мест.",
+      "Вход через индивидуальный оффер и обязательное внедрение у sales-led контура.",
+      "Плоская лицензия до порога открытий, затем право вендора переписать плату.",
+      "Удержание через ежегодное продление, индексацию, IP платформы и tier-зависимый export."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "low",
+        "rationale": "Пол, коридоры и три примера опубликованы. Ставок модулей, пользователя, часа и fair use нет. Каталоги сводят это к одному flat rate 697 €."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "Ниже порога и внутри согласованного объёма лицензия плоская, первые 12 месяцев без индекса, дальше обычный потолок 3%. Сумма корректировки после 100 000 открытий не предсказуема."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент выбирает модули и может вести данные сам. Открытия создают конечные пользователи и дилеры. Размер корректировки назначает вендор."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Цена привязана к сложности конфигурации и состава CPQ, что ближе к ценности квотирования, чем плата за место. К числу успешных КП она не привязана, пока не сработает fair use."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "Рост мест заявлен как дешёвый, но ставка не видна. Рост трафика до порога бесплатен по краю. Новый модуль или интеграция — новый оффер."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "medium",
+        "rationale": "Модули, роли, интеграции и сложность схлопываются в одну лицензию. Поток открытий живёт отдельным мягким порогом и до него евро не добавляет."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Автопродление на год с окном 3 месяца, индексация, право вендора уйти за 12 месяцев, немедленное расторжение при смене контроля, блокировка при просрочке без права зачёта, потолок ответственности равен годовой выручке с клиента."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "high",
+        "rationale": "Правила живут в платформе вендора. Export между company зависит от tier. DPA покрывает персональные данные, не переносимость конфигуратора. Цена выхода не опубликована."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Лицензия от 697 EUR/месяц плюс разовое внедрение. Парные примеры: около 800 + от 10 000, около 1 600 + от 30 000, около 2 990 + от 70 000 EUR.",
+      "Большинство B2B-проектов вендор кладёт в 800–2 500 EUR/месяц и внедрение около 30 000–60 000 EUR, полный коридор внедрения около 10 000–100 000+ EUR.",
+      "AGB от 2 февраля 2026: каждое открытие конфигуратора — использование. Повторяемое превышение 100 000 в месяц даёт право изменить плату или ограничить услуги.",
+      "Первые 12 месяцев без индексации. Далее 1 января, обычный потолок 3%, доля инфляции Австрии выше 10% добавляется. Продление на год, отказ клиента за 3 месяца.",
+      "Доступность 99,9% относится к облачной инфраструктуре, не к логике клиентского конфигуратора. Кредитов SLA в AGB нет.",
+      "Калькулятор усилий не показывает евро на экране. Минимальный прогон дал шкалу low_middle и форму HubSpot."
+    ],
+    "calculations": [
+      "Год 1, низ: 800×12+10000 = 19600 EUR. На 1000 открытий в месяц эффективная цена года 1.6333 EUR за открытие.",
+      "Год 1, база: 1600×12+30000 = 49200 EUR. На 10000 открытий в месяц — 0.41 EUR за открытие.",
+      "Год 1, верх: 2990×12+70000 = 105880 EUR. На 50000 открытий в месяц — 0.1765 EUR за открытие.",
+      "Стабильный год базы без внедрения и без индекса: 19200 EUR, 0.16 EUR за открытие при 10000 в месяц.",
+      "Месяц ровно на 100000 открытий при лицензии 1600 EUR: 1600 EUR, overage 0, потому что клауза говорит «больше 100000» и ещё требует повторяемости.",
+      "Край одного дополнительного открытия ниже порога: 0 EUR. Pimcore Store: 299×12 = 3 588 EUR."
+    ],
+    "inferences": [
+      "Лицензия фактурируется помесячно внутри годового договора: прайс говорит о месячной плате, AGB — о годовом продлении. График предоплаты в документах не найден.",
+      "Хостинг Azure не перевыставляется клиенту отдельной строкой: вендор описывает его как свой способ держать платформу.",
+      "Цена, КП и документы не множат лицензионные единицы. Множитель счёта — число открытий, а не число производных PDF.",
+      "При инфляции Австрии 12% текст AGB читается как 3% потолка плюс 2% сверх 10%. Готового числового примера у вендора нет.",
+      "Для полной CPQ-подписки применим официальный прайс, а не карточка Pimcore Store. Карточка — отдельный SKU с обязательной лицензией Pimcore."
+    ],
+    "hypotheses": [
+      "Высокий множитель 2 открытия на одну коммерческую сессию — запас на reload и брошенные заходы. Замеров вендора нет.",
+      "G2 average discount 5%, ROI 19 месяцев и внедрение 6 месяцев — агрегаты площадки от 29 июля 2026, не условия договора.",
+      "Сгенерированный G2 текст о том, что подписка начинается до go-live, в телах просмотренных отзывов отдельной цитатой не подтверждён."
+    ],
+    "contradictions": [
+      "На одной странице цен сложный контур назван тремя разными стартами: обзор «от 2 400 €/месяц», FAQ «от 2 490 €/месяц» для решений с множеством допфункций и пример машиностроения «около 2 990 €/месяц» плюс внедрение от 70 000 €. Это соседние формулировки, не три прайс-листа.",
+      "Официальный пол CPQ — 697 €/месяц. Карточка Pimcore Store показывает 3 588 € в год с автопродлением и одновременно «from €299 per month». 299 × 12 = 3 588, то есть внутри витрины цифры сходятся, но они ниже официального пола. Требуется коммерческая лицензия Pimcore, и объём SKU не отделён от платформы явно.",
+      "Каталоги G2, Capterra и OMR сводят продукт к одному flat rate 697 €/месяц. Страница вендора говорит, что пакетов нет и большинство проектов стоят 800–2 500 €/месяц плюс внедрение.",
+      "JSON-LD страницы калькулятора говорит, что решение обычно готово за 6–12 недель. Страница внедрения раскладывает срок на 4–8 недель, 2–4 месяца и 4–6 месяцев, а FAQ цен даёт средние 4,8 месяца от kick-off до go-live."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "module_rate_card",
+      "potential_effect": "Два проекта с одним и тем же числом пользователей могут отличаться на тысячи евро в месяц из‑за состава модулей, и проверить это по прайсу нельзя.",
+      "risk": "high",
+      "resolving_data": "Оффер с ценой каждого модуля и правилом, как лицензия меняется при добавлении модуля."
+    },
+    {
+      "field": "user_adder",
+      "potential_effect": "«Минимальная» доплата может быть евро или сотнями евро за место. Неизвестно, считаются ли неактивные и дилерские учётки.",
+      "risk": "medium",
+      "resolving_data": "Ставка, включённый пул мест и определение billable user."
+    },
+    {
+      "field": "fair_use_adjustment_amount",
+      "potential_effect": "После повторяемого превышения 100 000 открытий месячная плата может вырасти на неизвестную величину или сервис могут ограничить.",
+      "risk": "high",
+      "resolving_data": "Таблица overage либо потолок «angemessene» корректировки и список услуг, которые можно ограничить."
+    },
+    {
+      "field": "what_counts_as_open",
+      "potential_effect": "Боты, превью, stage, ошибки загрузки и тестовые открытия могут приближать порог быстрее, чем завершённые КП.",
+      "risk": "medium",
+      "resolving_data": "Спецификация meter: preview, stage, bot, retry, ошибка, повторный reload."
+    },
+    {
+      "field": "self_serve_price_after_trial",
+      "potential_effect": "После 30 дней платформа становится платной, но сумма не названа и может не совпадать с полом 697 EUR.",
+      "risk": "medium",
+      "resolving_data": "Экран или оффер, который вендор показывает до списания после trial."
+    },
+    {
+      "field": "vat",
+      "potential_effect": "Если 697 EUR без австрийского НДС, локальный счёт выше на ставку страны. Для EU B2B возможен reverse charge. В итоги налог не включён.",
+      "risk": "medium",
+      "resolving_data": "Фраза оффера net/gross и налоговая оговорка."
+    },
+    {
+      "field": "payment_schedule",
+      "potential_effect": "Неясно, лицензия платится вперёд за год или помесячно, и с какого дня она идёт до go-live.",
+      "risk": "medium",
+      "resolving_data": "График счетов в оффере и дата старта subscription."
+    },
+    {
+      "field": "hourly_rate",
+      "potential_effect": "Доработки после go-live и часть внедрения могут идти по неизвестному часу, который ещё и индексируется.",
+      "risk": "high",
+      "resolving_data": "Ставка часа в оффере и что именно считается по часам, а не фиксированной суммой."
+    },
+    {
+      "field": "sla_credits",
+      "potential_effect": "99,9% не конвертируется в найденный кредит. Простой конфигуратора клиента в замер доступности не входит.",
+      "risk": "medium",
+      "resolving_data": "SLA schedule с кредитами и исключением maintenance."
+    },
+    {
+      "field": "stage_quota",
+      "potential_effect": "Отдельная QA-среда может быть недоступна на дешёвом tier или иметь жёсткий лимит тестовых конфигураций.",
+      "risk": "medium",
+      "resolving_data": "Таблица stages и cap configurations по tier."
+    },
+    {
+      "field": "exit_portability",
+      "potential_effect": "Уход может оставить правила, цены и шаблоны внутри платформы. Цена и срок выгрузки неизвестны.",
+      "risk": "high",
+      "resolving_data": "Формат, срок и цена выгрузки конфигуратора, не только персональных данных."
+    },
+    {
+      "field": "realized_price",
+      "potential_effect": "Опубликованные «от» и анонимные примеры — не цена сделки. G2 даёт средний discount 5% как агрегат отзывов, без первичных инвойсов.",
+      "risk": "high",
+      "resolving_data": "Обезличенный order form или инвойс с датой, объёмом и страной."
+    },
+    {
+      "field": "pimcore_299_scope",
+      "potential_effect": "299 EUR/месяц можно принять за лицензию CPQ. Если это только коннектор, платформа всё равно считается от 697 EUR плюс лицензия Pimcore.",
+      "risk": "medium",
+      "resolving_data": "Состав SKU 3 588 EUR: коннектор или полная платформа."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_pricing_en",
+      "title": "src_pricing_en",
+      "url": "https://www.combeenation.com/en/pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pricing_de",
+      "title": "src_pricing_de",
+      "url": "https://www.combeenation.com/preise/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_agb",
+      "title": "src_agb",
+      "url": "https://www.combeenation.com/fileadmin/user_upload/Dateien/Dokumente/agb.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_dpa",
+      "title": "src_dpa",
+      "url": "https://www.combeenation.com/fileadmin/user_upload/Dateien/Dokumente/auftragsverarbeitungsvertrag-vorlage-en.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_impl",
+      "title": "src_impl",
+      "url": "https://www.combeenation.com/cpq-implementierung/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_platform_faq",
+      "title": "src_platform_faq",
+      "url": "https://www.combeenation.com/plattform/haeufig-gestellte-fragen/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_docs_create",
+      "title": "src_docs_create",
+      "url": "https://docs.combeenation.com/docs/fundamentals/creating-a-configurator",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_docs_start",
+      "title": "src_docs_start",
+      "url": "https://docs.combeenation.com/docs/introduction/getting-started",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_docs_roles",
+      "title": "src_docs_roles",
+      "url": "https://docs.combeenation.com/docs/fundamentals/user-permissions",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_calculator_page",
+      "title": "src_calculator_page",
+      "url": "https://www.combeenation.com/en/effort-calculator/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_calculator_cfgr",
+      "title": "src_calculator_cfgr",
+      "url": "https://portal.combeenation.com/Cfgr/COMBEENATIONSERVICES/EFFORTCALCULATORV2?lang=EN",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_3d",
+      "title": "src_3d",
+      "url": "https://www.combeenation.com/3d-visualisierung-preise/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pimcore",
+      "title": "src_pimcore",
+      "url": "https://store.pimcore.com/shop/configurators-cpq-integration-125",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_g2",
+      "title": "src_g2",
+      "url": "https://www.g2.com/products/combeenation-cpq/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_capterra",
+      "title": "src_capterra",
+      "url": "https://www.capterra.com/p/145619/Combeenation/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_omr",
+      "title": "src_omr",
+      "url": "https://omr.com/en/reviews/product/combeenation/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_blog_model",
+      "title": "src_blog_model",
+      "url": "https://www.combeenation.com/blog/details/wann-ist-combeenation-nicht-geeignet/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_imprint",
+      "title": "src_imprint",
+      "url": "https://www.combeenation.com/impressum/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_privacy",
+      "title": "src_privacy",
+      "url": "https://www.combeenation.com/en/data-protection/",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

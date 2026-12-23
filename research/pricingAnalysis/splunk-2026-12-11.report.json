@@ -1,0 +1,775 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Три модели Splunk Cloud Platform. По service details подписка по умолчанию — workload: купленные SVC, ingest не метрится, searchable storage покупается отдельно. Ingest (несжатые GB/сутки) прямо назван исключением и только у него есть закрытый публичный прайс. Activity-based — годовой долларовый баланс на инстанс, который списывают ingest и поиски с весом 1, 5 или 25.",
+    "hidden_driver": "Для модели по умолчанию счёт задают число SVC и накопительный DDAS, а не «гигабайт в прайсе». Публичный калькулятор оценивает SVC формулой round(GB/avgsvc+60) и считает доллары устаревшими множителями. На activity-based скрытый множитель — объём сканирования одного поиска.",
+    "main_risk": "Годовой commit, автопродление при уведомлении меньше чем за сутки, overage по тогдашнему list и storage, который сервис сам расширяет под retention и затем выставляет. На ingest-лестнице лицензия 500 GB/сутки стоит $425 500, а 450 GB/сутки — $438 322.50. Цифры сценариев — list января 2026, не цена сделки.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Splunk (Cisco)",
+    "version": "Service details 10.8, обновление 2026-11-06; Networkology Splunk Price List, PDF от 2026-01-29; specific terms с архивом по июнь 2026",
+    "as_of": "2026-12-11",
+    "geography": "Условия глобальные. Денежный list — USD из заявки UK G-Cloud 15, не US order form.",
+    "currency": "USD",
+    "tax_mode": "exclusive",
+    "assumptions": [
+      "The supplied URL is the platform page. Observability host prices and Enterprise Security are documented but excluded from scenario totals. Falsified by an order that bundles ES, ITSI or Observability.",
+      "No existing order was supplied. Falsified by a renewal quote or grandfathered SKU.",
+      "splunk.com publishes no unit price. The January 2026 price list states Cisco/Splunk prices are USD and the reseller converts to GBP at quote time. These are not a US commercial order. Falsified by a current US order form or a later Cisco price list.",
+      "Splunk General Terms say fees are exclusive of sales, use and VAT. Falsified if an order says tax-inclusive.",
+      "The price list says list prices are based on an annual term. Cloud ingest SKUs are subscriptions. Premium Success for Cloud ingest is listed from 1000 GB/day, so it is outside low and base. Falsified by a monthly order or a Premium/encryption SKU.",
+      "Service details say the Cloud subscription is workload-based and ingest is by exception. Only ingest has a closed public GB rate. Dollar scenarios therefore price the exception, not the default. Falsified if the quote is workload or activity-based.",
+      "10, 100 and 500 GB/day are supported ingest configurations on the January 2026 list. 90 days matches included DDAS for ingest and activity-based plans, so extra storage is not added. Falsified by a different volume or retention target.",
+      "No public discount schedule for this USD list was found. Scenario totals are list, not a negotiated price. Falsified by an order showing a discount percent."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Cloud Platform buyers choose activity-based, ingest or workload pricing, with unlimited users.",
+      "Pricing page says there are no surprise overages and Splunk charges overages only when purchased ingestion or storage capacity is consistently exceeded.",
+      "Workload pricing is described as having no ingest meter. Ingest pricing is described as allowing more search with no additional cost.",
+      "Eligible Cisco telemetry is marketed at a 0.5x weighted ingest rate.",
+      "Cloud Flex is marketed as moving spend across the Splunk portfolio without restarting procurement.",
+      "The platform page itself states no price, plan or unit."
+    ],
+    "formula": "Invoice_t = max(Minimum, Base(model, M_t) + Modules(M_t) + StorageOverage_t + UsageOverage_t + FixedExtras + Services) - Discounts + PassThrough + Taxes. For the priced ingest exception, Base = licensed_GB_per_day * annual_USD_rate(band(licensed_GB_per_day)) on SE-S-CLD-ST. Minimum is not a single contractual floor; the smallest supported Cloud ingest configuration on the January 2026 list is 5 GB/day at $2,049.30, which is $10,246.50 per year. Workload Base = SVC_count * SVC_rate(band), and SVC_count is not determined by the price list. ABP Base is the committed annual dollar balance.",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "Скрытый публичный калькулятор SVC, без цены",
+      "Только lead/quote form для долларов"
+    ],
+    "searched_locations": [
+      "https://www.splunk.com/en_us/products/pricing.html",
+      "https://www.splunk.com/en_us/products/pricing/pricing-models.html",
+      "https://www.splunk.com/en_us/products/pricing/pricing-calculator.html",
+      "page script on the calculator URL",
+      "UK G-Cloud 15 Splunk listings and their pricing PDFs",
+      "site:splunk.com pricing, billing, quota, overage, offer, terms"
+    ],
+    "formula": "SVC = Math.round(GB_per_day / avgsvc + 60). Displayed percent better than ingest uses stale multipliers: ingest $715/GB, SVC $8134, storage $600 per 500 GB for 90 days. It does not return a contractual price.",
+    "test_results": [
+      "Compliance Storage, 1000 GB/сутки: 73 SVC и 2% «лучше ingest» по внутренним $715 / $8134 / $600. Повтор того же ввода дал те же 73 и 2%.",
+      "Continuous Monitoring, 1000 GB/сутки: 110 SVC и 0% выгоды, потому что оценка workload плюс storage выше $715 000.",
+      "Continuous Monitoring, 10 000 GB/сутки: 560 SVC и 21%.",
+      "Виджет не считает 10, 100 и 500 GB/сутки: минимум ввода 1000. Доллары на экран не выводятся."
+    ],
+    "discrepancies": [
+      "Script ingest multiplier is $715 per GB/day. January 2026 list for 1000-1999 GB/day Standard Success is $822.25.",
+      "Script SVC multiplier is $8134. January 2026 SE-S-CLD-SVC-ST is $10,205.10 below 50 SVC and $9,354.10 at 50 SVC and above.",
+      "Script storage multiplier is $600 per 500 GB. January 2026 SE-S-STOR is $690 per 500 GB, and the true-up charge SKU is $828.",
+      "The +60 SVC term dominates at the 1000 GB minimum. The page says the SVC figure is an estimate and provisioned SVC can differ.",
+      "The widget cannot size the 10, 100 or 500 GB/day scenarios because its minimum input is 1000 GB/day.",
+      "The comparison charges 90 days of storage on the workload side and not on the ingest side, while service details include 90 days of DDAS in ingest and activity-based plans."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Ingest GB/day",
+      "definition": "For an ingest subscription, the daily entitlement is uncompressed data indexed per day, measured on GMT. The license may be exceeded on at most five days in a calendar month. A sixth exceedance can be invoiced. Workload subscriptions do not meter ingestion. Activity-based ingest deducts the quoted price of each uncompressed indexed GB from that instance's ABP balance. Eligible Cisco data counts as 0.5 GB under the Integrated Enterprise Value terms.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "uncompressed GB indexed per day",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_service",
+        "s_specific",
+        "s_pricelist"
+      ]
+    },
+    {
+      "name": "Splunk Virtual Compute (SVC)",
+      "definition": "Purchased cloud compute, memory and I/O capacity. Workload subscriptions are sized in SVC and do not meter ingest. On an ingest plan, Splunk allocates up to 1 SVC per 10 GB/day of licensed peak daily ingest; Enterprise Security adds up to 1 SVC per 10 GB and ITSI up to 1 SVC per 20 GB. The ratio can change if the search benchmark stays the same or improves. Extra ingest-plan compute is a separate SKU, SE-S-VC, at $13,800 per SVC on the January 2026 list.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "SVC entitlement per year",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_service",
+        "s_models",
+        "s_pricelist"
+      ]
+    },
+    {
+      "name": "ABP weighted search",
+      "definition": "Each customer search deducts a quoted core-search price plus a proportional share of quoted premium-app search dollars from that instance's annual ABP balance. Scan size sets the count: under 10 GB = 1, 10 to 100 GB = 5, over 100 GB = 25. Splunk's own operations and maintenance searches are excluded. The $1 example in the terms is illustrative, not a list rate. No ABP unit price was on the January 2026 price list.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "weighted search",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_specific",
+        "s_service"
+      ]
+    },
+    {
+      "name": "Dynamic Data Active Searchable (DDAS)",
+      "definition": "Stock of uncompressed searchable data. Ingest and activity-based plans include 90 days, so 100 GB/day includes 9,000 GB. Workload plans purchase DDAS for the retention target; the service example is 1 TB/day for 365 days = 365 TB. Additional blocks are 500 GB. If retention settings need more than the entitlement, storage expands and overage follows the General Terms.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": 828,
+      "unit": "500 GB true-up charge increment, annual list",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_service",
+        "s_pricelist",
+        "s_ddaa"
+      ]
+    },
+    {
+      "name": "Dynamic Data Active Archive (DDAA)",
+      "definition": "Optional colder archive. Aged DDAS moves here until the archive retention expires. Restore capacity included with DDAA is 10% of DDAS, and restores stay searchable for up to 30 days. Exceeding archive entitlement expands storage and is charged periodically. Pre-bought archive is $276 per 500 GB; the true-up charge SKU is $331.20 per 500 GB.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": 331.2,
+      "unit": "500 GB archive true-up charge increment, annual list",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_service",
+        "s_ddaa",
+        "s_pricelist"
+      ]
+    },
+    {
+      "name": "Federated Search included searches",
+      "definition": "Eligible Cloud environments include 100 federated searches per day before purchased capacity. A search scanning under 10 compressed GB counts as 1, 10 to 100 compressed GB as 5, and over 100 compressed GB as 25. Included capacity is consumed before purchased data-scan units. The purchased SKU SE-S-FS3P is $345 per 10 TB data-scan unit. How one weighted search converts into that 10 TB unit is not stated.",
+      "aggregation": "sum",
+      "quota": 100,
+      "overage_rate": null,
+      "unit": "weighted federated search per day",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_service",
+        "s_pricelist"
+      ]
+    },
+    {
+      "name": "Ingest Processor",
+      "definition": "Eligible Cloud environments include 500 GB/day of Ingest Processor. The January 2026 list prices Ingest Processor Premier, DM-S-CLD-ENT, at $125.93 per GB/day. The list does not say that $125.93 is only the excess above 500 GB/day.",
+      "aggregation": "sum",
+      "quota": 500,
+      "overage_rate": null,
+      "unit": "GB/day",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_service",
+        "s_pricelist"
+      ]
+    },
+    {
+      "name": "Machine Data Lake included capacity",
+      "definition": "Eligible environments include landing and retaining up to 10 TB in Machine Data Lake, promoting up to 1 TB/year (2.8 GB/day) into a Splunk index, and promoting up to 10 GB/day into an analytics table. Promotion into the index can create ingest.",
+      "aggregation": "max",
+      "quota": 10,
+      "overage_rate": null,
+      "unit": "TB landed and retained",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_service"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Ship one GB of source logs into Splunk Cloud",
+      "chain": [
+        "source logs",
+        "forwarder, HEC or Kinesis",
+        "Ingest Processor or Edge Processor filter",
+        "uncompressed GB indexed",
+        "DDAS retained for the index age",
+        "optional DDAA after DDAS ages out",
+        "searches over the retained data"
+      ],
+      "billable_links": [
+        "source logs → forwarder, HEC or Kinesis: billable=False, meter=None",
+        "Kinesis path → AWS Firehose bill: billable=True, meter=None",
+        "Ingest Processor → indexed GB: billable=True, meter=m_ingest",
+        "indexed GB → DDAS: billable=True, meter=m_ddas",
+        "DDAS → search: billable=None, meter=m_abp_search"
+      ],
+      "factor": {
+        "low": 0.4,
+        "base": 1.0,
+        "high": 1.0
+      }
+    },
+    {
+      "business_action": "Run one investigation or saved search",
+      "chain": [
+        "one user or scheduled search",
+        "GB scanned",
+        "weighted search count",
+        "ABP dollar draw or SVC load",
+        "repeat on the next schedule"
+      ],
+      "billable_links": [
+        "one search → weighted count: billable=True, meter=m_abp_search",
+        "weighted search → SVC utilization: billable=None, meter=m_svc",
+        "federated search → included daily searches: billable=True, meter=m_federated"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 5,
+        "high": 25
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 17457.0,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 17457.0
+        },
+        {
+          "name": "storage_overage",
+          "amount": 0
+        },
+        {
+          "name": "modules",
+          "amount": null
+        },
+        {
+          "name": "discounts",
+          "amount": null
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 101200.0,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 101200.0
+        },
+        {
+          "name": "storage_overage",
+          "amount": 0
+        },
+        {
+          "name": "modules",
+          "amount": null
+        },
+        {
+          "name": "discounts",
+          "amount": null
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 425500.0,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 425500.0
+        },
+        {
+          "name": "storage_overage",
+          "amount": 0
+        },
+        {
+          "name": "modules",
+          "amount": null
+        },
+        {
+          "name": "discounts",
+          "amount": null
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 425500.0,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base_500",
+          "amount": 425500.0
+        },
+        {
+          "name": "base_450_alternative",
+          "amount": 438322.5
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 139150.0,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 101200.0
+        },
+        {
+          "name": "storage_prebuy",
+          "amount": 37950.0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 101200.0,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 101200.0
+        },
+        {
+          "name": "discounts",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "services",
+          "amount": null
+        },
+        {
+          "name": "pass_through",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 101200.0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Annual list for base ingest scenario, SE-S-CLD-ST, 100 GB/day, Standard Success, 90-day DDAS included. List, not a negotiated order."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "GBP",
+      "estimate_class": "confirmed_range",
+      "note": "Splunk project professional services have no public fee. A UK G-Cloud Splunk consulting rate card is £300-£1,800 per consultant-day ex VAT. OnDemand credits included with Success Plans cannot replace that work."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Import effort is customer work. Exit migration of ingested data before termination is a Splunk professional-services engagement with no public price."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Customer installs and operates forwarders. Heavy forwarders are required for some parsing. No Splunk fee was found for the forwarder license included as a deployment-server license."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "G-Cloud resale and consulting are optional routes. Networkology converts the USD list to GBP at quote time. No mandatory partner fee was found."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Customer owns onboarding, parsing, searches, index retention and ingest filtering. Hours and a fully loaded rate were not supplied, so no labor dollar total is computed."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Saved searches, dashboards and detections are customer content. On ABP they draw the search balance. On ingest they do not add a search line item but can force more SVC."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "AWS Kinesis Firehose, and S3, GCS or Azure for Dynamic Data Self-Storage, are billed by the cloud provider. Amount depends on the customer's own cloud contract."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Encryption, HIPAA, PCI, FedRAMP and IL5 are higher SKUs. Not in the base scenario. At 100 GB/day encryption Standard lists at $116,380 versus $101,200."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Standard Success Plan is included in SE-S-CLD-ST. Premium Success for Cloud ingest is a separate ladder published from 1,000 GB/day. No separate Standard fee was found."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Search stops at expiry. Ingest stops and remaining content is deleted 30 days later. Assisted export is professional services at an unpublished fee. Self-storage must be turned on before termination and does not export configuration."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "splunk.com does not price a GB or an SVC. The default Cloud subscription is workload capacity, while the public calculator's SVC math and dollar multipliers are stale. Activity-based pricing hides the rate inside a quoted dollar balance and multiplies wide searches.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Daily indexed GB is a flow. DDAS and DDAA are stocks. Ingest includes 90 days of the stock. Workload does not meter the flow and charges the stock separately. Keeping data longer, or choosing workload, bills both volume and retained bytes.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "One search that scans more than 100 GB counts as 25 searches on ABP. The same 1/5/25 brackets apply to federated searches on compressed GB. A saved search repeats that multiplier on its schedule.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "Searchable bytes accumulate for the retention window. Storage expands elastically to honor retention and is then charged. Archive keeps data after it leaves DDAS.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Band rates apply to the whole licensed quantity. On supported steps, 450 GB/day at $974.05 is $438,322.50 per year and 500 GB/day at $851 is $425,500. Buying the larger license lists $12,822.50 less.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "Cloud ingest is not sold at an arbitrary GB count. Supported configurations are 5, 10, 20, 35, 50, 75 and 100 GB/day, then 50 GB steps to 1,000 and 250 GB steps above that. The buckets are data volume, not user seats. Users are unlimited on the platform.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Enterprise Security and ITSI sit on a platform entitlement measured in the same GB or SVC. On ABP, premium-app search quantity must stay equal to platform search quantity, including when Cloud Flex moves capacity. Cloud Flex does not migrate data, apps or customizations.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "paid_security",
+      "explanation": "Encryption at rest, compliance and FedRAMP/IL5 are separate higher SKUs, not a switch inside the base rate. At 100 GB/day, encryption Standard is $1,163.80 per GB/day against $1,012 without it.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "ABP is a prepaid annual dollar balance per Cloud instance. Balances do not pool across instances. Unused balance above 20% does not roll inside the term. At renewal, carry-forward is capped at one twelfth and only if the renewal commitment is at least as large and as long.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "General Terms auto-renew for a term equal to the prior term unless either party gives notice at least one day before expiry. The price list says Cisco/Splunk pricing can change. Specific offering terms can change for orders and renewals placed after the change. No renewal cap is published.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Kinesis Firehose and the customer's own S3, GCS or Azure bucket for self-storage are paid to the cloud provider. Federated search of that external data has its own Splunk scan meter.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "ABP excludes Splunk maintenance searches from the search meter. Restored archive storage usage does include metered internal indexes, so Splunk-internal data can occupy a storage entitlement.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "On expiry, search stops immediately, ingest stops after 30 days, and data is deleted after 30 days. Getting ingested data out before termination is a professional-services engagement. Self-storage exports only aged data, not configuration, and must be enabled before termination.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по объёму: ставка GB/сутки падает ступенями, и ставка применяется ко всему объёму лицензии.",
+      "Usage-based growth tax на модели по умолчанию: рост поиска и хранения увеличивает SVC и DDAS, даже когда ingest не метрится.",
+      "Модульная монетизация: Security, шифрование, compliance, federated scan и Ingest Processor Premier — отдельные SKU.",
+      "Субсидированный вход поиском на ingest: поиски не имеют своей строки, пока не упираются в SVC или пока клиент не перешёл на ABP.",
+      "Lock-in: данные удаляются через 30 дней после окончания, полный вынос — платная услуга."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "low",
+        "rationale": "Определения метров есть в terms и service details. Ставки на splunk.com нет. Калькулятор показывает SVC и процент выгоды по множителям, которые не совпадают с прайсом января 2026."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "low",
+        "rationale": "Ingest-лестница считается, если заранее купить поддерживаемую конфигурацию и удержаться в пяти суточных превышениях. Модель по умолчанию зависит от числа SVC, которое прайс не выводит из GB. ABP зависит от сканируемых GB каждого поиска."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент режет поток Ingest Processor (500 GB/сутки включено), Edge Processor и retention. Сервис сам расширяет storage под настройку retention и может выставить overage. На ABP расписание поисков повторяет множитель 1/5/25."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Workload и ABP ближе к поиску, чем к «всем логам». Ingest ближе к объёму, чем к результату расследования. Пользователи платформы не тарифицируются. Широкий поиск на ABP стоит кратно больше узкого при той же бизнес-задаче."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "Ставка за GB/сутки снижается с объёмом: $1 745.70 на 10 GB/сутки и $851 на 500. Есть обратная ступень: 500 GB/сутки дешевле 450. Поддерживаются только фиксированные шаги GB, не любое число."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Индексация кормит DDAS. Поиск кормит SVC и ABP-баланс. Premium app на ABP обязан совпадать с количеством search. Enterprise Security продаётся тем же GB или SVC, что и платформа."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Автопродление при уведомлении за сутки, list можно сменить, overage по актуальному list, отрицательный ABP-баланс можно выставить в конце срока, платежи невозвратные."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "high",
+        "rationale": "Поиск прекращается сразу, ingest и удаление данных — через 30 дней. Вынос ingested data до расторжения — professional services без публичной цены. Self-storage не забирает конфигурацию и должен быть включён заранее."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Service details от 2026-11-06: подписка Cloud по умолчанию workload-based, ingest — by exception. Ingest и activity-based включают DDAS на 90 дней несжатых данных. Workload покупает DDAS отдельно.",
+      "Ingest можно превысить не больше пяти раз в календарном месяце. Дальше клиент платит счёт за excess, если не снижает объём и не докупает лицензию.",
+      "ABP: поиск <10 GB = 1, 10–100 GB = 5, >100 GB = 25. Cisco-eligible ingest = 0.5 GB. Баланс отдельный на инстанс. Отрицательный остаток в конце initial term можно выставить.",
+      "Включённые ёмкости: Ingest Processor 500 GB/сутки, Federated Search 100 взвешенных поисков в сутки, Machine Data Lake 10 TB.",
+      "Networkology price list, PDF создан 2026-01-29: SE-S-CLD-ST 10–19 GB/сутки $1 745.70, 100–199 $1 012.00, 200–499 $974.05, 500–999 $851.00. SVC Standard $10 205.10 и $9 354.10. Storage $690 / true-up charge $828 за 500 GB. Цены annual term, USD, могут меняться.",
+      "General Terms: auto-renew на срок предыдущего периода, если нет уведомления хотя бы за 1 день. Fees exclusive of tax, non-cancelable. Overage по list then in effect. Контент доступен 30 дней после termination.",
+      "SLA: 100% квартала, критерий — логин и запуск поиска. Кредит не больше месяца fees. Заявка в течение 5 дней после квартала."
+    ],
+    "calculations": [
+      "10 * 1745.70 = 17457 USD/год list.",
+      "100 * 1012 = 101200 USD/год list.",
+      "500 * 851 = 425500 USD/год list.",
+      "450 * 974.05 = 438322.50. Разница 500 против 450 = -12822.50 USD/год.",
+      "100 GB/сутки на 365 дней: включено 9000 GB, сверх этого 27500 GB = 55 блоков по 500 GB * 690 = 37950. Итого с платформой 139150. True-up charge вместо предзакупки: 55 * 828 = 45540.",
+      "Шифрование на 100 GB/сутки: 100 * 1163.80 = 116380 против 101200, разница 15180, около 15%.",
+      "ES Essentials Standard на 100 GB/сутки: 100 * 759 = 75900 поверх платформы, вместе 177100. В итоги сценариев не входит.",
+      "Калькулятор, Compliance 1000 GB: round(1000/80+60) = 73 SVC. Если бы эти 73 SVC купили по list 50+ и 90 дней DDAS по $690: 73 * 9354.10 + 180 * 690 = 807049.30 против ingest list 1000 * 822.25 = 822250. Это не заказ: страница пишет, что SVC — оценка.",
+      "Удвоение base до 200 GB/сутки: 200 * 974.05 = 194810, это 1.925x счёта при 2x ingest."
+    ],
+    "inferences": [
+      "Новому коммерческому клиенту Cloud с большей вероятностью предложат workload или ABP, а не ingest. Поэтому посчитанный ingest-list — цена исключения, которую ещё нужно явно заказать.",
+      "Ставка бэнда применяется ко всему купленному GB/сутки, а не только к гигабайтам внутри ступени. Так читаются строки «5–9 GB/day $2,049.30» и соседние. Отдельной сноски «marginal rate» в извлечённом тексте нет.",
+      "Публичный «% better value» занижает ingest и завышает относительную выгоду workload, потому что множители старее прайса и storage добавлен только на одну сторону."
+    ],
+    "hypotheses": [
+      "Докупка GB в середине срока идёт как add-on по более высокой ставке до renewal. Это описания на Reddit в июле и октябре 2025, без инвойса.",
+      "SE-S-CLD-OV ставки Cloud ingest лежат в overage guide и могут быть выше бэнда, по аналогии с плоским Enterprise overage $2 277. Саму ставку Cloud из прайса прочитать не удалось."
+    ],
+    "contradictions": [
+      "Service details say the Cloud subscription is workload-based and ingest is by exception. The pricing page offers activity-based, ingest and workload as peer choices.",
+      "The public calculator values ingest at $715/GB, SVC at $8134 and storage at $600 per 500 GB. The 2026-01-29 list values the comparable Standard Cloud ingest band at $822.25, SVC at $10,205.10 or $9,354.10, and storage at $690 per 500 GB.",
+      "The pricing page says overages are charged only when capacity is consistently exceeded. General Terms allow an invoice for any verified use above purchased capacity at the list price then in effect. The service text narrows ingest spikes to five days in a calendar month.",
+      "A G-Cloud 15 file labeled pricing document for another Splunk listing is a 2021 brochure with no rates. The Networkology file of 2026-01-29 is the SKU list used here.",
+      "A May 2026 Reddit comment said research put one SVC near $55,000-$75,000 a year. The January 2026 filed list is $10,205.10 or $9,354.10 per SVC per year for Splunk Cloud Platform Standard Success."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "negotiated_discount_and_us_order_price",
+      "potential_effect": "A real order can sit below the USD list. Scenario totals are ceilings only in the list sense, and they are not US transaction prices.",
+      "risk": "high",
+      "resolving_data": "Current order form for the same SKU, volume, term and geography."
+    },
+    {
+      "field": "workload_svc_quantity",
+      "potential_effect": "The default Cloud model cannot be priced until Splunk sizes SVC. The public formula adds 60 SVC and uses stale dollar multipliers.",
+      "risk": "high",
+      "resolving_data": "Quote stating SVC count and the SVC SKU rate for the workload."
+    },
+    {
+      "field": "abp_unit_prices",
+      "potential_effect": "Search and ingest draw a dollar balance at quoted rates. The $1 figure in the terms is an example. Wide searches multiply the draw by 5 or 25.",
+      "risk": "high",
+      "resolving_data": "Order table with core search unit price, ingest unit price and premium-app search dollars."
+    },
+    {
+      "field": "cloud_ingest_overage_rate",
+      "potential_effect": "The list tells the reader to use an overage guide. General Terms still allow list-price invoicing. The sixth daily exceedance in a month is the point the service text says an invoice can follow.",
+      "risk": "high",
+      "resolving_data": "The overage guide or the overage rate on the order."
+    },
+    {
+      "field": "renewal_price",
+      "potential_effect": "Auto-renewal on one day's notice can reprice at whatever list is then current. No cap was found.",
+      "risk": "high",
+      "resolving_data": "Order language on renewal price, uplift and notice."
+    },
+    {
+      "field": "professional_services_fee",
+      "potential_effect": "Implementation and the pre-termination data move have no Splunk public price. Partner day rates are not that fee.",
+      "risk": "medium",
+      "resolving_data": "Statement of work with hours and rate."
+    },
+    {
+      "field": "federated_search_to_scan_unit",
+      "potential_effect": "Included usage is counted in weighted searches. Purchased usage is sold per 10 TB scan unit at $345. The conversion is unpublished.",
+      "risk": "medium",
+      "resolving_data": "Billing definition mapping weighted searches to SE-S-FS3P units."
+    },
+    {
+      "field": "ingest_processor_premier_application",
+      "potential_effect": "$125.93 per GB/day may price a premier entitlement rather than only the GB above 500. Above 500 GB/day this can add a second ingest-like bill.",
+      "risk": "medium",
+      "resolving_data": "Order or billing doc stating whether Premier replaces or tops up the included 500 GB/day."
+    }
+  ],
+  "sources": [
+    {
+      "id": "s_platform",
+      "title": "other",
+      "url": "https://www.splunk.com/en_us/products/platform.html",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_pricing",
+      "title": "pricing_page",
+      "url": "https://www.splunk.com/en_us/products/pricing.html",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_models",
+      "title": "pricing_page",
+      "url": "https://www.splunk.com/en_us/products/pricing/pricing-models.html",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_calc",
+      "title": "PRICING CALCULATOR 2023 comment in page script",
+      "url": "https://www.splunk.com/en_us/products/pricing/pricing-calculator.html",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_service",
+      "title": "Splunk Cloud Platform service details, docs path 10.8, last updated 2026-11-06",
+      "url": "https://help.splunk.com/en/splunk-cloud-platform/get-started/service-terms-and-policies/10.8/information-about-the-service/splunk-cloud-platform-service-details",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_specific",
+      "title": "Current specific terms; archived copies listed back through 2024, including June 2026",
+      "url": "https://www.splunk.com/en_us/legal/splunk-specific-terms.html",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_general",
+      "title": "terms",
+      "url": "https://www.splunk.com/en_us/legal/splunk-general-terms.html",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_sla",
+      "title": "terms",
+      "url": "https://www.splunk.com/en_us/legal/splunk-cloud-service-level-schedule.html",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_pricelist",
+      "title": "Networkology Splunk Price List - January 2026, PDF created 2026-01-29",
+      "url": "https://assets.applytosupply.digitalmarketplace.service.gov.uk/g-cloud-15/documents/704888/754586960612700-pricing-document-2026-01-29-1950.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_gcloud_listing",
+      "title": "G-Cloud 15 service 754586960612700 Splunk Data Platform",
+      "url": "https://www.applytosupply.digitalmarketplace.service.gov.uk/g-cloud/services/754586960612700",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_brochure",
+      "title": "Copyright 2021 brochure 21-18453, uploaded as a G-Cloud 15 pricing document on 2025-12-03",
+      "url": "https://assets.applytosupply.digitalmarketplace.service.gov.uk/g-cloud-15/documents/704663/615590135137844-pricing-document-2025-12-03-1639.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_ddaa",
+      "title": "admin manual 10.8, last updated 2026-11-08",
+      "url": "https://help.splunk.com/en/splunk-cloud-platform/administer/admin-manual/10.8/monitor-your-splunk-cloud-platform-deployment/use-the-license-usage-dashboards/monitor-current-usage-of-archive-storage-ddaa",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_ods",
+      "title": "other",
+      "url": "https://www.splunk.com/en_us/pdfs/professional-services/on-demand-services-faq.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_partner_rates",
+      "title": "2T Security SFIA rate card, PDF created 2026-01-30",
+      "url": "https://assets.applytosupply.digitalmarketplace.service.gov.uk/g-cloud-15/documents/92947/794511528833361-pricing-document-2026-01-30-1253.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_reddit_overage",
+      "title": "community",
+      "url": "https://www.reddit.com/r/Splunk/comments/1ohfvd4/daily_ingest_overages_resulting_in_license/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_reddit_midterm",
+      "title": "community",
+      "url": "https://www.reddit.com/r/Splunk/comments/1lvf3hs/splunk_cloud_licensing_question/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_reddit_svc",
+      "title": "community",
+      "url": "https://www.reddit.com/r/Splunk/comments/1tqjsxm/pricing_clarificationcomparison/",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

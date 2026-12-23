@@ -1,0 +1,716 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Merchant of Record. С каждой успешной продажи удерживается Digital Retailer Rate, процент от Transaction Amount, плюс фиксированный Transaction Fee. Оба числа задаёт Order Form или sign-up flow. Публичного процента на 11 декабря 2026 нет. Рядом есть отдельный прайс: chargeback и prevention alert по $20, возврат SEPA/ACH $15, FX-наценка 3,5% или 5,5%, конвертация payout 2,5%, affiliate platform fee 25% от комиссии партнёра.",
+    "hidden_driver": "Transaction Amount включает показанную цену, доставку, sales tax, GST, VAT и withholding. Процент берётся с сумм, которые затем уходят в налог. Полный refund возвращает деньги покупателю и оставляет исходный transaction fee у FastSpring. Месячные ребиллы умножают неизвестный фиксированный fee.",
+    "main_risk": "Главная ставка не опубликована, а vendor terms от 5 сентября 2025 разрешают сменить fee за 30 дней: если не расторгнуть договор, новая цена считается принятой без нового Order Form. Резерв и hold выплат задаются усмотрением FastSpring. Публичные $20 за спор малы на фоне неизвестного процента.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "FastSpring (Bright Market, LLC dba FastSpring)",
+    "version": "Terms of Service for Vendors и Digital Retailer Services Terms, Last Updated 5 сентября 2025. Additional Fees и pricing page сняты 11 декабря 2026, без номера версии тарифа.",
+    "as_of": "2026-12-11",
+    "geography": "United States",
+    "currency": "USD",
+    "tax_mode": "MoR собирает sales tax, VAT и GST покупателя. Инвойсные fee продавца — без налога, withholding gross-up.",
+    "assumptions": [
+      "Новый продавец SaaS в США, один live store, продукт Digital Retailer. Interactive Quotes и отдельный Subscription Billing Management в счёт не входят.",
+      "Low: Transaction Amount $10 000 и 200 заказов в месяц, налог покупателя $0, явные цены в USD. Base: $80 000 и 800 заказов, половина US без налога и половина Германия, VAT 19%, явные цены. High: удвоение base, $160 000 и 1 600 заказов.",
+      "Store currency и payout currency оба USD, поэтому строки FX в этих трёх сценариях равны нулю. Chargeback, алерты, direct debit, affiliate и refund в low, base и high равны нулю по допущению.",
+      "Исторические 8,9%, 5,9% + $0,95 и минимум $0,75 в итоги не подставлялись. Их нет на живой pricing page и на снимках Wayback от 21 июня 2019 и 4 января 2022."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Страница обещает flat-rate и заголовок No Additional Fees. Additional Fees, на которые ссылаются vendor terms, публикуют $20 за chargeback, $20 за prevention alert, $15 за возврат SEPA или ACH, $10 и $30 за ручной refund, 3,5% и 5,5% за конвертацию.",
+      "FAQ: абонентской платы нет, минимального объёма нет, комиссия удерживается из выплаты и зависит от объёма. Ставка обсуждается с account executive.",
+      "Договор считает FastSpring Deduction как Digital Retailer Rate × Transaction Amount + Transaction Fee. Transaction Amount включает цену, доставку, sales/use tax, GST, VAT и withholding.",
+      "Таблица сравнения помечает fraud prevention, подписки, инвойсы, interactive quotes и remittance налогов как included. Chargeback и alert стоят $20. Interactive Quotes имеет отдельный ежегодный Order Form.",
+      "FAQ прямо говорит, что processing-only не продаётся. Отдельные Subscription Billing Management terms описывают сервис, который деньги не держит, и ставят его fee в Order Form.",
+      "Скидка на ACH и wire заявлена без числа. Минимальный transaction fee для мелких заказов есть в договоре, порог и сумма остаются на усмотрении FastSpring.",
+      "Полный refund сохраняет исходный transaction fee. Это написано в инструкции refund-an-order."
+    ],
+    "formula": "SellerCost_t = Rate * TransactionAmount_t + TransactionFee * N_t + MinimumFeeFloor_t + FxMarkup_t + PayoutFx_t + 20*Chargebacks_t + 20*Alerts_t + 15*DirectDebitReturns_t + ManualRefundAdmin_t + RiskFee_year + AbandonedFee_t + AffiliatePlatformFee_t + Modules_t + Services_t + PassThrough_t. Proceeds_t = SalePrice + Shipping + BackupOffers - (Rate * TransactionAmount + TransactionFee) - SalesTaxes - Refunds - Withholding - OtherOrderFormCharges. Rate и TransactionFee в публичных документах не числа, а поля Order Form.",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": ["lead_form_only"],
+    "searched_locations": [
+      "https://fastspring.com/pricing/",
+      "https://fastspring.com/price-quote/",
+      "quote-builder.min.js на pricing page",
+      "https://fastspring.com/additional-fees/",
+      "vendor terms и Digital Retailer terms",
+      "developer docs: payouts, currencies, refunds, revenue report",
+      "Wayback /pricing/ от 2019-06-21 и 2022-01-04"
+    ],
+    "formula": null,
+    "test_results": [
+      "Виджет Build A Custom Quote собирает сайт, категорию продукта, GTV в месяц от $0 до $100 млн, число транзакций до 500 000 и доли North America, Europe, Asia, Rest of World. Шаг 2 — контакты и отправка в Marketo. Цену скрипт не считает.",
+      "Годовой объём в форме равен 12 × месячный GTV и кладётся в EMTV_Range__c. $8 000 в месяц даёт бакет <$100 000. $10 000 даёт $100 000–$500 000. $80 000 даёт $500 000–$1 000 000. $160 000 даёт $1 000 000–$2 000 000. $200 000 даёт >$2 000 000. Повтор одного входа даёт тот же бакет.",
+      "Форма не отправлялась: шаг 2 требует персональные данные и reCAPTCHA."
+    ],
+    "discrepancies": [
+      "Подпись формы обещает accurate quote. JavaScript только сегментирует лид.",
+      "Один и тот же виджет стоит на /pricing/ и /price-quote/.",
+      "Категории формы включают Physical Goods и Services. Публичный MoR-нарратив описывает цифровые товары. На цену это поле само по себе не влияет, потому что цена не считается."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Transaction Amount и Digital Retailer Rate",
+      "definition": "Gross amount collected from the buyer: displayed sale price plus shipping, sales or use tax, GST, VAT, and withholding. The rate is a percentage of that amount unless the Order Form overrides it. Revenue-report column Tax_Fee is the FastSpring fee on the tax. A full refund keeps the original fee. The public percentage is null.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "percent of Transaction Amount per successful charge",
+      "evidence_status": "fact",
+      "source_ids": ["src_digital_retailer", "src_revenue_report", "src_refunds"]
+    },
+    {
+      "name": "Transaction Fee",
+      "definition": "Fixed fee per transaction from the Order Form or sign-up flow. It is the second term of the FastSpring Deduction and appears in reports as Fixed_Fee. The dollar amount is unpublished. It is retained on a full refund.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "USD per transaction",
+      "evidence_status": "fact",
+      "source_ids": ["src_digital_retailer", "src_revenue_report", "src_refunds"]
+    },
+    {
+      "name": "Minimum transaction fee",
+      "definition": "Orders under a dollar threshold pay a minimum fee. FastSpring sets both the threshold and the fee. Neither number is on the Additional Fees page.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "USD floor per small transaction",
+      "evidence_status": "fact",
+      "source_ids": ["src_digital_retailer"]
+    },
+    {
+      "name": "Chargeback fee",
+      "definition": "$20 per chargeback, fixed regardless of order value. The disputed principal is pulled from the payout until the bank decides, typically 60 to 75 days. A PayPal reversal does not add this fee. The order form may add a further return fee.",
+      "aggregation": "sum",
+      "quota": 0,
+      "overage_rate": 20,
+      "unit": "USD per chargeback",
+      "evidence_status": "fact",
+      "source_ids": ["src_additional_fees", "src_revenue_report", "src_chargebacks", "src_digital_retailer"]
+    },
+    {
+      "name": "Chargeback prevention alert",
+      "definition": "$20 for each prevention alert FastSpring receives on the seller's transactions. The seller does not have to file the alert.",
+      "aggregation": "sum",
+      "quota": 0,
+      "overage_rate": 20,
+      "unit": "USD per alert",
+      "evidence_status": "fact",
+      "source_ids": ["src_additional_fees", "src_digital_retailer"]
+    },
+    {
+      "name": "Automatic currency markup",
+      "definition": "Auto-converted major currencies are marked 3.5% above the exchange rate. Other currencies are marked 5.5%. The same pair is on Additional Fees. An explicit price in the buyer currency replaces the markup. Gross/net docs treat the markup as a payout deduction.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.035,
+      "unit": "fraction of an auto-converted amount; 0.055 outside the major list",
+      "evidence_status": "fact",
+      "source_ids": ["src_currencies", "src_additional_fees", "src_gross_net"]
+    },
+    {
+      "name": "Payout-currency conversion",
+      "definition": "2.5% when store currency differs from payout currency. USD to USD and EUR to EUR are listed at none. USD to EUR is the published 2.5% example. Contract default settlement is USD unless the Order Form says otherwise.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.025,
+      "unit": "fraction of the converted payout",
+      "evidence_status": "fact",
+      "source_ids": ["src_payouts", "src_digital_retailer"]
+    },
+    {
+      "name": "Direct debit return",
+      "definition": "$15 per returned SEPA debit and $15 per returned ACH debit.",
+      "aggregation": "sum",
+      "quota": 0,
+      "overage_rate": 15,
+      "unit": "USD per return",
+      "evidence_status": "fact",
+      "source_ids": ["src_additional_fees"]
+    },
+    {
+      "name": "Manual refund administration",
+      "definition": "$10 for a check refund and $30 for a manual wire refund. The payout doc deducts those amounts from the refund. A PayPal manual refund is free. The debit account, seller or buyer, is stated only as a deduction from the refund amount.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 10,
+      "unit": "USD per check refund; 30 USD per manual wire",
+      "evidence_status": "fact",
+      "source_ids": ["src_additional_fees", "src_payouts"]
+    },
+    {
+      "name": "Vendor Risk Verification Fee",
+      "definition": "$150, at most once a year, if annual GTV is under $5,000 after the first year. Waiving it one year does not waive the next.",
+      "aggregation": "max",
+      "quota": 5000,
+      "overage_rate": 150,
+      "unit": "USD per qualifying year",
+      "evidence_status": "fact",
+      "source_ids": ["src_vendor_terms"]
+    },
+    {
+      "name": "Abandoned account fee",
+      "definition": "$20 per month after six months without sales when the positive balance is below the payout minimum. The fee cannot exceed the balance.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 20,
+      "unit": "USD per idle month, capped at the balance",
+      "evidence_status": "fact",
+      "source_ids": ["src_digital_retailer"]
+    },
+    {
+      "name": "Affiliate Platform Fee",
+      "definition": "A percentage of the affiliate's commission on attributed sales. Terms put the percentage in the Order Form and illustrate 25% of a 20% commission. The affiliates page states 25%. On a $100 sale that example is $20 to the affiliate and $5 to FastSpring, before the order service fee. Standard setup fee is $0.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.25,
+      "unit": "fraction of affiliate commission",
+      "evidence_status": "fact",
+      "source_ids": ["src_affiliate_terms", "src_affiliates_page"]
+    },
+    {
+      "name": "Interactive Quotes subscription",
+      "definition": "Separate Order Form fee, due annually in advance unless the form says otherwise. A price increase needs 60 days' notice, and the vendor may terminate inside that window. The pricing table still calls interactive quotes included.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "annual Order Form fee",
+      "evidence_status": "fact",
+      "source_ids": ["src_iq_terms", "src_pricing"]
+    },
+    {
+      "name": "Subscription Billing Management",
+      "definition": "Non-MoR billing software. FastSpring does not hold the money. The fee is invoiced from the Order Form and is unpublished. Optional card updates send billing data to third parties.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "Order Form invoice",
+      "evidence_status": "fact",
+      "source_ids": ["src_sbm_terms"]
+    },
+    {
+      "name": "Brazil IOF",
+      "definition": "Checkout shows 3.5% IOF on BRL Pix and local cards. The Pix doc attributes collection to Ebanx under Brazilian rules. FastSpring does not charge Brazilian sales tax on those purchases. Whether IOF also enters Transaction Amount is not stated.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.035,
+      "unit": "fraction of the BRL charge, shown to the buyer",
+      "evidence_status": "fact",
+      "source_ids": ["src_pix", "src_br_card"]
+    },
+    {
+      "name": "Reserve and payout hold",
+      "definition": "Discretionary hold for future chargebacks, refunds, fines, or suspected fraud. A risk hold may start at onboarding. Docs add a 45-day hold before the first live payout and a 14-day settlement delay. After termination, a portion of the balance may be kept up to 180 days and not more than one year. No reserve percent is published.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "withheld balance",
+      "evidence_status": "fact",
+      "source_ids": ["src_vendor_terms", "src_digital_retailer", "src_payouts"]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Один успешный заказ на $1 чистой цены продукта",
+      "chain": [
+        "Покупатель платит",
+        "FastSpring забирает показанную цену",
+        "На том же заказе собираются налог, доставка или withholding",
+        "Transaction Amount становится базой процента",
+        "Налог уходит в бюджет и вычитается из proceeds"
+      ],
+      "billable_links": [
+        "Успешное списание создаёт одну базу Transaction Amount и один Transaction Fee.",
+        "Налог увеличивает базу. Колонка Tax_Fee — fee именно на налог.",
+        "Коэффициент базы к чистой цене: 1,00 без налога, 1,19 при немецком VAT 19% в Net mode, 1,25 при шведском VAT 25%."
+      ],
+      "factor": {"low": 1.0, "base": 1.19, "high": 1.25}
+    },
+    {
+      "business_action": "Один подписчик в течение года",
+      "chain": [
+        "Старт подписки",
+        "Каждый успешный rebill — новая транзакция",
+        "Фиксированный fee берётся снова",
+        "Процент берётся с суммы этого периода"
+      ],
+      "billable_links": [
+        "Годовая оплата даёт 1 успешное списание на подписчика в год.",
+        "Месячная оплата даёт 12. Неуспешные retry в документах не названы Transaction Amount."
+      ],
+      "factor": {"low": 1, "base": 12, "high": 12}
+    },
+    {
+      "business_action": "Полный refund после успешного списания",
+      "chain": [
+        "Списание создаёт deduction",
+        "Полный refund возвращает покупателю сумму",
+        "Исходный transaction fee остаётся у FastSpring",
+        "Доля split-партнёра забирается назад"
+      ],
+      "billable_links": [
+        "Документ refund-an-order: при полном возврате fee заказа сохраняется.",
+        "Множитель fee к выручке, которая осталась после возвратов: 1,00 при 0% возвратов, 1,053 при допущенных 5%, 1,176 при допущенных 15%. Это не статистика FastSpring."
+      ],
+      "factor": {"low": 1.0, "base": 1.053, "high": 1.176}
+    },
+    {
+      "business_action": "Продажа, которую привёл affiliate",
+      "chain": [
+        "Атрибутированная продажа",
+        "Считается комиссия affiliate",
+        "Platform fee — процент от этой комиссии",
+        "Сервисный fee заказа берётся отдельно"
+      ],
+      "billable_links": [
+        "Без affiliate множитель 0.",
+        "Официальный пример: 25% от комиссии 20% равно 5% продажи до MoR-fee.",
+        "Иллюстрация 25% от комиссии 40% даёт 10% продажи. Такой ставки комиссий страница не назначает."
+      ],
+      "factor": {"low": 0, "base": 0.05, "high": 0.1}
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "digital_retailer_rate", "amount": null},
+        {"name": "transaction_fee", "amount": null},
+        {"name": "minimum_transaction_fee", "amount": null},
+        {"name": "fx_markup", "amount": 0},
+        {"name": "payout_fx", "amount": 0},
+        {"name": "chargebacks_and_alerts", "amount": 0},
+        {"name": "risk_verification_fee", "amount": 0},
+        {"name": "affiliate_platform_fee", "amount": 0}
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "base",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "digital_retailer_rate", "amount": null},
+        {"name": "transaction_fee", "amount": null},
+        {"name": "minimum_transaction_fee", "amount": null},
+        {"name": "fx_markup", "amount": 0},
+        {"name": "payout_fx", "amount": 0},
+        {"name": "chargebacks_and_alerts", "amount": 0},
+        {"name": "risk_verification_fee", "amount": 0},
+        {"name": "affiliate_platform_fee", "amount": 0}
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "high",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "digital_retailer_rate", "amount": null},
+        {"name": "transaction_fee", "amount": null},
+        {"name": "fx_markup", "amount": 0},
+        {"name": "payout_fx", "amount": 0},
+        {"name": "chargebacks_and_alerts", "amount": 0},
+        {"name": "risk_verification_fee", "amount": 0}
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "threshold",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "risk_verification_fee_if_annual_gtv_under_5000_after_year_one", "amount": 150},
+        {"name": "digital_retailer_rate", "amount": null},
+        {"name": "minimum_transaction_fee", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "digital_retailer_rate", "amount": null},
+        {"name": "transaction_fee", "amount": null},
+        {"name": "chargeback_fees", "amount": 320},
+        {"name": "disputed_principal_withheld_until_bank_decision", "amount": 1600}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "digital_retailer_rate", "amount": null},
+        {"name": "transaction_fee", "amount": null},
+        {"name": "risk_verification_fee", "amount": 0},
+        {"name": "fx_markup", "amount": 0}
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "steady",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "digital_retailer_rate", "amount": null},
+        {"name": "transaction_fee", "amount": null},
+        {"name": "risk_verification_fee", "amount": 0}
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "post_termination_reserve", "amount": null},
+        {"name": "data_export_fee", "amount": null},
+        {"name": "retained_fees_on_refunds_during_wind_down", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Удержание Rate × Transaction Amount плюс фиксированный fee с каждого успешного списания. Месячной лицензии в публичном прайсе нет."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Андеррайтинг может отказать без причины. Блог от 9 декабря 2022 говорит, что migration fee внутри ставки нет. Текущего прайса внедрения нет. Первая выплата ждёт 45 дней."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Заявление 2022 года про отсутствие migration fee не заменяет statement of work. Часы и ставка не найдены."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Каталог, налоговая анкета и checkout настраивает продавец. Часы и стоимость часа неизвестны, поэтому сумма не считалась. Стандартный запуск affiliate — setup fee $0."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Опционально: 25% от комиссии affiliate. Пример страницы: продажа $100, комиссия 20% = $20, platform fee $5, и это до сервисного fee заказа."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Рефанды, доказательства по chargeback и налоговая анкета остаются у продавца. Часы и стоимость часа не заданы."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Цены, купоны и налоговая анкета меняют и налог, и базу комиссии. Отдельной платы за контент не найдено."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Hyperwallet и другие рельсы выплат берут свой прайс. Совпадение USD store и USD payout убирает 2,5%. Явная локальная цена убирает наценку 3,5% или 5,5%."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Сбор и уплата sales tax, VAT и GST входят в MoR. Пошлины, таможня и налог на прибыль продавца остаются снаружи. Штрафы карточных сетей продавец возмещает. $150 — отдельный low-GTV fee, не плата за налоговую декларацию."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Разбор спора входит в роль MoR и всё равно стоит $20 за chargeback и $20 за alert. Отдельного прайса поддержки не найдено."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Уведомление за 30 дней. Резерв после выхода — до 180 дней и не дольше года, доля не опубликована. Данные отдают в стандартном виде за 30 дней. Выгрузка платёжных токенов в документах не найдена."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Маркетинг говорит о комиссии с продажи. Договор берёт процент с Transaction Amount, куда входят доставка и налоги. Форма квоты дополнительно спрашивает объём, число заказов, регионы и категорию, включая Physical Goods и Services.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "Месячный биллинг даёт до 12 фиксированных fee на подписчика в год против одного при годовой оплате. Налог умножает процентную базу. Affiliate добавляет второй процент на ту же продажу. Alert может стоить $20 без состоявшегося chargeback.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "percentage_modules",
+      "explanation": "Platform fee affiliate растёт вместе с комиссией партнёра. Основной Rate растёт вместе с валовым сбором и с налогом внутри него.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "После первого года GTV ниже $5 000 в год может добавить $150. На $5 000 это право на год пропадает. Мелкие заказы упираются в неопубликованный minimum transaction fee. Бакеты формы $100 тыс., $500 тыс., $1 млн и $2 млн годового GTV меняют разговор с продажами и не публикуют новую ставку.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Processing-only страница не продаёт. Налоги, подписки, fraud, инвойсы и checkout поданы как одна ставка. Interactive Quotes и Subscription Billing Management при отдельном заказе имеют собственный Order Form.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "paid_security",
+      "explanation": "Таблица называет fraud prevention бесплатным. Chargeback и prevention alert стоят по $20. Высокий chargeback rate может остановить продажи. Штрафы сетей продавец возмещает.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Срок по умолчанию — год с автопродлением ещё на год. Смена fee за 30 дней считается принятой, если договор не расторгнут, и новый Order Form для этого не нужен. У Interactive Quotes окно 60 дней и явное право выйти.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Штрафы сетей, процессоров и регуляторов лежат на продавце. Рельсы выплат берут свой прайс. Бразильский IOF 3,5% показывается покупателю. Пошлины и таможня в MoR не входят.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Alert тарифицируется, когда его получил FastSpring. FastSpring может сам вернуть деньги покупателю и списать их с продавца, если видит угрозу chargeback или если продавец дважды не ответил.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "После расторжения доля баланса может остаться до 180 дней и не дольше года. Данные отдают за 30 дней и затем могут удалить. Сервис подписок хранит копию карточных данных. Публичного пути выгрузки токенов другому процессору не найдено.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Каждое успешное списание — поток. Остаток — запас: порог выплаты, задержка расчёта 14 дней, первые 45 дней, резерв и $20 в месяц на маленьком спящем балансе.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "Резерв и удержание после выхода закрывают chargeback и refund по уже сделанным продажам. Fee полного refund сохраняется после отмены продажи.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по объёму, типу транзакции и платёжному методу через индивидуальный Order Form",
+      "Налог на рост: процент от валового сбора, который растёт вместе с продажами и с налогом внутри сбора",
+      "Пакет MoR как одна ставка за процессинг, налог, подписки и fraud, при отказе продавать процессинг отдельно",
+      "Перенос хвоста риска на продавца: резерв, удержанный fee при refund, $20 за спор и возмещение штрафов сетей",
+      "Вход без абонентской платы и без минимального объёма, дальнейшая цена в проценте и в фиксированном fee на заказ",
+      "Отдельная модульная цена у affiliate, Interactive Quotes и Subscription Billing Management",
+      "Стоимость выхода через резерв и хранение карточных данных без найденной процедуры переноса токенов"
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "low",
+        "rationale": "Структура вычета и прайс споров, FX и affiliate опубликованы. Главные Rate и Transaction Fee на странице и в калькуляторе отсутствуют. Заголовок No Additional Fees расходится с страницей Additional Fees."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "low",
+        "rationale": "Процент привязан к валовому сбору, включая налог, и может смениться за 30 дней молчаливым согласием. Резерв и minimum fee на мелкий заказ задаются усмотрением. Порог $5 000 и $20 за спор предсказуемы."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Продавец выбирает явные локальные цены, валюту store и payout, годовой или месячный цикл, affiliate и ACH/wire. Налог в базе, алерты, резерв и право сменить fee остаются у FastSpring и у покупателя."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Плата возникает на успешном списании и включает работу MoR по налогу и спорам. Та же плата сидит на налоге, который продавцу не остаётся, и сохраняется после полного refund."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "Минимального объёма на pricing page нет, скидка за объём обещана и не расписана. Фиксированный fee, если он есть в Order Form, бьёт по дешёвым и частым списаниям сильнее, чем по редким крупным."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Один заказ одновременно кормит процент, фиксированный fee, возможный FX, налог внутри базы, а при affiliate ещё и 25% от комиссии партнёра. Refund не размыкает уже взятый fee."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Год с автопродлением, смена цены за 30 дней без новой формы, резерв по усмотрению, индивидуальный арбитраж AAA в Санта-Барбаре. Инвойсные суммы, которые не удержали из продаж, просрочиваются на 1,5% в месяц."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "high",
+        "rationale": "Доля баланса может остаться до года. Данные отдают за 30 дней. Перенос сохранённых карт другому процессору в прочитанных условиях и docs не описан, поэтому смена MoR требует повторного сбора оплаты у подписчиков."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Pricing page от 11 декабря 2026 не публикует процент и фиксированный fee. FAQ подтверждает удержание комиссии, отсутствие абонентской платы и отсутствие минимального объёма.",
+      "Digital Retailer terms от 5 сентября 2025: FastSpring Deduction = Rate × Transaction Amount + Transaction Fee. Transaction Amount включает цену и собранные налог, GST, VAT, withholding и доставку.",
+      "Additional Fees: chargeback $20, prevention alert $20, SEPA return $15, ACH return $15, check refund $10, manual wire refund $30, FX 3,5% и 5,5%.",
+      "Vendor terms: Risk Verification Fee $150 не чаще раза в год при годовом GTV ниже $5 000 после первого года. Смена fee за 30 дней считается принятой, если договор не расторгнут. Срок — год с автопродлением, выход за 30 дней.",
+      "Payout doc: первая выплата после 45 дней, расчётная задержка 14 дней, минимум по умолчанию $100, конвертация store/payout 2,5%. Договорный минимум выплаты — $25, или $100 для международного wire.",
+      "Refund doc: полный refund оставляет исходный transaction fee. Affiliates page: platform fee равен 25% комиссии affiliate, setup стандартной интеграции $0.",
+      "Quote-builder считает только бакет 12 × месячный GTV и отправляет лид. Пять тестовых объёмов дали пять бакетов и ни одной цены.",
+      "Wayback pricing page от 21 июня 2019 и 4 января 2022 не содержит 5,9%, 8,9% и $0,95."
+    ],
+    "calculations": [
+      "Base mix: $40 000 US без налога и $40 000 германского gross. Чистая цена Германии $40 000 / 1,19 = $33 613,45, VAT $6 386,55. Чистая продуктовая выручка месяца $73 613,45. База fee / чистая выручка = 80 000 / 73 613,45 = 1,0868.",
+      "EMTV формы: 8 000 × 12 = 96 000 → <$100 000; 10 000 × 12 = 120 000 → $100 000–$500 000; 80 000 × 12 = 960 000 → $500 000–$1 000 000; 160 000 × 12 = 1 920 000 → $1 000 000–$2 000 000; 200 000 × 12 = 2 400 000 → >$2 000 000.",
+      "Stress: 2% от 800 заказов = 16 chargeback × $20 = $320. При среднем чеке $100 удержанный principal = $1 600 до решения банка. Итог месяца всё равно null, потому что Rate неизвестен.",
+      "Порог $5 000: право на $150 есть при годовом GTV $4 999 после первого года и пропадает при $5 000. На объёмах low/base/high годовой GTV равен $120 000, $960 000 и $1 920 000, поэтому этот fee в них $0. В первый год он тоже $0.",
+      "Refund multiplier: 1 / 0,95 = 1,053 и 1 / 0,85 = 1,176 при допущенных долях возврата 5% и 15%.",
+      "Affiliate example со страницы: 0,25 × 0,20 × $100 = $5."
+    ],
+    "inferences": [
+      "Для нового USD-продавца с явными ценами и payout в USD публичные FX-строки в базовом счёте равны нулю. Деньги сидят в неизвестных Rate и Transaction Fee.",
+      "Удвоение Transaction Amount удваивает процентную часть. Удвоение числа заказов удваивает фиксированную часть. Долларная маржа одного лишнего доллара равна неизвестному Rate.",
+      "Отсутствие найденной выгрузки токенов вместе с хранением billing data означает, что выход из подписок требует нового сбора карт. Это вывод из прочитанных условий, не из запрещающей фразы.",
+      "Договорный пол выплаты $25 вероятнее описывает юридический минимум, а $100 в payout doc — текущую настройку аккаунта, которую support может менять."
+    ],
+    "hypotheses": [
+      "Secondary pages по-прежнему печатают 5,9% + $0,95 или выдуманные полосы 3,9–5,9%. Это не текущий прайс. Форумная копия договора от 10 июня 2009 содержит Exhibit B: 8,9% и минимум $0,75 плюс 3,5% на return. К сценариям 2026 она не применялась.",
+      "IOF 3,5% в Бразилии может входить в Transaction Amount. Документ этого не говорит.",
+      "Скидка ACH и wire может не распространяться на автоматические ребиллы. Условия скидки не опубликованы.",
+      "Частичный refund может не возвращать долю fee. Описан только полный refund.",
+      "3,5%/5,5% и 2,5% могут сложиться, если цена автоконвертируется и payout идёт в другой валюте. Страницы не говорят, заменяет ли одна ставку другую."
+    ],
+    "contradictions": [
+      "No Additional Fees на pricing page против опубликованных $20, $15, $10 и $30 на Additional Fees. Применимее страница Additional Fees: на неё ссылаются vendor terms.",
+      "Нет минимального объёма в FAQ против minimum transaction fee, abandoned fee $20 и risk fee $150 в договоре. Применимее договор.",
+      "Interactive quotes marked included против отдельного ежегодного Order Form. Применимее terms Interactive Quotes, если сервис заказан отдельно.",
+      "Минимум выплаты $25 в договоре против $100 в payout doc. Юридический пол — договор. Операционный дефолт в документации — $100.",
+      "FX 3,5%/5,5% и payout FX 2,5% описаны в разных официальных страницах. Какая ставка поглощает другую, не выбрано.",
+      "25% affiliate fee на маркетинговой странице против формулировки terms, что процент берётся из Order Form. При конфликте применимее Order Form.",
+      "8,9% и $0,75 в копии договора 2009 года против Order Form rate в terms 2025 года. Применимы terms 2025 года."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "Digital Retailer Rate и Transaction Fee",
+      "potential_effect": "Это основная стоимость. Все месячные итоги остаются непросчитанными, пока нет чисел Order Form.",
+      "risk": "high",
+      "resolving_data": "Подписанный Order Form или экран sign-up flow со ставкой, фиксированным fee и сеткой ACH/wire."
+    },
+    {
+      "field": "Minimum transaction fee и его порог",
+      "potential_effect": "Дешёвые заказы, триалы и аддоны могут прыгнуть на пол, который выше процента плюс фиксированный fee.",
+      "risk": "high",
+      "resolving_data": "Текущий порог в долларах и размер пола, в том числе по платёжным методам."
+    },
+    {
+      "field": "Скидка ACH и wire",
+      "potential_effect": "B2B-объём на wire может быть заметно дешевле, либо скидка не покрывает ребиллы подписок.",
+      "risk": "medium",
+      "resolving_data": "Ставки по методам оплаты и правило для automatic renewal."
+    },
+    {
+      "field": "Сложение FX 3,5%/5,5% и 2,5%",
+      "potential_effect": "Автоконвертация цены и payout в другой валюте могут дать одну из этих ставок или обе.",
+      "risk": "medium",
+      "resolving_data": "Пример payout с валютой store, валютой покупателя, явной или автоматической ценой и валютой выплаты."
+    },
+    {
+      "field": "Процент резерва и длина opening hold",
+      "potential_effect": "Кэш заморожен даже при приемлемой ставке: 45 дней в документации, плюс договорный hold без процента, плюс до года после выхода.",
+      "risk": "high",
+      "resolving_data": "Письмо онбординга с opening reserve, подтверждением 45 дней и rolling reserve."
+    },
+    {
+      "field": "Fee при частичном refund",
+      "potential_effect": "Апгрейды и пропорции часто идут частичным возвратом. Документ явно сохраняет fee только для полного refund.",
+      "risk": "medium",
+      "resolving_data": "Правило, возвращается ли доля процента и фиксированного fee при partial refund."
+    },
+    {
+      "field": "IOF внутри Transaction Amount",
+      "potential_effect": "Если бразильские 3,5% входят в базу, комиссия в Бразилии растёт сверх цены продукта.",
+      "risk": "medium",
+      "resolving_data": "Строка revenue report по заказу в BRL: Transaction Amount, Tax и место IOF."
+    },
+    {
+      "field": "Цены Interactive Quotes и Subscription Billing Management",
+      "potential_effect": "Нужные quotes или биллинг без хранения денег добавляют ежегодный или инвойсный fee, хотя таблица pricing помечает блок как included.",
+      "risk": "medium",
+      "resolving_data": "Два Order Form и пометка, обнуляются ли они при действующем Digital Retailer."
+    },
+    {
+      "field": "Цена внедрения и миграции",
+      "potential_effect": "Фраза 2022 года про отсутствие migration fee может не покрывать statement of work 2026 года.",
+      "risk": "medium",
+      "resolving_data": "Текущий SOW или письменное подтверждение, что выбранная интеграция стоит $0."
+    },
+    {
+      "field": "Перенос платёжных токенов",
+      "potential_effect": "Выход может потребовать заново собрать карты у всех подписчиков. Это расход сверх резерва.",
+      "risk": "high",
+      "resolving_data": "Документированный экспорт или transfer credentials другому процессору."
+    },
+    {
+      "field": "Кто платит $10 и $30 за ручной refund",
+      "potential_effect": "Сумма может уменьшить возврат покупателю, proceeds продавца или оба контура.",
+      "risk": "low",
+      "resolving_data": "Строка payout statement по одному check refund с указанием дебета."
+    }
+  ],
+  "sources": [
+    {"id": "src_pricing", "title": "FastSpring pricing page", "url": "https://fastspring.com/pricing/", "retrieved_at": "2026-12-11"},
+    {"id": "src_quote_js", "title": "Pricing quote-builder script", "url": "https://fastspring.com/wp-content/plugins/fastspring-gutenberg-blocks/blocks/quote-builder/quote-builder.min.js?1770998151940", "retrieved_at": "2026-12-11"},
+    {"id": "src_vendor_terms", "title": "Terms of Service for Vendors, 5 September 2025", "url": "https://fastspring.com/terms-use/seller-terms-service/", "retrieved_at": "2026-12-11"},
+    {"id": "src_digital_retailer", "title": "Digital Retailer Services Terms, 5 September 2025", "url": "https://fastspring.com/terms-use/seller-terms-service/digital-retailer/", "retrieved_at": "2026-12-11"},
+    {"id": "src_additional_fees", "title": "Additional Fees", "url": "https://fastspring.com/additional-fees/", "retrieved_at": "2026-12-11"},
+    {"id": "src_affiliate_terms", "title": "Affiliate Marketing Services Terms, 5 September 2025", "url": "https://fastspring.com/terms-use/seller-terms-service/affiliate-marketing-services/", "retrieved_at": "2026-12-11"},
+    {"id": "src_affiliates_page", "title": "FastSpring Affiliate Network", "url": "https://fastspring.com/affiliates/", "retrieved_at": "2026-12-11"},
+    {"id": "src_sbm_terms", "title": "Subscription Billing Management Terms, 5 September 2025", "url": "https://fastspring.com/terms-use/seller-terms-service/subscription-billing-management/", "retrieved_at": "2026-12-11"},
+    {"id": "src_iq_terms", "title": "Interactive Quotes Terms, 5 September 2025", "url": "https://fastspring.com/terms-use/seller-terms-service/interactive-quotes/", "retrieved_at": "2026-12-11"},
+    {"id": "src_payouts", "title": "Receive payouts", "url": "https://developer.fastspring.com/docs/receive-payouts", "retrieved_at": "2026-12-11"},
+    {"id": "src_currencies", "title": "Currencies and conversions", "url": "https://developer.fastspring.com/docs/currencies-and-conversions", "retrieved_at": "2026-12-11"},
+    {"id": "src_gross_net", "title": "Gross and net pricing modes", "url": "https://developer.fastspring.com/docs/gross-pricing-mode-and-net-pricing-mode", "retrieved_at": "2026-12-11"},
+    {"id": "src_refunds", "title": "Refund an order", "url": "https://developer.fastspring.com/docs/refund-an-order", "retrieved_at": "2026-12-11"},
+    {"id": "src_chargebacks", "title": "Chargebacks and disputes", "url": "https://developer.fastspring.com/docs/chargebacks-and-disputes", "retrieved_at": "2026-12-11"},
+    {"id": "src_revenue_report", "title": "Generate revenue report", "url": "https://developer.fastspring.com/reference/generate-revenue-report", "retrieved_at": "2026-12-11"},
+    {"id": "src_pix", "title": "Pix", "url": "https://developer.fastspring.com/docs/pix", "retrieved_at": "2026-12-11"},
+    {"id": "src_br_card", "title": "Brazilian card", "url": "https://developer.fastspring.com/docs/brazilian-card", "retrieved_at": "2026-12-11"},
+    {"id": "src_split", "title": "Split partner accounts", "url": "https://developer.fastspring.com/docs/split-partner-accounts", "retrieved_at": "2026-12-11"},
+    {"id": "src_blog_migration", "title": "SaaS billing software blog, 9 December 2022", "url": "https://fastspring.com/blog/saas-billing-software/", "retrieved_at": "2026-12-11"},
+    {"id": "src_wayback_2019", "title": "Wayback pricing page, 21 June 2019", "url": "https://web.archive.org/web/20190621210726/https://fastspring.com/pricing/", "retrieved_at": "2026-12-11"},
+    {"id": "src_wayback_2022", "title": "Wayback pricing page, 4 January 2022", "url": "https://web.archive.org/web/20220104032004/https://fastspring.com/pricing/", "retrieved_at": "2026-12-11"},
+    {"id": "src_legacy_2009", "title": "Forum copy of the 10 June 2009 user agreement, posted 18 August 2017", "url": "https://certforumz.com/index.php?topic=1889.0", "retrieved_at": "2026-12-11"}
+  ]
+}

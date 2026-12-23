@@ -1,0 +1,878 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Модульные годовые лицензии. Каждый продукт продаётся своей ступенчатой метрикой, счёт равен сумме ступеней и платится за год вперёд. Mail+ — это предоплаченные письма в год плюс почти фиксированная плата за редакцию.",
+    "hidden_driver": "Заголовок €187 — ступень 5 000 писем в год. Собственный пример Spotler, 5 000 адресов и 2 рассылки в месяц, это 120 000 писем и ступень 150 000 за €287. Рядом непубличные докупка кредитов, места сверх трёх и onboarding.",
+    "main_risk": "Объём округляется вверх до ступени и сгорает, если не отправлен. Сайт прямо не является офертой. Договор продлевается ещё на год без отказа за месяц, а выгрузка данных стоит отдельно согласованную сумму.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Spotler",
+    "version": "EUR-книга spotler.com/pricing и nl-nl/prijzen на 2026-12-11. Условия: General Terms June 2025, Spotler Netherlands B.V. GBP-книга /en-gb/pricing в итоги не входит.",
+    "as_of": "2026-12-11",
+    "geography": "Netherlands",
+    "currency": "EUR",
+    "tax_mode": "Цены без VAT. НДС в итоги не включён.",
+    "assumptions": [
+      "Новый клиент, годовая предоплата, EUR, Нидерланды.",
+      "List price округляется вверх до опубликованной ступени. Это не цена подписанной оферты.",
+      "Low: Mail+ Professional, 3 000 адресов, 2 рассылки в месяц, 72 000 писем, ступень 75 000.",
+      "Base: Mail+ Ecommerce, 20 000 адресов, коэффициент 1,5 к рассылкам, 720 000 писем, ступень 800 000, плюс SendPro Basic на 15 000 писем в месяц, ступень 25 000.",
+      "High: Ecommerce на 9,6 млн писем, SendPro Premium на 160 000 писем в месяц, Activate 500 000 сессий с add-on, WhatsApp 4 агента, Feedback Scale на 2 пользователей. Сборы Meta не включены.",
+      "Коэффициенты 1,0 / 1,5 / 2,0 для маркетинговых писем и 2 / 3 / 4 транзакционных письма на заказ — гипотеза объёма, не измерение Spotler."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "€187 в месяц — реальная нижняя ступень Professional, 5 000 писем в год, €2 244 в год. Пример на той же странице требует 120 000 писем и стоит €287 в месяц, €3 444 в год.",
+      "«Без скрытых платежей» упирается в условия: цены сайта не связывают, onboarding исключён, докупка кредитов и места сверх трёх не имеют ставки, индекс CBS и надбавка до 15% разрешены.",
+      "Редакции Automation и Ecommerce — это почти фиксированные +€150 и +€171 в месяц к одной и той же кривой объёма. На малом объёме надбавка доминирует, на большом растворяется.",
+      "Unlimited у SendPro Premium относится к доменам, источникам и пользователям. Письма в месяц остаются ступенчатым лимитом.",
+      "99,8% deliverability — маркетинговая фраза. Условия делают SLA обязательством только если оно записано отдельно, и не дают компенсации за промах.",
+      "Forms and surveys входят в Mail+, но в аккаунтах с кредитами есть отдельные survey credits. Неизвестно, бесплатна ли эта функция в письмах."
+    ],
+    "formula": "Invoice_year = sum over products of 12 × TierPrice(product, smallest published bucket >= demand) + edition_fee + fixed modules + one_time_services + unpublished credit top-ups + unpublished extra Mail+ seats - discounts + SMS/WhatsApp/Meta pass-through + VAT. EUR list is excl. VAT and excl. onboarding. There is no single platform minimum. Mail+ Professional monthly EUR by annual emails: 5000:187, 10000:191, 15000:195, 20000:199, 25000:202, 30000:206, 40000:214, 50000:222, 75000:240, 100000:254, 150000:287, 200000:315, 250000:337, 300000:361, 350000:385, 400000:402, 500000:428, 600000:454, 700000:492, 800000:508, 900000:533, 1000000:562, 1500000:625, 2000000:660, 2500000:712, 3000000:762, 3500000:800, 4000000:837, 4500000:875, 5000000:912, 7500000:1071, 10000000:1228, 15000000:1333, 20000000:1437, 30000000:1543, 40000000:1647, 50000000:1746, 60000000:1857, 70000000:1962, 80000000:2067, 90000000:2172, 100000000:2277, 125000000:2539, 150000000:2802, 175000000:3329, 200000000:4029. Automation adds €150/month (€152 at 5,000). Ecommerce adds €171/month (€172 at 5,000). SendPro Basic monthly emails: 10000:59, 25000:99, 50000:159, 75000:209, 100000:259, 150000:339, 250000:479, 500000:629, 1000000:799. SendPro Premium on the Dutch page: 25000:315, 50000:395, 75000:480, 150000:635, 250000:800, 500000:935, 1000000:1080. Activate sessions: 250000:920, 500000:1465, 750000:2005, 1000000:2530, 1500000:3255; addon 105/130/155/185/210. WhatsApp agents 4:199 then +25 up to 10. Feedback Flow shown as 225 + 50×(users-1), with stated minimum 2 users. CRM 165 + 20×(seats-5) for seats 5..10. Above the last published bucket the price is a quote. Website list price is not the contract price.",
+    "minimum": null,
+    "currency": "EUR"
+  },
+  "calculator": {
+    "statuses": [
+      "public_working",
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://spotler.com/pricing",
+      "https://spotler.com/nl-nl/prijzen",
+      "https://spotler.com/en-gb/pricing",
+      "https://spotler.com/en-au/pricing",
+      "https://spotler.com/quotation",
+      "https://spotler.com/nl-nl/offerte",
+      "https://spotler.com/en-gb/pricing-request",
+      "https://mailplus.spotler.help credits purchase flow",
+      "https://github.com/SpotlerSoftware",
+      "AWS Marketplace and Azure Marketplace name search"
+    ],
+    "formula": "Месячная list price = цена наименьшей опубликованной ступени, которая покрывает спрос, плюс плата за редакцию. Год = месячная цена × 12. Несколько продуктов суммируются. Сетка вшита в страницу.",
+    "test_results": [
+      "Professional 5 000 писем в год = €187 на EN и NL.",
+      "Professional 100 000 = €254, 150 000 = €287 на EN и NL. Пример 120 000 попадает в €287.",
+      "Professional 10 000 000 = €1 228; Ecommerce на той же ступени = €1 399.",
+      "Activate 250 000 сессий = €920, 500 000 = €1 465, одинаково на EN и NL.",
+      "SendPro Basic 10 000 = €59 и 25 000 = €99, одинаково. Premium на NL: 25 000 = €315. На EN: €200 per unit без единицы.",
+      "Feedback Flow, 2 пользователя = €275. CRM 5 мест = €165, 10 мест = €265, только NL.",
+      "Повторное чтение EN и NL дало те же ступени Mail+, Activate, SendPro Basic, WhatsApp и Feedback.",
+      "Формы /quotation и /en-gb/pricing-request цену не возвращают."
+    ],
+    "discrepancies": [
+      "Premium: €200 per unit на EN против сетки от €315 на NL.",
+      "Гид: от €179 и фактор «контакты». Сетка: пол €187 и фактор «письма в год».",
+      "EUR: только годовая предоплата. UK: monthly, quarterly или annual при том же сроке 12 месяцев.",
+      "Feedback EUR показывает цену за 1 пользователя при заявленном минимуме 2. UK начинается с 2."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Mail+ emails per year",
+      "definition": "Годовая value metric Mail+. Официальная формула: адреса × рассылки в месяц × 12. Покупается дискретная годовая ступень от 5 000 до 200 000 000. В аккаунте с email bundles это годовой пакет кредитов: начисление раз в год, неиспользованные email-кредиты сгорают через год. Докупка — отдельный in-app bundle с непубличной ценой. Что именно списывает один кредит (тест, bounce, retry, автоматизация) в help center не определено.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "email per year",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_en",
+        "src_pricing_nl",
+        "src_credits",
+        "src_credits_en"
+      ]
+    },
+    {
+      "name": "Mail+ user licenses",
+      "definition": "Места пользователей Mail+. Три лицензии входят в аккаунт и не удаляются. Дополнительные места покупает владелец аккаунта. Цена места не опубликована. Занятость места не зависит от того, кто в него сел. Corporate-аккаунты help center отсылает к отдельным условиям партнёра.",
+      "aggregation": "unknown",
+      "quota": 3,
+      "overage_rate": null,
+      "unit": "user license",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_account"
+      ]
+    },
+    {
+      "name": "SendPro emails per month",
+      "definition": "Транзакционные письма. Ступени Basic от 10 000/мес за €59 до 1 000 000/мес за €799. Dutch Premium-сетка начинается с 25 000/мес за €315 и доходит до 1 000 000/мес за €1 080. Ступень выбирается заранее и оплачивается год. Правило превышения месячной ступени не опубликовано. International EUR и UK страницы вместо сетки Premium показывают €200 или £200 per unit без определения единицы.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "email per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_en",
+        "src_pricing_nl",
+        "src_pricing_gb"
+      ]
+    },
+    {
+      "name": "Activate website sessions per month",
+      "definition": "Сессии сайта в месяц. Ступени: 250 000 €920, 500 000 €1 465, 750 000 €2 005, 1 000 000 €2 530, 1 500 000 €3 255. Выше 1,5 млн публичной цены нет. Premium add-on идёт той же лестницей сессий: €105, €130, €155, €185, €210.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "website session per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_en",
+        "src_pricing_nl"
+      ]
+    },
+    {
+      "name": "WhatsApp agents",
+      "definition": "Места агентов для кампаний и диалогов. Минимум 4 за €199/мес, далее €25 за агента до 10 агентов (€349). Это плата Spotler за места, не за диалоги Meta. Объём сверх договора по UK-условиям может стать разовым overage или повышением ступени.",
+      "aggregation": "unknown",
+      "quota": 4,
+      "overage_rate": 25,
+      "unit": "agent per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_nl",
+        "src_sms_uk"
+      ]
+    },
+    {
+      "name": "FeedbackPro users",
+      "definition": "Пользователи FeedbackPro. Flow: показанная цена 1 пользователя €225, шаг €50, заявленный минимум 2 пользователя (€275) и максимум 10 (€675). Scale: €500 + €50 за пользователя сверх первого, минимум в конфигураторе 2 (€550). Accelerate: €775 + €50, минимум 2 (€825). UK-книга продаёт с 2 пользователей и не показывает цену за 1.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": 50,
+      "unit": "user per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_en",
+        "src_pricing_nl",
+        "src_pricing_gb"
+      ]
+    },
+    {
+      "name": "CRM marketing-database seats",
+      "definition": "Только на голландской EUR-странице, в B2B Cloud. Минимум 5 мест за €165/мес, €20 за каждое место с 6-го по 10-е. 10 мест = €265. Выше 10 публичной цены нет.",
+      "aggregation": "unknown",
+      "quota": 5,
+      "overage_rate": 20,
+      "unit": "seat per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_nl"
+      ]
+    },
+    {
+      "name": "Leadinfo identified companies per month",
+      "definition": "Прокси-метр в B2B Cloud. Spotler пишет, что цена зависит от числа компаний, которые Leadinfo опознает, обычно около 30% трафика. Ступени: 50 €69, 250 €159, 750 €359 в месяц. Клиент не полностью управляет долей опознания.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "identified company per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_nl"
+      ]
+    },
+    {
+      "name": "Event management events per year",
+      "definition": "События в год на голландской странице: 3 за €219/мес, 10 за €579/мес, 100 за €1 125/мес. Условия: сайт события нельзя опубликовать раньше чем за два месяца, после события хостинг ещё четыре недели. Подписка на EM Application — 12 месяцев с автопродлением.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "event per year",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_nl",
+        "src_terms"
+      ]
+    },
+    {
+      "name": "SMS credits",
+      "definition": "Отдельный запас в Mail+. Help center: SMS-кредиты не сгорают, цена бандла не опубликована и падает с объёмом. Условия NL разрешают поднять цену SMS, если выросла закупочная цена. UK-условия добавляют pass-through и £0.05 за несогласованное SMS. Это разные юрлица, ставка £0.05 в EUR-счёт не переносится.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "SMS credit",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_credits",
+        "src_terms",
+        "src_sms_uk"
+      ]
+    },
+    {
+      "name": "Mail+ survey credits",
+      "definition": "В аккаунтах с кредитами есть survey credits. Они не сгорают. Цена не опубликована. При этом Mail+ Professional включает forms and surveys как функцию. Неизвестно, съедают ли включённые формы эти кредиты.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "survey credit",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_credits",
+        "src_pricing_en"
+      ]
+    },
+    {
+      "name": "Brand ID modules",
+      "definition": "Голландская страница помечает цены как vanaf-prijzen и обещает отдельную оферту. Brand Book €150, mediabank €250, content templates €400, templates plus builder €475 в месяц. Ползунок количества в таблице стоит на 0 и цену не меняет.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "module per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_nl"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Отправить рассылку по базе",
+      "chain": [
+        "контакты в базе",
+        "рассылка",
+        "письмо на адрес",
+        "годовой email-кредит Mail+",
+        "открытие или клик",
+        "автоматизация",
+        "следующее письмо"
+      ],
+      "billable_links": [
+        "Адреса × рассылки × 12 = годовые письма Mail+. Одно письмо на адрес в одной рассылке — 1 единица по формуле прайса.",
+        "Открытие и клик отдельной строкой счёта не являются.",
+        "Следующее автоматическое письмо — ещё одна единица Mail+. Сколько их на одно кликовое событие, прайс не фиксирует."
+      ],
+      "factor": {
+        "low": 1.0,
+        "base": 1.5,
+        "high": 2.0
+      }
+    },
+    {
+      "business_action": "Оформить заказ",
+      "chain": [
+        "заказ",
+        "подтверждение",
+        "отгрузка",
+        "счёт или PDF",
+        "письмо SendPro",
+        "post-purchase письмо Mail+",
+        "приглашение оставить отзыв"
+      ],
+      "billable_links": [
+        "Каждое транзакционное письмо входит в месячную ступень SendPro.",
+        "Post-purchase кампания, если она идёт из Mail+, списывает годовые письма Mail+, а не SendPro.",
+        "Приглашение в опрос может задеть survey credits. Это не подтверждено."
+      ],
+      "factor": {
+        "low": 2,
+        "base": 3,
+        "high": 4
+      }
+    },
+    {
+      "business_action": "Визит на сайт",
+      "chain": [
+        "сессия",
+        "профиль Activate",
+        "journey",
+        "письмо Mail+ или WhatsApp"
+      ],
+      "billable_links": [
+        "Сессия — единица Activate.",
+        "Journey, который отправляет письмо или WhatsApp, добавляет единицу другого продукта на том же счёте."
+      ],
+      "factor": {
+        "low": null,
+        "base": null,
+        "high": null
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 2880,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "mailplus_professional",
+          "amount": 2880
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 9336,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "mailplus_ecommerce",
+          "amount": 8148
+        },
+        {
+          "name": "sendpro_basic",
+          "amount": 1188
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 54516,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "mailplus_ecommerce",
+          "amount": 16788
+        },
+        {
+          "name": "sendpro_premium",
+          "amount": 9600
+        },
+        {
+          "name": "activate",
+          "amount": 17580
+        },
+        {
+          "name": "activate_addon",
+          "amount": 1560
+        },
+        {
+          "name": "whatsapp_agents",
+          "amount": 2388
+        },
+        {
+          "name": "feedback_scale",
+          "amount": 6600
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 3444,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "headline_5000_emails",
+          "amount": 2244
+        },
+        {
+          "name": "example_at_150000_tier",
+          "amount": 3444
+        },
+        {
+          "name": "gap_versus_headline",
+          "amount": 1200
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 9636,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "mailplus_ecommerce",
+          "amount": 8448
+        },
+        {
+          "name": "sendpro_basic",
+          "amount": 1188
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": null,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "subscription_list",
+          "amount": 9336
+        },
+        {
+          "name": "onboarding",
+          "amount": null
+        },
+        {
+          "name": "custom_templates_or_integrations",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "steady",
+      "total": null,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "subscription_list_before_index",
+          "amount": 9336
+        },
+        {
+          "name": "cbs_index",
+          "amount": null
+        },
+        {
+          "name": "possible_uplift_up_to_15pct",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "data_portability",
+          "amount": null
+        },
+        {
+          "name": "unused_prepaid_term",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 9336,
+      "currency": "EUR",
+      "estimate_class": "exact_public_price",
+      "note": "Base scenario list price: Mail+ Ecommerce 800,000 emails/year €679/month plus SendPro Basic 25,000 emails/month €99/month, × 12. This is the website list, not a signed quote."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "EUR",
+      "estimate_class": "unknown",
+      "note": "Standard Mail+ start covers setup, templates, integration or import, and training. The price page excludes onboarding from the license and says applicable one-time setup is invoiced within 14 days of signing. No euro amount is published."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "If there is no system to connect, Spotler imports the current email file during onboarding. Terms say Spotler is not obliged to migrate data unless agreed in writing. No fee is published."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "More than 35 standard connectors, set up by Spotler or an integration partner, plus a REST API. Custom integration cost is not published. Applicable integration fees are invoiced within 14 days of signing."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Partners sell services Spotler does not: campaigns, strategy, integrations. Partnership is free for the partner. Customer price of partner work is not published. The 50% product discount is for the partner's own use."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "The customer operates campaigns, segments and data. Hours and the internal hourly cost are not known, so no euro amount is estimated."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Templates can be built by the customer. Custom design beyond a standard template is offered by Spotler designers and is not priced."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Meta/WhatsApp conversation fees and SMS carrier costs sit outside the agent and credit grids. No public euro rate."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "ISO 27001 is claimed as included. A customer audit is limited to once a year and is paid by the customer, including Spotler's costs, unless the audit finds a serious failure. No fee schedule."
+    },
+    {
+      "category": "support",
+      "amount": 0,
+      "currency": "EUR",
+      "estimate_class": "exact_public_price",
+      "note": "Business-hours support is included in the published license. No extra fee found. NL terms make service levels best efforts unless written down, with no damages for a miss. The UK charter is a separate document and is not treated as an NL credit."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Customer must export data. Spotler assists with portability against compensation and on terms still to be agreed. A fixed term cannot be ended early, so prepaid months are not described as refundable."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Заголовок €187 — это ступень 5 000 писем в год, а не пример на той же странице. Пример 5 000 адресов × 2 рассылки в месяц = 120 000 писем и попадает в ступень 150 000 за €287. Гид по-прежнему называет число контактов отдельным фактором, хотя ползунок продаёт только годовые письма. Leadinfo тарифицирует опознанные компании, около 30% трафика, а не сам трафик.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Годовой пакет — запас кредитов. Каждая отправка его расходует. Неизрасходованный запас сгорает. Места Mail+, агенты WhatsApp, пользователи Feedback и seats CRM оплачиваются как запас одновременно с объёмом писем.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Между 100 000 и 150 000 писем в год Professional прыгает с €254 до €287 в месяц: €396 в год за переход. Выше 150 млн кривая ломается: 150 млн €2 802, 175 млн €3 329, 200 млн €4 029 в месяц. SendPro Basic с 10 000 на 25 000 писем в месяц: €59 → €99. События: 3 → 10 → 100. Leadinfo: 50 → 250 → 750.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "Докупка email-, SMS- и survey-кредитов происходит в продукте. Ставка не опубликована. Чем больше пакет, тем ниже цена кредита. Для части аккаунтов кредитная модель вообще не действует: статья help center ограничена аккаунтами с email bundles.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "CRM продаётся от 5 мест. WhatsApp — от 4 агентов. Конфигуратор FeedbackPro заявляет минимум 2 пользователя, хотя EUR-таблица показывает цену и за 1. В Mail+ три места включены и не удаляются.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Sandbox, audit log и unlimited domains/sources/users сидят в SendPro Premium, а не в Basic. Несколько окружений — функция Accelerate, а не Flow. Multi-brand и высокий объём MailPro не имеют публичной цены.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "Один заказ порождает несколько писем SendPro. Journey Activate может породить письма Mail+ и диалоги WhatsApp. Это разные value metrics на одном счёте, они суммируются, а не входят друг в друга.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "SMS- и survey-кредиты не сгорают и могут копиться. Email-кредиты через год сгорают, так что недобор не становится активом.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Срочный договор нельзя прекратить досрочно. Без письменного отказа за месяц он продлевается ещё на год. С 1 января цены можно индексировать по CBS Services Price Index. Дополнительно до 15% за преемника продукта, существенные функции или меры security & compliance; превышение 15% даёт право расторгнуть.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Рост закупочной цены SMS можно переложить на клиента. WhatsApp идёт через Meta. Сторонние исполнители Spotler оплачиваются клиентом после согласования. Ставок Meta на сетке Spotler нет.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Клиент сам хранит и выгружает данные. Помощь Spotler с переносимостью — за отдельную плату и на отдельно согласованных условиях. Досрочного выхода из годового срока нет. Публичной цены выгрузки нет.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по размеру: ступени писем дешевеют на единицу, затем резко дорожают после 150 млн в год.",
+      "Модульная монетизация: редакция, CDP, транзакционная почта, опросы, WhatsApp и CRM — отдельные метрики, которые суммируются.",
+      "Субсидированный вход: на витрине нижняя ступень, а рабочий пример лежит на две-три ступени выше.",
+      "Риск объёма на клиенте: предоплаченная ступень, сгорание кредитов, непубличная докупка.",
+      "Lock-in: годовое автопродление и платная, отдельно согласуемая выгрузка."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Основные ступени опубликованы и совпадают на двух EUR-страницах. Onboarding, докупка кредитов, места Mail+ и единица Premium на английской странице не раскрыты. Сайт юридически не является ценой сделки."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "При известном объёме год считается по сетке. Один лишний адресат на границе ступени переоценивает весь пакет. Индекс и надбавка до 15% на продлении не имеют цифры заранее."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Частоту рассылок и размер базы выбирает клиент, и именно они задают письма. Сессии Activate задают посетители. Долю опознанных компаний задаёт Leadinfo. Сгоревшие кредиты клиент назад не вернёт."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Письмо ближе к ценности коммуникации, чем голое место. Оплата идёт за купленную ступень, а не за отправленное письмо, поэтому пустая ёмкость и сгорание отрывают счёт от фактической отправки."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "high",
+        "rationale": "Сетка покрывает до 200 млн писем в год и 1,5 млн сессий в месяц, и единица в основном дешевеет. Выше последней ступени и для MailPro цена становится офертой. Удвоение base-объёма поднимает list price с €9 336 до €11 460, то есть на 23%."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Рассылка, автоматизация, заказ, сессия и диалог кормят разные строки одного счёта. Рост commerce одновременно двигает Mail+, SendPro и, если куплен, Activate."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Цены сайта не связывают. Есть индексация, надбавка до 15%, запрет досрочного выхода, +50% за лишних пользователей, pass-through SMS и SLA только по отдельной записи."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "high",
+        "rationale": "Срок нельзя оборвать. Выгрузку клиент делает сам, помощь Spotler платная и без прейскуранта. Сумма выхода поэтому высокая по механике и неизвестная по евро."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "EUR-сетка Mail+ Professional начинается с €187/мес за 5 000 писем в год и совпадает на spotler.com/pricing и nl-nl/prijzen.",
+      "Формула на прайсе: 5 000 адресов × 2 рассылки × 12 = 120 000 писем в год.",
+      "Оплата EUR-книги — год вперёд, банк, без VAT и без onboarding. Отмена не помесячная, уведомление за месяц.",
+      "Общие условия июня 2025: сайт не оферта, индекс CBS с 1 января, надбавка до 15%, автопродление на год, платная переносимость данных, +50% за лишних пользователей.",
+      "Email-кредиты годового пакета сгорают через год. SMS- и survey-кредиты не сгорают. Три места Mail+ включены.",
+      "UK-книга в фунтах и с другой кассой: monthly, quarterly или annual. В EUR-итоги не входит."
+    ],
+    "calculations": [
+      "Automation = Professional + €150/мес, Ecommerce = Professional + €171/мес, кроме ступени 5 000, где надбавка €152 и €172. Проверено на нижней, средней и верхней ступенях.",
+      "Low: 72 000 писем → ступень 75 000 Professional €240 × 12 = €2 880. Плюс 10% спроса переходит в ступень 100 000 и добавляет €168 в год.",
+      "Base: 720 000 писем → Ecommerce €679 × 12 = €8 148. SendPro 15 000/мес → ступень 25 000 €99 × 12 = €1 188. Итого €9 336. Плюс 10% объёма остаётся внутри ступеней, маржа €0.",
+      "Пример с витрины, 120 000 писем, стоит €3 444 в год против €2 244 у заголовка. Разница €1 200 в год, 53%.",
+      "Переход Professional 100 000 → 150 000 стоит €396 в год.",
+      "Стресс base: ещё 100 000 писем поднимают ступень с 800 000 на 900 000, с €679 до €704 в месяц. Год становится €9 636, плюс €300.",
+      "Удвоение base: 1,44 млн писем → Ecommerce €796 и SendPro 30 000/мес → €159. Год €11 460 против €9 336.",
+      "High list price €54 516 в год без сборов Meta: Ecommerce €16 788, Premium SendPro €9 600, Activate €17 580, add-on €1 560, WhatsApp €2 388, Feedback Scale €6 600.",
+      "Плюс 10% писем в high переводит 9,6 млн в ступень 15 млн и добавляет €1 260 в год. Сессии и SendPro ступень не меняют."
+    ],
+    "inferences": [
+      "Годовая ступень писем и есть объём, который help center называет volume package credits.",
+      "Открытие и клик не имеют отдельной цены. Следующее автоматическое письмо имеет, потому что оно снова письмо.",
+      "Облако на голландской странице не даёт скидку: email в B2B Cloud совпадает с сеткой Automation, остальные модули добавляются.",
+      "Стандартный onboarding описан как обычный объём работ, а не как нулевая строка. Прайсовая сноска его из лицензии исключает."
+    ],
+    "hypotheses": [
+      "Коэффициент маркетинговых писем 1,0 / 1,5 / 2,0 и 2 / 3 / 4 транзакционных письма на заказ. Это сценарная гипотеза.",
+      "Оферта может вставить цену между ступенями или добавить плату за размер базы, потому что гид до сих пор называет контакты фактором.",
+      "Тестовые отправки и bounce могут списывать кредиты. Help center этого не говорит, и это не использовано в цифрах."
+    ],
+    "contradictions": [
+      "SendPro Premium на международной EUR-странице и на UK-странице показан как €200 или £200 per unit без единицы измерения. На nl-nl/prijzen у Premium есть сетка от €315 в месяц за 25 000 писем. Плоские €200 на части объёмов дешевле Basic, что не сходится с описанием Premium как надстройки.",
+      "Гид Mail+ обещает старт от €179 и называет факторами число контактов, объём отправки и функции. Живая EUR-сетка начинается с €187 за 5 000 писем в год и выставляет ползунок только в письмах. Stackwijs 3 ноября 2026 фиксирует ту же ступень €187 за 5 000 писем в год.",
+      "EUR-страницы говорят, что биллинг только годовой и предоплаченный. UK-страница при том же 12-месячном сроке разрешает оплату помесячно, поквартально или за год. Это разные юрлица и разные книги: Guildford против EUR-книги.",
+      "Подпись к EUR-ценам исключает onboarding из лицензии и обещает счёт за шаблоны, интеграции и setup в течение 14 дней после подписи. Страница zorgeloze start описывает полный onboarding Mail+ как то, что Spotler делает стандартно, и не называет цену. Нельзя понять, является ли стандартный объём нулевым.",
+      "EUR-таблица FeedbackPro Flow показывает €225 за 1 пользователя и одновременно пишет минимум 2 пользователя (€275). UK-книга начинается с 2 пользователей и строки за 1 пользователя не содержит."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "email_credit_decrement",
+      "potential_effect": "Тесты, bounce, retry и шаги автоматизации могут списывать кредиты сверх формулы адреса × рассылки. Годовой пакет кончится раньше плана.",
+      "risk": "high",
+      "resolving_data": "Определение billable email: успешная доставка, попытка, тест, автоматизация, multipart."
+    },
+    {
+      "field": "credit_topup_rate",
+      "potential_effect": "Превышение годового пакета покупается in-app по непубличной убывающей ставке. Это и есть overage Mail+.",
+      "risk": "high",
+      "resolving_data": "Прайс кредитных бандлов и правило, поднимается ли годовая ступень автоматически."
+    },
+    {
+      "field": "sendpro_overage",
+      "potential_effect": "Месячный всплеск транзакционных писем может остановить отправку или выставить неизвестный overage. На сетке есть только заранее купленная ступень.",
+      "risk": "high",
+      "resolving_data": "Поведение при превышении месячной ступени Basic и Premium: hard cap, доплата, или перевод на следующую ступень."
+    },
+    {
+      "field": "sendpro_premium_unit",
+      "potential_effect": "Международная страница показывает €200 per unit без единицы, голландская — сетку от €315. Неверное чтение занижает Premium относительно Basic на больших объёмах.",
+      "risk": "medium",
+      "resolving_data": "Какая EUR-запись Premium действует в оферте: плоские €200 или голландская сетка."
+    },
+    {
+      "field": "onboarding_fee",
+      "potential_effect": "Первый год может содержать отдельный счёт за шаблоны, интеграцию и запуск. В license price его нет, суммы тоже нет.",
+      "risk": "high",
+      "resolving_data": "Что входит в стандартный onboarding за €0, и прайс кастомного шаблона, коннектора и обучения."
+    },
+    {
+      "field": "extra_mailplus_seat_price",
+      "potential_effect": "Команда больше трёх человек добавляет неизвестную строку. Несанкционированные пользователи по договору дают +50% к ставке.",
+      "risk": "medium",
+      "resolving_data": "Цена дополнительной пользовательской лицензии Mail+ и шаг, с которого она считается."
+    },
+    {
+      "field": "contacts_versus_emails",
+      "potential_effect": "Гид говорит, что цена зависит и от контактов, и от объёма. Если оферта добавит плату за размер базы, публичная формула писем занизит счёт.",
+      "risk": "medium",
+      "resolving_data": "Подтверждение, что в order form нет отдельного meter за контакты, хранение или неактивные адреса."
+    },
+    {
+      "field": "bucket_interpolation",
+      "potential_effect": "Расчёт округляет спрос вверх до опубликованной ступени. Продавец может поставить промежуточный объём дешевле или дороже.",
+      "risk": "medium",
+      "resolving_data": "Можно ли купить объём между ступенями и по какой формуле."
+    },
+    {
+      "field": "meta_and_sms_rates",
+      "potential_effect": "Диалоги WhatsApp и SMS могут стоить больше, чем места агентов. Ставки Meta и NL-ставка SMS не опубликованы.",
+      "risk": "high",
+      "resolving_data": "Прайс Spotler за SMS и правило, кто платит Meta: клиент напрямую или pass-through в счёте Spotler."
+    },
+    {
+      "field": "renewal_index",
+      "potential_effect": "Со второго года list price сдвигается на CBS DPI и возможно ещё до 15%. Процент индекса в источниках не дан, поэтому steady-year не посчитан.",
+      "risk": "medium",
+      "resolving_data": "Какой индекс применялся в последних продлениях и применяется ли 15% поверх него."
+    },
+    {
+      "field": "exit_fee",
+      "potential_effect": "Выход в середине года не прекращает оплату. Выгрузка стоит неизвестную сумму на неизвестных условиях.",
+      "risk": "high",
+      "resolving_data": "Прайс и срок data export, и есть ли возврат предоплаты при расторжении не по вине клиента."
+    },
+    {
+      "field": "realized_price",
+      "potential_effect": "Подписанная цена может отличаться от сетки: сайт прямо объявлен необязывающим. Найденная бельгийская публикация с €100 у всех участников не является ценой сделки.",
+      "risk": "high",
+      "resolving_data": "Order form или инвойс с датой, страной, продуктами и объёмом."
+    },
+    {
+      "field": "above_grid",
+      "potential_effect": "Activate выше 1,5 млн сессий, MailPro, кастомный Brand ID и CRM больше 10 мест уходят в оферту без публичной ставки.",
+      "risk": "medium",
+      "resolving_data": "Enterprise rate card или диапазон последних сделок для этих порогов."
+    },
+    {
+      "field": "grandfathering",
+      "potential_effect": "Действующий клиент может сидеть на старой сетке или на кредитной модели, которую help center описывает как не универсальную.",
+      "risk": "medium",
+      "resolving_data": "Правило, какая версия прайса применяется к действующим договорам при продлении."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_home",
+      "title": "src_home",
+      "url": "https://spotler.com/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pricing_en",
+      "title": "src_pricing_en",
+      "url": "https://spotler.com/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pricing_nl",
+      "title": "src_pricing_nl",
+      "url": "https://spotler.com/nl-nl/prijzen",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pricing_gb",
+      "title": "src_pricing_gb",
+      "url": "https://spotler.com/en-gb/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_terms",
+      "title": "src_terms",
+      "url": "https://trust.spotler.com/wp-content/uploads/General-terms-and-conditions-Spotler-June-2025.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sms_uk",
+      "title": "src_sms_uk",
+      "url": "https://spotler.com/en-gb/legal/sms-whatsapp",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_credits",
+      "title": "src_credits",
+      "url": "https://mailplus.spotler.help/hc/nl/articles/360023632874-Credits",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_credits_en",
+      "title": "src_credits_en",
+      "url": "https://mailplus.spotler.help/hc/en-us/articles/360023632874-Credits",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_account",
+      "title": "src_account",
+      "url": "https://mailplus.spotler.help/hc/en-us/articles/360023057013-Account",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_onboarding",
+      "title": "src_onboarding",
+      "url": "https://spotler.com/nl-nl/zorgeloze-start",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_consulting",
+      "title": "src_consulting",
+      "url": "https://spotler.com/en-de/services/consulting",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_guide",
+      "title": "src_guide",
+      "url": "https://spotler.com/productguides/spotler-mailplus",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_mailpro",
+      "title": "src_mailpro",
+      "url": "https://spotler.com/productguides/spotler-mailpro",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_quote",
+      "title": "src_quote",
+      "url": "https://spotler.com/quotation",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_quote_gb",
+      "title": "src_quote_gb",
+      "url": "https://spotler.com/en-gb/pricing-request",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_partners",
+      "title": "src_partners",
+      "url": "https://spotler.com/partners/become-a-partner",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_stackwijs",
+      "title": "src_stackwijs",
+      "url": "https://stackwijs.com/nl-nl/tool/spotler-mail",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sla_uk",
+      "title": "src_sla_uk",
+      "url": "https://spotler.com/en-gb/legal/user-agreement/service-levels",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_github",
+      "title": "src_github",
+      "url": "https://github.com/SpotlerSoftware/magento2-mailplus-connector",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

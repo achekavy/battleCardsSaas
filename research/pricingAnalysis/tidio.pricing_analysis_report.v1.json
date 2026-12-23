@@ -1,0 +1,824 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Предоплаченные пороги conversations. With Lyro AI дороже Human only на той же квоте. Flows и Voice — отдельные пороги. Выше 1000 диалогов или 10 мест цена уходит в sales: Plus от $300 плюс договорный usage.",
+    "hidden_driver": "Единица списывается ответом, а не входящим. Lyro отвечает сам, поэтому включает в счёт диалоги, которые команда могла бы оставить без ответа. Inbox AI считается от купленной квоты, а не от пользования.",
+    "main_risk": "На месячном плане auto-upgrade включён по умолчанию и на 95% квоты перескакивает через грубый порог, например с 300 диалогов за $210 на 500 за $350. Ставка Plus выше 1000 диалогов не опубликована, а годовая предоплата не возвращается.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Tidio",
+    "version": "Сетка после 16 ноября 2026. Help center цен обновлён 24 ноября 2026. Terms от 12 марта 2026. Снято 11 декабря 2026.",
+    "as_of": "2026-12-11",
+    "geography": "United States, non-LATAM list price",
+    "currency": "USD",
+    "tax_mode": "Налоги и сборы банка или PayPal не включены",
+    "assumptions": [
+      "Новый клиент, не grandfathered до 16 ноября 2026",
+      "Один project и не больше 10 мест",
+      "Low: 60 ответов людей, до 100 Flows visitors, без add-on",
+      "Base: 250 диалогов Lyro на купленной квоте 300, 4000 unique Flows visitors на квоте 5000, Help Center, auto-upgrade выключен",
+      "High: 900 диалогов на квоте 1000, 18000 visitors на квоте 20000, Inbox AI, 80 звонков на квоте 100, Help Center и снятие бренда",
+      "WhatsApp в пределах 1000 бесплатных service messages на номер",
+      "LATAM-сетка не смешана с этими суммами"
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Один диалог — одна единица, сколько бы в нём ни было сообщений, если ответили команда или Lyro",
+      "Неотвеченный входящий и спам не входят в квоту",
+      "Lyro и человек делят квоту, handoff не удваивает её",
+      "Годовая оплата — 10 месячных цен, а не безлимит",
+      "Free — $0, но 50 Lyro conversations даются один раз",
+      "Inbox AI и Help Center без собственного лимита использования; Inbox AI всё равно растёт вместе с купленной квотой",
+      "На self-serve нет поштучного overage: на лимите новые ответы останавливаются",
+      "WhatsApp-интеграция бесплатна только до 1000 доставленных service messages на номер"
+    ],
+    "formula": "Invoice = ConversationTier(mode, quota, region) + FlowsTier(unique visitors) + VoiceTier(calls) + InboxAI(purchased quota) + HelpCenter + Branding + PlusUsage + WhatsAppPassThrough + Taxes and payment fees. Annual discounted parts = 10 x monthly.",
+    "minimum": 0,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "Публичный рабочий калькулятор: выбор порога на tidio.com/pricing показывает цену Starter, Growth и add-on без sales. Считает frontend по таблице variantSets.",
+      "Только lead form: Plus, Premium и включение Voice. Пол Plus $300 не является полным счётом.",
+      "Архивный сторонний калькулятор Vendolune от 12 сентября 2026 всё ещё делит human и Lyro на разные meters и для текущей сетки не используется."
+    ],
+    "searched_locations": [
+      "https://www.tidio.com/pricing/ HTML and embedded variantSets",
+      "https://www.tidio.com/pricing/#plan-finder",
+      "https://help.tidio.com/articles/pricing/",
+      "https://www.tidio.com/llms.txt",
+      "https://roi-calculator.tidio.com/",
+      "https://www.tidio.com/resources/calculators/",
+      "https://www.tidio.com/contact-sales/",
+      "https://apps.shopify.com/tidio-chat",
+      "https://vendolune.com/tools/tidio",
+      "in-app Upgrade subscription summary, not opened because it requires an account"
+    ],
+    "formula": "Месячная цена USD — сумма tier lookup. Годовая для компонентов с annualDiscount — 10 месячных цен. Headline «$33/мес» при годовой оплате — это $390/12, округлённые с $32.50 до доллара.",
+    "test_results": [
+      "Lyro, 300 conversations, месяц, USD: $210 в payload, help center и llms.txt",
+      "Human, 1000 conversations, год: $1990 = 199 x 10",
+      "Flows, 5000 visitors, месяц, USD: $49",
+      "Lyro, 300, месяц, LATAM payload: $170. В help center таблицы LATAM нет",
+      "Headline годового Starter Lyro: страница показывает $33/мес при счёте $390/год"
+    ],
+    "discrepancies": [
+      "Округление годового headline вверх до доллара",
+      "Shopify пишет Inbox AI $5 на Lyro Starter; в официальной таблице такой строки нет",
+      "Plan finder на странице оценивает число диалогов по отраслям и в этом разборе не запускался: это не прайс",
+      "roi-calculator.tidio.com считает экономию на агентах, а не инвойс Tidio"
+    ]
+  },
+  "meters": [
+    {
+      "name": "Conversation",
+      "definition": "Списывается один раз, когда в диалоге ответили человек или Lyro. Каналы чата, почты и соцсетей общие. Handoff и follow-up того же email ticket не добавляют вторую единицу.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "conversation / month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_conversations",
+        "src_email"
+      ]
+    },
+    {
+      "name": "Flows visitor reached",
+      "definition": "Уникальный посетитель за месяц, которого достиг flow или proactive Lyro. Первые 100 включены, следующий публичный порог — 2000.",
+      "aggregation": "unique",
+      "quota": 100,
+      "overage_rate": null,
+      "unit": "unique visitor / month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_flows",
+        "src_proactive"
+      ]
+    },
+    {
+      "name": "Voice conversation",
+      "definition": "Один звонок любой длительности, отдельная квота. US, Canada, Australia, UK. Включение через sales, цена опубликована.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "call / month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_help_pricing"
+      ]
+    },
+    {
+      "name": "Inbox AI commitment",
+      "definition": "Цена привязана к купленному числу conversations, собственного лимита нет. Строки для 50 conversations в таблице нет.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "purchased conversation tier",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_help_pricing",
+        "src_pricing"
+      ]
+    },
+    {
+      "name": "Agent seat",
+      "definition": "До 10 мест включены. 11-е место переводит на Plus.",
+      "aggregation": "max",
+      "quota": 10,
+      "overage_rate": null,
+      "unit": "seat",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_llms"
+      ]
+    },
+    {
+      "name": "Project",
+      "definition": "Один план — один project. Несколько сайтов требуют ещё одну подписку или Plus.",
+      "aggregation": "max",
+      "quota": 1,
+      "overage_rate": null,
+      "unit": "project",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing"
+      ]
+    },
+    {
+      "name": "WhatsApp delivered service message",
+      "definition": "1000 бесплатных доставленных service messages на номер. Дальше ставка Meta без наценки Tidio. Это не заменяет conversation.",
+      "aggregation": "sum",
+      "quota": 1000,
+      "overage_rate": null,
+      "unit": "delivered message / number / month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_whatsapp"
+      ]
+    },
+    {
+      "name": "OpenAPI request",
+      "definition": "Лимит запросов есть, но документы расходятся: то API на всех планах, то только Plus/Premium, и числа rpm разные. В счёт сценариев не входит.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "request",
+      "evidence_status": "unknown",
+      "source_ids": [
+        "src_openapi",
+        "src_llms",
+        "src_blog_api"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Входящий вопрос при включённом Lyro",
+      "chain": [
+        "inbound",
+        "ответ Lyro = 1 conversation",
+        "handoff = 0 дополнительных",
+        "follow-up того же email ticket = 0 дополнительных"
+      ],
+      "billable_links": [
+        "ответ Lyro или человека создаёт одну conversation"
+      ],
+      "factor": {
+        "low": 0.85,
+        "base": 1.0,
+        "high": 1.0
+      }
+    },
+    {
+      "business_action": "Входящий при Human only",
+      "chain": [
+        "inbound",
+        "нет ответа = 0",
+        "ответ человека = 1 conversation"
+      ],
+      "billable_links": [
+        "только фактический ответ"
+      ],
+      "factor": {
+        "low": 0.3,
+        "base": 0.6,
+        "high": 0.9
+      }
+    },
+    {
+      "business_action": "Proactive flow или proactive role",
+      "chain": [
+        "уникальный посетитель месяца = 1 Flows visitor",
+        "ответ посетителя и ответ Lyro = 1 conversation"
+      ],
+      "billable_links": [
+        "visitor reached",
+        "conversation, если диалог состоялся"
+      ],
+      "factor": {
+        "low": 0.05,
+        "base": 0.15,
+        "high": 0.4
+      }
+    },
+    {
+      "business_action": "Ответ в WhatsApp",
+      "chain": [
+        "ответ = 1 conversation",
+        "каждое доставленное service message копится к лимиту 1000, затем Meta"
+      ],
+      "billable_links": [
+        "conversation",
+        "WhatsApp message above the free allowance"
+      ],
+      "factor": {
+        "low": 2,
+        "base": 4,
+        "high": 8
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 29,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "Human Starter, 100 conversations",
+          "amount": 29
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 269,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "Lyro Growth, 300 conversations",
+          "amount": 210
+        },
+        {
+          "name": "Flows, 5000 visitors",
+          "amount": 49
+        },
+        {
+          "name": "Help Center",
+          "amount": 10
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 978,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "Lyro Growth, 1000 conversations",
+          "amount": 700
+        },
+        {
+          "name": "Flows, 20000 visitors",
+          "amount": 99
+        },
+        {
+          "name": "Inbox AI at 1000",
+          "amount": 80
+        },
+        {
+          "name": "Voice, 100 calls",
+          "amount": 69
+        },
+        {
+          "name": "Help Center",
+          "amount": 10
+        },
+        {
+          "name": "No Tidio branding",
+          "amount": 20
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 409,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "Auto-upgrade Lyro 300 to 500 at 285 conversations",
+          "amount": 350
+        },
+        {
+          "name": "Flows, 5000 visitors",
+          "amount": 49
+        },
+        {
+          "name": "Help Center",
+          "amount": 10
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 604,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "Auto-upgrade path to Lyro 750",
+          "amount": 525
+        },
+        {
+          "name": "Flows upgraded to 10000",
+          "amount": 69
+        },
+        {
+          "name": "Help Center",
+          "amount": 10
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 2710,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "Lyro 300 annual",
+          "amount": 2100
+        },
+        {
+          "name": "Flows 5000 annual",
+          "amount": 490
+        },
+        {
+          "name": "Help Center, 12 months, no annual discount",
+          "amount": 120
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 3228,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "Base monthly x 12",
+          "amount": 3228
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "Refund of unused prepay",
+          "amount": 0
+        },
+        {
+          "name": "Migration labor and historical export",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 3228,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "База $269 в месяц двенадцать месяцев без смены порога. Год при годовой оплате той же конфигурации — $2710."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "На Starter и Growth отдельной платы за внедрение нет. У Premium внедрение входит в custom quote, обычно 1–2 недели."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Импорт статей Zendesk есть как функция. Цены миграции не найдено."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Shopify actions на Growth включены. Стоимость своей разработки и доступность OpenAPI на Growth не установлены."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Обязательный партнёр не найден. Стоимость внешнего интегратора не опубликована."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "До 10 мест входят в план. Часы и полная стоимость часа не заданы, поэтому труд не переведён в деньги."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "База знаний и Guidance нужны для качества Lyro. Отдельной вендорской платы на self-serve нет, часы заказчика неизвестны."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Ноль только пока WhatsApp остаётся в 1000 бесплатных service messages на номер и нет template messages. Иначе ставка Meta без наценки."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "На Growth нет отдельного compliance SKU. SSO и пакет compliance — Premium без публичной цены. HIPAA business associate Tidio не является."
+    },
+    {
+      "category": "support",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Email-поддержка включена на всех планах. Отдельной цены у неё нет. Чат 24/5 и Success Manager начинаются с Plus."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Текущий период не возвращается. CSV диалогов есть на Growth. Исторический Analytics API — с Plus. Трудозатраты переноса неизвестны."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Ответ, а не входящее, создаёт conversation. Lyro отвечает сам и тем самым наполняет квоту. Inbox AI дорожает от размера купленной квоты.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Одновременно оплачиваются диалоги месяца и уникальные посетители Flows. Это два счётчика с разными обновлениями.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "Proactive сообщение тратит visitor и может затем потратить conversation. WhatsApp тратит conversation и отдельно сообщения Meta.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Пороги грубые, а auto-upgrade срабатывает на 95%. С 300 на 500 Lyro это плюс $140 ещё до исчерпания купленных 300. Со 100 включённых Flows visitors следующий порог сразу 2000 за $29.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "10 мест — включённый пакет, а не цена за место. 11-е место форсирует Plus.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Квота выше 1000, места выше 10, несколько projects, SSO и Mobile SDK не докупаются на Growth.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "paid_security",
+      "explanation": "SSO и строка compliance в матрице планов стоят на Premium.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Второй сайт — вторая подписка или Multiproject на Plus.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "Год стоит как 10 месяцев. Обычный trial без карты падает на Free. Trial каталога с картой сам включает платный план.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Продление до отмены, без возврата текущего периода. Цену на сайте terms разрешают менять без предупреждения. Auto-upgrade по умолчанию поднимает порог.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Сверхлимитный WhatsApp и сборы платёжного провайдера идут поверх tier.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Автоответы, proactive flows и классификация спама управляются продуктом, не только действием клиента.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Предоплата не возвращается, полная историческая выгрузка через Analytics API начинается с Plus, удаление Plus/Premium идёт через CSM.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по объёму и по готовности платить за AI: Lyro на полной квоте около $0.70 за диалог, Human only снижается примерно с $0.29 до $0.20",
+      "Субсидированный вход: Free и 7 дней Growth, затем грубые пороги и sales выше 1000 диалогов",
+      "Usage-based growth tax через общий счётчик ответов и auto-upgrade",
+      "Модули Flows, Voice, Inbox AI, Help Center и брендинг продаются отдельно",
+      "Lock-in через невозвратную предоплату, один project и ограниченный экспорт истории"
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Self-serve USD-сетка повторена в help center, llms.txt и JSON страницы. Plus usage, Premium, налоги и LATAM checkout прозрачны не до конца. Годовой headline округляется."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "Внутри купленного порога дополнительный диалог стоит $0. На месячном плане порог сам сменяется на 95%. Годовой план предсказуемее, потому что auto-upgrade выключен, но всплеск просто останавливает ответы."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Команда контролирует Human only, не отвечая на часть входящих. При Lyro отвечает продукт. Auto-upgrade можно выключить на месячном плане. Спам и fair-use токенов контролирует Tidio."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Платный диалог близок к обработанному обращению, а не к каждому сообщению. Он не равен решённому обращению: resolution rate не является метром, кроме договорного Premium."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "low",
+        "rationale": "До 1000 диалогов и 10 мест масштаб линейно читается. Дальше ставка неизвестна, а места и проекты не масштабируются поштучно."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Режим Lyro меняет и цену квоты, и долю входящих, которые становятся платными. Flows, Voice и WhatsApp добавляют соседние meters. Inbox AI привязан к купленной квоте."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Terms и свежий help center расходятся по моменту auto-upgrade. Цены на сайте можно менять без уведомления. Возврата нет. Ответственность ограничена большей из $100 и платы за 12 месяцев. SLA credits не найдены."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Отмена в конце периода не требует отдельной платы вендору, но неиспользованный срок не возвращается. На Growth есть CSV. Полный исторический API и самостоятельное удаление Plus недоступны."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "USD-цены Starter, Growth, Flows, Voice, Inbox AI, Help Center и branding совпали в help center от 24 ноября 2026, llms.txt и payload страницы цен от 11 декабря 2026",
+      "Conversation считается один раз на ответ человека или Lyro; спам и неотвеченный входящий не считаются; handoff не удваивается",
+      "Годовая цена скидочных компонентов равна 10 месячным ценам",
+      "На месячных планах auto-upgrade по умолчанию включён и срабатывает на 95% квоты conversations, Flows или Voice. На годовых планах его нет",
+      "Первые 100 Flows visitors включены, следующий порог — 2000",
+      "До 10 мест и один project входят в self-serve. Дальше Plus от $300 плюс usage",
+      "WhatsApp: 1000 бесплатных доставленных service messages на номер, дальше ставка Meta без наценки",
+      "Текущий оплаченный период при отмене не возвращается"
+    ],
+    "calculations": [
+      "Low, 60 human conversations на квоте 100: $29 в месяц, $0.48 за фактический ответ",
+      "Base, Lyro 300 + Flows 5000 + Help Center: $210 + $49 + $10 = $269 в месяц, $1.08 за фактический диалог при 250 ответах. Плюс 10% диалогов внутри порога стоит $0",
+      "Полная Lyro-квота от 200 до 1000 стоит $0.70 за купленный диалог. Human only на 1000 — $0.199",
+      "На 285-й conversation из 300 auto-upgrade поднимает план до $350. С теми же add-on счёт становится $409, скачок базы $140",
+      "Удвоение базы при включённом auto-upgrade: 500 диалогов проходят 95% квоты 500 и оказываются на квоте 750 за $525; 8000 visitors оказываются на Flows 10000 за $69. Итого с Help Center $604 против $269",
+      "Год базы помесячно $3228. Год той же базы авансом $2710",
+      "LATAM payload, не включённый в сценарии: Lyro 300 = $170 и Flows 5000 = $39"
+    ],
+    "inferences": [
+      "Follow-up в том же email ticket не создаёт новую conversation: статья говорит, что ticket считается один раз, а общая формула не зависит от числа сообщений",
+      "Практическое правило auto-upgrade сейчас ближе к help center от декабря 2026, чем к terms от марта 2026, но юридически terms старше и всё ещё другой",
+      "Коэффициент ответа на proactive message не опубликован; 0.05/0.15/0.40 — гипотеза чувствительности, не измерение Tidio",
+      "Включение Lyro увеличивает не только ставку, но и число списаний, потому что отвечает машина"
+    ],
+    "hypotheses": [
+      "Inbox AI на квоте 50 может стоить $5, как написано в Shopify, но официальная таблица этого не подтверждает",
+      "Боты и смена cookie могут раздувать unique visitors Flows; правило исключения не опубликовано",
+      "Пакет Compliance на Premium — это договорный комплект, а не заявление, что нижние планы вне GDPR. DPA запрашивается отдельно"
+    ],
+    "contradictions": [
+      "Момент и способ отказа от auto-upgrade: следующий месяц и письмо в terms против 95% и переключателя в панели",
+      "OpenAPI: все планы с лимитами developers.tidio.com против Plus-only в llms.txt и других rpm в блоге",
+      "Inbox AI $5 в Shopify против отсутствия этой строки в официальной таблице",
+      "Одинаковые квоты в обоих режимах в FAQ против разных планов для 50 и 100 диалогов в таблице",
+      "SSO у Plus и Premium в which-upgrades против SSO только на Premium в llms.txt"
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "plus_usage_rate",
+      "potential_effect": "Счёт выше 1000 conversations или 10 мест нельзя собрать из публичных цен. $300 — только пол.",
+      "risk": "high",
+      "resolving_data": "Ставка, минимум и true-up в order form Plus."
+    },
+    {
+      "field": "premium_pay_per_resolution",
+      "potential_effect": "Плата за resolution и гарантия 50% могут изменить экономику большого объёма.",
+      "risk": "high",
+      "resolving_data": "Определение resolution и ставка в договоре Premium."
+    },
+    {
+      "field": "auto_upgrade_effective_date",
+      "potential_effect": "Скачок 300→500 стоит до $140, и неясно, в каком месяце он попадает в инвойс.",
+      "risk": "high",
+      "resolving_data": "Инвойс месяца пересечения 95% и приоритет terms против help center."
+    },
+    {
+      "field": "latam_checkout",
+      "potential_effect": "Латиноамериканская сетка в payload ниже, но checkout её не подтверждался. Часть add-on в payload без региональной цены.",
+      "risk": "medium",
+      "resolving_data": "Subscription summary для billing country в Latin America."
+    },
+    {
+      "field": "openapi_plan_gate",
+      "potential_effect": "Нельзя планировать интеграцию Growth, пока не ясно, открыт ли API и какой у него лимит.",
+      "risk": "medium",
+      "resolving_data": "Экран Developer на плане Growth."
+    },
+    {
+      "field": "flows_identity_and_bots",
+      "potential_effect": "Welcome flow может исчерпать 100 visitors и на платном плане увести на пакет 2000 за $29.",
+      "risk": "medium",
+      "resolving_data": "Правило unique visitor и фильтр ботов."
+    },
+    {
+      "field": "tax_and_card_fees",
+      "potential_effect": "К каждой посчитанной сумме добавятся налог и возможный сбор платёжного провайдера.",
+      "risk": "medium",
+      "resolving_data": "Инвойс конкретного юрлица."
+    },
+    {
+      "field": "internal_labor_and_realized_price",
+      "potential_effect": "TCO больше подписки на неизвестные часы. Скидка реальной сделки Plus и cancel-save не видна.",
+      "risk": "medium",
+      "resolving_data": "Часы и стоимость часа заказчика, плюс order form сопоставимого объёма."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_pricing",
+      "title": "Tidio pricing page and embedded price table",
+      "url": "https://www.tidio.com/pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_help_pricing",
+      "title": "Tidio pricing: plans, prices and add-ons",
+      "url": "https://help.tidio.com/articles/pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_llms",
+      "title": "Tidio llms.txt price and feature matrix",
+      "url": "https://www.tidio.com/llms.txt",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_conversations",
+      "title": "The monthly conversations limit",
+      "url": "https://help.tidio.com/articles/monthly-conversations-limit/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_autoupgrade",
+      "title": "Automatic upgrades",
+      "url": "https://help.tidio.com/articles/automatic-upgrades/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_flows",
+      "title": "The monthly flow limit",
+      "url": "https://help.tidio.com/articles/the-monthly-flow-limit/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_terms",
+      "title": "Terms of Service, updated March 12, 2026",
+      "url": "https://www.tidio.com/terms/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_ai_terms",
+      "title": "Tidio AI Terms and Fair Use Policy",
+      "url": "https://help.tidio.com/articles/tidio-ai-terms/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_whatsapp",
+      "title": "WhatsApp integration billing",
+      "url": "https://help.tidio.com/articles/integration-whatsapp/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_billing_faq",
+      "title": "Billing and subscription FAQ",
+      "url": "https://help.tidio.com/articles/billing-faq/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_openapi",
+      "title": "OpenAPI rate limiting",
+      "url": "https://developers.tidio.com/docs/openapi-rate-limiting",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_blog_api",
+      "title": "Tidio blog: chatbot APIs, updated November 19, 2026",
+      "url": "https://www.tidio.com/blog/chatbot-api/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_shopify",
+      "title": "Tidio Shopify App Store listing",
+      "url": "https://apps.shopify.com/tidio-chat",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_export",
+      "title": "Chat conversation reports and CSV export",
+      "url": "https://help.tidio.com/articles/chat-conversations-reports/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_analytics_api",
+      "title": "Analytics API plan availability",
+      "url": "https://help.tidio.com/articles/analytics-api/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_delete",
+      "title": "Delete your Tidio project",
+      "url": "https://help.tidio.com/articles/delete-your-account/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_email",
+      "title": "Lyro on email threads",
+      "url": "https://help.tidio.com/articles/lyro-follow-up-emails/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_proactive",
+      "title": "Lyro proactive roles and Flows quota",
+      "url": "https://help.tidio.com/articles/lyro-proactive-roles/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_lyro_trial",
+      "title": "7-day trial of a paid Lyro plan",
+      "url": "https://help.tidio.com/articles/lyro-plan-trial/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_premium",
+      "title": "Tidio Premium",
+      "url": "https://www.tidio.com/tidio-premium/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_which",
+      "title": "Which upgrades do I need",
+      "url": "https://help.tidio.com/articles/which-upgrades/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_roi",
+      "title": "Tidio AI support savings calculator",
+      "url": "https://roi-calculator.tidio.com/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_vendolune",
+      "title": "Vendolune Tidio pricing calculator, September 12, 2026",
+      "url": "https://vendolune.com/tools/tidio",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

@@ -1,0 +1,878 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Годовая платформенная подписка Embedded Everywhere с публичным полом €1 995 в месяц плюс помесячное потребление. В опубликованной лицензии 500 AI-разговоров и 100 млн строк Warp, дальше €0,25 за лишний миллион строк. Ставка AI и альтернативный MAU задаются в order form.",
+    "hidden_driver": "Договорная ставка AI-разговора сверх 500, либо ставка MAU, если order form выбирает её вместо разговоров. Рядом счётчик warp_rows может суммировать каждый sync, а storage в гигабайтах, views, MAV и MAD остаются в billing API без публичной цены нового плана.",
+    "main_risk": "Пол €23 940 в год не ограничивает счёт. Order form, а не pricing page, выбирает метры. При этом EU Terms, Academy и AWS Marketplace всё ещё описывают несколько планов, апгрейд при перерасходе и отдельные ворота для white-label, SSO, IQ и поддержки.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Luzmo (Luzmo NV; ранее Cumul.io)",
+    "version": "Embedded Everywhere, публичная страница на 2026-12-11. EU Terms без даты версии. Параллельные книги: Academy MAV/MAD, AWS Basic/Professional/Elite, official IQ skill от 2026-06-01.",
+    "as_of": "2026-12-11",
+    "geography": "EU multi-tenant, AWS eu-west-1. Продавец: Luzmo NV, Leuven.",
+    "currency": "EUR",
+    "tax_mode": "Цены без VAT и withholding. Налог добавляется, если Luzmo считает его своим обязательством.",
+    "assumptions": [
+      "customer_status = \"new\"",
+      "contracting_entity = \"Luzmo NV, Leuven, Belgium\"",
+      "geography = \"EU multi-tenant, AWS eu-west-1\"",
+      "currency = \"EUR\"",
+      "tax_mode = \"fees exclude VAT and withholding\"",
+      "plan = \"Embedded Everywhere\"",
+      "billing = \"annual\"",
+      "usage_contract = \"500 AI conversations and 100 million Warp rows, not MAU\"",
+      "ai_overage_rate = null",
+      "platform_fee_treatment = \"€1,995 per month is a starting list price, not a realized deal\"",
+      "annual_platform_commitment = 23940",
+      "volumes = {\"low\": {\"ai_conversations\": 100, \"warp_million_rows\": 10}, \"base\": {\"ai_conversations\": 500, \"warp_million_rows\": 100}, \"high\": {\"ai_conversations\": 5000, \"warp_million_rows\": 1000}}",
+      "excluded_from_subscription_scenarios = [\"private VPC\", \"custom SLA\", \"escrow\", \"professional services\", \"training\", \"VAT\"]"
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "One plan, the full product, nothing reserved for a higher plan.",
+      "Embedded Everywhere starts from €1,995 per month, billed annually.",
+      "The licence includes 500 AI conversations and 100 million Warp rows a month. Extra Warp rows are €0.25 or $0.25 per million. AI conversations above 500 use the unit rate written in the contract.",
+      "Some contracts scale on monthly active end users instead, agreed at signature.",
+      "A usage spike is billed at the same unit rate: no retroactive back-billing, no re-tiering, no renegotiation before renewal.",
+      "One AI conversation is one thread. Follow-up questions in that thread count once. A call without a conversation ID starts a new conversation. Task-specific chart, formula, summary or dashboard generation is not counted.",
+      "The volume of data analysed is never capped. Warp is capacity, not a locked feature.",
+      "The public price is annual only, and the platform fee stays fixed for the contract term.",
+      "White-label is included. Implementation support and escrow are optional and do not add product features.",
+      "A free trial includes the complete product. Terms of Use set that trial at 10 calendar days.",
+      "Governed AI is included from day one and is not an add-on or a capped volume.",
+      "Older 2026 Luzmo articles say usage can be MAUs, AI conversations, or both."
+    ],
+    "formula": "Invoice_t = max(PlatformFloor, FixedFee_order_form) + WarpOverage_t + AIOverage_t + MAUCharge_t + StorageOverage_t + OtherVariable_t + AddOns + Services - Discounts + Taxes",
+    "minimum": 1995,
+    "currency": "EUR"
+  },
+  "calculator": {
+    "statuses": [
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://www.luzmo.com/pricing",
+      "https://www.luzmo.com/calculator (404)",
+      "https://www.luzmo.com/quote (404)",
+      "https://www.luzmo.com/estimate (404)",
+      "https://www.luzmo.com/pricing-calculator (404)",
+      "https://www.luzmo.com/get-a-quote (404)",
+      "https://www.luzmo.com/book-a-demo",
+      "https://www.luzmo.com/signup",
+      "https://academy.luzmo.com/article/6rm3tbx3",
+      "https://developer.luzmo.com/api/searchPlanUsage",
+      "https://aws.amazon.com/marketplace/pp/prodview-nrw7f2gxdiolc",
+      "https://marketplace.microsoft.com/en-us/product/luzmo.2a943fc5-7cc8-4d46-8e05-ac4b9e46bf6d?tab=overview",
+      "GitHub luzmo-official and cumulio SDKs: no public price formula",
+      "No public XLSX, PDF price sheet or archived calculator found"
+    ],
+    "formula": null,
+    "test_results": [
+      "https://www.luzmo.com/pricing отдаёт статическую цену €1 995, квоты и €0,25 за миллион строк Warp. Полей ввода и итогового расчёта нет.",
+      "https://www.luzmo.com/book-a-demo — запись на 30-минутный разбор, где обещают ответить на вопросы о цене. Число на странице не считается.",
+      "/calculator, /quote, /estimate, /pricing-calculator и /get-a-quote возвращают 404.",
+      "AWS Marketplace показывает три фиксированных USD-плана и не считает сценарий Embedded Everywhere."
+    ],
+    "discrepancies": [
+      "AWS Marketplace still lists Basic, Professional and Elite in USD with MAV and designer allowances.",
+      "Academy FAQ still describes three plans and MAV, MAD and gigabyte storage.",
+      "Plan Usage example allowances differ from the public 500 conversations and 100 million Warp rows. They are sample API payloads."
+    ]
+  },
+  "meters": [
+    {
+      "name": "AI conversation",
+      "definition": "One thread between an end user and Luzmo AI about their data. Follow-ups in the same thread count once. A new thread, or an API or MCP call without a conversation ID, starts another conversation. Conversations count in Luzmo, in the host product and in a connected assistant. Generating a chart, formula, summary or dashboard is not counted. The June 2026 official skill still says the analyst agent requires an IQ add-on license.",
+      "aggregation": "sum",
+      "quota": 500,
+      "overage_rate": null,
+      "unit": "conversation",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_pricing",
+        "s_cost",
+        "s_planusage",
+        "s_iq"
+      ]
+    },
+    {
+      "name": "Warp synced rows",
+      "definition": "Rows synchronized by Warp, Luzmo's acceleration copy of a dataset. The public licence includes 100 million synced rows each month, then €0.25 or $0.25 per extra million. Full sync transfers the whole dataset each run. Delta sync transfers changes. The public docs do not say whether the billed counter sums every transfer or measures the accelerated dataset once.",
+      "aggregation": "unknown",
+      "quota": 100,
+      "overage_rate": 0.25,
+      "unit": "million_rows",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_pricing",
+        "s_warp",
+        "s_trust",
+        "s_planusage"
+      ]
+    },
+    {
+      "name": "Monthly active user",
+      "definition": "An end user who actively uses the embedded analytics experience during a monthly billing period. It is not an internal seat. On the current pricing page this meter replaces the conversation-and-Warp adoption charge when the order form says so. Included quantity and unit rate are not published.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "user",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_pricing",
+        "s_planusage",
+        "s_cost"
+      ]
+    },
+    {
+      "name": "Monthly active viewer",
+      "definition": "Academy: an identifiable embedded viewer, or a Luzmo user of viewer type, who viewed or interacted with a dashboard at least once in the month. A PDF or email export does not add another viewer. EU Terms use a wider phrase: a viewer logged on and having access at any point in the calendar month. AWS calls a viewer a unique person who accesses embedded analytics. The Embedded Everywhere page does not price this meter.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "user",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_academy",
+        "s_terms",
+        "s_aws",
+        "s_planusage"
+      ]
+    },
+    {
+      "name": "Monthly active designer",
+      "definition": "Academy: a designer or owner who modified a dashboard in the editor at least once in the month. AWS sells extra designers at $100, $75 or $50 depending on Basic, Professional or Elite, with 1, 5 or 30 designers included. The current pricing page says the MAU definition is not an internal seat, and a September 2026 Luzmo article says internal builders do not need extra seat licenses.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "user",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_academy",
+        "s_aws",
+        "s_compare",
+        "s_planusage"
+      ]
+    },
+    {
+      "name": "Views",
+      "definition": "A plan-usage counter of views. The API example shows an included allowance, but that payload is a sample. No public Embedded Everywhere quota or price per view was found.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "view",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_planusage"
+      ]
+    },
+    {
+      "name": "Sessions",
+      "definition": "A plan-usage counter. In the API example the included allowance is null, so the sample does not show a cap. No public price per session was found.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "session",
+      "evidence_status": "unknown",
+      "source_ids": [
+        "s_planusage"
+      ]
+    },
+    {
+      "name": "Acceleration storage",
+      "definition": "Gigabytes of analytical data stored by Luzmo, excluding metadata, users and dashboard definitions. Academy counts manual upload, API push and webservice connectors. A live connection to the customer's own database does not copy data by default. Warp data is also stored until deactivation, dataset deletion or the end of the license. The public Embedded Everywhere page publishes rows, not a gigabyte rate.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "gb",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_academy",
+        "s_trust",
+        "s_warp",
+        "s_planusage"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "An end user or agent asks a question about embedded data",
+      "chain": [
+        "User or agent opens Luzmo AI",
+        "A thread is created, or conversation_id is omitted and /aiprompt creates an AIConversation",
+        "Follow-up questions stay in that thread",
+        "Analyst answers can query the warehouse or a Warp copy",
+        "A separate item-agent call can generate a chart, formula, summary or dashboard"
+      ],
+      "billable_links": [
+        "New analyst thread or API call without conversation_id -> AI conversation: creates_billable_unit=True, units=1, meter=m_ai",
+        "Follow-up in the same thread -> Same AI conversation: creates_billable_unit=False, units=0, meter=m_ai",
+        "Item task that generates a chart, formula, summary or dashboard -> AI conversation: creates_billable_unit=False, units=0, meter=m_ai",
+        "Analyst query -> Warp synced rows: creates_billable_unit=False, units=0, meter=m_warp"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": null
+      }
+    },
+    {
+      "business_action": "Customer enables Warp on a dataset",
+      "chain": [
+        "Dataset is marked for Warp",
+        "Scheduled full sync copies every row, or delta sync copies changes",
+        "Rows sit in Luzmo storage",
+        "Dashboards query the copy",
+        "A schema change or a sync-mode switch runs another full sync"
+      ],
+      "billable_links": [
+        "Full sync -> Warp synced rows: creates_billable_unit=None, units=None, meter=m_warp",
+        "Delta sync -> Warp synced rows: creates_billable_unit=None, units=None, meter=m_warp",
+        "Warp copy -> Acceleration storage GB: creates_billable_unit=None, units=None, meter=m_storage",
+        "Schema change -> Another full sync: creates_billable_unit=None, units=None, meter=m_warp"
+      ],
+      "factor": {
+        "low": 1,
+        "base": null,
+        "high": null
+      }
+    },
+    {
+      "business_action": "An end user opens an embedded dashboard",
+      "chain": [
+        "Embed token opens a dashboard",
+        "The user views or interacts",
+        "Repeat views and sessions accumulate",
+        "The same person may count once as MAU or MAV for the month",
+        "A PDF or scheduled email is sent"
+      ],
+      "billable_links": [
+        "First active use in the month -> MAU or MAV: creates_billable_unit=None, units=1, meter=m_mau",
+        "Another view by the same user -> Views counter: creates_billable_unit=None, units=1, meter=m_views",
+        "PDF or automated email export -> Additional MAV: creates_billable_unit=False, units=0, meter=m_mav"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 1
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 1995,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "platform",
+          "amount": 1995
+        },
+        {
+          "name": "warp_overage",
+          "amount": 0
+        },
+        {
+          "name": "ai_overage",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 1995,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "platform",
+          "amount": 1995
+        },
+        {
+          "name": "warp_overage",
+          "amount": 0
+        },
+        {
+          "name": "ai_overage",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 1995.25,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "platform",
+          "amount": 1995
+        },
+        {
+          "name": "warp_overage",
+          "amount": 0.25
+        },
+        {
+          "name": "ai_overage",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": null,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "platform",
+          "amount": 1995
+        },
+        {
+          "name": "warp_overage",
+          "amount": 225
+        },
+        {
+          "name": "ai_overage",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "stress",
+      "total": 2720,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "platform",
+          "amount": 1995
+        },
+        {
+          "name": "warp_overage_if_each_full_sync_counts",
+          "amount": 725
+        }
+      ],
+      "evidence_status": "hypothesis"
+    },
+    {
+      "name": "year_1",
+      "total": 23940,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "platform_12_months",
+          "amount": 23940
+        },
+        {
+          "name": "warp_overage",
+          "amount": 0
+        },
+        {
+          "name": "ai_overage",
+          "amount": 0
+        },
+        {
+          "name": "services_and_deployment",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": null,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "platform_if_list_price_is_unchanged",
+          "amount": 23940
+        },
+        {
+          "name": "renewal_delta",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "EUR",
+      "components": [
+        {
+          "name": "cash_refund",
+          "amount": 0
+        },
+        {
+          "name": "unpaid_fees_for_the_rest_of_the_term",
+          "amount": null
+        },
+        {
+          "name": "data_export_fee",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 23940,
+      "currency": "EUR",
+      "estimate_class": "exact_public_price",
+      "note": "Starting platform commitment 12 × €1,995. Variable Warp and AI fees are monthly on top. This line is the platform floor only."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "EUR",
+      "estimate_class": "unknown",
+      "note": "Implementation support is optional time and materials billed to the customer. The trial and Academy are the included path. No day rate was published."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Connectors, API push and file upload exist. No migration service price was published."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Embedding, authorization tokens and tenant filters are customer engineering. Hours and internal cost were not supplied, so the amount is unknown rather than zero."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Solution Engineering can be engaged. No partner rate card was found."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Someone must model datasets, name columns and operate embeds. No hour rate was in the request, so no internal cost is computed."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Dashboards, formulas and AI context are customer content. Fair use limits automated or abnormal dashboard creation, without a numeric cap."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "A live warehouse stays in the customer's cloud and is not Warp. Dedicated Luzmo VPC and a second region have no public price. Multi-tenant hosting is inside the platform fee."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": "EUR",
+      "estimate_class": "unknown",
+      "note": "DPA is signed in the account. Escrow is an add-on the customer pays, requested within 60 days of the order, price unpublished. SOC reports are requested from the Trust Center."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": "EUR",
+      "estimate_class": "unknown",
+      "note": "EU Terms include email support on business days, 09:00–17:00 CET, with no response-time number. Academy still gates phone, priority and an emergency hotline by older plan names. The 99 percent SLA is a paid add-on. No separate public fee was found, so the extra amount is unknown rather than zero."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "No published export fee. Personal-data copy is available on a timely request. Cash refund is not available. Rebuilding analytics elsewhere is customer work of unknown size."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "The invoice can follow conversations, Warp rows, MAU, or a legacy MAV and designer pair. Views, sessions and storage GB are counted in the billing API without a public Embedded Everywhere rate. The order form chooses the proxy.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Warp is described as synced rows per month, which behaves like a flow, while acceleration storage is a stock of gigabytes kept until deletion. Both counters exist. Whether one Warp dataset is billed on both is not published.",
+      "evidence_status": "hypothesis"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "One product action can open a portal thread, an in-app assistant and an MCP agent. Each new thread is another conversation. An agent that omits conversation_id creates a new AIConversation on every call.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "double_counting",
+      "explanation": "September and April 2026 Luzmo articles allow MAU and conversations together. The pricing page and the 8 December 2026 cost article say MAU is used instead, unless the agreement explicitly combines them. A combined contract would price the same adoption twice.",
+      "evidence_status": "hypothesis"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "API-push, webservice and Warp data remain stored until the dataset is deleted or the license ends. The monthly Warp row allowance resets. The storage stock does not, on the Trust Center description.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "EU Terms and the Academy still tell the customer to move to a higher plan when fixed plus variable exceeds that plan. AWS packages viewers in steps of 100, 500 and 1,000. The current pricing page says the public plan does not re-tier and prices extra Warp rows linearly at €0.25 per million.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "The AWS listing still bundles 1, 5 or 30 monthly active designers into Basic, Professional and Elite. Extra designers are a separate monthly add-on. The EUR pricing page does not publish a designer minimum.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "There is no cheaper public tier. The starting platform fee is annual. White-label, self-service, AI and APIs are sold as one bundle, while the variable meters sit on top.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "paid_security",
+      "explanation": "The 99 percent uptime SLA and escrow are add-ons in the EU Terms. A September 2025 product note included organization SSO on Elite and Enterprise and sold it as a Professional add-on. The December 2026 signup and pricing pages present SSO and white-label as part of the product. The order form decides which statement is bought.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Private infrastructure, a second region, an EU sovereign cloud or a dedicated VPC is a separate deployment. Multi-tenant EU or US is the included hosting choice. Dedicated prices were not published.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "Uptime credits, if the SLA add-on is bought, are extra days of service after the term, capped at 30 days a month. They are not cash, and scheduled maintenance is excluded.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "The subscription renews for the same length unless either party gives 30 days written notice. License fees can change at renewal after three months notice. Fees are non-refundable. A customer termination outside insolvency or the other party's material breach can still require payment for the full term.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Warp itself launches a full sync after a schema change or a switch between full and delta mode. The product also retries failed syncs. If synced rows are summed per transfer, those runs increase the meter without a new business export.",
+      "evidence_status": "hypothesis"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Personal data is destroyed within 30 days of termination. A readable copy requires a written request at least 14 days before termination. Convenience termination does not create a cash refund, and the terms can still require the fees for the whole term. Customer assignment needs Luzmo's consent and may carry a fee.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по order form: один и тот же продукт может считаться по разговорам, по MAU или по старому набору viewer/designer.",
+      "Высокий годовой пол и дальнейший рост через потребление клиентов заказчика.",
+      "Модули деплоя, SLA, escrow и услуги отделены от продуктовых функций в маркетинге, но в EU Terms SLA и escrow остаются платными add-on.",
+      "Риск объёма перенесён на клиента: переменная часть считается помесячно, публичного потолка нет.",
+      "Удержание через годовую молчаливую пролонгацию, невозвратные fees и оплату срока при досрочном выходе."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Пол €1 995 и ставка Warp €0,25 опубликованы. Ставка AI, цена MAU, правило подсчёта synced rows и цена гигабайт не опубликованы."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "low",
+        "rationale": "Месяц внутри 500 разговоров и 100 млн строк Warp предсказуем. Месяц выше 500 разговоров не считается без order form. Цена продления может измениться."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Заказчик выбирает live-запрос вместо Warp, передаёт conversation_id и может не подписывать MAU. Конечные пользователи и агенты без conversation_id сами открывают новые разговоры. Полный sync после смены схемы запускает продукт."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Разговор и активный конечный пользователь ближе к использованию аналитики, чем внутреннее место. Строки sync могут расти от расписания копирования, а не от числа решений, которые принял пользователь."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "Опубликованный Warp линеен: удвоение со 100 до 200 млн строк добавляет €25 в месяц. Масштаб AI нелинеен относительно известной части счёта, потому что ставка неизвестна. Входа ниже €1 995 в месяц на текущей странице нет."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Один сеанс порождает views, sessions, MAU или MAV, а при открытом AI ещё и разговор. Warp отдельно копит строки и может копить гигабайты. Контракт способен включить несколько из этих метров сразу."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Пять дней на спор инвойса, молчаливое продление за 30 дней, право менять цену к renewal, оплата всего срока при обычном расторжении, бельгийское право и суд на нидерландском. Публичные документы описывают разные поколения тарифа."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Денежного возврата нет. Копия персональных данных обещана без отдельной цены при запросе за 14 дней. Стоимость выгрузки дашбордов и аналитических данных не опубликована, а внедрение в другой продукт остаётся на заказчике."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Pricing page: Embedded Everywhere от €1 995 в месяц, оплата годовая, 500 AI-разговоров и 100 млн строк Warp, далее €0,25 / $0,25 за миллион строк.",
+      "Тот же FAQ: follow-up в том же треде считается одним разговором; вызов без conversation ID начинает новый; chart, formula, summary и dashboard generation не считаются.",
+      "EU Terms: fee = fixed + variable по order form; налоги сверху; инвойс 14 дней; спор 5 дней; молчаливое продление за 30 дней; невозвратные fees; SLA 99% и escrow являются add-on.",
+      "Trial в Terms of Use: 10 календарных дней. Персональные данные уничтожаются за 30 дней, копия по запросу не позднее чем за 14 дней.",
+      "Plan Usage API перечисляет mau, mav, mad, iq_conversations, warp_rows, sessions, views, storage. Периоды AWS Marketplace в этот отчёт не попадают.",
+      "AWS Marketplace на дату съёма: Basic $1 150, Professional $2 350, Elite $3 550 в месяц с пакетами MAV и designers.",
+      "Official skill от 2026-06-01: IQ является add-on, analyst требует IQ addon, отсутствие conversation_id создаёт AIConversation."
+    ],
+    "calculations": [
+      "12 × 1 995 = 23 940 EUR годового платформенного обязательства по стартовой цене.",
+      "101 млн строк Warp: (101 − 100) × 0,25 = 0,25 EUR, месяц 1 995,25 EUR при 500 или меньше разговорах.",
+      "1 000 млн строк Warp: (1 000 − 100) × 0,25 = 225 EUR переменной части. Итог месяца не собран, потому что 4 500 лишних разговоров умножаются на неизвестную ставку.",
+      "Удвоение Warp со 100 до 200 млн строк: 100 × 0,25 = 25 EUR в месяц.",
+      "Гипотеза ежедневного full sync датасета 100 млн строк: 30 × 100 = 3 000 млн переданных строк, перерасход 2 900 × 0,25 = 725 EUR, вместе с платформой 2 720 EUR. Это верно только если счётчик суммирует каждый sync."
+    ],
+    "inferences": [
+      "Для нового прямого клиента на дату анализа коммерческое предложение сайта — один план Embedded Everywhere. Order form старше или новее этой страницы может сохранить MAV, MAD и апгрейд.",
+      "€1 995 — list floor. Надпись starting from и отдельные цены деплоя означают, что фактический fixed fee сделки может быть выше. Это не наблюдённая цена контракта.",
+      "Запрос аналитика создаёт billable conversation. Задача item на генерацию чарта попадает в исключение task-specific AI, как его формулирует pricing page.",
+      "Live-подключение к своей базе не создаёт копию и поэтому не требует Warp. Warp включается отдельно, когда нужна ускоренная копия."
+    ],
+    "hypotheses": [
+      "Ежедневный full sync умножает warp_rows на число запусков.",
+      "Гигабайты acceleration storage могут тарифицироваться вместе со строками Warp.",
+      "Контракт может одновременно считать MAU и разговоры, несмотря на текущий FAQ «instead».",
+      "IQ, editor white-label или organization SSO всё ещё требуют отдельную строку заказа, несмотря на формулировку полного продукта."
+    ],
+    "contradictions": [
+      "The pricing page sells one Embedded Everywhere plan. EU Terms say four plans with different features. The Academy says three plans. AWS Marketplace lists Basic, Professional and Elite.",
+      "The pricing page and the cost article checked on 8 December 2026 say MAU is an alternative meter. The September 2026 comparison and the Grafana article say MAU, conversations, or both.",
+      "The pricing page says there is no re-tiering. EU Terms and the Academy notify the customer to switch when this month's fixed plus variable fee exceeds the next plan.",
+      "The pricing page and signup say white-label and SSO are in the product. Academy says editor white-label requires Elite or Enterprise. A September 2025 product note sold organization SSO by plan. The June 2026 official skill says IQ is an add-on, while the pricing page says governed AI is included.",
+      "Academy MAV means a user who viewed or interacted. EU Terms define a monthly active viewer as a user logged on and having access. The same terms entry for designers repeats the viewer sentence.",
+      "The AWS price table shows an overage of $3, $2 or $1 per unit on Basic, Professional and Elite. The same listing's buyer Q&A says there is no separate add-on for extra viewers and that only extra designers add a variable fee. Plan Usage also says AWS Marketplace periods are absent from the in-product usage report.",
+      "The EUR pricing page starts at €1,995. The official GoodData comparison page starts at $2,495. Both are labeled starting prices. They are not the same number, and no FX rule is published.",
+      "Academy says a cancellation leaves a prorated balance for later cycles and that there is no cash refund. EU Terms say fees are non-refundable and that termination can still require payment for the full term.",
+      "SaaSrat lists a Starter plan at €495 and a Premium plan at €1,995. The current pricing page says there is no smaller tier and one plan from €1,995."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "ai_conversation_unit_rate",
+      "potential_effect": "Above 500 conversations a month the variable fee is R times the excess. At 5,000 conversations the excess is 4,500 and the euro amount cannot be calculated.",
+      "risk": "high",
+      "resolving_data": "Order form unit rate, included quantity and whether task-specific AI is excluded."
+    },
+    {
+      "field": "mau_rate_and_inclusion",
+      "potential_effect": "An MAU order form replaces, or if expressly combined adds, an adoption charge with no public rate.",
+      "risk": "high",
+      "resolving_data": "Order form stating whether the meter is conversations, MAU, or both, plus the rate and included users."
+    },
+    {
+      "field": "warp_row_aggregation",
+      "potential_effect": "If every full sync counts, a 100 million row dataset synced daily is 3 billion transferred rows and €725 of Warp overage before the platform fee. If the meter is the stored dataset once, that overage is zero while the dataset stays at 100 million.",
+      "risk": "high",
+      "resolving_data": "Billing definition of warp_rows: sum of transferred rows, or size of the accelerated table."
+    },
+    {
+      "field": "storage_gb_price",
+      "potential_effect": "A second stock meter can bill the same Warp or uploaded data that is also counted in rows.",
+      "risk": "medium",
+      "resolving_data": "Order form allowance and euro per GB, and whether Warp bytes are included in the row allowance."
+    },
+    {
+      "field": "views_sessions_mav_mad_on_new_plan",
+      "potential_effect": "The billing API still tracks these counters. A contract that keeps the old allowances would add viewer or designer fees the pricing page does not show.",
+      "risk": "medium",
+      "resolving_data": "Embedded Everywhere order form schedule of usage types and rates."
+    },
+    {
+      "field": "iq_addon_fee",
+      "potential_effect": "If the license flag is still a paid add-on, AI is not inside the €1,995 floor.",
+      "risk": "high",
+      "resolving_data": "Order form line for IQ or Luzmo AI and confirmation that analyst calls do not require a separate SKU."
+    },
+    {
+      "field": "white_label_and_sso_gate",
+      "potential_effect": "Academy still requires Elite or Enterprise for editor white-label. A buyer who relies on the pricing page can find the editor brand locked.",
+      "risk": "medium",
+      "resolving_data": "Order form feature list and a trial check of editor white-label and organization SSO."
+    },
+    {
+      "field": "dedicated_vpc_and_sla_price",
+      "potential_effect": "Private cloud, sovereign cloud and the 99 percent SLA can exceed the public floor by an unpublished amount.",
+      "risk": "high",
+      "resolving_data": "Quote for the chosen region, tenancy and SLA add-on."
+    },
+    {
+      "field": "services_rates",
+      "potential_effect": "Implementation, training and partner work sit outside the €23,940 platform year.",
+      "risk": "medium",
+      "resolving_data": "Rate card or statement of work: day rate, session price, and what the subscription already includes."
+    },
+    {
+      "field": "renewal_price",
+      "potential_effect": "Year two can differ from €23,940 after notice. No cap or index is published.",
+      "risk": "medium",
+      "resolving_data": "Order form renewal price, cap, and whether notice of a change must be accepted."
+    },
+    {
+      "field": "partial_million_rounding",
+      "potential_effect": "The €0.25 rate is per million rows. Rounding of a partial million is not stated, so a small excess could be €0.25 or a fraction.",
+      "risk": "low",
+      "resolving_data": "Billing rule for fractional millions."
+    },
+    {
+      "field": "realized_price",
+      "potential_effect": "No public tender or invoice was found. AWS prices are a different USD plan book. The €1,995 figure remains a list floor.",
+      "risk": "medium",
+      "resolving_data": "An executed order form or a public award with date, region and meter schedule."
+    },
+    {
+      "field": "non_personal_data_export",
+      "potential_effect": "The published exit copy covers personal data. Dashboard definitions and analytical extracts may take unpriced work.",
+      "risk": "medium",
+      "resolving_data": "Export scope, format, timing and fee in the order form or DPA."
+    }
+  ],
+  "sources": [
+    {
+      "id": "s_pricing",
+      "title": "https://www.luzmo.com/pricing",
+      "url": "https://www.luzmo.com/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_terms",
+      "title": "https://www.luzmo.com/information-pages/terms-and-conditions",
+      "url": "https://www.luzmo.com/information-pages/terms-and-conditions",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_terms_us",
+      "title": "https://www.luzmo.com/information-pages/terms-and-conditions",
+      "url": "https://www.luzmo.com/information-pages/terms-and-conditions",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_tou",
+      "title": "https://www.luzmo.com/information-pages/terms-of-use",
+      "url": "https://www.luzmo.com/information-pages/terms-of-use",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_academy",
+      "title": "https://academy.luzmo.com/article/6rm3tbx3",
+      "url": "https://academy.luzmo.com/article/6rm3tbx3",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_planusage",
+      "title": "https://developer.luzmo.com/api/searchPlanUsage",
+      "url": "https://developer.luzmo.com/api/searchPlanUsage",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_warp",
+      "title": "https://academy.luzmo.com/article/odkddzpq",
+      "url": "https://academy.luzmo.com/article/odkddzpq",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_trust",
+      "title": "https://trust.luzmo.com/",
+      "url": "https://trust.luzmo.com/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_support",
+      "title": "https://academy.luzmo.com/article/q7fqykvj",
+      "url": "https://academy.luzmo.com/article/q7fqykvj",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_whitelabel",
+      "title": "https://academy.luzmo.com/article/pp4l1arq",
+      "url": "https://academy.luzmo.com/article/pp4l1arq",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_sso",
+      "title": "https://www.luzmo.com/blog/product-update-september-2025",
+      "url": "https://www.luzmo.com/blog/product-update-september-2025",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_signup",
+      "title": "https://www.luzmo.com/signup",
+      "url": "https://www.luzmo.com/signup",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_demo",
+      "title": "https://www.luzmo.com/book-a-demo",
+      "url": "https://www.luzmo.com/book-a-demo",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_cost",
+      "title": "https://www.luzmo.com/blog/embedded-ai-analytics-cost",
+      "url": "https://www.luzmo.com/blog/embedded-ai-analytics-cost",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_compare",
+      "title": "https://www.luzmo.com/blog/embedded-analytics-pricing",
+      "url": "https://www.luzmo.com/blog/embedded-analytics-pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_grafana",
+      "title": "https://www.luzmo.com/blog/grafana-alternatives",
+      "url": "https://www.luzmo.com/blog/grafana-alternatives",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_gooddata",
+      "title": "https://www.luzmo.com/compare/gooddata",
+      "url": "https://www.luzmo.com/compare/gooddata",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_aws",
+      "title": "https://aws.amazon.com/marketplace/pp/prodview-nrw7f2gxdiolc",
+      "url": "https://aws.amazon.com/marketplace/pp/prodview-nrw7f2gxdiolc",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_azure",
+      "title": "https://marketplace.microsoft.com/en-us/product/luzmo.2a943fc5-7cc8-4d46-8e05-ac4b9e46bf6d?tab=overview",
+      "url": "https://marketplace.microsoft.com/en-us/product/luzmo.2a943fc5-7cc8-4d46-8e05-ac4b9e46bf6d?tab=overview",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_iq",
+      "title": "https://raw.githubusercontent.com/luzmo-official/agent-skills/919b07cae642f5a77ddbda2f2a9f2823cc245dd9/skills/ai-analytics/SKILL.md",
+      "url": "https://raw.githubusercontent.com/luzmo-official/agent-skills/919b07cae642f5a77ddbda2f2a9f2823cc245dd9/skills/ai-analytics/SKILL.md",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_itqlick",
+      "title": "https://www.itqlick.com/cumul-io/pricing",
+      "url": "https://www.itqlick.com/cumul-io/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_saasrat",
+      "title": "https://saasrat.com/products/cumul-io",
+      "url": "https://saasrat.com/products/cumul-io",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

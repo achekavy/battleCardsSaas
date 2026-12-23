@@ -1,0 +1,903 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Prepaid Expense bills a flat monthly plan plus a per-open-card stock fee and a per-ACH flow fee. Spend is a switch: under $1,000 it adds $25 on Base, and over $50,000 it removes the flat Core or Pro subscription. Credit Expense lists a $0 platform fee and a discretionary rebate. Disburse lists a one-time setup plus a per-card issuance fee.",
+    "hidden_driver": "How many team-member card accounts were open on any day of the month, including blocked and inactive cards, with no proration. Vendor cards are the unpaid exception.",
+    "main_risk": "Same-month reissue bills two cards, plan cliffs at 15 and 52 cards reprice the whole account, and the public pages disagree on credit-card pricing after 200 cards and on whether the rebate is 0.5% or 1%.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "PEX (Prepaid Expense Card Solutions, Inc.)",
+    "version": "Pricing grid retrieved 2026-12-11. Base $25 rule stated as of 2025-03-01. MSA last modified 2026-05-19. Prepaid and Disburse program terms last modified 2023-06-08. Rebate step stated for accounts onboarded as of 2026-09-14.",
+    "as_of": "2026-12-11",
+    "geography": "United States. Credit Expense is unavailable in Nevada. Cards ship only inside the 50 states.",
+    "currency": "USD",
+    "tax_mode": "List fees. No public sales tax or VAT rule.",
+    "assumptions": [
+      "New for-profit US business on Prepaid Expense list price, not the nonprofit grid and not a negotiated Infinite or bundle contract.",
+      "Each scenario uses the cheapest published plan for its card and ACH counts.",
+      "Spend over $50,000 is treated as waiving only the flat subscription.",
+      "Billed cards are team-member accounts. Vendor cards, international spend, expedited shipping, API, dormancy and Bill Pay ACH are zero in low, base and high.",
+      "Low is Base, 5 cards, $2,500 spend, 0 ACH. Base is Core, 35 cards, $20,000 spend, 30 ACH. High is Pro, 180 cards, $40,000 spend, 140 ACH."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Prepaid is advertised from $0 a month, with up to 100 cards included and extra cards from $2. Those ceilings are the Pro plan. Base includes 5 cards and charges $8 after that, plus $25 in a month under $1,000 of spend.",
+      "The homepage says the price is tailored to volume and complexity and is given after a demo. The pricing page already publishes the card and ACH grid.",
+      "Credit is advertised at $0 setup, $0 per card and up to 1% back. The comparison page instead says the first 200 credit cards are free.",
+      "Bill Pay is advertised as free. The virtual-card rail is free. ACH above the plan allocation is $1.",
+      "Packaged integrations are advertised as no-cost. The API connection is $5,000.",
+      "A new account from 2026-09-14 is told it earns 1% at $10,000 or more of qualifying monthly spend and 0.5% below that. The legal rebate is 'up to' 1% and can be changed or ended."
+    ],
+    "formula": "Invoice_t = Subscription(plan, spend_t) + BaseMaintenance(plan, spend_t) + CardOverage(plan, open_team_cards_t) + ReimbursementAch(plan, ach_t) + BillPayAch_t + Shipping_t + 0.03*InternationalVolume_t + 10*OutboundAch_t + 30*ReturnedTransfer_t + Dormancy_t + FixedExtras_t - Rebate_t",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://www.pexcard.com/pricing/",
+      "https://www.pexcard.com/credit-prepaid-expense-pricing/",
+      "https://www.pexcard.com/credit-prepaid-expense-pricing/complete-pricing-details/",
+      "https://www.pexcard.com/ homepage cost FAQ",
+      "https://www.pexcard.com/compare-pex-products/",
+      "https://www.pexcard.com/faq/",
+      "support billing, card-limit, order and fee articles",
+      "web search for pexcard calculator, estimate and quote"
+    ],
+    "formula": null,
+    "test_results": [
+      "The homepage cost answer and the bundle note on the comparison page do not compute a price. They ask for a demo or a sales call.",
+      "https://www.pexcard.com/pricing/ is a static rate card. Submitting volumes is not possible there.",
+      "The MSA URLs spend-expense-pricing and complete-pricing-details redirect to the same rate card. No spreadsheet, partner calculator or public price API was found."
+    ],
+    "discrepancies": [
+      "The static rate card publishes list prices without asking for volume. The homepage says the price is tailored and withholds that number until a demo.",
+      "The MSA points at complete-pricing-details, which renders the same marketing grid rather than a machine-readable fee schedule."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Open team-member card account",
+      "definition": "A Prepaid team-member card account that was open on any day of the calendar month. Active, blocked and inactive all count. A card opened or closed mid-month counts as one full card. Vendor cards are excluded and cost $0. Included accounts: Base 5, Core 20, Pro 100. Overage: Base $8, Core $4, Pro $2 per extra card-account-month. Virtual team-member cards are treated as team-member accounts because only vendor cards are excluded.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "USD per open card-account-month above the plan inclusion",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_billing",
+        "src_card_limit",
+        "src_order"
+      ]
+    },
+    {
+      "name": "Prepaid monthly subscription",
+      "definition": "Flat platform fee for the selected business plan: Base $0, Core $75, Pro $200 per calendar month. Waived in a month when spend is over $50,000. The waiver is read as applying to this flat fee, not to card or ACH overage. The fee still applies in a month with zero open cards if the account is open and the balance is above $0. A $0 balance waives it.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "USD per account-month",
+      "evidence_status": "inference",
+      "source_ids": [
+        "src_pricing",
+        "src_billing"
+      ]
+    },
+    {
+      "name": "PEX Base maintenance fee",
+      "definition": "On Prepaid Base, $25 in any calendar month when customer spend is under $1,000. It appears on the following month's statement, labeled a monthly fee. It does not overlap the $50,000 waiver because that waiver requires spend over $50,000.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": 25,
+      "unit": "USD per month when spend is under $1,000",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing"
+      ]
+    },
+    {
+      "name": "Employee reimbursement ACH",
+      "definition": "ACH reimbursement payments. Business list price is $1 per ACH on Base with no free allotment; Core includes 20 then $1; Pro includes 100 then $1. The separate fee table also lists $1 for an ACH from PEX to a payee. The plan table is the more specific inclusion rule.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 1,
+      "unit": "USD per ACH above the plan inclusion",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing"
+      ]
+    },
+    {
+      "name": "Bill Pay ACH",
+      "definition": "Vendor bill paid by ACH. Virtual-card bill pay is $0 and can earn a rebate. ACH above the plan allocation is $1. Nonprofit pricing publishes the same 0/20/100 free counts as reimbursements, on a separate row. The business pricing table does not print a Bill Pay row. Whether the free counts are a second pool or the same pool as reimbursements is not stated. Credit has no published ACH allotment.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 1,
+      "unit": "USD per Bill Pay ACH above an unpublished or plan-specific inclusion",
+      "evidence_status": "inference",
+      "source_ids": [
+        "src_billpay",
+        "src_pricing",
+        "src_billpay_terms"
+      ]
+    },
+    {
+      "name": "International Service Assessment",
+      "definition": "3% of the value of each transaction outside the 50 US states and the District of Columbia, including transactions denominated in USD. Applies to all account types. Posts as its own line. These transactions do not qualify for the rebate.",
+      "aggregation": "sum",
+      "quota": 0,
+      "overage_rate": null,
+      "unit": "3 percent of international transaction value",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_isa"
+      ]
+    },
+    {
+      "name": "ACH from PEX account to the business bank",
+      "definition": "$10 per administrator-initiated ACH from the PEX business balance back to the company's bank. PEX's own closure transfer is described as having no closure fee. Inbound funding is $0 from PEX; the customer's bank may charge.",
+      "aggregation": "sum",
+      "quota": 0,
+      "overage_rate": 10,
+      "unit": "USD per outbound ACH",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_close",
+        "src_faq"
+      ]
+    },
+    {
+      "name": "Returned transfer",
+      "definition": "$30 returned-request transfer fee on Prepaid and Disburse.",
+      "aggregation": "sum",
+      "quota": 0,
+      "overage_rate": 30,
+      "unit": "USD per returned transfer",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing"
+      ]
+    },
+    {
+      "name": "Dormancy fee",
+      "definition": "$50 monthly fee on Prepaid after 90 consecutive days with no spending on at least one active card across accounts under the same EIN. One active spending card prevents it. A dormant account sitting at $0 is closed. Whether the $50 is assessed in the month the balance is already $0 is not stated.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": 50,
+      "unit": "USD per dormant month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_dormancy"
+      ]
+    },
+    {
+      "name": "Card shipment",
+      "definition": "Per destination shipment, not per card. Standard 10-15 business days $0. Priority $10. Expedited $55. Rush $70. Same prices on replacement orders. Charged when the order is placed.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "USD per shipment address",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_order",
+        "src_replace"
+      ]
+    },
+    {
+      "name": "PEX API connection",
+      "definition": "Published fee of $5,000 for the API connection. Cadence, one-time versus recurring, is not stated. Packaged accounting connectors are described separately as no-cost. API access is granted at PEX's discretion and credentials can be revoked.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": 5000,
+      "unit": "USD per API connection, cadence unpublished",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_integrations",
+        "src_msa"
+      ]
+    },
+    {
+      "name": "Disburse enrollment",
+      "definition": "$399.95 one-time setup. 50 cards included. Additional cards $5 each. Support describes a one-time enrollment fee plus a card issuance fee per new card and a replacement fee per the account agreement. The $5 is therefore read as issuance, not a monthly open-card stock fee. Custom cards and carriers are an additional $5,000.",
+      "aggregation": "sum",
+      "quota": 50,
+      "overage_rate": 5,
+      "unit": "USD per additional issued card, plus $399.95 setup",
+      "evidence_status": "inference",
+      "source_ids": [
+        "src_pricing",
+        "src_billing",
+        "src_disburse_terms"
+      ]
+    },
+    {
+      "name": "Credit late payment fee",
+      "definition": "Up to $25 if PEX cannot debit the linked account for the statement balance when due, applied after a 24-hour grace period. The product is mandatory pay-in-full. No APR or revolving finance charge is published. Platform subscription and per-card price on the pricing page are $0.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": 25,
+      "unit": "USD per late repayment event, capped at $25",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_credit_terms",
+        "src_pricing"
+      ]
+    },
+    {
+      "name": "Qualifying-spend rebate",
+      "definition": "Statement credit, not a fee. For a new account onboarded as of 2026-09-14, 1% of qualifying spend in a calendar month at or above $10,000, otherwise 0.5%. Credit-card and vendor-card terms say up to 1% and allow PEX to exclude transactions, refuse the rebate if the account is not in good standing the next month, and change or end the program. Non-US, non-Visa, cash-like, fees, returns, disputes and fraud are excluded. Vendor-card and other rebates cannot be combined. The comparison page states 1% on vendor cards and on eligible credit spend without the $10,000 step.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "percent of qualifying spend, as a credit",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_rebate",
+        "src_msa",
+        "src_compare"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Equip one employee with a spend card for the month",
+      "chain": [
+        "admin orders a team-member card",
+        "card account opens",
+        "account stays billable while active, blocked or inactive",
+        "calendar month in which it was open any day",
+        "optional same-month replacement",
+        "optional international purchase",
+        "optional ACH reimbursement instead of card spend"
+      ],
+      "billable_links": [
+        "order team-member card -> open card account: billable",
+        "order vendor card -> vendor card account: not billable",
+        "replace card in the same month -> second open card account: billable",
+        "domestic purchase -> posted transaction: not billable",
+        "international purchase -> ISA line: billable"
+      ],
+      "factor": {
+        "low": 0,
+        "base": 1,
+        "high": 2
+      }
+    },
+    {
+      "business_action": "Pay one vendor invoice",
+      "chain": [
+        "invoice captured",
+        "approval",
+        "virtual card payment or ACH",
+        "optional rebate on a qualifying virtual-card payment"
+      ],
+      "billable_links": [
+        "pay by virtual card -> vendor card charge: not billable",
+        "pay by ACH above the free allotment -> ACH fee: billable",
+        "upload receipt or invoice -> stored document: not billable"
+      ],
+      "factor": {
+        "low": 0,
+        "base": 0,
+        "high": 1
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 0,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 0
+        },
+        {
+          "name": "base_maintenance",
+          "amount": 0
+        },
+        {
+          "name": "card_overage",
+          "amount": 0
+        },
+        {
+          "name": "reimbursement_ach",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 145,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 75
+        },
+        {
+          "name": "card_overage",
+          "amount": 60
+        },
+        {
+          "name": "reimbursement_ach",
+          "amount": 10
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 400,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 200
+        },
+        {
+          "name": "card_overage",
+          "amount": 160
+        },
+        {
+          "name": "reimbursement_ach",
+          "amount": 40
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 70,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 0
+        },
+        {
+          "name": "card_overage",
+          "amount": 60
+        },
+        {
+          "name": "reimbursement_ach",
+          "amount": 10
+        }
+      ],
+      "evidence_status": "inference"
+    },
+    {
+      "name": "stress",
+      "total": 255,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 75
+        },
+        {
+          "name": "card_overage",
+          "amount": 80
+        },
+        {
+          "name": "reimbursement_ach",
+          "amount": 10
+        },
+        {
+          "name": "isa",
+          "amount": 60
+        },
+        {
+          "name": "returned_transfer",
+          "amount": 30
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 1740,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 900
+        },
+        {
+          "name": "card_overage",
+          "amount": 720
+        },
+        {
+          "name": "reimbursement_ach",
+          "amount": 120
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 1740,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 900
+        },
+        {
+          "name": "card_overage",
+          "amount": 720
+        },
+        {
+          "name": "reimbursement_ach",
+          "amount": 120
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": 0,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "close_fee",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "fact"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 1740,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "12 months of the base scenario at published list rates, plan held at Core"
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "No public implementation or onboarding fee. Demo is the sales path."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "No vendor migration SKU. The customer exports reports and receipt archives. Labor hours are unknown."
+    },
+    {
+      "category": "integration",
+      "amount": 5000,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Packaged connectors are described as no-cost. The API connection is $5,000. Cadence is unpublished, so this figure is the published connection price and is not annualized."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "No public partner implementation rate card was found."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Administrators order cards, fund the balance, code expenses and download records. Hours and a fully loaded rate were not supplied, so the dollar amount is unknown."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Receipt capture is optional and unpriced. It does not replace the customer's review. No content-production fee is published."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "PEX charges $0 to fund the account. The customer's bank fee for ACH or wire into PEX is not published. Card purchases are the customer's own funds or, on Credit, a repayable balance, and are not a PEX platform fee."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "The application requires business and beneficial-owner data. No separate compliance fee is published."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "No paid support tier or support price is published. Admin support is the documented channel. That is not evidence that the customer's own admin work is zero."
+    },
+    {
+      "category": "exit",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Prepaid closure performed by PEX has no close fee. Receipt export labor is unknown. Disburse unspent-balance breakage is a different product and is excluded from this zero."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "The homepage prices the product from payment volume and complexity. On Prepaid the invoice is driven by how many team-member card accounts were open during the month and by ACH counts. Spend volume only flips the $1,000 Base fee and the $50,000 subscription waiver, and it feeds the rebate. Vendor cards absorb vendor payments without adding card stock.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "The customer pays a stock charge for card accounts that exist during the month and separate flow charges for ACH, international volume, shipping, returned transfers and dormancy. Domestic purchase count is not itself a platform meter.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "peak_billing",
+      "explanation": "Billing uses presence on any day, not the count on the invoice date and not a prorated fraction. A card opened on the last day, or closed on the first day, is a full card for that month.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "double_counting",
+      "explanation": "Closing five cards and ordering five replacements in the same month bills ten card accounts. The following month only the new five remain.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "With no ACH and spend between $1,000 and $50,000, Base costs $72 at 14 cards and $80 at 15, while Core costs $75, so the 15th card is the point to switch plans. Core costs $199 at 51 cards and $203 at 52, while Pro costs $200, so the 52nd card is the next switch. Base spend of $999 costs $25 and spend of $1,000 costs $0 on the maintenance fee. Core at the base scenario costs $145 at $50,000 spend and $70 once spend is over $50,000, a $75 drop.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "Core and Pro charge their flat fee even when fewer cards are used, and the flat fee continues in a month with zero open cards if the balance is above $0. Included cards are a bucket, not a per-card credit the customer can bank.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "On Prepaid, team and group management and departmental sub-accounts are marked Pro. A customer who needs those controls pays the $200 Pro fee even with a handful of cards. Cards plus Bill Pay plus Disburse under one relationship are priced by sales, not by the grid.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "The rebate is 'up to' 1%, with a 0.5% step below $10,000 for new accounts from 2026-09-14. PEX can exclude a transaction, refuse the credit if the account is not in good standing the next month, and change or end the program. It cannot be stacked with another PEX rebate.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "International use adds 3% of transaction value on top of the purchase. Funding the PEX account is free from PEX and can still cost whatever the customer's bank charges. Those bank charges are outside the PEX invoice.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Prepaid closure itself has no PEX fee and remaining funds are ACH'd back. Receipts and invoices may be deleted at closure, and self-serve reports come in 3-month blocks. On Disburse, unspent funds after expiration transfer to PEX, and funds left on a closed card may be lost. That breakage is an exit cost specific to Disburse.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Land on a $0 Base plan or a $0 credit card, then expand through open-card stock, plan upgrades and extra products.",
+      "Price discrimination by segment: business versus nonprofit grids, and a sales path for Infinite and bundles.",
+      "Usage growth tax on card inventory and ACH, with spend used as a cliff rather than as the rate base.",
+      "Interchange-funded credit: the platform fee is $0 and the rebate is discretionary.",
+      "Lock-in is moderate on Prepaid, because closure is free, and stronger on Disburse, because expired-card balances move to PEX."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "The prepaid grid, shipping, ISA, dormancy and API amount are public. Infinite, bundles, the API cadence, the credit price after 200 cards and the Bill Pay ACH pool are not."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "A customer who counts open cards can compute the list invoice. The bill jumps at 15 cards, 52 cards, $1,000 spend and $50,000 spend, and a one-day card costs a full month."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "The customer chooses plan, card closure and virtual-card versus ACH. Blocked and inactive cards still bill, and same-month replacement bills both plastics. Rebate eligibility is decided by PEX."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Prepaid price tracks cards on the books more than dollars of controlled spend. Credit price tracks qualifying spend only through a rebate PEX can revise. High prepaid spend can reduce the flat fee, so the platform bill is not a share of spend."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "The marginal card falls from $8 to $4 to $2, and the flat fee drops to $0 above $50,000 of spend. Past 100 cards the marginal card stays $2. There is no further published volume schedule. Doubling the base scenario, to 70 cards and 60 ACH at $40,000 spend, is $200 on Pro versus $145, a 38% increase, because the plan switch beats a linear $8 card."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "One plan choice sets the flat fee, the free-card bucket, the free-ACH bucket and, on Prepaid, access to departments. Spend simultaneously toggles the $25 fee, the subscription waiver and the rebate. A replacement couples an extra card-month to a shipping fee."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "The posted grid can be updated. Fees are non-refundable. Liability is capped at the lesser of six months of fees or $50,000. Disputes are individual arbitration in New York. The rebate can be changed or ended. Credit can be terminated at any time. No SLA credit was found."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Prepaid closure has a published $0 close fee and the balance is returned. The customer still has to export receipts that PEX may delete, in 3-month report blocks. Disburse adds a real cash loss: unspent funds after expiration transfer to PEX."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Business Prepaid list prices retrieved 2026-12-11: Base $0 / 5 cards / $8, Core $75 / 20 / $4, Pro $200 / 100 / $2. Nonprofit is $0/$30/$80 with extra cards at $8/$1.60/$0.80.",
+      "Base charges $25 in a month with spend under $1,000, as of 2025-03-01. Subscription fees are waived when spend is over $50,000 for business and over $25,000 for nonprofit.",
+      "A card open any day counts for the whole month. Active, blocked and inactive cards count. Vendor cards do not. Fees are not prorated.",
+      "ISA is 3% of transaction value outside the 50 states and DC. Dormancy is $50 after 90 days without spend on at least one active card. Outbound ACH to the company bank is $10. A returned transfer is $30. Payee ACH is $1, with plan-level free counts.",
+      "API connection is $5,000. Disburse setup is $399.95, 50 cards included, additional cards $5, custom package $5,000. Shipping per address is $0, $10, $55 or $70.",
+      "Credit late fee is up to $25 after a 24-hour grace period. Prepaid closure performed by PEX has no close fee. MSA fees are non-refundable. Liability cap is the lesser of six months of fees or $50,000.",
+      "Marin Transit listed an $18,000 award to Prepaid Expense Card Solutions, Inc. on 2025-04-07 for a mobility-wallet prepaid-card service. The list does not state cards, term or the relationship to the public grid."
+    ],
+    "calculations": [
+      "Low, Base, 5 cards, $2,500 spend, 0 ACH: $0. The next team-member card is $8.",
+      "Base scenario, Core, 35 cards and 30 ACH: $75 + 15×$4 + 10×$1 = $145. Effective price $4.14 per open card. Marginal card $4. The same count on Base would be $240 of card overage before ACH.",
+      "High, Pro, 180 cards and 140 ACH: $200 + 80×$2 + 40×$1 = $400. Effective price $2.22 per open card. The same count on Core would be $835.",
+      "Spend just over $50,000 at the base card and ACH counts: subscription $0 + $60 + $10 = $70, which is $75 below the base scenario. This uses the inference that card and ACH overage survive the waiver.",
+      "Stress month at the base headcount: 40 billed cards because 5 were replaced, plus $2,000 international and one returned transfer: $75 + $80 + $10 + $60 + $30 = $255, or $7.29 per cardholder.",
+      "Plan cliffs with no ACH and spend inside $1,000 to $50,000: 14 cards on Base cost $72; 15 cards cost $80 on Base and $75 on Core. 51 cards on Core cost $199; 52 cost $203 on Core and $200 on Pro.",
+      "Base spend cliff: 5 Base cards at $999 of spend cost $25; at $1,000 they cost $0.",
+      "Doubling the base scenario to 70 cards, 60 ACH and $40,000 spend is $315 if the customer stays on Core and $200 if they move to Pro. That is a 38% increase on the $145 bill, not a doubling.",
+      "A further jump to 140 cards, 120 ACH and $80,000 spend on Pro is $0 subscription, because spend is over $50,000, plus 40×$2 plus 20×$1 = $100. The platform bill can fall while the business grows, as long as the added spend crosses $50,000 and the added cards stay near the Pro inclusion.",
+      "Twelve identical base months are $1,740. No renewal uplift is published, so a second year at the same grid and the same volumes is also $1,740.",
+      "Ten percent more cards in the base scenario, 39 instead of 35, adds 4×$4 = $16 and takes the month from $145 to $161. Ten percent more spend, to $22,000, changes the PEX fee by $0. Ten percent more ACH, to 33, adds $3."
+    ],
+    "inferences": [
+      "The $50,000 waiver removes the flat subscription and leaves card and ACH overage in place, because those prices sit on separate rows from the subscription.",
+      "Virtual team-member cards are inside the billed card count. The docs exclude vendor cards only.",
+      "The $5 Disburse additional-card price is an issuance fee, because support describes enrollment, issuance and replacement as event fees rather than a monthly open-card schedule.",
+      "Bill Pay ACH uses a plan allotment similar to reimbursements. The business grid does not print that row, and it is unknown whether the two features share one counter.",
+      "A fee-grid change is the kind of amendment that should receive 30 days' notice when it increases the customer's obligations. The MSA does not say this in those words."
+    ],
+    "hypotheses": [
+      "Inactive and blocked cards are a material share of billed stock in field programs, because the billing rule does not require a transaction.",
+      "Customers who need departmental sub-accounts buy Pro before card count alone would justify it.",
+      "High-spend prepaid customers above $50,000 still pay $2 to $8 per extra team card, so the economic incentive is to move vendor payments onto free vendor cards and keep team-card stock inside the inclusion.",
+      "The Marin Transit $18,000 figure is a negotiated public-sector outcome and should not be read as a per-card list price."
+    ],
+    "contradictions": [
+      "The pricing page says Credit Expense is $0 per card with no stated cap. The product comparison says Credit starts at $0 and the first 200 cards are free. The fee-schedule URL incorporated by the MSA is the pricing page, so $0 per card is the more specific list rule. The price of a credit card beyond 200 is still unresolved.",
+      "The comparison page states 1% back on eligible credit spend and 1% on prepaid virtual vendor cards. The pricing FAQ, for accounts onboarded as of 2026-09-14, states 1% only when qualifying monthly spend is at least $10,000 and 0.5% otherwise. Rebate terms say up to 1% and point minimums at the pricing page. For a new account on the analysis date, the pricing FAQ schedule is the more specific public rule.",
+      "The pricing-page fee table lists $1 for an ACH from PEX to a payee and does not mention a free allotment. The same page's plan table, and the Bill Pay page, include a monthly free ACH count that depends on the plan. The plan allocation is the more specific rule; $1 is the rate after that count.",
+      "The closure article tells the admin to download records because access to retrieve them may end. The data-retention article says the closed dashboard stays read-only while receipts and invoices may still be deleted. Operational instruction is to export before closure; post-close read-only access is the more detailed retention statement.",
+      "The homepage says price depends on payment volume and complexity and is delivered after a demo. The pricing page publishes a card-and-ACH grid that can be computed without a demo. Both are current: the grid is the default list price, and Infinite, bundles and multi-product deals are sales-priced."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "subscription_waiver_scope",
+      "potential_effect": "If spend over $50,000 also zeroes card and ACH overage, the base scenario at that spend falls from $70 to $0. The scenarios treat only the flat subscription as waived.",
+      "risk": "high",
+      "resolving_data": "A statement, order form, or billing example for a Core or Pro account with spend over $50,000 and cards above the inclusion."
+    },
+    {
+      "field": "credit_cards_after_200",
+      "potential_effect": "The fee schedule says $0 per credit card with no cap. The comparison page says the first 200 cards are free, which leaves a price for card 201 unpublished.",
+      "risk": "high",
+      "resolving_data": "The credit order form or a billing rule for credit-card counts above 200."
+    },
+    {
+      "field": "ach_pool_sharing",
+      "potential_effect": "Reimbursements and Bill Pay may share one free ACH pool or have two. Credit has no printed allotment. A shared pool brings the $1 fee forward.",
+      "risk": "medium",
+      "resolving_data": "A billing definition of the free ACH counter by product and by payment type."
+    },
+    {
+      "field": "api_cadence",
+      "potential_effect": "The $5,000 connection fee is published. If it recurs annually, a five-year integration costs $25,000 instead of $5,000.",
+      "risk": "medium",
+      "resolving_data": "API order form stating one-time, annual, or per-environment."
+    },
+    {
+      "field": "infinite_and_bundle_price",
+      "potential_effect": "Infinite and multi-product bundles are negotiated. Realized price can sit above or below the grid. Marin Transit's 2025 award of $18,000 is one public lump sum for a mobility-wallet program, without a card count.",
+      "risk": "high",
+      "resolving_data": "The customer's order form, or a public contract that states term, card count and products."
+    },
+    {
+      "field": "replacement_card_fee",
+      "potential_effect": "Shipping is published. An extra replacement-card fee is disclosed only at checkout. Same-month replacement already bills two open cards.",
+      "risk": "medium",
+      "resolving_data": "The checkout fee table or a statement line for a plastic replacement."
+    },
+    {
+      "field": "implementation_and_support_sku",
+      "potential_effect": "Year-1 cash can include services that are not on the grid. No public implementation, migration or premium-support price was found, so those lines stay unknown rather than zero.",
+      "risk": "medium",
+      "resolving_data": "A statement of work or rate card for onboarding, data migration and support tiers."
+    },
+    {
+      "field": "disburse_card_fee_cadence",
+      "potential_effect": "Additional Disburse cards are read as a $5 issuance fee. If they are also $5 per open card per month, a 100-card program costs about $250 per month after the 50 included cards, on top of setup.",
+      "risk": "medium",
+      "resolving_data": "A Disburse fee schedule that says issuance-only or per open card per month."
+    },
+    {
+      "field": "price_change_notice",
+      "potential_effect": "The grid can be updated. If a fee increase does not get the 30-day material-change notice, renewal cost can move with less warning than the contract narrative suggests.",
+      "risk": "medium",
+      "resolving_data": "A fee-change notice example, or an order form that freezes rates for a term."
+    },
+    {
+      "field": "taxes",
+      "potential_effect": "A sales tax on platform fees would add a percentage on top of every scenario. None is published.",
+      "risk": "low",
+      "resolving_data": "Invoice tax line or a tax policy by state."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_pricing",
+      "title": "PEX pricing",
+      "url": "https://www.pexcard.com/pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pricing_msa_url",
+      "title": "PEX pricing (MSA URL redirect)",
+      "url": "https://www.pexcard.com/credit-prepaid-expense-pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_home",
+      "title": "PEX homepage",
+      "url": "https://www.pexcard.com/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_compare",
+      "title": "PEX product comparison",
+      "url": "https://www.pexcard.com/compare-pex-products/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_faq",
+      "title": "PEX FAQ",
+      "url": "https://www.pexcard.com/faq/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_billpay",
+      "title": "PEX Bill Pay",
+      "url": "https://www.pexcard.com/bill-pay/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_integrations",
+      "title": "PEX integrations",
+      "url": "https://www.pexcard.com/platform/integrations/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_msa",
+      "title": "PEX Master Services Agreement",
+      "url": "https://www.pexcard.com/legal/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_prepaid_terms",
+      "title": "PEX Prepaid Expense Program Terms",
+      "url": "https://www.pexcard.com/legal/prepaid-expense-program-terms/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_credit_terms",
+      "title": "PEX Credit Expense Card Program Terms",
+      "url": "https://www.pexcard.com/legal/credit-expense-card-program-terms/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_disburse_terms",
+      "title": "PEX Prepaid Disburse special terms",
+      "url": "https://www.pexcard.com/legal/prepaid-disburse-program/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_rebate",
+      "title": "PEX rebate terms",
+      "url": "https://www.pexcard.com/legal/rebate-terms-conditions/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_billpay_terms",
+      "title": "PEX Bill Pay service terms",
+      "url": "https://www.pexcard.com/legal/bill-pay-terms/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_billing",
+      "title": "How is my account billed",
+      "url": "https://support.pexcard.com/administrator-guide/how-is-my-account-billed",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pay_fees",
+      "title": "How to pay fees on a PEX account",
+      "url": "https://support.pexcard.com/administrator-guide/how-to-pay-fees-on-a-pex-account",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_card_limit",
+      "title": "How to increase your card limit",
+      "url": "https://support.pexcard.com/administrator-guide/how-to-increase-your-card-limit",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_order",
+      "title": "How to order PEX cards",
+      "url": "https://support.pexcard.com/administrator-guide/how-to-order-pex-cards",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_replace",
+      "title": "How to replace a card",
+      "url": "https://support.pexcard.com/administrator-guide/replacing-a-card-from-the-dashboard",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_dormancy",
+      "title": "Dormancy fee",
+      "url": "https://support.pexcard.com/administrator-guide/dormancy-fee",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_isa",
+      "title": "Spend policy and ISA fee",
+      "url": "https://support.pexcard.com/administrator-guide/how-to-set-up-spend-policy",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_close",
+      "title": "How to close a PEX prepaid account",
+      "url": "https://support.pexcard.com/administrator-guide/how-to-close-your-pex-prepaid-account",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_retention",
+      "title": "How long PEX keeps data",
+      "url": "https://support.pexcard.com/administrator-guide/how-long-does-pex-keep-my-data",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_reports",
+      "title": "How to run reports",
+      "url": "https://support.pexcard.com/administrator-guide/how-to-run-reports",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_procurewave",
+      "title": "ProcureWave PEX profile",
+      "url": "https://procurewave.com/software/pex",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_marin",
+      "title": "Marin Transit FY2024/25 contract awards",
+      "url": "https://marin.granicus.com/MetaViewer.php?event_id=4037&meta_id=1387414&view_id=31",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

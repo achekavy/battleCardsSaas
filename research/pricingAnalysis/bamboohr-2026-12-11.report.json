@@ -1,0 +1,813 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Подписка за сотрудников. До 25 человек месяц стоит фикс: Core $250, Pro $425, Elite $650. Выше 25 карточки дают $10, $17 и $25 за сотрудника в месяц, а FAQ той же страницы — «от» $10.25, $17.50 и $25. Скидка за объём автоматическая, таблица не опубликована. Payroll, benefits, time tracking и global employment — отдельные модули без текущей публичной ставки.",
+    "hidden_driver": "Одна и та же голова считается разными метрами: все non-terminated сотрудники в HR, benefits-eligible в льготах, оплаченные в прошлом месяце в payroll, включённые пользователи в time tracking. Шестая вакансия или 26-я вакансия поднимает весь план, а не строку за вакансию.",
+    "main_risk": "Extended Term нельзя отменить до конца срока, минимум сотрудников не снижается, а цена следующего года может смениться за 60 дней без опубликованного потолка. Payroll-договор прямо разрешает менять payroll fees письменным уведомлением и побеждает Terms при конфликте. Год HR на 100 сотрудников Pro по карточке — $20 400 до скидки за объём; полный стек из публичной страницы не собирается.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "BambooHR",
+    "version": "US pricing page retrieved 2026-12-11; Terms last updated 2026-09-18; Payroll Services Agreement last updated 2026-03-18",
+    "as_of": "2026-12-11",
+    "geography": "United States",
+    "currency": "USD",
+    "tax_mode": "exclusive",
+    "assumptions": [
+      "Новый коммерческий покупатель в США. Сценарии — только HR-план, month-to-month, 12 месяцев, без налогов.",
+      "Числа сценариев умножают карточные $10 / $17 / $25. FAQ «от» $10.25 / $17.50 / $25 посчитан рядом и в итог не подставлен.",
+      "Скидка за объём, nonprofit 15% и bundle 15% в сценариях не применены. Ноль скидки в расчёте значит, что шкала неизвестна.",
+      "Low 15 сотрудников Core, base 100 Pro, high 250 Elite. UK-прайс от £8.10 и пол от £200 в расчёт не входит.",
+      "$20 400 и соседние суммы — list ceiling по карточкам, не цена подписанного Order Form."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Страница обещает один низкий месячный платёж за сотрудника и автоматическую скидку за рост штата.",
+      "Карточки: Core $10, Pro $17, Elite $25. FAQ: starts at $10.25, $17.50 и $25. Полы до 25 сотрудников: $250, $425 и $650.",
+      "ATS, курсы EasyLlama, performance и compensation сидят внутри плана. Отдельной цены за вакансию или курс нет.",
+      "On-Demand Pay для работодателя $0. Мгновенный перевод сотруднику стоит $4.99.",
+      "Payroll, Benefits Administration, Time & Attendance и Global Employment на странице без цены. Bundle 15% действует, только пока оплачиваются HR, benefits и payroll, и только для сотрудников в США.",
+      "Terms берут плату за всех non-terminated сотрудников. Extended Term держит Employee Minimum. Квота от 2025-08-07 на month-to-month держала quoted headcount, пока факт его не превысил.",
+      "ROI-страница говорит, что длинного контракта нет, и приводит отраслевые $5–$8 за сотрудника. Это не ставка BambooHR и не отменяет Extended Term в Terms."
+    ],
+    "formula": "Invoice_t = max(Floor_t, Base(plan, headcount_t) + AddOns(product_headcount_t) + FixedExtras_t + Ancillary_t + Services_t) - Discounts_t + PassThrough_t + Taxes_t",
+    "minimum": 250,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://www.bamboohr.com/pricing/ и /scripts/scripts.js",
+      "Якоря Get Quote и Get a Free Price Quote ведут на #scroll-to-form",
+      "https://www.bamboohr.com/demo/k3",
+      "https://www.bamboohr.com/roi-calculator/",
+      "Global Cost Calculator назван на странице тарифов и не открывался",
+      "UK pricing, partner pricing page, Terms, help center, публичные квоты"
+    ],
+    "formula": null,
+    "test_results": [
+      "Статический HTML отдаёт карточки, FAQ и полы и не считает сумму по штату.",
+      "В scripts.js нет строк 10.25, pepm, volumeDiscount, quoteForm, employeeCount.",
+      "Форма не отправлялась: отправка создала бы лид. Поля формы в статическом HTML не перечислены.",
+      "ROI-страница показывает экономию как $-- и не возвращает счёт подписки."
+    ],
+    "discrepancies": [
+      "Калькулятора счёта нет. ROI-калькулятор считает чужую экономию и цитирует отраслевые $5–$8, которые не равны карточке BambooHR.",
+      "Global Cost Calculator относится к найму через Remote, не к PEPM BambooHR."
+    ]
+  },
+  "meters": [
+    {
+      "name": "non-terminated employees",
+      "definition": "Плата HR идёт за всех non-terminated сотрудников в сервисе. До 25 человек это месячный пол плана. Выше 25 — PEPM. На Extended Term пол не опускается ниже Employee Minimum из Order Form. Квота 2025 года на month-to-month держала заявленный штат, пока факт его не превысил. Снимок привязан к дате инвойса.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "employee as of the invoice",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_tos",
+        "src_pricing_us",
+        "src_invoice",
+        "src_quote_2025"
+      ]
+    },
+    {
+      "name": "concurrent job openings",
+      "definition": "В ATS включено 5, 25 или 50 одновременных вакансий на Core, Pro и Elite. Платы за лишнюю вакансию нет: следующий шаг — следующий план.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "concurrent job opening",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_us"
+      ]
+    },
+    {
+      "name": "included compliance courses",
+      "definition": "В план входят 1, 15 или 300+ курсов EasyLlama. Ставки за курс сверх пакета нет.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "course entitlement",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing_us"
+      ]
+    },
+    {
+      "name": "benefits-eligible employees",
+      "definition": "Benefits Administration, только США, считается по сотрудникам, которым доступен хотя бы один план. Текущий PEPM не опубликован. В квоте от 2025-08-07 list был $5.50.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "benefits-eligible employee",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_benadmin",
+        "src_quote_2025",
+        "src_pricing_us"
+      ]
+    },
+    {
+      "name": "employees paid in the prior month",
+      "definition": "Payroll, только США, без цены на странице тарифов. Квота 2025-08-07 брала сотрудников, которым платили в прошлом месяце: list $7.50 и пол $190, если оплаченных было 25 или меньше. Help от 2026-10-13 по-прежнему описывает PEPM в месяц, когда payroll проведён. Managed Payroll добавляет второй PEPM по квоте.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "employee paid in the previous month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_quote_2025",
+        "src_maintenance",
+        "src_managed"
+      ]
+    },
+    {
+      "name": "time-tracking users",
+      "definition": "Time Tracking — add-on без текущей цены. Квота 2025-08-07: list $3 и пол $9 при трёх и меньше пользователях. Вторичный пересказ минут West Stockbridge от 2026-07-06 говорит примерно о $4. Оба числа не являются декабрьским прайсом.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "employee with Time Tracking enabled",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_quote_2025",
+        "src_west",
+        "src_time"
+      ]
+    },
+    {
+      "name": "payroll account management fee",
+      "definition": "Если payroll не подтверждён 30 дней или в месяце без редкого прогона, счёт $125 в месяц плюс штатные сборы. Сумма штатных сборов в help не указана.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "month without an approved payroll",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_maintenance"
+      ]
+    },
+    {
+      "name": "payroll ancillary events",
+      "definition": "Квота 2025-08-07 отдельно тарифицирует удержание $4 за удержание за цикл, W-2 $5 за форму, базу 1099 $25 в год, печать 1099 $12 за форму, исследование $200 в час, кастомный GL $400 или $600, отчёт 401k/HSA/FSA/workers comp $300. Help от 2026-03-31 подтверждает, что кастомный GL платный, а кастомный journal entry входит в payroll. Доллары 2026 года отдельной страницей не перепроверены.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "event as defined on the 2025 quote",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_quote_2025",
+        "src_journal"
+      ]
+    },
+    {
+      "name": "ACA forms",
+      "definition": "Опциональные формы Lumelight идут в инвойс BambooHR: $12, $10, $7.50 или $6 за форму по полосам, печать $1.85, Full Service добавляет базу $2 500. Списание после подачи, обычно в марте.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "ACA form per filing year",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_aca"
+      ]
+    },
+    {
+      "name": "document storage",
+      "definition": "Квота 2025-08-07 пишет хранилище Core как 20 ГБ плюс 500 МБ на активного сотрудника. Страница тарифов и Terms от 2026 года этот лимит и цену превышения не повторяют.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "gigabyte",
+      "evidence_status": "unknown",
+      "source_ids": [
+        "src_quote_2025",
+        "src_tos"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Нанять и оставить одного сотрудника",
+      "chain": [
+        "вакансия",
+        "оффер",
+        "запись сотрудника",
+        "HR-штат",
+        "льготная база",
+        "выплата в payroll",
+        "включение time tracking"
+      ],
+      "billable_links": [
+        "Вакансия занимает слот ATS и сама по себе долларов не добавляет.",
+        "Запись сотрудника добавляет 1 к non-terminated. Доллары появляются, только если штат уже выше пола 25 и выше quoted minimum.",
+        "Benefits, payroll и time tracking добавляют ещё по одному метру, если модуль куплен и человек в него попал.",
+        "eNPS, отзыв и вопрос к AI отдельной единицы не создают."
+      ],
+      "factor": {
+        "low": 0,
+        "base": 1,
+        "high": 4
+      }
+    },
+    {
+      "business_action": "Не подтвердить запланированный payroll",
+      "chain": [
+        "нет approval 30 дней",
+        "maintenance mode",
+        "$125 плюс штатные сборы",
+        "налоговые нулевые формы"
+      ],
+      "billable_links": [
+        "Месяц без подтверждённого payroll создаёт фикс $125, а не ещё один PEPM на человека.",
+        "Штатные сборы в этой строке есть, их ставка не опубликована."
+      ],
+      "factor": {
+        "low": 125,
+        "base": 125,
+        "high": null
+      }
+    },
+    {
+      "business_action": "Открыть вакансию сверх пакета",
+      "chain": [
+        "слот внутри 5, 25 или 50",
+        "вакансия сверх пакета",
+        "следующий план на весь штат"
+      ],
+      "billable_links": [
+        "Внутри пакета дополнительная вакансия стоит $0.",
+        "За пределом пакета публичной цены слота нет: меняется план и переоценивается весь штат."
+      ],
+      "factor": {
+        "low": 0,
+        "base": 0,
+        "high": null
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 3000,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base_flat",
+          "amount": 3000
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 20400,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base_pepm",
+          "amount": 20400
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 75000,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base_pepm",
+          "amount": 75000
+        },
+        {
+          "name": "addons",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 3120,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "core_at_25",
+          "amount": 3000
+        },
+        {
+          "name": "core_at_26_card",
+          "amount": 3120
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 40800,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base_pepm",
+          "amount": 40800
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base_pepm",
+          "amount": 20400
+        },
+        {
+          "name": "implementation",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "steady",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "current_card_list",
+          "amount": 20400
+        },
+        {
+          "name": "renewal_uplift",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "included_download",
+          "amount": 0
+        },
+        {
+          "name": "optional_formatted_export",
+          "amount": null
+        },
+        {
+          "name": "extended_term_remainder",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Год по карточке до скидки за объём: 15 Core $3 000, 100 Pro $20 400, 250 Elite $75 000. Add-on сверху."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "До 25 человек FAQ отдаёт QuickStart. Остальным внедрение обычно 4–6 недель. Публично видны $300 плюс payroll implementation $1 750 в квоте 2025 года и $4 000 у округа Juneau в сентябре 2026. Единого текущего прайса нет."
+    },
+    {
+      "category": "data_migration",
+      "amount": 300,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Платный импорт начинается с $300. Это пол, не цена полной миграции. Отложенный YTD-файл в квоте 2025 года стоил $200."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Свой API есть, заказной разработки нет. Часы клиента и живая цена accounting-app не подтверждены."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Remote, Lumelight и партнёр подарочных карт. Ставка EOR и кто платит за карту на странице BambooHR не стоят."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Клиент готовит данные и ходит на созвоны. Часы и полная стоимость часа неизвестны, поэтому сумма не ставится."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Вакансии, планы льгот и подтверждение payroll остаются на клиенте. Managed Payroll заменяет исполнение отдельным PEPM по квоте."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "ACA: $6–$12 за форму, Full Service +$2 500, печать $1.85. Штатные сборы payroll и Remote отдельно."
+    },
+    {
+      "category": "compliance",
+      "amount": 3000,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Стартовая цена HR Diagnostic для компании до 500 сотрудников. Курсы и VirgilHR уже внутри подписки. Консалтинг $1 500–$5 000."
+    },
+    {
+      "category": "support",
+      "amount": 300,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Базовая поддержка входит в подписку, будни 6:00–18:00 MT. $300 — час Paid Training, не годовой счёт. Elite включает две сессии обучения администратора в год."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Обычный выход даёт 30 дней на выгрузку. Форматированный экспорт $150–$300. Массовое удаление профилей $300 за запрос. Остаток Extended Term зависит от договора."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "На витрине один сотрудник. В счёте HR, льготы, payroll и time tracking считают разные множества людей. Процент volume discount скрыт.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "HR — запас записей. Payroll добавляет поток выплат, удержания, W-2, 1099 и ACA. Месяц без прогона оставляет фикс $125.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "Пол до 25 сотрудников делает маленький штат дороже карточки: 10 человек на Core платят $25 за сотрудника в месяц. Extended Term и quoted headcount не дают счёту упасть вместе со штатом.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Шестая вакансия на 100 сотрудниках по карточке стоит переход Core→Pro: $8 400 в год. 26-я вакансия Pro→Elite: $9 600 в год. У Elite пол $650 совпадает с годом для 26 человек.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Лимиты ATS, performance и курсы продаются только сменой плана. Скидка 15% живёт, пока одновременно оплачены HR, benefits и payroll.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "Один нанятый человек может одновременно попасть в четыре PEPM-метра. Отзывы и AI такой множитель не дают.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "Есть неопубликованная скидка за предоплату с возвратом разницы при раннем выходе из month-to-month. У Juneau County в 2026 году три бесплатных месяца на внедрение. Nonprofit и US bundle по 15% опубликованы.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Extended Term сам продлевается на 12 месяцев. Чтобы остановить продление, нужно предупредить за 60 дней. Потолка повышения на renewal нет. Payroll fees по своему договору меняются письменным уведомлением.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "ACA, Remote и мгновенный перевод $4.99 сотруднику идут мимо HR PEPM. В квоте 2025 года штатный сбор был отдельной строкой $7.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Досрочный выход из Extended Term оставляет остаток срока. Частичный месяц и внедрение не возвращаются. Обычная выгрузка — 30 дней, платный экспорт $150–$300, payroll-профили не удаляются.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по размеру: пол для малого штата и автоматическая, но непубличная скидка за рост.",
+      "Land and expand: HR-план публичен, payroll, benefits, time и EOR докупаются, а узкие места ATS поднимают весь план.",
+      "Налог на рост штата: цена растёт с людьми, а не с числом HR-пользователей.",
+      "Риск колебаний штата на Extended Term переложен на клиента через minimum.",
+      "Модульная монетизация и стоимость выхода через невозвратный срок и окно выгрузки."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Три плана и полы опубликованы. Та же страница даёт две PEPM-сетки для Core и Pro. Ставки add-on и шкала скидки за объём закрыты квотой."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "Выше пола и до скидки за объём счёт линеен по штату. Скидка, предоплата, renewal и payroll fee change делают следующий год невычислимым из витрины."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент решает, кого завести, кого уволить и какие модули включить. Пол, quoted headcount и Employee Minimum не дают уменьшению штата сразу уменьшить счёт."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Метр — люди в базе, а не рабочие места HR. Компания с одним HR и большим штатом платит за штат. Подрядчики и inactive-статусы в публичном определении не разложены."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "Рост штата заявлен как автоматическая скидка, но таблица скрыта. Удвоение Pro со 100 до 200 по карточке удваивает год до $40 800, если порог скидки этот рост не срежет."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Найм может включить HR, benefits, payroll и time tracking сразу. Вакансия сверх пакета переоценивает весь штат."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Extended Term невозвратен, минимум не падает, renewal без потолка процента, а payroll-договор может менять свои fees уведомлением и приоритетнее Terms."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Month-to-month кончается в конце текущего месяца, выгрузка 30 дней входит в договор. Extended Term оставляет остаток. Платный экспорт и запрет удалять payroll-профили добавляют трение, не вторую подписку."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "US-страница 2026-12-11: карточки $10 / $17 / $25, FAQ starts at $10.25 / $17.50 / $25, полы $250 / $425 / $650, nonprofit 15%, bundle 15% для US-сотрудников при HR + benefits + payroll.",
+      "Terms от 2026-09-18: плата за всех non-terminated, налоги сверх fees, Extended Term non-cancelable, auto-renew на 12 месяцев с уведомлением за 60 дней, Employee Minimum.",
+      "Payroll Services Agreement от 2026-03-18: payroll fees меняются письменным уведомлением по усмотрению BambooHR Payroll и при конфликте побеждают Terms.",
+      "Help 2026-10-13: $125 в месяц, если payroll не подтверждён. Help benefits: счёт по benefits-eligible. Expert Services 2026-11-02: обучение $300/час, импорт от $300, экспорт $150–$300.",
+      "Квота Best Academy от 2025-08-07 на 57 сотрудников, nonprofit, month-to-month: Core list $10, эффективные $6.35 после volume 12.14%, bundle 15% и nonprofit 15%; Benefits list $5.50; Time Tracking list $3 на 8 человек; Payroll list $7.50; три штата по $7; месяц $873.61.",
+      "Juneau County, резолюция от 2026-09-15: внедрение $4 000 и годовая подписка 2027 года $31 364.16, затем около $2 613.68 в месяц по штату. План и численность в резолюции не названы.",
+      "On-Demand Pay: работодатель $0, мгновенный перевод сотруднику $4.99. eNPS без дополнительной платы по Terms 14.6."
+    ],
+    "calculations": [
+      "15 сотрудников на Core остаются внутри пола: $250 × 12 = $3 000 в год. Эффективно $200 на сотрудника в год, $16.67 в месяц. Следующий сотрудник внутри пола стоит $0, пока штат не станет 26.",
+      "100 × $17 × 12 = $20 400. FAQ-ветка 100 × $17.50 × 12 = $21 000. Разница $600 в год. Маржа одного сотрудника по карточке — $204 в год.",
+      "250 × $25 × 12 = $75 000 только за Elite HR. Add-on в эту сумму не входят.",
+      "Core 25 человек: $3 000. Core 26 по карточке: $3 120, шаг $120. Core 26 по FAQ: 26 × $10.25 × 12 = $3 198, шаг $198. Elite пол и Elite на 26 человек оба дают $7 800.",
+      "Переход плана на 100 сотрудниках по карточке: Core→Pro $8 400 в год, Pro→Elite $9 600 в год.",
+      "Удвоение base до 200 Pro по карточке: $40 800. Это потолок без скрытой скидки за объём.",
+      "Квота 2025-08-07 складывается: скидки перемножаются как (1 − 12.14%) × 0.85 × 0.85 на Core, Benefits и Payroll. Time Tracking получает только nonprofit 15%. Штатный сбор $21 не дисконтируется. 482.39 / 1 356 = 35.57% общей скидки. Первый месяц Core в активации $425.68 равен цене после volume и bundle и до nonprofit."
+    ],
+    "inferences": [
+      "Карточная сетка — рабочая гипотеза list price, потому что $10 × 25 = $250 и $17 × 25 = $425, а живая квота 2025 года использовала Core list $10. FAQ «от $10.25 / $17.50» остаётся вторым официальным чтением той же страницы.",
+      "Доллары за нового сотрудника равны нулю внутри пола и внутри quoted minimum. Выше обоих порогов один человек добавляет один HR-метр, а при полном стеке — до четырёх.",
+      "Vendr median $16 197 при 114 сделках лежит ниже голого года Pro на 100 человек. Это совместимо со скидкой и с другим составом сделок. Текст Vendr описывает старый каталог, поэтому медиана не доказывает размер сегодняшней скидки.",
+      "Для payroll при прямом конфликте применяется Payroll Services Agreement, а не годовой лимит смены цены из Terms."
+    ],
+    "hypotheses": [
+      "Шкала volume discount снижается по мере штата и на 100–250 сотрудниках заметно срезает карточку. Единственная наблюдённая точка — 12.14% на 57 сотрудниках в августе 2025. На текущий прайс она не переносится.",
+      "List $3 за time tracking к июлю 2026 мог сдвинуться примерно к $4. Оба источника слабее действующей страницы, где ставки нет.",
+      "Первый месяц квоты Best Academy начислил Core и Benefits без nonprofit, потому что $425.68 × 0.85 = $361.83. Это свойство той квоты, не общее правило.",
+      "Стоимость подарочной карты Tremendous оплачивает клиент отдельно от PEPM. Страница этого не говорит."
+    ],
+    "contradictions": [
+      "Карточки $10 / $17 и FAQ $10.25 / $17.50 на одной странице. Квота 2025-08-07 подтверждает list $10 на ту дату. Какая сетка стоит в новом Order Form 2026-12-11, страница не выбирает.",
+      "Terms говорят non-terminated. Заметка 2024 года и квота 2025 года говорят active и держат intended count.",
+      "ROI и партнёрская страница говорят, что длинного контракта нет. Terms и основная страница тарифов предлагают non-cancelable Extended Term.",
+      "Vendr пишет, что публичного прайса нет и планы называются Essentials и Advantage. Живая страница публикует Core, Pro и Elite.",
+      "Terms ограничивают частоту смены цены пакета Payroll. Payroll Services Agreement оставляет смену fees на письменное уведомление и ставит себя выше Terms.",
+      "Time Tracking: $3 в квоте 2025-08-07 и примерно $4 в пересказе минут 2026-07-06. Текущая страница не печатает ни одну ставку."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "card_versus_faq_pepm",
+      "potential_effect": "На 100 Pro разница карточки и FAQ — $600 в год до скидки за объём.",
+      "risk": "medium",
+      "resolving_data": "Текущий order form с list PEPM до скидок."
+    },
+    {
+      "field": "volume_discount_schedule",
+      "potential_effect": "Неизвестная шкала может сдвинуть счёт сильнее, чем спор $10 против $10.25. Итоги сценариев — потолок до скидки.",
+      "risk": "high",
+      "resolving_data": "Текущая таблица скидок или две свежие квоты на разном штате."
+    },
+    {
+      "field": "current_addon_pepms",
+      "potential_effect": "Полный стек HR + payroll + benefits + time из страницы тарифов не собирается. Старые list $7.50, $5.50 и $3 относятся к 2025-08-07.",
+      "risk": "high",
+      "resolving_data": "Квота 2026 года со ставками add-on."
+    },
+    {
+      "field": "renewal_increase_cap",
+      "potential_effect": "Цена второго года Extended Term может вырасти без опубликованного процента. Payroll fees могут смениться отдельным уведомлением.",
+      "risk": "high",
+      "resolving_data": "Потолок в Order Form или фактическое renewal-уведомление."
+    },
+    {
+      "field": "employee_definition",
+      "potential_effect": "Inactive, подрядчики и отпуск могут попасть или не попасть в non-terminated и сдвинуть каждый PEPM.",
+      "risk": "medium",
+      "resolving_data": "Таблица статусов, которые входят в инвойс."
+    },
+    {
+      "field": "implementation_list_price",
+      "potential_effect": "Год внедрения не закрывается: видны $300 и $1 750 в квоте 2025 года и $4 000 у округа в 2026 году, без общего прайса.",
+      "risk": "medium",
+      "resolving_data": "Текущий прайс внедрения по плану и штату."
+    },
+    {
+      "field": "storage_allotment_and_overage",
+      "potential_effect": "Лимит 20 ГБ + 500 МБ известен только из квоты 2025 года. Цены превышения нет.",
+      "risk": "low",
+      "resolving_data": "Актуальная статья про хранилище и overage."
+    },
+    {
+      "field": "prepay_discount_percent",
+      "potential_effect": "Годовая предоплата может быть дешевле, а ранний выход из month-to-month забирает скидку. Процент не опубликован.",
+      "risk": "medium",
+      "resolving_data": "Текущий процент предоплаты по длине срока."
+    },
+    {
+      "field": "remote_and_reward_funding",
+      "potential_effect": "EOR и подарочные карты могут обойти HR-подписку. $4.99 за мгновенный перевод платит сотрудник.",
+      "risk": "medium",
+      "resolving_data": "Квота Remote через BambooHR и договор, кто платит Tremendous."
+    },
+    {
+      "field": "realized_price_distribution",
+      "potential_effect": "Медиана Vendr $16 197 и средняя экономия 9.79% не привязаны к плану и штату, а текст страницы описывает старый каталог.",
+      "risk": "medium",
+      "resolving_data": "Выборка сделок после появления Core/Pro/Elite с штатом и модулями."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_pricing_us",
+      "title": "BambooHR Plans and Pricing",
+      "url": "https://www.bamboohr.com/pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_tos",
+      "title": "Terms of Service",
+      "url": "https://www.bamboohr.com/legal/terms-of-service",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_psa",
+      "title": "Payroll Services Agreement",
+      "url": "https://www.bamboohr.com/legal/payroll-services-agreement",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_faq",
+      "title": "BambooHR FAQ",
+      "url": "https://www.bamboohr.com/faq",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_roi",
+      "title": "HRIS ROI calculator page",
+      "url": "https://www.bamboohr.com/roi-calculator/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_uk",
+      "title": "UK pricing",
+      "url": "https://www.bamboohr.com/uk/pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pl",
+      "title": "Partner-style pricing page",
+      "url": "https://www.bamboohr.com/pl-pages/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_invoice",
+      "title": "Active Employee Count for Invoices",
+      "url": "https://www.bamboohr.com/product-updates/active-employee-count-for-invoices",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pastdue",
+      "title": "Past Due Payments",
+      "url": "https://help.bamboohr.com/s/article/1965872",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_maintenance",
+      "title": "Monthly Account Management Fee - Payroll",
+      "url": "https://help.bamboohr.com/s/article/1901220",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_expert",
+      "title": "BambooHR Expert Services",
+      "url": "https://help.bamboohr.com/s/article/2136114",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_diagnostic",
+      "title": "HR Diagnostic Services",
+      "url": "https://help.bamboohr.com/s/article/2095125",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_removal",
+      "title": "Employee Profile Removal Services",
+      "url": "https://help.bamboohr.com/s/article/1909641",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_benadmin",
+      "title": "Benefits Administration billing checklist",
+      "url": "https://help.bamboohr.com/s/article/1642634",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_aca",
+      "title": "ACA Reporting Delivered by Lumelight",
+      "url": "https://help.bamboohr.com/s/article/1024364",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_benefits_page",
+      "title": "Benefits Administration",
+      "url": "https://www.bamboohr.com/platform/benefits-administration/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_time",
+      "title": "Time Tracking",
+      "url": "https://www.bamboohr.com/platform/time-and-attendance/time-tracking",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_managed",
+      "title": "Managed Payroll",
+      "url": "https://www.bamboohr.com/solutions/managed-payroll",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_ondemand",
+      "title": "On-Demand Pay",
+      "url": "https://www.bamboohr.com/platform/employee-experience/on-demand-pay",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_quote_2025",
+      "title": "Best Academy BambooHR quote, August 7, 2025",
+      "url": "https://app2.boardontrack.com/org/2BskIL/attachment/publicDownload/419361?s=2BskIL",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_juneau",
+      "title": "Juneau County Resolution 26-48",
+      "url": "https://cms2.revize.com/revize/juneaucountywi/agenda/September%2015,%202026.pdf?t=202609101209450",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_west",
+      "title": "West Stockbridge minutes summary",
+      "url": "https://citizenportal.ai/articles/10256868/massachusetts/berkshire-county/west-stockbridge/select-board-approves-contract-for-bamboohr-to-centralize-employee-records-and-time-tracking",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_vendr",
+      "title": "Vendr BambooHR marketplace",
+      "url": "https://www.vendr.com/marketplace/bamboohr",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_demo",
+      "title": "BambooHR demo",
+      "url": "https://www.bamboohr.com/demo/k3",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_journal",
+      "title": "Journal entry reports",
+      "url": "https://help.bamboohr.com/s/article/1919685",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

@@ -1,0 +1,623 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Named agent seats on an annual or monthly list, plus a second invoice for AI outcomes and a third for voice. Self-serve US list on 2026-12-11 is Support Team $19, Suite Team $55 and Suite Professional $115 per agent per month when paid annually. Suite Enterprise is sales-only. The AI line is not settled: the pricing table sells resolutions at $1.50 committed or $2.00 pay-as-you-go, while the help center describes a dollar allowance whose per-tier rate is unpublished.",
+    "hidden_driver": "Whether Zendesk's own LLM marks a conversation as a verified resolution. Seats are the advertised meter. The paid AI unit is a vendor classification, and one phone call can also add minutes, recording, transcription and an AI connection charge.",
+    "main_risk": "A new order can land on either the published count rate or the unpublished tier rate card. Included resolutions stop being described as growing past 10000 a year, allowance does not roll over, seats cannot be reduced during the term, and renewal can move to then-current rates on 30 days notice.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Zendesk",
+    "version": "US pricing page dateModified 2026-11-19. Customer Agreement effective 2025-08-01 for new customers. Supplemental Terms effective 2026-11-10 for new customers and 2026-12-10 for existing customers. Resolution tiers introduced 2026-05-18.",
+    "as_of": "2026-12-11",
+    "geography": "US",
+    "currency": "USD",
+    "tax_mode": "exclusive",
+    "assumptions": [
+      "New customer, first year, annual prepay, Zendesk Customer Service Suite. Sell, Employee Service and Outcome AI Platform are out of the totals.",
+      "Numeric AI overage uses the pricing-table count model because it is the only published per-resolution rate. It is not a quote for an account on the dollar allowance.",
+      "Modeled volumes: 5, 25 and 100 full agents. Base voice is 1 number and 3000 inbound browser minutes per month with recording. No WhatsApp and no storage overage.",
+      "Taxes, implementation and renewal uplift are unknown and are not entered as zero."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "The page leads with a per-agent price and says annual billing is 20 percent off. The same pairs are 24.0, 20.3 and 22.8 percent below the monthly rates.",
+      "AI agents are described as included, with payment only for a request the AI resolves without a human. The tier article then says only an LLM-verified resolution draws the allowance. Contained resolutions and assisted escalations do not.",
+      "Resolve up to 80 percent is an outcome claim. It is not an included quota.",
+      "Unlimited email addresses, unlimited concurrent chats and unlimited help-center categories sit next to capped resolutions, capped Copilot uses, capped storage, capped API rates and capped Sunshine MAU.",
+      "The FAQ still says Action Builder is billed above an allowance. On 2026-11-10 action credits ended. Action flows on seat-based Suite and Support plans have no credit limit. Voice remains metered. App Builder is a prompt cap, not a published per-prompt price.",
+      "The Copilot card says the $50 add-on is unlimited. Without it, Professional includes 5 pooled uses per agent per month and stops at 500 uses per account. A use is counted when a writing tool is invoked, even if the text is not sent. There is no overage charge. The feature pauses.",
+      "The ROI calculator is offered as a way to estimate total cost. Its output is illustrative labor savings, and it does not show the subscription or the resolution rate.",
+      "Startups are offered six months on the pricing page and up to two years in the startups article, both for up to 50 agents. Talk minutes, consulting and add-ons are outside the six-month credit."
+    ],
+    "formula": "Invoice_t = max(Minimum_unknown, Base(plan x named seats x annual or monthly list) + Modules(Copilot $50, Workforce Engagement $50, Contact Center $83, plus unpriced QA, sandbox, High Volume API, Premier) + StorageOverage(unpublished) + UsageOverage(resolutions at $1.50 or $2.00 on the count model, or an unpublished tier draw on the dollar model; voice and text rates; Sunshine packs) + FixedExtras(light agents, data-center location, ADPP) + Services(unpriced)) - Discounts(annual list discount already in the card rate, approved startup credit, negotiated discount unknown) + PassThrough(WhatsApp and other platform fees, Twilio fines, payment-portal fees) + Taxes(excluded)",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": ["public_working", "lead_form_only"],
+    "searched_locations": [
+      "https://www.zendesk.com/pricing/ shows the list and a sales form. It does not calculate a custom invoice.",
+      "https://www.zendesk.com/service/ai/ai-agents/ runs the AI Agents ROI Calculator in the browser.",
+      "The pricing-page sales form collects an employee band and does not return a price.",
+      "Buy-now checkout was not opened.",
+      "AWS Marketplace lists fixed monthly dimensions and says not to buy the public offer.",
+      "No public invoice JSON or spreadsheet was found."
+    ],
+    "formula": "Displayed savings equal labor saved from the automation rate and a handle-time reduction, minus the cost of automated resolutions over the plan allowance. Payback uses an annual Zendesk subscription. Handle time, the subscription amount and the overage rate are not displayed. Agents are assumed to spend 40 hours a week on tickets. Dollars are rounded to thousands.",
+    "test_results": [
+      "Page default, 110000 tickets, 150 agents, salary 4600, Suite Enterprise, 80 percent: savings 5.6M, ROI 543 percent, 232K hours, payback 2.2 months, service cost impact -68 percent.",
+      "Low, 80 tickets, 5 agents, salary 5000, Suite Team, 20 percent: savings 64800, ROI 0 percent, 2074 hours, payback 0 months, impact -22 percent. The same inputs repeated.",
+      "Base, 1500 tickets, 25 agents, salary 6000, Suite Professional, 27 percent: savings 510K, ROI 27720 percent, 13661 hours, payback 0 months, impact -28 percent. A second run matched.",
+      "High, 20000 tickets, 100 agents, salary 7000, Suite Professional, 25 percent: savings 2.2M, ROI 4397 percent, 50880 hours, payback 0.3 months, impact -26 percent.",
+      "Same 1500 tickets, 25 agents, salary 6000 and 27 percent across plans: displayed savings 509K Team, 510K Growth, 510K Professional, 512K Enterprise."
+    ],
+    "discrepancies": [
+      "The calculator does not show an invoice. A 0 percent ROI on the low run is what the formula does when resolution overage, the stated investment denominator, is zero. The seat subscription is still real.",
+      "Suite Growth and Suite Enterprise can be selected even though Growth is missing from the US price cards and Enterprise has no public direct price.",
+      "At a fixed volume, the more expensive plan showed slightly higher savings. That fits subtraction of resolution overage, not subtraction of the public seat price. The embedded rates were not visible, so they were not copied into the scenarios.",
+      "The contact form is not a calculator."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Agent seat",
+      "definition": "A named login for one individual. The customer pays the purchased count for the whole term and cannot reduce it until the next term. Agents left active renew at the old count. Light agents are separate and do not add resolution allowance.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "named agent, locked for the subscription term",
+      "evidence_status": "fact",
+      "source_ids": ["src_agreement", "src_pricing"]
+    },
+    {
+      "name": "Verified automated resolution",
+      "definition": "An AI conversation that the customer did not continue and that Zendesk's LLM accepts as resolved. Assisted escalations and contained resolutions do not count on the tier article. Messaging and email close after 72 hours. Voice closes on hangup. The pricing table includes 5 per agent per month on Team and 10 on Suite Professional, says up to 10000 per year, then $1.50 committed or $2.00 pay-as-you-go. The dollar model includes $2, $5 or $10 per full seat per month, caps included value at $5000 per year, and does not publish the draw rate. Unused allowance expires. Overage is on by default and bills monthly.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 2,
+      "unit": "verified resolution at the pay-as-you-go count-model rate",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_tiers", "src_allowance", "src_supplemental"]
+    },
+    {
+      "name": "Copilot generative use",
+      "definition": "Without the add-on, Professional gets 5 uses per agent per month, pooled, and no more than 500 per account per month. Writing-tool use counts even if unsent. The feature pauses at the cap. There is no overage price. The $50 add-on is documented as unlimited. No fair-use number for the paid add-on was found.",
+      "aggregation": "sum",
+      "quota": 500,
+      "overage_rate": null,
+      "unit": "uses per account per month without the add-on",
+      "evidence_status": "fact",
+      "source_ids": ["src_copilot", "src_pricing"]
+    },
+    {
+      "name": "Voice minute and number",
+      "definition": "Separate from seats and resolutions. Number $1 per month. Inbound browser minute $0.016. Recording $0.003. Voicemail $0.013. Post-call transcription $0.01. Live transcription $0.027. AI agent connection $0.00625 per connected minute. Inbound text $0.0016. Outbound calls and texts vary by destination. Prepaid voice credits expire after one year. Usage list rates may change for all customers at any time.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.016,
+      "unit": "inbound browser minute; other voice rates differ",
+      "evidence_status": "fact",
+      "source_ids": ["src_talk", "src_text", "src_supplemental"]
+    },
+    {
+      "name": "Data, file and external-content storage",
+      "definition": "10 GB data and 10 GB file per account, plus Team 50 MB and 2 GB per agent, Professional 100 MB and 5 GB per agent. External content is 100 MB on Team and 500 MB on Professional. Archived tickets count. Deleted tickets do not. A custom-object record is 2 KB. Call recordings are outside this limit. Pack sizes are published. The pack price is not. Zendesk may charge or curtail usage above the limit.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "bytes against the plan formula",
+      "evidence_status": "fact",
+      "source_ids": ["src_storage", "src_agreement"]
+    },
+    {
+      "name": "Sunshine Conversations MAU and notification",
+      "definition": "Suite Professional lists 1000 MAU and 1000 notifications, then $50 per 2500 MAU and $50 per 25000 notifications. An MAU is an end user with any Sunshine message or event that month. Ultimate-to-Zendesk connection MAU is excluded. Usage above twice the maximum in any three months can be true-forwarded to the peak for the rest of the term after 90 days. Above 10 times, access may be suspended. Above 50 messages per conversation on average, the excess is $10 per 1000 messages. WhatsApp fees are extra.",
+      "aggregation": "unique",
+      "quota": 1000,
+      "overage_rate": 50,
+      "unit": "pack of 2500 MAU on the Suite Professional cell",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_supplemental"]
+    },
+    {
+      "name": "Light agent",
+      "definition": "Can view tickets and add private comments. Suite Professional includes 100. Suite Team includes none. Growth includes 50, Enterprise 1000, Enterprise Plus 5000. Additional seats can be bought. The price was not found. Light agents do not increase the resolution allowance.",
+      "aggregation": "max",
+      "quota": 100,
+      "overage_rate": null,
+      "unit": "included light agent on Suite Professional",
+      "evidence_status": "fact",
+      "source_ids": ["src_light", "src_allowance"]
+    },
+    {
+      "name": "App Builder prompt",
+      "definition": "About 3600 prompts per year, reset on February 1. One approved increase can reach about 7200. Professional can have 10 conversations in progress. No per-prompt price was found.",
+      "aggregation": "sum",
+      "quota": 3600,
+      "overage_rate": null,
+      "unit": "prompt per year, approximate",
+      "evidence_status": "fact",
+      "source_ids": ["src_app_builder"]
+    },
+    {
+      "name": "Ticketing API request rate",
+      "definition": "Professional allows 400 Ticketing API requests per minute. Help Center requests are a separate bucket. High Volume raises this to 2500 and requires at least 10 agents on an eligible plan. The add-on price was not found.",
+      "aggregation": "max",
+      "quota": 400,
+      "overage_rate": null,
+      "unit": "requests per minute on Professional",
+      "evidence_status": "fact",
+      "source_ids": ["src_api"]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "An end user asks for help and an AI agent answers",
+      "chain": [
+        "end-user request",
+        "conversation open for 72 hours or until hangup",
+        "AI replies and action-flow steps",
+        "LLM classification",
+        "verified resolution, or a human ticket",
+        "stored ticket and Copilot uses"
+      ],
+      "billable_links": [
+        "Only the verified classification creates one resolution unit. Contained and assisted outcomes do not.",
+        "Action-flow steps have not consumed credits since 2026-11-10.",
+        "A human ticket accumulates storage. Archived tickets stay in the measurement. Deleted tickets do not.",
+        "Each Copilot writing-tool invocation, manual summary, confirmed merge or opened similar ticket consumes one included use and does not create an overage invoice."
+      ],
+      "factor": {"low": 0.1, "base": 0.27, "high": 0.6}
+    },
+    {
+      "business_action": "An end user completes a call that an AI agent handles",
+      "chain": [
+        "inbound call",
+        "number and talk minute",
+        "AI connection minute",
+        "recording and transcription",
+        "possible verified resolution",
+        "human ticket"
+      ],
+      "billable_links": [
+        "The number, the browser minute, the AI connection minute, recording and transcription each have their own rate.",
+        "A verified outcome can add a resolution charge on top of those minutes. That link is an inference from the two rules, not a single bundled price.",
+        "Call recordings do not consume the account storage quota."
+      ],
+      "factor": {"low": 1, "base": 4, "high": 6}
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 3300,
+      "currency": "USD",
+      "components": [
+        {"name": "base", "amount": 3300},
+        {"name": "modules", "amount": 0},
+        {"name": "usage_overage", "amount": 0},
+        {"name": "voice", "amount": 0},
+        {"name": "taxes", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 37896,
+      "currency": "USD",
+      "components": [
+        {"name": "base", "amount": 34500},
+        {"name": "resolution_overage_committed", "amount": 2700},
+        {"name": "voice", "amount": 696},
+        {"name": "taxes", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 286545,
+      "currency": "USD",
+      "components": [
+        {"name": "base", "amount": 138000},
+        {"name": "copilot", "amount": 60000},
+        {"name": "resolution_overage_committed", "amount": 75000},
+        {"name": "voice", "amount": 13545},
+        {"name": "taxes", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 120300,
+      "currency": "USD",
+      "components": [
+        {"name": "base_85_agents", "amount": 117300},
+        {"name": "resolution_overage_committed", "amount": 3000}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 40396,
+      "currency": "USD",
+      "components": [
+        {"name": "base", "amount": 34500},
+        {"name": "resolution_overage_payg", "amount": 5200},
+        {"name": "voice", "amount": 696}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 37896,
+      "currency": "USD",
+      "components": [
+        {"name": "vendor_list_invoice", "amount": 37896},
+        {"name": "implementation", "amount": null},
+        {"name": "taxes", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 37896,
+      "currency": "USD",
+      "components": [
+        {"name": "vendor_list_invoice_if_rates_unchanged", "amount": 37896},
+        {"name": "renewal_uplift", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "zendesk_export_fee", "amount": null},
+        {"name": "early_termination_refund", "amount": 0},
+        {"name": "internal_migration", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 37896,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "One year of the base list invoice: 25 Suite Professional agents, 150 committed resolutions a month above the included 250, one number and 3000 recorded inbound browser minutes a month. Taxes excluded."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Digital onboarding is included. Professional services and custom training have no public rate."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Migration is listed as a professional-services add-on. No fee or hour count was found."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "API access is included to 400 requests per minute on Professional. High Volume API, Marketplace apps and a WhatsApp number are extra and unpriced here."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "A partner directory exists. No public implementation price was used."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Customer hours times a loaded hourly cost. Neither input was available, so no internal-labor dollar amount is shown."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Help center software is in Suite. Article work is the customer's, and no hour rate was found."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "The base scenario does not turn on WhatsApp. If it is turned on, the platform fee is the customer's and is not a Zendesk list price."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Suite Professional is marked HIPAA enabled. Data-center location and advanced privacy are separate and unpriced. Without the location add-on, Zendesk does not commit to a hosting region."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Standard support is included and has no uptime credit in the current agreement. Premier support is an unpriced add-on."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "No export fee was found. The export right ends 30 days after the term. Early cancellation does not refund prepaid fees. Internal migration cost is unknown."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Seats are the advertised price. The paid AI unit is a conversation Zendesk's LLM labels verified. The customer does not set that label.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Named seats are locked for the term. Resolutions, voice minutes and Sunshine MAU are period flows. Ticket storage accumulates.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "peak_billing",
+      "explanation": "Resolution allowance does not roll over. A Sunshine peak above twice the maximum in any three months can be true-forwarded for the rest of the term. Included Copilot uses stop at 500 per month.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "One AI phone call can add a number, talk minutes, an AI connection minute, recording, transcription and a verified resolution. Action-flow steps no longer add a credit.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "Archived tickets stay in storage. External-event retention is 90 days on Suite Team and one year on Suite Professional. Sunshine history older than 30 days may be billed or deleted.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "The stated 10000 included resolutions per year stop growing at 83.33 Suite Professional agents. The 85th agent adds $1380 per year and no included resolutions. The dollar cap of $5000 per year lands on the same agent count at $5 per Suite Professional seat, but that does not prove the two caps are the same entitlement. Team's $2 allowance is not 5 times $0.50.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "No public minimum seat count was found. The purchased count is a minimum for the current term because it cannot be reduced until renewal.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Forethought cannot turn resolution overage off. WhatsApp through Zendesk requires a number bought via Zendesk. Enterprise is offered as Suite Enterprise + Copilot, not as a priced seat.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "paid_security",
+      "explanation": "SSO and two-factor authentication are on the self-serve plans. Data-center location, advanced encryption and ADPP are not. Hosting location is a commitment only with the add-on.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Suite Professional buys a sandbox. Suite Enterprise includes two. Suite Team includes one help center and two departments. Suite Professional includes up to five help centers.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "The dollar resolution allowance has published seat credits and unpublished tier prices. Voice credits expire after a year and are not cash. The ROI calculator subtracts both a subscription and resolution overage without showing them.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "The annual card rate is the ordinary list price, and it is not a flat 20 percent discount. The startup credit is the introductory offer: six months for accepted startups, up to two years only for a narrower set, excluding Talk minutes and add-ons.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Renewal is automatic for the same term at then-current rates unless notice reaches revops@zendesk.com at least 30 days ahead. Seats cannot be cut mid-term. Voice list rates can change at any time. Continued use after a 30-day agreement amendment is consent.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "WhatsApp and other messaging platforms charge the customer. Zendesk may pass those charges through later. Twilio fines and taxes can be invoiced back.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "The billable resolution is created by Zendesk's verification model. Overage is the default. A Copilot use can be counted before anything is sent. Outcome AI Platform, a separate early-access catalog, can also charge when a human closes the ticket.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Export rights last 30 days after the term. Deletion starts 90 days after cancellation, and tickets then take 40 days to delete. Prepaid fees are not refunded if the customer leaves early. No export fee was published.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Price discrimination by plan and by sales-led Enterprise, with a self-serve grid that stops before the security and sandbox tier.",
+      "Land on a seat price, then expand through resolution volume, voice, Copilot, contact center and workforce add-ons.",
+      "Usage-based growth tax on verified resolutions and voice, with the included AI allowance small relative to the seat.",
+      "The AI meter is value-shaped in marketing and vendor-controlled in measurement.",
+      "Volume risk sits on the customer: no rollover, default overage, true-forward on Sunshine, and renewal at then-current rates.",
+      "Modular monetization of sandbox, storage, API, light agents, data residency and Premier support.",
+      "Switching cost from a short export window, non-refundable prepay and accumulated tickets."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Seat, voice and count-model resolution rates are public. Enterprise, add-on packs, storage packs and the tier draw rate are not. Two official AI models are live in the documents."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "low",
+        "rationale": "A resolution is classified by Zendesk after the conversation. Allowance does not roll over. Voice rates can change at any time. Renewal has no published cap."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "The customer chooses seats, can turn resolution overage off on Suite, and can stop using voice. The customer cannot choose the verified label, cannot reduce seats mid-term, and cannot cap Forethought overage."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Unsuccessful and escalated AI conversations are not resolutions on the tier article. The customer still pays the seat, and a verified label is not the same thing as a business outcome the customer defined. Voice charges minutes as well as outcomes."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "low",
+        "rationale": "Included resolutions and the dollar allowance stop growing near 84 Suite Professional agents on the published caps. Copilot included uses stop at 100 agents. Beyond that, growth is full seat price plus $1.50 or $2.00 per extra resolution, or an unknown tier rate."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "One request can create storage, a Copilot use, voice minutes and a resolution. Extra seats buy a little more included AI only until the annual cap. Light agents do not buy any."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Auto-renewal, no mid-term reduction, then-current renewal rates, unilateral voice price changes, and an unresolved choice between two AI price systems."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "There is no published export fee, and the export window is 30 days. Prepaid fees are kept if the customer leaves early. The operational cost of moving tickets is unknown."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Annual US list per agent per month: Support Team $19, Suite Team $55, Suite Professional $115. Monthly: $25, $69, $149. Enterprise is contact sales.",
+      "Count-model AI on that table: 5, 5 and 10 included resolutions per agent per month, up to 10000 per year, then $1.50 committed or $2.00 pay-as-you-go.",
+      "Dollar-allowance AI: Suite Team $2, Growth and Professional $5, Enterprise $10 per full seat per month, maximum included $5000 per year, no rollover. Per-tier draw rates are placeholders.",
+      "Only verified resolutions draw the allowance on the 2026-11-18 tier article. The vendor LLM makes that decision.",
+      "Action credits ended 2026-11-10. Voice did not.",
+      "Copilot without the add-on is 5 pooled uses per agent per month, capped at 500, then a pause. The add-on is $50 per agent per month annually and is documented as unlimited.",
+      "The Customer Agreement effective 2025-08-01 makes fees non-refundable, blocks mid-term seat reductions, auto-renews at then-current rates on 30 days notice, excludes taxes, and limits export to 30 days after the term.",
+      "AWS one-month public dimensions are Team $69, Growth $115, Professional $149 and Enterprise $219, and the listing says not to buy that offer. Vendr's February 2026 median is $51898 per year across 1221 purchases. Neither is the direct list price."
+    ],
+    "calculations": [
+      "Low year, 5 Suite Team agents inside the included resolutions and no voice: $3300.",
+      "Base year, 25 Suite Professional agents, 150 committed resolutions a month and the stated voice mix: $34500 + $2700 + $696 = $37896.",
+      "High year, 100 Suite Professional agents, Copilot, 50000 committed resolutions and the stated voice mix: $138000 + $60000 + $75000 + $13545 = $286545.",
+      "At 12000 verified resolutions a year, 83 Suite Professional agents cost $117600, 84 cost $118920 and 85 cost $120300. The 85th agent adds $1380 and no included resolutions.",
+      "A base year that uses pay-as-you-go and one month at 1200 verified resolutions costs $40396.",
+      "Doubling the base verified volume and the base voice minutes, with seats unchanged, costs $45780. The bill rises about 21 percent, not 100 percent, because the seats stay fixed.",
+      "Adding 3 agents to the base case, about 12 percent, adds $4140 of seats and removes $540 of committed resolutions if volume stays at 400. Net $3600, or $1200 per added agent per year, only while the account is still under the 10000 cap.",
+      "Annual discounts versus the monthly rates are 24.0, 20.3 and 22.8 percent, not a flat 20 percent."
+    ],
+    "inferences": [
+      "For a new self-serve buyer, the pricing table is the applicable published seat and count-model rate. The dollar model applies when the account is on that pricing model or after Zendesk completes the announced transition. Both cannot be multiplied into one invoice.",
+      "The later tier article is the applicable rule for what consumes an allowance: verified only. The older sentence that any tier can spend the pool is the stale reading.",
+      "A voice AI resolution can be billed both as minutes and as a resolution. The documents state each rule. They do not show a worked example of both on one call.",
+      "The ROI calculator's plan-to-plan difference is small and runs toward higher savings on Enterprise, which is consistent with subtracting overage rather than seats. The hidden rates were not recovered."
+    ],
+    "hypotheses": [
+      "The 10000-resolution cap and the $5000 allowance cap may be two writings of one ceiling, because both bind at 83.33 Suite Professional agents. Team's $2 versus 5 resolutions does not fit a single $0.50 rate, so this remains a hypothesis.",
+      "Verified resolutions per request of 0.10, 0.27 and 0.60 are modeling factors, not Zendesk measurements. The 80 percent claim is not that factor.",
+      "Vendr's 15 percent average saving describes a mixed set of deals through February 2026. It is not a discount a new self-serve buyer can claim."
+    ],
+    "contradictions": [
+      "Count prices on the 2026-11-19 pricing table versus the dollar allowance and the sales-only tier rate card.",
+      "Any tier can spend the allowance versus only verified resolutions count.",
+      "The FAQ still bills Action Builder. The 2026-11-10 notice removes action credits.",
+      "Startups are six months on the pricing page and up to two years in the startups article.",
+      "Suite Growth is missing from the US cards, $115 per month on AWS, and $89 per month annually on Vendr's February 2026 page.",
+      "Suite Enterprise is contact-sales on the site and $219 per month on an AWS listing that says not to purchase it."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "Which AI price a new order actually uses",
+      "potential_effect": "The same volume can be $1.50, $2.00, or an unpublished tier draw. The totals above are only the count model.",
+      "risk": "high",
+      "resolving_data": "The order-form name of the model, the included allowance, and the pay-as-you-go rate per tier."
+    },
+    {
+      "field": "Resolution tier draw rates",
+      "potential_effect": "A $5 per seat allowance cannot be turned into a resolution count. The $5000 annual cap may be exhausted at a very different volume than 10000 resolutions.",
+      "risk": "high",
+      "resolving_data": "The current rate card for verified, contained and assisted resolutions."
+    },
+    {
+      "field": "Suite Enterprise direct price",
+      "potential_effect": "The plan that includes sandboxes and the broader security set has no public direct rate. AWS $219 is not that rate.",
+      "risk": "high",
+      "resolving_data": "A current US order form for Suite Enterprise and whether Copilot is included."
+    },
+    {
+      "field": "Add-on prices for sandbox, storage, High Volume API, light agents, data residency, ADPP and Premier support",
+      "potential_effect": "A deployment that needs any of these cannot price them from the public grid.",
+      "risk": "high",
+      "resolving_data": "The current USD add-on rate card."
+    },
+    {
+      "field": "Whether 10000 resolutions per year is a hard cap",
+      "potential_effect": "Above about 84 Suite Professional agents, included AI either freezes or keeps growing at 10 per agent per month.",
+      "risk": "high",
+      "resolving_data": "The included-resolution figure on an account with more than 84 Suite Professional agents."
+    },
+    {
+      "field": "Renewal uplift",
+      "potential_effect": "Year two can be repriced. The steady scenario equals year one only if today's list is still the rate.",
+      "risk": "high",
+      "resolving_data": "A price lock or a maximum increase in the order form."
+    },
+    {
+      "field": "Implementation and migration fees",
+      "potential_effect": "First-year TCO can exceed the $37896 software invoice by an unknown amount.",
+      "risk": "medium",
+      "resolving_data": "A statement of work for a known ticket volume."
+    },
+    {
+      "field": "Suite Growth current direct price",
+      "potential_effect": "Three public numbers exist and none can be treated as today's direct US list.",
+      "risk": "medium",
+      "resolving_data": "Whether Growth can still be ordered, and at what annual USD rate."
+    },
+    {
+      "field": "Outbound voice and SMS destination rates",
+      "potential_effect": "Forwarded calls and outbound texts can cost more than the inbound browser rates used in the scenarios.",
+      "risk": "medium",
+      "resolving_data": "The rate table for the countries and answer methods the customer will use."
+    }
+  ],
+  "sources": [
+    {"id": "src_pricing", "title": "Zendesk pricing", "url": "https://www.zendesk.com/pricing/", "retrieved_at": "2026-12-11"},
+    {"id": "src_agreement", "title": "Zendesk Customer Agreement", "url": "https://www.zendesk.com/company/agreements-and-terms/zendesk-customer-agreement/", "retrieved_at": "2026-12-11"},
+    {"id": "src_supplemental", "title": "Supplemental terms", "url": "https://support.zendesk.com/hc/en-us/articles/4408831944730-Supplemental-terms-Zendesk-s-service-specific-terms", "retrieved_at": "2026-12-11"},
+    {"id": "src_tiers", "title": "Automated resolution tiers", "url": "https://support.zendesk.com/hc/en-us/articles/9570369117338-About-automated-resolution-tiers", "retrieved_at": "2026-12-11"},
+    {"id": "src_allowance", "title": "Managing resolution allowances", "url": "https://support.zendesk.com/hc/en-us/articles/10479587390106-Managing-resolution-allowances", "retrieved_at": "2026-12-11"},
+    {"id": "src_upgrade", "title": "Upgrading to resolution allowances", "url": "https://support.zendesk.com/hc/en-us/articles/10479528943130-Upgrading-from-automated-resolutions-to-resolution-allowances", "retrieved_at": "2026-12-11"},
+    {"id": "src_action_end", "title": "End of action-credit pricing", "url": "https://support.zendesk.com/hc/en-us/articles/11490813998618-Announcing-the-end-of-action-credit-pricing-for-action-flows", "retrieved_at": "2026-12-11"},
+    {"id": "src_whats_new", "title": "What's new, December 2026", "url": "https://support.zendesk.com/hc/en-us/articles/11560419101466-What-s-new-in-Zendesk-December-2026", "retrieved_at": "2026-12-11"},
+    {"id": "src_app_builder", "title": "Using App Builder", "url": "https://support.zendesk.com/hc/en-us/articles/9034700691866-Using-App-Builder", "retrieved_at": "2026-12-11"},
+    {"id": "src_copilot", "title": "Copilot usage allowance", "url": "https://support.zendesk.com/hc/en-us/articles/10269211633050-Managing-your-Copilot-AI-features-and-usage-allowance", "retrieved_at": "2026-12-11"},
+    {"id": "src_storage", "title": "Data storage limits", "url": "https://support.zendesk.com/hc/en-us/articles/4408835043994-Managing-data-storage-in-your-Zendesk-account", "retrieved_at": "2026-12-11"},
+    {"id": "src_talk", "title": "Talk number pricing", "url": "https://support.zendesk.com/hc/en-us/articles/4408846483482-Zendesk-Talk-number-availability-and-pricing", "retrieved_at": "2026-12-11"},
+    {"id": "src_text", "title": "Text pricing", "url": "https://support.zendesk.com/hc/en-us/articles/4408843672346-Zendesk-Text-number-availability-and-pricing", "retrieved_at": "2026-12-11"},
+    {"id": "src_api", "title": "API rate limits", "url": "https://support.zendesk.com/hc/en-us/articles/4408836402074-Managing-API-usage-in-your-Zendesk-account", "retrieved_at": "2026-12-11"},
+    {"id": "src_light", "title": "Light agent seats", "url": "https://support.zendesk.com/hc/en-us/articles/6510562911770-Managing-light-agent-seats-in-your-Zendesk-account", "retrieved_at": "2026-12-11"},
+    {"id": "src_addons", "title": "Product add-ons", "url": "https://support.zendesk.com/hc/en-us/articles/4408834152730-About-Zendesk-product-add-ons", "retrieved_at": "2026-12-11"},
+    {"id": "src_sandbox", "title": "Sandbox environments", "url": "https://support.zendesk.com/hc/en-us/articles/6150628316058-About-Zendesk-sandbox-environments", "retrieved_at": "2026-12-11"},
+    {"id": "src_deletion", "title": "Service Data Deletion Policy", "url": "https://support.zendesk.com/hc/en-us/articles/4408883628954-Zendesk-Service-Data-Deletion-Policy", "retrieved_at": "2026-12-11"},
+    {"id": "src_startups", "title": "Zendesk for Startups", "url": "https://support.zendesk.com/hc/en-us/articles/4408828667802-About-the-Zendesk-for-Startups-program", "retrieved_at": "2026-12-11"},
+    {"id": "src_startup_credits", "title": "Startup program credits", "url": "https://support.zendesk.com/hc/en-us/articles/4408844042650-Startup-Program-What-s-Included", "retrieved_at": "2026-12-11"},
+    {"id": "src_aws", "title": "Zendesk Suite on AWS Marketplace", "url": "https://aws.amazon.com/marketplace/pp/prodview-3rztyxjwcucg2", "retrieved_at": "2026-12-11"},
+    {"id": "src_vendr", "title": "Vendr Zendesk benchmark", "url": "https://www.vendr.com/marketplace/zendesk", "retrieved_at": "2026-12-11"},
+    {"id": "src_roi", "title": "AI agents ROI calculator", "url": "https://www.zendesk.com/service/ai/ai-agents/", "retrieved_at": "2026-12-11"},
+    {"id": "src_outcome", "title": "Outcome-based pricing EAP", "url": "https://support.zendesk.com/hc/en-us/articles/11212247844762-About-outcome-definitions-for-outcome-based-pricing-EAP", "retrieved_at": "2026-12-11"},
+    {"id": "src_forethought", "title": "Forethought supplemental terms", "url": "https://support.zendesk.com/hc/en-us/articles/4408831944730-Supplemental-terms-Zendesk-s-service-specific-terms", "retrieved_at": "2026-12-11"}
+  ]
+}

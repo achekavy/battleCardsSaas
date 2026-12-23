@@ -1,0 +1,926 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Самообслуживаемая подписка по заранее купленной ступени контактов. Plus, Pro и Enterprise стоят $99, $149 и $299 в месяц на 500 контактах и одном пользователе. Год базы — это 10 таких месяцев. Следующие пользователи стоят $19, $49 или $69 в месяц. SMS, Inbox, Dynamic CMS и AI считаются отдельно.",
+    "hidden_driver": "В лимит контактов входят и записи custom objects с полем email. Цена места и Inbox привязана к плану. Как только месячная база достигает $900 или пользователей становится больше 20, цифра на странице пропадает, хотя в скрипте ставка остается.",
+    "main_risk": "Один контакт за границей ступени переписывает цену всей базы: с 5 000 на 5 001 контакт Pro годовая предоплата базы вырастает на $740. Рядом вендор сам докупает SMS, AI и апгрейд DCMS, а каждый год весь счет растет на 3%. Калькулятор еще и дарит два бесплатных месяца местам, которые справка оставляет на полном месячном счете.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Ontraport",
+    "version": "Текущие Plus, Pro и Enterprise на 11 декабря 2026. Условия обновлены 8 декабря 2026. Grandfathered — отдельная сетка для аккаунтов до 30 июня 2022, цены той сетки с 1 января 2026, в суммы не входит.",
+    "as_of": "2026-12-11",
+    "geography": "Счет в USD независимо от страны клиента. Юридический адрес в условиях: Covina, California.",
+    "currency": "USD",
+    "tax_mode": "Налоги сверху, в суммы не включены",
+    "assumptions": [
+      "customer_status: new",
+      "geography_currency: USD, taxes excluded",
+      "as_of: 2026-12-11",
+      "billing_split: base annual = monthly tier x 10; seats, DCMS and Inbox x 12 at monthly list",
+      "low: Plus, monthly, 500 contacts, 1 user, no add-ons",
+      "base: Pro annual, 5000 contacts, 3 users",
+      "high: Enterprise annual at 15000 contacts, 8 users, DCMS Architect monthly, Inbox for 3 users monthly",
+      "anniversary_uplift: 3 percent of then-current total account fees"
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "На годовом переключателе Plus, Pro и Enterprise показаны как starting at $83, $124 и $249 в месяц, со счетом $990, $1,490 и $2,990 в год и бейджем 2 months free.",
+      "Месячный режим той же страницы показывает $99, $149 и $299 на ступени до 500 контактов и одного пользователя.",
+      "Колонка Email volume говорит Unlimited*. Сноска на той же странице: безлимит до 20 000 контактов, выше месячный объем равен 10× лимита контактов, и overage fees may apply.",
+      "14 дней trial без карты. Карта нужна при переходе на платный план.",
+      "FAQ страницы цен: отмена в первые 30 дней после регистрации и обращение в поддержку дают полный возврат платежа.",
+      "FAQ: годовой план — это обязательство на год, зато два месяца бесплатно. Месячный план без длинного контракта.",
+      "Страница /brand все еще показывает Basic за $29 в месяц.",
+      "В flyout Enterprise есть строка Unlimited everything, рядом с платными SSO и private infrastructure.",
+      "Маркетинговая страница mid-market называет weighted uptime 99.98% и average uptime 99.99%."
+    ],
+    "formula": "Invoice_year = ContactTier(plan, contacts) * (annual ? 10 : 12) + max(0, users - 1) * SeatRate(plan) * 12 + DcmsPlan * (dcmsAnnual ? 10 : 12) + Cache * 12 + InboxUsers * InboxMonth(plan) * (inboxAnnual ? 10 : 12) + SmsPlan + SmsOverage + AiPackages + ExtraDomains * 20 * 12 + ExtraObjects * 20 * 12 + Vip * 12 + PrivateIpSetup + SsoSetup + SetupFee - Discounts + CarrierAndGatewayPassThrough + Taxes. The pricing page instead multiplies the whole selected cart by 10/12 before showing a monthly equivalent, and hides the number when ContactTier >= 900 or users > 20.",
+    "minimum": 99,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "public_working",
+      "hidden_public",
+      "archived_or_partner",
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://www.ontraport.com/pricing",
+      "https://app.ontraport.com/js/ontraport/opt_assets/libraries/OptAccountPackageManager/dist/opt_account_package_manager_lib.js?nocache=1",
+      "https://app.ontraport.com/InboxPackages/GetInboxPackages",
+      "https://ontraport.com/discovery-call",
+      "https://ontraport.com/support/My-account/pricing",
+      "https://ontraport.com/legal",
+      "https://ontraport-pricing-2024.netlify.app/sms-plans",
+      "SMS package list inside the marketing bundle is an empty array, so the on-page SMS cards do not render",
+      "No Ontraport price calculator found on AWS Marketplace or a public spreadsheet"
+    ],
+    "formula": "Shown monthly = round((contactTier + extraSeats*userPrice + selectedDcms + inboxMonth*inboxUsers) * (annual ? 10/12 : 1)). Billed yearly = round(that sum * 10) when annual is on. Strike-through = the undiscounted monthly sum * 12. If contactTier >= 900 or users > 20, the sidebar says Contact us and does not show the tier price.",
+    "test_results": [
+      "Годовой Pro, 500 контактов, 1 пользователь: на экране $124 в месяц, зачеркнуто $1 788, к оплате $1 490. Это round(149×10/12), 149×12 и 149×10.",
+      "Тот же набор помесячно: $149. Три пользователя: $247 = 149 + 2×49.",
+      "Pro помесячно: 1 000 контактов $209, 25 000 контактов $797, 50 000 контактов — Contact us при спрятанной ставке $902.",
+      "21 пользователь — Contact us. Plus на 500 контактах показывает $99 и подпись места $19. Enterprise на 15 000 показывает $786, на 20 000 — Contact us.",
+      "Годовой Pro и второй пользователь: $165 в месяц и $1 980 в год, то есть (149+49)×10. Страница дает скидку и месту.",
+      "Годовой Pro, 1 пользователь и DCMS Starter: те же $165 и $1 980, то есть (149+49)×10. Два пользователя плюс Starter: $206 и $2 470 = (149+49+49)×10.",
+      "Setup $897 не входит в месячный заголовок. Plus на 50 000 контактах все еще показывает цену: $875 при двух пользователях и Starter раскладывается как 807+19+49.",
+      "Пока годовой режим включен, Inbox на экране $58 за пользователя Pro. API отдает $69 в месяц и $690 в год, а 58 — это round(69×10/12)."
+    ],
+    "discrepancies": [
+      "Displayed per-month is rounded, so 12 times that figure is not the billed yearly amount. Pro at 500 contacts: 124 x 12 = 1488, billed yearly is 1490. Plus: round(99 x 10/12) = 83, while 83 x 12 = 996 against a $990 prepay.",
+      "The sidebar total gives the two free months to seats and to Dynamic CMS. The order-summary seat line in the same script prints the full monthly userPrice.",
+      "Help article src_sub says additional user seats keep a monthly bill when the subscription is annual.",
+      "Tier prices at or above $900 a month stay in the script and are replaced on screen by Contact us.",
+      "Done-with-you at $897 is not added to the recurring headline.",
+      "Feature table still prints cache as $49/$99/$149 per month while DCMS plan cards on the same annual page show $41/$83/$124."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Contact tier",
+      "definition": "Платится выбранная ступень, которая покрывает число контактов. Условия добавляют к этому лимиту записи custom objects с полем email. Ступени общие: 500, 1000, 2500, 5000, 7500, 10000, 15000, 20000, 25000, 50000, 75000, 100000. Месячные цены Plus/Pro/Enterprise на этих ступенях: 99/135/177/230/293/356/461/576/681/807/912/1049, 149/209/261/324/398/471/576/681/797/902/1017/1154 и 299/356/408/513/587/660/786/902/1017/1154/1259/1469. Если месячная цена базы не ниже $900 или пользователей больше 20, страница пишет Contact us. Для нового плана публичной ставки за контакт сверх ступени нет. У grandfathered Enterprise это отдельная ставка $99 за 100 000.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "contact tier per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pkg_js",
+        "src_terms",
+        "src_sub"
+      ]
+    },
+    {
+      "name": "Email sends",
+      "definition": "Месячный поток отправок. Подпись Unlimited* действует, пока выбранный объем контактов не выше 20 000. Выше включенный объем равен 10 × этому числу, пример на странице: 50 000 контактов = 500 000 писем. Ставка overage для текущих планов не опубликована. У grandfathered Enterprise сверх пакета списывается $99 за 100 000 писем за период, и это другая версия тарифа.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "email send per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pkg_js",
+        "src_grandfathered"
+      ]
+    },
+    {
+      "name": "User seat",
+      "definition": "Первый пользователь входит в цену плана. Каждый следующий: Plus $19, Pro $49, Enterprise $69 в месяц. Plus ограничен 10 пользователями в таблице, дальше скрипт поднимает план. Выше 20 пользователей страница перестает считать и пишет Contact us. Basic в том же файле стоит $9 и ограничен 3 пользователями, новым клиентам этот план статья не продает.",
+      "aggregation": "max",
+      "quota": 1,
+      "overage_rate": null,
+      "unit": "additional user per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pkg_js",
+        "src_sub",
+        "src_pricing"
+      ]
+    },
+    {
+      "name": "Inbox seat",
+      "definition": "Отдельная лицензия на пользователя, которому нужен Inbox. Месячный прайс API: Plus $34, Pro $69, Enterprise $99. Годовая предоплата в том же API: $340, $690, $990. Бесплатного inbox-места нет. SMS внутри переписки требует отдельный SMS-план.",
+      "aggregation": "max",
+      "quota": 0,
+      "overage_rate": null,
+      "unit": "inbox user per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_inbox_api",
+        "src_pricing",
+        "src_addons"
+      ]
+    },
+    {
+      "name": "SMS credit",
+      "definition": "Без SMS-плана отправка все равно тарифицируется: условия ставят минимум $10 за такой цикл, дальше ставка зависит от оператора и страны. В США и Канаде 1 SMS до 160 символов = 1 кредит, 1 MMS = 2 кредита. Сообщение длиннее режется на сегменты по 160, платится каждый. Пример справки: на плане 200 кредитов дополнительный кредит стоит $0.055, и при нуле кредитов система сама покупает rollover пачками по $20, около 363 кредитов в этом примере. Rollover не сгорает, пока SMS-план активен. Дневной лимит трат не является мгновенным потолком: оператор подтверждает цену после отправки. Полная лестница пакетов на текущей странице цен не отрисована.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "SMS credit",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_sms",
+        "src_terms",
+        "src_pkg_js"
+      ]
+    },
+    {
+      "name": "SMS number",
+      "definition": "Первый номер на Plus, Pro и Enterprise бесплатный. Следующие номера: $5 в месяц, Австралия и Австрия $10, Эстония, Франция, Германия и Литва $7, Пуэрто-Рико и Швейцария $12, Чили, Гонконг, Израиль и Мексика $14. Страна номера задает, куда можно отправлять.",
+      "aggregation": "max",
+      "quota": 1,
+      "overage_rate": 5,
+      "unit": "additional number per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_sms"
+      ]
+    },
+    {
+      "name": "Dynamic records displayed",
+      "definition": "Каждая загрузка записи custom object в dynamic block или dynamic page прибавляет единицу за цикл. Пример справки: блок из 10 записей дает +10. Кэш неизмененной страницы эти показы не считает. Лимиты: Starter 10 000, Builder 50 000, Architect 200 000 в месяц. Starter и Builder при превышении сами переходят на следующий план. Architect: $50 в месяц за дополнительные 200 000 показов. Visionary считается через sales.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "record display per billing cycle",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_addons",
+        "src_pricing",
+        "src_terms"
+      ]
+    },
+    {
+      "name": "Records stored per custom object",
+      "definition": "Запас записей в одном custom object: Starter 2 000, Builder 10 000, Architect 25 000. Дополнительный объект $20 в месяц на этих трех планах, включено 2, 5 и 8 объектов. Превышение хранимого на Architect: $50 в месяц за дополнительные 5 000 записей. Сами планы DCMS: $49, $99 и $149 в месяц. Годовой переключатель DCMS в аккаунте дает те же два бесплатных месяца.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "stored record",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pkg_js",
+        "src_addons",
+        "src_pricing"
+      ]
+    },
+    {
+      "name": "High-performance caching server",
+      "definition": "Отдельная цена рядом с DCMS: Starter $49, Builder $99, Architect $149 в месяц. На Architect при первом overage кэш добавляется сам, его можно выключить. Visionary включает кэш. Кэш не обнуляет уже случившиеся показы, он перестает считать неизмененные страницы.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "add-on per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pkg_js",
+        "src_addons"
+      ]
+    },
+    {
+      "name": "AI credit",
+      "definition": "Элемент AI Assistant в опубликованной автоматизации тратит кредиты. Сборка карты через Opie кредиты не тратит. Модель меняет стоимость. Покупатель задает потолок кредитов на запрос, от него зависят цена и длина ответа. Таблица функций пишет Starting at $20. Если кредиты кончились во время автоматизации, система добавляет еще один пакет. Курс кредита к токену и состав пакета за $20 не опубликованы. Память хранится в AI Logs три месяца и при включении снова попадает в запрос.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "AI credit",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_ai",
+        "src_opie",
+        "src_addons",
+        "src_pkg_js"
+      ]
+    },
+    {
+      "name": "Members",
+      "definition": "Отдельный потолок членства, не отдельная цена: Plus 10 000, Pro 25 000, Enterprise без заявленного потолка. Входит ли member в контактный tier, страница не говорит.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "member",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pkg_js"
+      ]
+    },
+    {
+      "name": "Custom domain",
+      "definition": "Plus: 1 домен и это максимум. Pro: 2 включены, еще до 3 по $20 в месяц. Enterprise: 3 включены, дальше $20 в месяц без напечатанного максимума. Та же сетка у custom mailserver domain: Plus 1 max, Pro 2 included and max 5, Enterprise 3 included and no max.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": 20,
+      "unit": "additional domain per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pkg_js"
+      ]
+    },
+    {
+      "name": "Video hosting",
+      "definition": "Квота, не отдельная цена в прайсе: Plus 200 МБ на файл и 10 ГБ всего, Pro 500 МБ и 20 ГБ, Enterprise 1 ГБ и 50 ГБ. Ставки за гигабайт сверх этого на странице нет.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "hosted video",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pkg_js"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Заявка с формы становится контактом",
+      "chain": [
+        "form submit",
+        "contact record",
+        "optional custom object with an email field",
+        "contact tier check"
+      ],
+      "billable_links": [
+        "form submit → contact record: billable",
+        "contact record → optional custom object with an email field: billable",
+        "optional custom object with an email field → contact tier check: not a separate charge"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 2
+      }
+    },
+    {
+      "business_action": "Одна рассылка по списку",
+      "chain": [
+        "campaign",
+        "one send per recipient",
+        "open or click",
+        "segment or webhook"
+      ],
+      "billable_links": [
+        "campaign → one send per recipient: billable",
+        "one send per recipient → open or click: not a separate charge",
+        "open or click → segment or webhook: not a separate charge"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 1
+      }
+    },
+    {
+      "business_action": "SMS одному контакту в США или Канаде",
+      "chain": [
+        "composed message",
+        "160-character segments",
+        "credits",
+        "carrier fee",
+        "automatic rollover purchase if the plan is empty"
+      ],
+      "billable_links": [
+        "composed message → 160-character segments: billable",
+        "160-character segments → credits: billable",
+        "credits → carrier fee: billable",
+        "carrier fee → automatic rollover purchase if the plan is empty: billable"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 3
+      }
+    },
+    {
+      "business_action": "Просмотр страницы с dynamic block",
+      "chain": [
+        "page view",
+        "records rendered in the block",
+        "display meter",
+        "cache hit skips unchanged records",
+        "Architect overage can add the cache add-on"
+      ],
+      "billable_links": [
+        "page view → records rendered in the block: billable",
+        "records rendered in the block → display meter: billable",
+        "display meter → cache hit skips unchanged records: not a separate charge",
+        "cache hit skips unchanged records → Architect overage can add the cache add-on: billable"
+      ],
+      "factor": {
+        "low": 0,
+        "base": 10,
+        "high": 50
+      }
+    },
+    {
+      "business_action": "Контакт проходит элемент AI Assistant",
+      "chain": [
+        "automation step",
+        "tokens converted to credits",
+        "optional memory from the last three months",
+        "another credit package if the balance is zero"
+      ],
+      "billable_links": [
+        "automation step → tokens converted to credits: billable",
+        "tokens converted to credits → optional memory from the last three months: billable",
+        "optional memory from the last three months → another credit package if the balance is zero: billable"
+      ],
+      "factor": {
+        "low": null,
+        "base": null,
+        "high": null
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 1188,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base_plan",
+          "amount": 1188
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 4416,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base_annual_prepay",
+          "amount": 3240
+        },
+        {
+          "name": "seats_monthly",
+          "amount": 1176
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 19008,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base_annual_prepay",
+          "amount": 7860
+        },
+        {
+          "name": "seats_monthly",
+          "amount": 5796
+        },
+        {
+          "name": "dcms_architect_monthly",
+          "amount": 1788
+        },
+        {
+          "name": "inbox_monthly",
+          "amount": 3564
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 5156,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base_annual_prepay",
+          "amount": 3980
+        },
+        {
+          "name": "seats_monthly",
+          "amount": 1176
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 5886,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base_annual_prepay",
+          "amount": 4710
+        },
+        {
+          "name": "seats_monthly",
+          "amount": 1176
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 5313,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 4416
+        },
+        {
+          "name": "done_with_you_setup",
+          "amount": 897
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 4548.48,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base_plus_seats_after_3_percent",
+          "amount": 4548.48
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": 0,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "cancellation_fee",
+          "amount": 0
+        },
+        {
+          "name": "optional_rollback",
+          "amount": 50
+        }
+      ],
+      "evidence_status": "inference"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 4416,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Base scenario year: Pro 5,000 annual prepay $3,240 plus two seats $1,176. Low year is $1,188. High stack is $19,008 before SMS, AI, taxes and gateway fees."
+    },
+    {
+      "category": "onboarding",
+      "amount": 897,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Done-with-you Setup is $897 and is not required. Ontraport University and setup wizards are included. Charged after the trial converts."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "The $897 package includes help importing contacts inside two implementation hours. Larger concierge imports of cards, purchase history and affiliate data have no public price."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "API is included at 180 requests per minute on Plus and Pro. Certified experts are offered when the setup package is not enough. No public expert rate."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Partner page publishes commission and a comped annual account for the partner, not a client discount schedule."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Building automations, pages and list hygiene stays with the client unless the optional setup or an expert is bought. Hours and a loaded rate were not supplied, so no dollar figure."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Email deliverability work, including list cleaning, is described as the client's reputation chain. No vendor fee for that work besides optional VIP and the delivery audit inside the $897 package."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Gateway fees and SMS carrier fees are pass-through. Amounts are not Ontraport list prices. Private IP setup is $500 once if approved."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "The site marks PCI DSS Level 1 and the EU-U.S. Data Privacy Framework. No separate compliance fee was found. SMS registration has carrier throughput caps, not a price."
+    },
+    {
+      "category": "support",
+      "amount": 500,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Chat 7 days and email are included. Plus live screen-share is listed as 1 per week. VIP support is $500 per month on every current plan. Enterprise has an uptime credit process, not a support price."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "No cancellation fee found, and cancel stops future bills. Export is self-serve before access ends. Optional rollback is $50 within the retention window. Rebuild labor is not priced."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Слайдер называется contacts, а лимит в условиях — контакты плюс записи объектов с полем email. Одна и та же персона может занять две единицы.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Ступень контактов — запас. Письма, SMS-кредиты и показы DCMS — поток за период. Запас не обнуляется, поток писем и плановых SMS-кредитов обнуляется.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "5001 контакт на Pro стоит уже ступень 7500: $398 вместо $324 в месяц, плюс $740 к годовой предоплате базы за один лишний контакт. База от $900 в месяц и 21-й пользователь заменяются на Contact us, хотя цена в скрипте есть. Plus обрывается на 10 пользователях.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Custom objects, блог, форум и реакции требуют Dynamic CMS. Inbox не входит в цену плана. SMS без плана все равно создает минимум $10. Private IP справка связывает с bulk email. SSO только на Enterprise и с отдельным setup.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "paid_security",
+      "explanation": "SSO: разовый setup $500, только Enterprise. Private IP: разовый setup $500 и решение postmaster. Field-level permissions только на Enterprise. API быстрее стандартных 180 запросов в минуту помечен как available на Enterprise, цена не напечатана.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "SMS-кредиты и AI-кредиты. Лестница SMS на текущей маркетинговой странице пустая. Курс AI-кредита к токену не опубликован. Операторские сборы названы, но без таблицы.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "14 дней без карты и два месяца бесплатно при годовой предоплате базы. Страница по умолчанию открывается в годовом режиме, поэтому первые цифры $83/$124/$249 — это уже умноженные на 10/12 и округленные месячные эквиваленты, а не помесячная цена.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Годовщина поднимает total account fees на 3%. Цены можно изменить за 30 дней. Год продлевается сам, карта списывается без нового согласия. Годовая предоплата не возвращается. С местами калькулятор и статья о биллинге расходятся.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Оператор SMS и платежный шлюз клиента. Ontraport не публикует свой процент с оборота на странице шлюзов.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Чтобы автоматизация не встала, вендор сам покупает SMS rollover, следующий пакет AI, апгрейд DCMS на Starter/Builder и кэш на первом overage Architect. Дневной SMS-лимит может быть пробит, потому что цена подтверждается после отправки.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Отмена бесплатна как отдельный штраф и останавливает будущие счета, но данные после отмены недоступны. Выгрузку клиент делает сам до закрытия. Исторические sales reports и automation logs в новый аккаунт Ontraport не переносятся, это прямо сказано для перехода с grandfathered.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "Контакты копятся и держат ступень, пока их не удалить. Rollover SMS не сгорает при живом плане. Письма — поток с месячным потолком, а не копилка. Удаленное хранится 90 дней.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "double_counting",
+      "explanation": "Пользователь CRM и лицензия Inbox на того же человека — два места с разной ценой. Контакт и объект с email — две единицы контактного лимита.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "Один текст SMS длиннее 160 символов становится несколькими кредитами на каждого получателя. Один просмотр dynamic block умножается на число записей в блоке.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по размеру базы: одна и та же функция на трех планах, цена ступени и цена места растут вместе с выбранным потолком.",
+      "Дешевый вход и расширение: trial без карты, Plus от $99, а Inbox, DCMS, SMS, AI, домены и VIP докупаются отдельно.",
+      "Налог на использование там, где поток отделен от подписки: SMS, показы DCMS, AI и письма после 20 000 контактов.",
+      "Контакт как прокси ценности, а не как себестоимость одного письма.",
+      "Риск скачка переложен на клиента: автоапгрейд, автопокупка кредитов, оператор подтверждает SMS после отправки.",
+      "Модули и замок: годовая предоплата не возвращается, данные после отмены недоступны, история автоматизаций в новый аккаунт не переносится."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Ступени, места, DCMS и Inbox можно посчитать без звонка, формула лежит в публичном скрипте. Стена $900 прячет уже записанные цены. Лестница SMS на странице пустая, ставка письма сверх 10× и курс AI-кредита не опубликованы."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "low",
+        "rationale": "Один контакт меняет цену всей ступени. Вендор сам покупает кредиты и апгрейд. К этому добавляются 3% каждый год, право сменить прайс за 30 дней и расхождение страницы со справкой по местам."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Ступень выбирает клиент, контакты можно удалить до даунгрейда, кэш убирает повторные показы, дневной SMS-лимит задается вручную. Этот лимит не жесткий, а нулевой баланс SMS и AI пополняется без нового заказа."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "До 20 000 контактов письма не имеют числового потолка, так что цена почти не связана с рассылками. Выше включается 10×, уже ближе к использованию. SMS и AI ближе к действию, чем ступень контактов. Место и Inbox — это штат, не результат кампании."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "low",
+        "rationale": "Самообслуживание кончается на базе $900 в месяц и на 20 пользователях. Дальше ставка не показывается. Ставка письма сверх включенного объема для нового плана тоже не показана."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "План задает цену места, цену Inbox, потолок участников, домены, API и правило писем. Объект с email толкает контактную ступень. Overages DCMS на Architect сами включают платный кэш."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Автопродление, невозвратная годовая предоплата, 3% на годовщину, смена цен за 30 дней, автоапгрейд и запрет спорить неоплаченный баланс, пока биллинг продолжается."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Отдельного штрафа за отмену нет, будущие счета останавливаются. Доступ к данным кончается вместе с аккаунтом, выгрузку надо успеть сделать, автоматизации собираются заново. Пауза стоит $10 в месяц и ничего не удаляет."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "На годовом переключателе Plus, Pro и Enterprise показаны как starting at $83, $124 и $249 в месяц, со счетом $990, $1,490 и $2,990 в год и бейджем 2 months free.",
+      "Месячный режим той же страницы показывает $99, $149 и $299 на ступени до 500 контактов и одного пользователя.",
+      "Колонка Email volume говорит Unlimited*. Сноска на той же странице: безлимит до 20 000 контактов, выше месячный объем равен 10× лимита контактов, и overage fees may apply.",
+      "14 дней trial без карты. Карта нужна при переходе на платный план.",
+      "FAQ страницы цен: отмена в первые 30 дней после регистрации и обращение в поддержку дают полный возврат платежа.",
+      "FAQ: годовой план — это обязательство на год, зато два месяца бесплатно. Месячный план без длинного контракта.",
+      "Страница /brand все еще показывает Basic за $29 в месяц.",
+      "В flyout Enterprise есть строка Unlimited everything, рядом с платными SSO и private infrastructure.",
+      "Маркетинговая страница mid-market называет weighted uptime 99.98% и average uptime 99.99%.",
+      "Порог Contact us в скрипте равен $900 месячной базы или более чем 20 пользователям.",
+      "Inbox API: Plus $34, Pro $69, Enterprise $99 в месяц; годовая цена в 10 раз больше.",
+      "Private IP setup — $500 один раз, статья обновлена 10 декабря 2026.",
+      "Пауза — $10 в месяц. Откат — $50. VIP — $500 в месяц. SSO setup — $500."
+    ],
+    "calculations": [
+      "Low, 12 месяцев Plus 500 помесячно: 99×12 = 1188.",
+      "Base: Pro 5 000 × 10 = 3240, два места 2×49×12 = 1176, вместе 4416. Калькулятор на тех же входных данных дал бы (324+98)×10 = 4220.",
+      "Порог: 5 001 контакт попадает на ступень 7 500 за $398. Год базы 3980 вместо 3240, разница 740 при тех же местах. Итог 5156.",
+      "Удвоение базы до 10 000: ступень $471, год базы 4710, с местами 5886, на 1470 больше базы.",
+      "High: Enterprise 15 000 × 10 = 7860, семь мест 7×69×12 = 5796, Architect 149×12 = 1788, три Inbox 3×99×12 = 3564, вместе 19008.",
+      "Год 2 базы: 4416×1.03 = 4548.48. Первый год с setup: 4416+897 = 5313."
+    ],
+    "inferences": [
+      "Для счета места оставлены по полному месячному прайсу, потому что статья о подписке отделяет их от годовой предоплаты и другой месячной ставки не публикует.",
+      "3% на годовщину прочитаны как 3% к тогдашнему total account fees, то есть к базе и местам, а не как разовая надбавка только к первому прайсу.",
+      "Отмена не имеет опубликованного штрафа: будущие счета прекращаются, поэтому обязательный вендорский сбор выхода принят нулем. Работа по выгрузке и сборке заново в эту цифру не входит.",
+      "Связка «$9 и 200 кредитов» правдоподобна, потому что таблица функций говорит starting at $9, а справка разбирает план на 200 кредитов, но прямо они не склеены. В итоги $9 не входил."
+    ],
+    "hypotheses": [
+      "Коэффициент 2 у контакта — это человек плюс объект с email. Так бывает не у каждой заявки.",
+      "50 показов на просмотр — верхняя оценка незакэшированного блока, не измеренная медиана.",
+      "Архивная лестница SMS на netlify, кроме строки $0.055, может не совпадать с селектором нового аккаунта в декабре 2026.",
+      "Транзакционные письма, наверное, входят в тот же месячный объем, но сноска их не выделяет."
+    ],
+    "contradictions": [
+      "The pricing calculator applies the two free months to additional seats and to Dynamic CMS. The subscription help article says additional user seats, email, SMS and bulk email keep a monthly bill when the subscription is switched to annual.",
+      "The pricing FAQ offers a complete refund inside 30 days of signup. The terms refund only the base fee, only when that offer was extended, exclude usage and seats, and say annual subscriptions are non-refundable.",
+      "The generic terms list setup fees as non-refundable. The Done-with-you page says the $897 package is refunded if the account is canceled within 30 days of the first payment, and the terms also defer to pricing terms that expressly allow a refund.",
+      "The brand page still lists Basic at $29 a month. The subscription article says Basic is no longer offered and cannot be reselected after an upgrade. The live pricing cards shown on 11 December 2026 are Plus, Pro and Enterprise.",
+      "Enterprise marketing copy cites 99.98% weighted uptime and 99.99% average uptime. The contractual SLA is 99.95% for Enterprise only, with broad exclusions, a two-month breach requirement and a 20-day claim window.",
+      "A September 2026 write-up states a flat $49 additional user. The price script and the live seat label are $19 on Plus, $49 on Pro and $69 on Enterprise.",
+      "A 5 December 2026 republish of the contact table says sales quoting starts above 100,000 contacts. The live calculator replaces the price with Contact us once the monthly base is at least $900, which is Pro at 50,000 and Enterprise at 20,000, while Plus at 50,000 for $807 still shows a price."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "new_plan_email_overage_rate",
+      "potential_effect": "Above 20,000 contacts the included mail is 10x the contact figure, and a self-serve Plus plan still shows a price at 50,000 contacts. The dollar overage is unpublished, so that plan can grow past the footnote without a visible rate.",
+      "risk": "high",
+      "resolving_data": "Current-plan email overage price per send or per block, and whether bounces, retries and transactional mail count."
+    },
+    {
+      "field": "new_plan_contact_overage_rate",
+      "potential_effect": "Terms allow an overage bill or an automatic upgrade once the selected tier is crossed. The public tool only shows the next tier, then Contact us. A live account may be moved between tiers without a new order.",
+      "risk": "high",
+      "resolving_data": "Order-form language for what happens the day a new account passes its purchased contact tier."
+    },
+    {
+      "field": "seat_annual_treatment",
+      "potential_effect": "On the base scenario the page's combined discount would bill $4,220 for the year, while monthly seats plus a 10-month base bill $4,416. The gap is $196 a year at two Pro seats and grows with headcount.",
+      "risk": "high",
+      "resolving_data": "A current order form or invoice showing an annual account with additional seats."
+    },
+    {
+      "field": "sms_package_ladder",
+      "potential_effect": "SMS can exceed the subscription. The only current official unit rate in hand is $0.055 on the 200-credit example, plus a $20 auto-purchase and a $10 minimum if there is no plan.",
+      "risk": "high",
+      "resolving_data": "The in-app SMS plan selector for a new account on this date, or a help table with package price and included credits."
+    },
+    {
+      "field": "ai_credit_price",
+      "potential_effect": "An automation that calls the assistant buys another package when credits hit zero. Starting at $20 does not say how many runs that buys.",
+      "risk": "medium",
+      "resolving_data": "Credit pack sizes, price per credit, and credits per model token."
+    },
+    {
+      "field": "carrier_fees",
+      "potential_effect": "Carrier fees sit on top of credits and can change without notice. The daily spend control can be exceeded because the carrier prices the message after send.",
+      "risk": "medium",
+      "resolving_data": "Current carrier fee table for the countries the account will text."
+    },
+    {
+      "field": "inactive_and_failed_counts",
+      "potential_effect": "Unsubscribed contacts, imports, test records, bots, failed email and failed SMS may or may not consume the tier and the send meters. That changes both the stock bill and the 10x email allowance.",
+      "risk": "medium",
+      "resolving_data": "Billing definitions for suppressed contacts, imports, test data, bounces and undelivered SMS."
+    },
+    {
+      "field": "member_versus_contact",
+      "potential_effect": "Plus stops at 10,000 members and Pro at 25,000. If a member is also a contact, the contact tier moves as well. If not, membership is a second ceiling.",
+      "risk": "medium",
+      "resolving_data": "Whether a member record counts toward the contact tier."
+    },
+    {
+      "field": "faster_api_and_private_infrastructure",
+      "potential_effect": "Enterprise advertises faster API and private infrastructure as paid or available. Only the $500 private-IP setup and the $500 SSO setup were found. A higher API tier has no rate.",
+      "risk": "medium",
+      "resolving_data": "Price and quota for the faster API and for private infrastructure beyond the IP setup fee."
+    },
+    {
+      "field": "concierge_and_expert_rates",
+      "potential_effect": "Migrations larger than two implementation sessions, card imports and certified-expert builds are outside the $897 package and have no list price.",
+      "risk": "medium",
+      "resolving_data": "Concierge rate card and a certified-expert price range."
+    },
+    {
+      "field": "above_900_realized_price",
+      "potential_effect": "Enterprise at 20,000 contacts and Pro at 50,000 contacts are hidden despite script prices of $902. No public invoice or marketplace offer was found to show the realized price.",
+      "risk": "high",
+      "resolving_data": "A current quote or invoice above the $900 package line."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_pricing",
+      "title": "src_pricing",
+      "url": "https://www.ontraport.com/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pkg_js",
+      "title": "src_pkg_js",
+      "url": "https://app.ontraport.com/js/ontraport/opt_assets/libraries/OptAccountPackageManager/dist/opt_account_package_manager_lib.js?nocache=1",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_inbox_api",
+      "title": "src_inbox_api",
+      "url": "https://app.ontraport.com/InboxPackages/GetInboxPackages",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_terms",
+      "title": "src_terms",
+      "url": "https://ontraport.com/legal",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sub",
+      "title": "src_sub",
+      "url": "https://ontraport.com/support/My-account/change-your-subscription",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_addons",
+      "title": "src_addons",
+      "url": "https://ontraport.com/support/My-account/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_grandfathered",
+      "title": "src_grandfathered",
+      "url": "https://ontraport.com/support/My-account/grandfathered-account-pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sms",
+      "title": "src_sms",
+      "url": "https://ontraport.com/support/Marketing-automation/send-automated-sms-text-messages",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_ai",
+      "title": "src_ai",
+      "url": "https://ontraport.com/support/Marketing-automation/ai-assistant",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_opie",
+      "title": "src_opie",
+      "url": "https://ontraport.com/support/Marketing-automation/build-an-automation-with-AI",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_setup",
+      "title": "src_setup",
+      "url": "https://ontraport.com/tools/done-with-you-setup",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_ip",
+      "title": "src_ip",
+      "url": "https://ontraport.com/support/My-account/my-emails-are-going-to-the-spam-folder-help",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_gateway",
+      "title": "src_gateway",
+      "url": "https://ontraport.com/support/Integrations/integrating-payment-gateways",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_brand",
+      "title": "src_brand",
+      "url": "https://www.ontraport.com/brand",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_discovery",
+      "title": "src_discovery",
+      "url": "https://ontraport.com/discovery-call",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_midmarket",
+      "title": "src_midmarket",
+      "url": "https://ontraport.com/features/mid-sized-enterprise",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_partners",
+      "title": "src_partners",
+      "url": "https://ontraport.com/partners/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sms_archive",
+      "title": "src_sms_archive",
+      "url": "https://ontraport-pricing-2024.netlify.app/sms-plans",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_aimarketer",
+      "title": "src_aimarketer",
+      "url": "https://aimarketer.com/blog/ontraport-pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_revenueflow",
+      "title": "src_revenueflow",
+      "url": "https://www.revenueflow.com/blog/ontraport-cost",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

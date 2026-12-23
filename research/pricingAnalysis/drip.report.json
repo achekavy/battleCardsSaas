@@ -1,0 +1,573 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Месячная лестница по Active people. До 30 000 человек отправки в опубликованной сетке безлимитны. С 30 001 ступень email — максимум из ступени по людям и ступени по отправкам, без цены за письмо. SMS — второй счет по подписчикам и сегментам.",
+    "hidden_driver": "В Active входят unsubscribed и undeliverable, пока их не деактивируют. Пик прошлого месяца задает следующий счет. Калькулятор не принимает объем отправок и сегментов, хотя именно он поднимает ступень. SMS требует Support All People.",
+    "main_risk": "На 30 001 человеке безлимит сменяется потолком 390 000 отправок и ценой $489 вместо $449. Удаление людей не снижает текущий период, а превышение лимита поднимает план в том же периоде. Возврата за оплаченный период нет.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Drip",
+    "version": "Публичная месячная сетка drip.com/pricing на 2026-12-11. Terms от 10 ноября 2026. DPA — файл октября 2024, сторона Drip Global, Inc.",
+    "as_of": "2026-12-11",
+    "geography": "USD list price. SMS только для US-брендов. Договор — Флорида, Drip Software LLC.",
+    "currency": "USD",
+    "tax_mode": "exclusive; налог платит клиент; калькулятор его не показывает",
+    "assumptions": [
+      "Новый self-serve клиент, помесячная оплата, один аккаунт, налоги отдельно.",
+      "Low: 2 500 Active people, только email, отправки внутри безлимитной ступени.",
+      "Base: 10 000 Active people, только email, без пика выше 10 000.",
+      "High: 50 000 Active people, 600 000 email, 8 000 SMS-подписчиков и 25 000 сегментов, оба потока ровно на потолке ступени.",
+      "Сценарии считают прямой цикл Drip от даты первого платежа, не 30-дневный цикл Shopify.",
+      "Годовая оплата существует как legacy и в эти суммы не входит."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Заголовок $39 за 1–2 500 people и unlimited email sends подтверждается калькулятором. Один человек тоже стоит $39.",
+      "Один набор функций на всех ступенях: MCP, chat и email, сегменты, onsite, 50 workflows, subaccounts и API. Отдельной платы за места нет; Shopify пишет unlimited users.",
+      "Unlimited действует по сетке до 30 000 человек и $449. С 30 001 ступень $489 включает 390 000 отправок, дальше лимит равен 12 отправкам на человека потолка ступени.",
+      "Free migration и Personalized onboarding скрыты до 17 500 человек. На лендинге та же работа названа value $3 250, это не ставка счета.",
+      "FAQ привязывает SMS к размеру списка. Биллинг и калькулятор также считают сегменты: 160 символов, 70 с emoji, MMS как 3.",
+      "Отмена в любой момент оставляет доступ до конца периода и не возвращает деньги. Уведомление за 3 рабочих дня нужно, чтобы не списать следующий период."
+    ],
+    "formula": "Invoice = EmailTier(max(ActivePeopleHighWatermark, SendTier(EmailSends))) + SMSTier(max(SMSSubscribersHighWatermark, SegmentTier(SMSSegments))) + Services - Discounts + Taxes. До 30 000 человек отправки ступень не выбирают. С 30 001 SendTier — самая дешевая ступень, у которой потолок людей × 12 покрывает отправки. SMS-ступень покрывает оба SMS-метра. Поштучной ставки нет. Email дороже $2 000 на странице показан как Custom.",
+    "minimum": 39,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": ["public_working", "lead_form_only"],
+    "searched_locations": [
+      "https://www.drip.com/pricing, скрипт EMAIL_LEVELS и SMS_TIERS",
+      "Живые поля списка email и SMS 11 декабря 2026",
+      "https://www.drip.com/sms",
+      "https://www.drip.com/book-a-demo в состоянии Custom",
+      "Help по email- и SMS-счету",
+      "https://apps.shopify.com/drip",
+      "Отдельной таблицы, PDF-ставки или калькулятора маркетплейса с собственной формулой не найдено"
+    ],
+    "formula": "Email копится шагами из EMAIL_LEVELS и обрывается на Custom выше $2 000. SMS — первая строка SMS_TIERS, чей потолок людей покрывает ввод, до показанного потолка 245 000 / $9 799. Сумма email и SMS считается в браузере. Объем отправок и сегментов в форму ввести нельзя.",
+    "test_results": [
+      "2 500 → $39, unlimited. Повтор 10 000 дважды → $154, диапазон 9 001–10 000, unlimited.",
+      "2 501 → $49. 30 000 → $449 unlimited. 30 001 → $489 и 390 000 отправок.",
+      "17 499 и 17 500 оба стоят $249. Миграция и onboarding видны только на 17 500.",
+      "180 000 → $1 999 и 2 160 000 отправок, кнопка Start for free. 180 001 → Custom и Book a demo.",
+      "Email 2 500 + SMS 1 500 = $78. SMS 1 501 поднимает SMS до $59 и итог до $98. Email 10 000 + SMS 8 000 = $453. SMS 245 000 = $9 799 и 970 000 сегментов."
+    ],
+    "discrepancies": [
+      "Следующий шаг скрипта после $1 999 — $2 049 на 185 000, но интерфейс показывает Custom. $2 049 не является показанной ценой.",
+      "Ввод 300 000 SMS оставляет это число в поле и считает ступень 245 000 / $9 799, пока поле не потеряет фокус.",
+      "В статическом HTML миграция стоит в списке $39. Скрипт прячет ее до 17 500.",
+      "Слайдер не показывает апгрейд из-за отправок или сегментов, хотя help описывает именно его.",
+      "Страница миграции говорит «больше 17 500», калькулятор включает строку ровно на 17 500."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Active people",
+      "definition": "Максимум людей со статусом Active за прошлый цикл по всем аккаунтам подписки. В множество входят subscribed, unsubscribed и undeliverable. Inactive не тарифицируется, если не был Active в этом цикле. Дубликат внутри одного аккаунта не удваивается, в двух аккаунтах считается дважды. Деактивация снижает следующий цикл. Заказ Placed an order возвращает Inactive в Active.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "person",
+      "evidence_status": "fact",
+      "source_ids": ["src_bill", "src_active", "src_all_people", "src_inactive", "src_subaccounts", "src_oms"]
+    },
+    {
+      "name": "Email sends",
+      "definition": "Сумма отправленных email. До ступени 30 000 включительно сетка пишет Unlimited и поштучной доплаты нет. С 30 001 лимит равен 12 × потолок ступени. Превышение на High Volume поднимает план на ступень, которая вмещает объем, в текущем периоде. На триале 100 live sends; test emails в этот лимит не входят. Состав счетчика на платном аккаунте, включая bounce и transactional, не опубликован.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "email",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_bill", "src_trial", "src_terms"]
+    },
+    {
+      "name": "SMS subscribers",
+      "definition": "Максимум людей с SMS opt-in за прошлый месяц. Телефон без email не поддерживается. Доступно US-клиентам с Support All People после compliance approval. Старт 1–1 500 за $39. Показанный потолок калькулятора — 245 000 за $9 799.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "subscriber",
+      "evidence_status": "fact",
+      "source_ids": ["src_sms_bill", "src_sms_glance", "src_sms_page", "src_pricing"]
+    },
+    {
+      "name": "SMS message segments",
+      "definition": "Сумма сегментов. GSM до 160 символов — 1 сегмент, длинный текст режется по 153–160, emoji переводит сегмент на 70 символов, MMS считается как 3. Вместе с числом подписчиков выбирает одну SMS-ступень. На старте в ступень входит 3 500 сегментов. Отдельной ставки за сегмент нет.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "segment",
+      "evidence_status": "fact",
+      "source_ids": ["src_sms_bill", "src_sms_glance", "src_pricing"]
+    },
+    {
+      "name": "Active workflows",
+      "definition": "Для аккаунтов после июня 2020 потолок 50 активных workflows. Это не строка счета: платного расширения help не публикует, предлагается выключить workflow или заменить его на rule.",
+      "aggregation": "max",
+      "quota": 50,
+      "overage_rate": null,
+      "unit": "workflow",
+      "evidence_status": "fact",
+      "source_ids": ["src_workflows", "src_pricing"]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Один покупатель попадает в Drip",
+      "chain": [
+        "импорт, форма или заказ",
+        "запись человека",
+        "статус Active",
+        "опциональный SMS opt-in",
+        "поздний заказ может снова активировать Inactive"
+      ],
+      "billable_links": [
+        "импорт или заказ создает 1 Active person и держит watermark до конца цикла",
+        "SMS opt-in создает 1 SMS subscriber в отдельном счете",
+        "Placed an order возвращает деактивированного человека в Active"
+      ],
+      "factor": {"low": 1, "base": 1, "high": 2}
+    },
+    {
+      "business_action": "Одно отправленное письмо одному человеку",
+      "chain": [
+        "кампания или шаг workflow",
+        "одна live-отправка",
+        "открытие или клик",
+        "следующий шаг workflow может отправить еще одно письмо"
+      ],
+      "billable_links": [
+        "шаг отправки создает 1 email send",
+        "открытие и клик отдельной единицы счета не создают",
+        "следующая отправка workflow создает еще 1 email send"
+      ],
+      "factor": {"low": 0, "base": 0, "high": 210}
+    },
+    {
+      "business_action": "Одно задуманное SMS-сообщение",
+      "chain": [
+        "текст или карточка с медиа",
+        "нарезка на сегменты",
+        "сумма сегментов за месяц",
+        "ступень SMS, которая покрывает и подписчиков, и сегменты"
+      ],
+      "billable_links": [
+        "короткий GSM-текст создает 1 сегмент",
+        "emoji или длина увеличивают число сегментов",
+        "MMS создает 3 сегмента независимо от длины до 1 600 символов"
+      ],
+      "factor": {"low": 1, "base": 1, "high": 3}
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 39,
+      "currency": "USD",
+      "components": [
+        {"name": "email_tier", "amount": 39},
+        {"name": "sms_tier", "amount": 0},
+        {"name": "services", "amount": null},
+        {"name": "taxes", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 154,
+      "currency": "USD",
+      "components": [
+        {"name": "email_tier", "amount": 154},
+        {"name": "sms_tier", "amount": 0},
+        {"name": "services", "amount": null},
+        {"name": "taxes", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 998,
+      "currency": "USD",
+      "components": [
+        {"name": "email_tier", "amount": 699},
+        {"name": "sms_tier", "amount": 299},
+        {"name": "services", "amount": 0},
+        {"name": "taxes", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 489,
+      "currency": "USD",
+      "components": [
+        {"name": "email_tier_before", "amount": 449},
+        {"name": "email_tier_after", "amount": 489},
+        {"name": "sms_tier", "amount": 0}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 209,
+      "currency": "USD",
+      "components": [
+        {"name": "next_invoice_after_peak", "amount": 209},
+        {"name": "delta_versus_steady_10000", "amount": 55},
+        {"name": "send_overrun_plan_not_in_total", "amount": 699}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 1848,
+      "currency": "USD",
+      "components": [
+        {"name": "email_subscription", "amount": 1848},
+        {"name": "sms_subscription", "amount": 0},
+        {"name": "vendor_migration", "amount": null},
+        {"name": "taxes", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 1848,
+      "currency": "USD",
+      "components": [
+        {"name": "email_subscription", "amount": 1848},
+        {"name": "sms_subscription", "amount": 0},
+        {"name": "taxes", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "published_termination_fee", "amount": null},
+        {"name": "refund", "amount": 0},
+        {"name": "rebuild_of_non_exportable_content", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 1848,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Год base: 10 000 человек × $154 × 12. Low-год $468. High-год $11 976 = ($699 + $299) × 12. Минимум email-плана $39 в месяц."
+    },
+    {
+      "category": "onboarding",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "С 17 500 человек миграция и onboarding показаны без отдельной платы: четыре сессии по 60 минут и обзор на 90-й день. $3 250 на лендинге — заявленная ценность. Ниже порога отдельной цены не найдено."
+    },
+    {
+      "category": "data_migration",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "В том же пороге: люди, теги, поля, сегменты, до 5 workflows ниже 80 000 и все активные workflows от 80 000, до 3 шаблонов и 3 onsite. Труд клиента ниже порога не оценен."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "API входит в подписку: 3 600 запросов в час и 50 batch-запросов в час. Отдельной платы за внедрение custom OMS не найдено."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Публичного прайса обязательного агентства нет. Twilio указан в регистрации SMS-номера, а сам номер Drip называет включенным."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Подключение магазина, импорт и сборка workflows остаются на клиенте. Часы и ставка часа не опубликованы."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Кампании и деактивация unsubscribed или undeliverable — работа клиента. Отдельной операционной платы вендора нет."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Отправки email внутри email-ступени. Для SMS Drip пишет, что carrier fees и выделенный номер входят в SMS-ступень."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "SMS проходит review Drip и регистрацию бизнеса в Twilio. Числовых порогов bounce, abuse и unsubscribe в Terms нет, и платы за регистрацию не найдено."
+    },
+    {
+      "category": "support",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Chat и email в будни входят во все планы, включая триал. Платного уровня и SLA credits не найдено. Лендинг дополнительно обещает телефон."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Отдельного exit fee не найдено. Возврат текущего периода — $0. Выгрузка не включает письма visual builder и events. Окно запроса данных по DPA — 30 дней."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Слайдер спрашивает размер списка. Ступень счета — максимум из людей и отправок, а Active шире списка маркетинговых подписчиков. FAQ говорит про размер SMS-списка, сегменты при этом тоже двигают ступень.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Внутри email и внутри SMS выбирается одна ступень по запасу и по потоку, цены внутри продукта не складываются. Email и SMS между собой складываются, поэтому один человек может быть в обоих счетах.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "peak_billing",
+      "explanation": "Следующий счет равен максимуму прошлого цикла, а не остатку на дату счета. Первый платный план после триала ставится по пику Active people за 14 дней.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "Один SMS становится 1–3 сегментами. Один человек в двух subaccount считается дважды. Внутри одного аккаунта дубликаты людей не удваиваются.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "Отписка не выводит человека из Active. Unsubscribed и undeliverable остаются в счете, пока их отдельно не деактивируют. Для SMS это обязательный режим Support All People.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "2 501 человек стоит на $10 дороже 2 500. 10 001 — на $15 дороже 10 000. 30 001 — на $40 дороже 30 000 и заменяет безлимит на 390 000 отправок. 180 001 уходит в Custom. Миграция появляется на 17 500 при той же цене $249, что и на 17 499.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Лицензии subaccount нет, а его Active people входят в общий watermark. Тестовый импорт поднимает счет всей подписки.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "SMS требует email у человека и включенный Support All People. Номер и регистрация Twilio входят в активацию и отдельной ценой не выделены.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Подписка продлевается сама. Чтобы не оплатить следующий период, нужно уведомление за 3 рабочих дня. Возврата нет. Цену можно изменить к следующему циклу. Понижение в Terms — право вендора, в help — автоматическое. Legacy annual обратно на monthly не переключается.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Заказ из подключенного магазина сам возвращает Inactive в Active. Импорт на триале задает первую платную ступень по пику этих 14 дней.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Exit fee не найден. Выгрузка людей есть, письма visual builder и events из account export исключены. На запрос данных есть 30 дней. SMS-номер после отмены не гарантирован к возврату.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по размеру списка: одна и та же функциональность, цена растет ступенями людей.",
+      "Налог на рост использования выше 30 000 человек и в SMS: поток отправок или сегментов поднимает всю ступень.",
+      "Land-and-expand: вход с $39 и полным email-продуктом, расширение отдельным SMS и ростом Active.",
+      "Риск пика переложен на клиента через high watermark и автоапгрейд.",
+      "Удержание через автопродление, неполный экспорт и накопление Active после отписки."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Сетка до 180 000 человек открыта и воспроизводится в браузере. Объем отправок и сегментов в калькулятор не вводится, а FAQ про SMS короче, чем правило биллинга."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "При известном пике ступень детерминирована. Счет приходит за прошлый пик, а превышение лимита отправок может сменить план внутри текущего периода. Пропорция этого доначисления не опубликована."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Деактивация снижает следующий цикл. Заказ реактивирует человека, тестовый subaccount входит в тот же счет, а потолок 50 workflows не покупается."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Ниже 30 000 человек цена связана с хранимыми Active people, а не с выручкой и не с числом писем. Выше порога появляется связь с частотой отправки, в виде скачка ступени, а не цены за письмо."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "high",
+        "rationale": "Ступени опубликованы до 180 000 человек и $1 999. Цена на человека на потолке ступени снижается с $0,0156 на 2 500 до $0,01398 на email-части 50 000. Дальше страница уходит в Custom."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Ступень email зависит сразу от запаса людей и потока писем, ступень SMS — от подписчиков и сегментов. SMS не существует без email-записи. Subaccounts суммируют людей."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Автопродление, отказ в возврате, право менять цену к следующему циклу и формулировка downgrade как «может». Потолка ответственности — большая из уплаченных fees и $100. SLA credits не найдены."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Отдельного штрафа за выход нет. Не выгружаются письма visual builder и events, окно DPA — 30 дней, SMS-номер освобождается без гарантии возврата."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Калькулятор на drip.com/pricing 11 декабря 2026 считает цену в браузере: 2 500 = $39 unlimited, 10 000 = $154, 30 000 = $449 unlimited, 30 001 = $489 и 390 000 отправок, 180 000 = $1 999, 180 001 = Custom.",
+      "SMS-проверка той же страницы: 1 500 подписчиков = $39 и 3 500 сегментов; 1 501 = $59 и 5 000 сегментов; 8 000 = $299 и 25 000 сегментов.",
+      "Help считает счет по Active people, email sends и, если SMS включен, по SMS subscribers и segments. Действует high watermark прошлого месяца.",
+      "Active включает subscribed, unsubscribed и undeliverable. Inactive в счет не входит, кроме периода, когда человек был Active.",
+      "Terms от 10 ноября 2026: автопродление, нет возврата, отмена за 3 рабочих дня, клиент платит налоги, ответственность ограничена большей из уплаченного и $100.",
+      "Миграция для списка больше 17 500 человек включает людей, теги, поля, сегменты, ограниченное число workflows и четыре сессии. Отдельной цены у этой услуги нет.",
+      "Account export не содержит письма visual builder и events. DPA дает 30 дней на запрос возврата Covered Data."
+    ],
+    "calculations": [
+      "Год base: $154 × 12 = $1 848. Год low: $39 × 12 = $468. Год high: ($699 + $299) × 12 = $11 976.",
+      "Один лишний человек: 2 500 → 2 501 дает +$10; 10 000 → 10 001 дает +$15; 30 000 → 30 001 дает +$40 и потолок 390 000 отправок.",
+      "Рост base на 10% до 11 000 человек дает ступень $169, плюс $15. Удвоение до 20 000 дает $289, плюс $135.",
+      "Пик с 10 000 до 15 000 поднимает следующий счет с $154 до $209, плюс $55, если к дате следующего цикла пик уже спал.",
+      "32 500 человек стоят $489 и включают 390 000 отправок. 600 000 отправок помещаются в ступень 50 000 человек за $699. Разница плана $210; пропорция внутри периода не опубликована.",
+      "Цена email на человека на потолке ступени: $39 / 2 500 = $0,0156; $154 / 10 000 = $0,0154; $699 / 50 000 = $0,01398."
+    ],
+    "inferences": [
+      "Применимое правило счета для нового клиента — help и живой калькулятор, а не фраза deliverability-гайда об отсутствии потолка отправок.",
+      "Открытия и клики не создают email send. Это следует из того, что опубликованные метры — люди и отправки, а не события вовлечения.",
+      "Один и тот же покупатель может оказаться в email-счете и в SMS-счете, потому что SMS-подписчик обязан иметь email и opt-in считается отдельно.",
+      "Support All People, обязательный для SMS, удерживает отписавшихся в тарифицируемом Active, пока клиент их не деактивирует."
+    ],
+    "hypotheses": [
+      "Скрытые в скрипте SMS-строки выше $9 799 могут быть внутренней сеткой, но help отправляет большие объемы в support. Как цену их использовать нельзя.",
+      "Транзакционные письма и bounce на платном аккаунте могут входить в High Volume счетчик. Публичного определения нет.",
+      "Legacy annual ставка может отличаться от месячного слайдера. Для новых сценариев она не применялась."
+    ],
+    "contradictions": [
+      "Help про High Volume лимит и автоапгрейд расходится с deliverability-гайдом, где сказано, что Drip не ограничивает число отправок. Для счета применим help.",
+      "Help обещает автоматическое понижение следующего счета. Terms говорят, что вендор может понизить цену. Для договора сильнее Terms.",
+      "FAQ считает SMS по размеру списка. SMS-help считает и сегменты. Применим SMS-help.",
+      "Terms говорят о Customers для маркетинговых услуг. Help тарифицирует всех Active, включая unsubscribed и undeliverable. Операционно применим help.",
+      "Калькулятор показывает миграцию на 17 500, страница услуги — при списке больше 17 500.",
+      "Прайс обещает chat и email. Лендинг добавляет телефон и value $3 250.",
+      "Счетная сторона в Terms — Drip Software LLC, в DPA — Drip Global, Inc. Кто выставляет инвойс, не сказано."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "Пропорция автоапгрейда при превышении лимита отправок",
+      "potential_effect": "План может смениться с $489 на $699 внутри текущего периода. Без правила proration неясно, будет ли это полная новая ступень или часть месяца.",
+      "risk": "high",
+      "resolving_data": "Инвойс цикла, в котором лимит отправок был превышен."
+    },
+    {
+      "field": "Что именно считается одним email send",
+      "potential_effect": "Если bounce, transactional или тестовые письма платного аккаунта входят в лимит, магазин может выйти за 12 отправок на человека без такого маркетингового календаря.",
+      "risk": "high",
+      "resolving_data": "Определение send: получатель, попытка или доставка, marketing против transactional, test send на платном аккаунте."
+    },
+    {
+      "field": "Ставка legacy annual",
+      "potential_effect": "Существующий годовой клиент может платить не по текущему слайдеру. Переход на monthly необратим.",
+      "risk": "medium",
+      "resolving_data": "Годовой order form или цена в биллинге существующего аккаунта."
+    },
+    {
+      "field": "SMS-ступени выше показанного потолка",
+      "potential_effect": "В скрипте есть строки дороже $9 799, а интерфейс обрезает ввод на 245 000 и help предлагает писать в support. Эти строки не являются публичной ценой.",
+      "risk": "medium",
+      "resolving_data": "Цитата support или таблица help для списка больше 245 000 SMS-подписчиков."
+    },
+    {
+      "field": "Фактическая цена сделки",
+      "potential_effect": "Все суммы здесь — list price. Выше 180 000 человек и на legacy-договоре цена может отличаться. Публичного инвойса не найдено.",
+      "risk": "medium",
+      "resolving_data": "Текущий order form или инвойс с людьми, отправками, SMS, сроком и суммой."
+    },
+    {
+      "field": "Цикл Shopify",
+      "potential_effect": "Shopify списывает каждые 30 дней, прямой Drip — в годовщину первого платежа за прошлый месяц. Окно watermark может отличаться.",
+      "risk": "medium",
+      "resolving_data": "Инвойс Shopify рядом с периодом usage в Drip."
+    },
+    {
+      "field": "Числовые пороги acceptable use",
+      "potential_effect": "Аккаунт могут ограничить за bounce, abuse или unsubscribe. Пороги не опубликованы, поэтому остановка не видна в цене.",
+      "risk": "medium",
+      "resolving_data": "Числа bounce, complaint и unsubscribe, после которых Drip ограничивает отправку."
+    },
+    {
+      "field": "Потолок workflows для аккаунтов до июня 2020",
+      "potential_effect": "Старые аккаунты могут иметь другой потолок. Новые упираются в 50 активных workflows без платного расширения.",
+      "risk": "low",
+      "resolving_data": "Plan Usage аккаунта, созданного до июня 2020."
+    },
+    {
+      "field": "Отдельный документ Pricing and Payment Terms",
+      "potential_effect": "Terms включают этот документ по ссылке, отдельный URL не найден. Если он расходится со слайдером, для fees он приоритетнее страницы.",
+      "risk": "medium",
+      "resolving_data": "URL или PDF Pricing and Payment Terms из раздела 7.1."
+    },
+    {
+      "field": "Часы внедрения на стороне клиента",
+      "potential_effect": "Ниже 17 500 человек вендорская миграция не предлагается. Время на workflows, шаблоны и onsite в подписку не входит и не оценено.",
+      "risk": "medium",
+      "resolving_data": "Часы и полная стоимость часа команды клиента либо смета услуг."
+    }
+  ],
+  "sources": [
+    {"id": "src_pricing", "title": "Drip pricing page and in-page calculator", "url": "https://www.drip.com/pricing", "retrieved_at": "2026-12-11"},
+    {"id": "src_terms", "title": "Terms of Service, last modified November 10, 2026", "url": "https://www.drip.com/terms", "retrieved_at": "2026-12-11"},
+    {"id": "src_bill", "title": "How We Calculate Your Bill", "url": "https://help.drip.com/hc/en-us/articles/4424695571341-How-We-Calculate-Your-Bill", "retrieved_at": "2026-12-11"},
+    {"id": "src_active", "title": "Active People", "url": "https://help.drip.com/hc/en-us/articles/4424702599437-Active-People", "retrieved_at": "2026-12-11"},
+    {"id": "src_all_people", "title": "Engage with All People", "url": "https://help.drip.com/hc/en-us/articles/4424702526861-Go-Beyond-Email-and-Engage-with-All-People-Through-Drip", "retrieved_at": "2026-12-11"},
+    {"id": "src_inactive", "title": "Inactive People", "url": "https://help.drip.com/hc/en-us/articles/4424702697101-Inactive-People", "retrieved_at": "2026-12-11"},
+    {"id": "src_sms_bill", "title": "How We Calculate SMS Billing", "url": "https://help.drip.com/hc/en-us/articles/48926725054349-How-We-Calculate-SMS-Billing", "retrieved_at": "2026-12-11"},
+    {"id": "src_sms_glance", "title": "Quick Glance: SMS with Drip", "url": "https://help.drip.com/hc/en-us/articles/48924286539661-Quick-Glance-SMS-with-Drip", "retrieved_at": "2026-12-11"},
+    {"id": "src_sms_page", "title": "Drip SMS", "url": "https://www.drip.com/sms", "retrieved_at": "2026-12-11"},
+    {"id": "src_trial", "title": "Navigating Your Drip Trial", "url": "https://help.drip.com/hc/en-us/articles/11230425042829-Navigating-Your-Drip-Trial", "retrieved_at": "2026-12-11"},
+    {"id": "src_workflows", "title": "Create a Workflow", "url": "https://help.drip.com/hc/en-us/articles/4424702653325-Create-a-Workflow", "retrieved_at": "2026-12-11"},
+    {"id": "src_subaccounts", "title": "Multiple Drip Accounts", "url": "https://help.drip.com/hc/en-us/articles/12425315746829-Multiple-Drip-Accounts", "retrieved_at": "2026-12-11"},
+    {"id": "src_cancel", "title": "How to Cancel an Account", "url": "https://help.drip.com/hc/en-us/articles/4424702606477-How-to-Cancel-an-Account", "retrieved_at": "2026-12-11"},
+    {"id": "src_refund", "title": "Refund Policy", "url": "https://help.drip.com/hc/en-us/articles/4424695573389-Refund-Policy", "retrieved_at": "2026-12-11"},
+    {"id": "src_export", "title": "Export Data from Drip", "url": "https://help.drip.com/hc/en-us/articles/4424710429453-Export-Data-from-Drip", "retrieved_at": "2026-12-11"},
+    {"id": "src_migration", "title": "Migrate to Drip", "url": "https://www.drip.com/services/migration", "retrieved_at": "2026-12-11"},
+    {"id": "src_oms", "title": "Migrate Order Management Systems", "url": "https://help.drip.com/hc/en-us/articles/4424695521677-Migrate-Order-Management-Systems-with-Drip", "retrieved_at": "2026-12-11"},
+    {"id": "src_dpa", "title": "Drip Global DPA, October 2024", "url": "https://www.drip.com/hubfs/Drip%20Data%20Processing%20Agreement%20-%20October%202024.pdf", "retrieved_at": "2026-12-11"},
+    {"id": "src_api", "title": "Drip API Reference", "url": "https://developer.drip.com/", "retrieved_at": "2026-12-11"},
+    {"id": "src_billing_update", "title": "Update Billing Information", "url": "https://help.drip.com/hc/en-us/articles/4424702608013-Update-Billing-Information", "retrieved_at": "2026-12-11"},
+    {"id": "src_deliverability", "title": "Getting Started With Deliverability", "url": "https://help.drip.com/hc/en-us/articles/11076649607565-Getting-Started-With-Deliverability", "retrieved_at": "2026-12-11"},
+    {"id": "src_shopify", "title": "Drip on the Shopify App Store", "url": "https://apps.shopify.com/drip", "retrieved_at": "2026-12-11"},
+    {"id": "src_landing", "title": "Drip email marketing landing page", "url": "https://www.drip.com/go/email-marketing-2", "retrieved_at": "2026-12-11"},
+    {"id": "src_audienceful", "title": "Audienceful slider cross-check, 14 November 2026", "url": "https://www.audienceful.com/blog/drip-email-pricing", "retrieved_at": "2026-12-11"}
+  ]
+}

@@ -14,3 +14,17 @@ dist/
 
 # Plugin test browser
 .cache/
+
+# Local screenshots and interview transcripts
+/screenshots/
+/research/user interviews/
+
+# Keep only final pricing reports and battlecards
+/research/pricingAnalysis/**
+!/research/pricingAnalysis/**/
+!/research/pricingAnalysis/**/*.report.json
+!/research/pricingAnalysis/**/report.json
+!/research/pricingAnalysis/**/pricing_analysis_report*.json
+!/research/pricingAnalysis/**/*.pricing_analysis_report*.json
+!/research/pricingAnalysis/**/report.md
+!/research/pricingAnalysis/battlecards/**/*.md

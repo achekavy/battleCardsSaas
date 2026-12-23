@@ -1,0 +1,764 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Подписка за пакет магазинов, мест и складов плюс процент с каждого заказа витрины в INR-магазине. Процент снижается вместе с тарифом и упирается в потолок ₹200 за заказ. Enterprise без публичной цены.",
+    "hidden_driver": "Не состав заказа, а граница, после которой потолок ₹200 уравнивает все тарифы. Выше примерно ₹20 202 за заказ Free, Starter, Growth и Infinity берут одинаковые ₹200, и более дорогой план больше не окупается снижением комиссии.",
+    "main_risk": "Маркетинг говорит, что комиссии нет, а счёт берёт 0,99–4,99% с заказа. База процента и GST на этот сбор не определены. Условия 2020 года не содержат тариф и позволяют менять их публикацией.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Dukaan (mydukaan.io)",
+    "version": "Публичная сетка Free, Starter, Growth, Infinity, снятая 2026-12-11. Годовые суммы из JS-бандла той же страницы. Пресс-лист сверен 5 сентября 2026.",
+    "as_of": "2026-12-11",
+    "geography": "Индия, INR-магазин. Для магазинов вне Индии и не в INR ставка не задана и сбор не берётся.",
+    "currency": "INR",
+    "tax_mode": "GST включён в цену подписки. Ставка не напечатана. GST на service fee не указан и в расчёт не добавлен.",
+    "assumptions": [
+      "geography: India, INR store",
+      "customer_status: new",
+      "billing: monthly for low, base, high, threshold and stress; yearly for year_1 and steady",
+      "order_mix: 100% storefront checkout orders, 0% manual, uniform AOV",
+      "fee_base: modeled AOV is treated as the order value in the published table",
+      "rounding: exact rate times value, then cap, no invented rupee rounding in scenario totals",
+      "gst_on_service_fee: not added",
+      "pass_through: excluded from Dukaan scenario totals",
+      "plan_choice: lowest published Dukaan cash cost inside the stated limits",
+      "high_scope: one brand, staff and warehouses inside Infinity caps"
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Free is a separate plan at ₹0 with no time limit, not a trial of the paid plans. It includes 1 store, 1 staff account, 1 warehouse and unlimited products. Service fees still apply.",
+      "Headline: save up to 33% on yearly billing. The yearly toggle badge says Save 33%.",
+      "Monthly and yearly subscription prices include GST, and paid plans get a GST invoice in the seller dashboard.",
+      "Service fee per order is 4.99% Free, 3.99% Starter, 1.99% Growth, 0.99% Infinity, capped at ₹200. It does not apply to manual orders or non-India/non-INR stores.",
+      "Press calls the model zero-commission and the boilerplate says no commission is taken on sales. About says no fees and free to stay. The payments page ends with no commission on your sales.",
+      "Products are unlimited on every published plan. The price bundle stores products as null.",
+      "The six WhatsApp automations have no per-message Dukaan charge and, on the WhatsApp page, no Meta conversation fee, because they send from the merchant's linked number.",
+      "The payments page says WhatsApp conversations are billed by Meta at cost, with no Dukaan markup.",
+      "Gateway fee is described as about 2% and passed through. UPI transactions under ₹2,000 are said to carry no MDR under NPCI rules.",
+      "Custom domain is not on Free and is on every paid plan. SSL is issued automatically, including on custom domains.",
+      "Products, orders and customers export to CSV, and the same dashboard API can export them. No export price is listed.",
+      "Plans can be changed or cancelled in Settings. Access continues until the paid period ends, then the store stays on Free. Subscription fees already paid are non-refundable. An upgrade checkout shows an adjustment for unused value."
+    ],
+    "formula": "Invoice_t = Subscription(plan, period) + sum over eligible orders of min(rate(plan) * order_value_i, 200) + PassThrough_t + Taxes_t. Modules, storage overage and per-seat extras have no separate published price. Minimum spend is not published. rate = 4.99%, 3.99%, 1.99%, 0.99%. Eligible = storefront order on an India/INR store, excluding manual orders.",
+    "minimum": null,
+    "currency": "INR"
+  },
+  "calculator": {
+    "statuses": [
+      "hidden_public",
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://mydukaan.io/pricing",
+      "https://mydukaan.io/_pub/_next/static/chunks/0s255-utpqus9.js",
+      "https://mydukaan.io/payments",
+      "https://mydukaan.io/help",
+      "https://mydukaan.io/refund-policy",
+      "https://mydukaan.io/terms",
+      "https://mydukaan.io/partners",
+      "mailto:enterprise@mydukaan.io",
+      "https://docsapi.mydukaan.io/",
+      "https://dukaan.help.center/article/1014-dukaan-service-fee-payment-gateway-charges",
+      "public PDF order forms, spreadsheets and marketplace listings"
+    ],
+    "formula": "display_price = plan.yearly if billing == yearly else plan.monthly. serviceFee is a constant on the plan and is not recalculated from orders. The 33% badge is a separate constant, not (1 - yearly / (monthly * 12)).",
+    "test_results": [
+      "monthly starter ₹299, growth ₹999, infinity ₹5,999",
+      "yearly starter ₹2,500, growth ₹8,000, infinity ₹50,000",
+      "free ₹0 in both periods",
+      "enterprise and the partner rate sheet return no number"
+    ],
+    "discrepancies": [
+      "The toggle does not estimate a service-fee invoice. Order count and order value are not inputs.",
+      "Save 33% is static. Against 12 times the monthly price, Starter is 30.32% off, Growth is 33.27% off, Infinity is 30.54% off.",
+      "The payments table shows ₹4,000 on Free as ₹200 capped. 4.99% of ₹4,000 is ₹199.60, which reaches ₹200 only if rounded to the nearest rupee.",
+      "Default HTML shows only monthly prices. Yearly amounts are in the JS lookup."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Eligible storefront order",
+      "definition": "A sale made through the platform on an India/INR store. Manual orders created by the merchant are excluded. Non-India and non-INR stores are stated to have no rate and are not charged. The fee is deducted when the order is processed and is kept unless the order is cancelled before fulfilment.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "order",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_pricing",
+        "s_refund",
+        "s_help",
+        "s_payments"
+      ]
+    },
+    {
+      "name": "Order value",
+      "definition": "The base the percentage is applied to. The payments table calls it order value. It is not defined as merchandise subtotal, discounted total, or total including shipping and COD fees. Each order pays min(rate(plan) × order value, 200).",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "INR of order value",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_payments",
+        "s_pricing"
+      ]
+    },
+    {
+      "name": "Online stores",
+      "definition": "Hard included cap: 1 on Free, 1 on Starter, 3 on Growth, 10 on Infinity. No per-store add-on price and no overage rate are published. A second store requires Growth.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "store",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_pricing",
+        "s_pricing_js",
+        "s_help"
+      ]
+    },
+    {
+      "name": "Staff accounts",
+      "definition": "Hard seat bucket: 1, 2, 5 and 20 on Free, Starter, Growth and Infinity. No per-seat price is published. Roles described in help include packer, catalogue editor and accountant. The JS feature flag staff_accounts sits on the Growth feature list even though Free and Starter publish a seat count.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "seat",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_pricing",
+        "s_pricing_js",
+        "s_help"
+      ]
+    },
+    {
+      "name": "Warehouses",
+      "definition": "Hard cap of 1, 2, 5 and 20 by plan. No warehouse overage rate is published.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "warehouse",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_pricing",
+        "s_pricing_js"
+      ]
+    },
+    {
+      "name": "Products",
+      "definition": "Unlimited on every published plan. The bundle stores the product limit as null. No storage overage, SKU cap or catalog fee was found.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "product",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_pricing",
+        "s_pricing_js"
+      ]
+    },
+    {
+      "name": "Payment-gateway fee",
+      "definition": "Pass-through to the gateway, described as about 2% of an online payment, with nothing added by Dukaan. UPI under ₹2,000 is said to have no MDR. International cards use Stripe or Dodo's own rates. Not a Dukaan line item.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "online payment",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_payments",
+        "s_help"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Buyer completes a storefront checkout",
+      "chain": [
+        "checkout",
+        "order record",
+        "Dukaan service fee",
+        "gateway fee if prepaid",
+        "courier charge",
+        "WhatsApp status messages"
+      ],
+      "billable_links": [
+        "checkout → order record (billable)",
+        "order record → Dukaan service fee (billable)",
+        "order record → gateway fee if prepaid (billable)",
+        "order record → WhatsApp status messages (not billable)"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 1
+      }
+    },
+    {
+      "business_action": "Abandoned cart with a phone number",
+      "chain": [
+        "cart with phone",
+        "one WhatsApp nudge at 30 minutes",
+        "recovered checkout",
+        "eligible order"
+      ],
+      "billable_links": [
+        "cart with phone → one WhatsApp nudge at 30 minutes (not billable)",
+        "one WhatsApp nudge at 30 minutes → recovered checkout (only if the cart converts)",
+        "recovered checkout → eligible order (billable)"
+      ],
+      "factor": {
+        "low": 0.12,
+        "base": 0.15,
+        "high": 0.18
+      }
+    },
+    {
+      "business_action": "Merchant creates a manual order",
+      "chain": [
+        "manual order",
+        "service fee"
+      ],
+      "billable_links": [
+        "manual order → service fee (not billable)"
+      ],
+      "factor": {
+        "low": 0,
+        "base": 0,
+        "high": 0
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 998,
+      "currency": "INR",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 0
+        },
+        {
+          "name": "service_fee",
+          "amount": 998
+        },
+        {
+          "name": "pass_through",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 4581,
+      "currency": "INR",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 999
+        },
+        {
+          "name": "service_fee",
+          "amount": 3582
+        },
+        {
+          "name": "pass_through",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 25799,
+      "currency": "INR",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 5999
+        },
+        {
+          "name": "service_fee",
+          "amount": 19800
+        },
+        {
+          "name": "pass_through",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 20000,
+      "currency": "INR",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 0
+        },
+        {
+          "name": "service_fee",
+          "amount": 20000
+        },
+        {
+          "name": "pass_through",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 8163,
+      "currency": "INR",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 999
+        },
+        {
+          "name": "service_fee",
+          "amount": 7164
+        },
+        {
+          "name": "pass_through",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 50984,
+      "currency": "INR",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 8000
+        },
+        {
+          "name": "service_fee",
+          "amount": 42984
+        },
+        {
+          "name": "pass_through",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 50984,
+      "currency": "INR",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 8000
+        },
+        {
+          "name": "service_fee",
+          "amount": 42984
+        },
+        {
+          "name": "pass_through",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "INR",
+      "components": [
+        {
+          "name": "export_fee",
+          "amount": null
+        },
+        {
+          "name": "forfeited_prepay",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 11988,
+      "currency": "INR",
+      "estimate_class": "exact_public_price",
+      "note": "Growth monthly list for the base year, 12 × ₹999. Yearly alternative is ₹8,000. Free remains available."
+    },
+    {
+      "category": "subscription",
+      "amount": 42984,
+      "currency": "INR",
+      "estimate_class": "formula",
+      "note": "Service fee on 150 eligible orders a month at ₹1,200, Growth rate 1.99%, uncapped at this AOV: 12 × ₹3,582. Charged even on Free."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "INR",
+      "estimate_class": "unknown",
+      "note": "Self-serve signup has no listed implementation SKU. Enterprise setup is discussed with sales and has no price."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "INR",
+      "estimate_class": "unknown",
+      "note": "Shopify, WooCommerce and Gumroad importers are in the Free feature list. No importer fee is published. Residual catalogue work is not priced."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": "INR",
+      "estimate_class": "unknown",
+      "note": "REST API and signed webhooks are described as the dashboard API, with no API plan or per-call price in the retrieved reference. Build hours are unknown."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": "INR",
+      "estimate_class": "unknown",
+      "note": "Agency build fee and retainer are set by the agency. Dukaan says it takes none of that fee. The partner's revenue share is paid by Dukaan, not by the merchant."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": "INR",
+      "estimate_class": "unknown",
+      "note": "Hours × fully loaded hourly cost. Neither hours nor the rate is published or supplied."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": "INR",
+      "estimate_class": "unknown",
+      "note": "Catalogue, theme copy and order handling sit with the merchant. No vendor content fee was found. Labour amount is unknown."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "INR",
+      "estimate_class": "unknown",
+      "note": "Gateway is about 2% on card and other online payments, and claimed at ₹0 MDR for UPI under ₹2,000. Courier rates are the courier's. No mix was supplied, so no rupee total is calculated. Base AOV ₹1,200 is under the stated UPI threshold."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": "INR",
+      "estimate_class": "unknown",
+      "note": "Paid plans include a GST invoice. No SSO, audit or compliance SKU price was found."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": "INR",
+      "estimate_class": "unknown",
+      "note": "Email support is described as included, 4–6 hours, seven days. No priced support tier. Partner priority and Enterprise support are unpriced."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "INR",
+      "estimate_class": "unknown",
+      "note": "CSV and API export are offered with no listed fee. Unused prepaid subscription is non-refundable. The forfeited amount depends on when the merchant cancels. Growth yearly prepaid is ₹8,000."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "The bill is a stock subscription for stores, seats and warehouses plus a flow fee on each eligible order. Unlimited products do not add a third stock charge.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "The ₹200 cap binds near ₹4,008, ₹5,013, ₹10,050 and ₹20,202 of order value. At ₹25,000 every published plan costs ₹200 per order, so a higher plan does not buy a lower fee. Seats and stores also jump 1/2/5/20 and 1/1/3/10 with no metered step between buckets.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "The fee rate is locked to the plan. A lower rate is not sold alone. Custom domain, premium themes, digital products and a second store arrive only by taking the next bundle.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "Seats are fixed buckets, not a per-seat price. The third seat forces Growth. The sixth seat forces Infinity, a subscription jump of ₹5,000 a month before any fee change.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "A second store is not available on Free or Starter. Growth includes 3 stores and Infinity 10. No sandbox or extra-store price was found.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "percentage_modules",
+      "explanation": "Until the cap, the variable charge is a percentage of order value and the percentage itself steps down only when the subscription steps up. GMV and the plan are coupled.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Order value is the proxy for the fee, but the pages do not say whether shipping, discounts, GST or the COD fee sit inside it. Two orders with the same merchandise can differ if that definition is broad.",
+      "evidence_status": "hypothesis"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Gateway, couriers and Stripe or Dodo are extra. The about-2% gateway figure is approximate, and UPI under ₹2,000 is claimed at zero MDR. WhatsApp is not a confirmed pass-through: two official pages disagree.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "The 2020 terms can be replaced by publication, and continued use is acceptance. The fee schedule is not in those terms. No notice window or renewal cap was found. This is a change-of-price right, not a published uplift percentage.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "CSV and API export are offered and no export tariff was found. Leaving still forfeits unused prepaid subscription, and a custom domain reverts to the mydukaan.io link. Data deletion is not described as a condition of export.",
+      "evidence_status": "inference"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "land-and-expand: ₹0 subscription, then a paid bundle for a domain, a second store or a lower rate",
+      "usage-based growth tax: a percentage of order value from the first eligible order",
+      "price discrimination by plan, flattened by a hard ₹200 cap",
+      "bundled modules rather than à-la-carte fees",
+      "volume risk stays with the merchant; there is no published commit",
+      "subsidised subscription at entry, with the expensive region at low AOV and high order count"
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "List prices, rates and the ₹200 cap are on the pricing page, in help and in a worked table. The same site also says there is no commission. The fee base and GST on the fee are missing."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "Below the cap the fee is linear in GMV. Above it, a large order costs at most ₹200. Seats and stores jump a whole plan with no per-unit price."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "The merchant chooses the plan, can cancel in the dashboard, and does not pay the fee on manual or non-INR orders. Buyers still create the order count. What sits inside order value is not in the merchant's written rules."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Until the cap, a higher plan buys a lower rate and more tools. Past roughly ₹20,202 AOV the rate benefit disappears and the subscription is only a feature fee."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "Products are unlimited and the per-order fee cannot exceed ₹200. Stores stop at 10 and seats at 20 on the public grid. The next step is unpriced Enterprise."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "One plan sets the subscription, the seat and store caps, the feature gates and the percentage. The lower fee cannot be bought separately."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "The fee lives on marketing and refund pages. The terms, effective 30 April 2020, omit it and allow amendment by publication. Subscriptions are non-refundable. No SLA credit was found."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "CSV and API export are offered without a listed fee. Unused prepaid time is not refunded, and a custom domain reverts. That is a forfeited prepay, not a data ransom."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Four self-serve plans: Free ₹0, Starter ₹299/month or ₹2,500/year, Growth ₹999/month or ₹8,000/year, Infinity ₹5,999/month or ₹50,000/year. GST is included in those prices.",
+      "Service fee is 4.99%, 3.99%, 1.99% and 0.99%, capped at ₹200 per order, and is not charged on manual orders or non-India/non-INR stores.",
+      "Caps on stores, staff and warehouses are 1/1/1, 1/2/2, 3/5/5 and 10/20/20. Products are unlimited.",
+      "Paid plans are prepaid. Cancellation stops renewal and is non-refundable. The store falls back to Free.",
+      "The six WhatsApp automations are described as having no per-message Dukaan fee."
+    ],
+    "calculations": [
+      "Yearly versus 12 monthly payments saves 30.32% on Starter, 33.27% on Growth and 30.54% on Infinity.",
+      "The ₹200 cap binds at about ₹4,008, ₹5,013, ₹10,050 and ₹20,202 of order value.",
+      "At 150 orders and ₹1,200 AOV, Growth is ₹4,581 a month. Free would be ₹8,982, Starter ₹7,481, Infinity ₹7,781.",
+      "At 100 orders and ₹25,000 AOV every plan pays ₹20,000 in fees. Paid plans only add subscription.",
+      "A Growth year at the base volume is ₹50,984 prepaid yearly, against ₹54,972 if paid monthly. The ₹3,988 gap is the subscription difference; the fee is unchanged."
+    ],
+    "inferences": [
+      "The cash-minimising plan depends on AOV. Low AOV needs order volume before Growth pays for itself. High AOV makes the percentage gap irrelevant once every plan is capped.",
+      "The upgrade credit for unused time and the no-cash-refund rule can both be true: the credit reduces the next charge and is not a payout.",
+      "WhatsApp messages do not multiply the Dukaan fee. One eligible checkout is one fee, however many status messages follow."
+    ],
+    "hypotheses": [
+      "Order value may include shipping or the COD fee. That is not written down.",
+      "An RTO after dispatch may keep the service fee. Only cancellation before fulfilment is explicitly released.",
+      "Terms can be used to reprice existing merchants without a notice period. No current percentage uplift is published."
+    ],
+    "contradictions": [
+      "Press, About and the payments-page close say Dukaan takes no commission and, on About, no fees. The pricing page, help center, payments table and the press fact sheet on the same press URL charge 0.99% to 4.99% per eligible order, capped at ₹200.",
+      "The payments page says WhatsApp conversations are billed by Meta at cost. The WhatsApp page and help center say the six automations have no Meta conversation fee and no Dukaan per-message charge because they send from the merchant's linked number.",
+      "Press, last checked 5 Sep 2026, says 53 themes in the fact sheet and 58 in the boilerplate and timeline. The live pricing bundle contains 17 themes, 7 free and 10 premium, and the pricing table shows 7 or 17 by plan.",
+      "The yearly badge says Save 33%. The stored yearly prices are 30.32% below twelve Starter months, 33.27% below twelve Growth months, and 30.54% below twelve Infinity months. The headline's 'up to 33%' matches Growth only.",
+      "App Advisor's price section on 22 Nov 2026 matches the official monthly and yearly list. The same listing's specification block says paid prices are not shown publicly and yearly billing is up to 60% off, and it lists 24x7 support. Official help says email replies in 4–6 hours."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "order_value_composition",
+      "potential_effect": "If shipping, discounts or tax are inside the base, the fee moves without a change in merchandise sales.",
+      "risk": "high",
+      "resolving_data": "Billing definition of order value and a sample invoice showing the fee base."
+    },
+    {
+      "field": "gst_on_service_fee",
+      "potential_effect": "An extra 18% on the fee would raise every service-fee total by that share. It was not added.",
+      "risk": "high",
+      "resolving_data": "GST invoice lines for a subscription and for a service fee."
+    },
+    {
+      "field": "which_orders_are_eligible",
+      "potential_effect": "COD, unpaid, failed, test and RTO-after-dispatch orders may or may not keep the fee. Only pre-fulfilment cancellation is explicitly released.",
+      "risk": "high",
+      "resolving_data": "Fee rules for COD, failed payments, test orders and returns after dispatch."
+    },
+    {
+      "field": "rounding",
+      "potential_effect": "Nearest-rupee rounding would turn some sub-cap orders up by less than ₹1. The ₹4,000 Free example is labeled capped only after that rounding.",
+      "risk": "low",
+      "resolving_data": "The billing engine's rounding mode."
+    },
+    {
+      "field": "enterprise_price",
+      "potential_effect": "Above 10 stores or 20 seats the self-serve grid ends. The next price is unknown.",
+      "risk": "medium",
+      "resolving_data": "Enterprise order form."
+    },
+    {
+      "field": "renewal_and_notice",
+      "potential_effect": "A published terms change can reprice existing stores. No notice period was found.",
+      "risk": "medium",
+      "resolving_data": "Order form clause on price changes, notice and renewal."
+    },
+    {
+      "field": "whatsapp_pass_through",
+      "potential_effect": "If Meta bills conversations at cost, message volume becomes a second meter. The WhatsApp page says the six automations are not billed.",
+      "risk": "medium",
+      "resolving_data": "A merchant invoice or Meta billing screenshot for the linked-number automations, and the price of any broadcast product."
+    },
+    {
+      "field": "plugin_and_api_prices",
+      "potential_effect": "A paid plugin or an unpublished API limit would add cost the plan table does not show. Third-party plugins are marked included. Growth plugins start at Growth.",
+      "risk": "medium",
+      "resolving_data": "Plugin marketplace price list and API rate-limit policy."
+    },
+    {
+      "field": "legal_entity",
+      "potential_effect": "The contracting party and registered office are not in the retrieved terms. A directory names Growthpond Technology Private Limited as the App Store seller; that page was not opened.",
+      "risk": "medium",
+      "resolving_data": "GST invoice legal name, CIN and registered address."
+    },
+    {
+      "field": "implementation_and_exit_cash",
+      "potential_effect": "Partner migration and the forfeited prepay can exceed the subscription. No public rate card sets either number.",
+      "risk": "medium",
+      "resolving_data": "Statement of work and a cancellation example showing the unused-value credit versus a cash refund."
+    },
+    {
+      "field": "legacy_help_center",
+      "potential_effect": "Older fee articles were not readable on 11 Dec 2026 because the help center returned a Cloudflare challenge. A conflicting historical cap or GST rule could still be in merchant dashboards.",
+      "risk": "medium",
+      "resolving_data": "The current in-dashboard billing article."
+    }
+  ],
+  "sources": [
+    {
+      "id": "s_pricing",
+      "title": "Pricing — Dukaan",
+      "url": "https://mydukaan.io/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_pricing_js",
+      "title": "Pricing page plan bundle",
+      "url": "https://mydukaan.io/_pub/_next/static/chunks/0s255-utpqus9.js",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_payments",
+      "title": "Payments — Dukaan",
+      "url": "https://mydukaan.io/payments",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_help",
+      "title": "Help Center — Dukaan",
+      "url": "https://mydukaan.io/help",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_refund",
+      "title": "Refund Policy — Dukaan",
+      "url": "https://mydukaan.io/refund-policy",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_terms",
+      "title": "Terms & Conditions — Dukaan",
+      "url": "https://mydukaan.io/terms",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_press",
+      "title": "Press — Dukaan",
+      "url": "https://mydukaan.io/press",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_whatsapp",
+      "title": "WhatsApp automations — Dukaan",
+      "url": "https://mydukaan.io/whatsapp",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_home",
+      "title": "Dukaan homepage",
+      "url": "https://mydukaan.io/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_about",
+      "title": "About — Dukaan",
+      "url": "https://mydukaan.io/about",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_partners",
+      "title": "Partners — Dukaan",
+      "url": "https://mydukaan.io/partners",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_docs",
+      "title": "Dukaan Go API reference",
+      "url": "https://docsapi.mydukaan.io/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_appadvisor",
+      "title": "App Advisor Dukaan listing, 22 Nov 2026",
+      "url": "https://appadvisor.in/software/dukaan",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

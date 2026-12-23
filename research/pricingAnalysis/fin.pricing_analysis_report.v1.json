@@ -1,0 +1,639 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Оплата за исход разговора: $0.99 за resolution, procedure handoff, disqualification или self-serve routing, $1.99 за Fin Voice и $9.99 за qualification. На чужом helpdesk есть минимум $49 в месяц за 50 outcomes. На Intercom к этому добавляются seats. Pro, Copilot, исходящие каналы и телефон считаются отдельно.",
+    "hidden_driver": "Assumed resolution: ответ Fin и молчание клиента, в статье Fin это 24 часа. Procedure handoff тоже стоит $0.99 и не входит в публичный resolution rate. На голосе достаточно одного ответа и любого разъединения.",
+    "main_risk": "Один и тот же разговор может получить и outcome, и отдельный счёт Pro, а у Pro опубликованы две несовместимые сетки: $1200 и $679 на примере 6000 разговоров. Рядом цена seat $19 для нового клиента может на renewal вернуться к list $29, а Early Stage скачет с $65 до $451.50.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Fin (Intercom)",
+    "version": "Публичные ставки на 2026-12-11. Plans article обновлена в этот день. Outcome article Intercom обновлена 2026-12-10. SLA действует с 2025-07-11.",
+    "as_of": "2026-12-11",
+    "geography": "Ставки опубликованы в USD. Договор с Intercom, Inc., если ship-to в США или Бразилии, иначе с ирландским Intercom R&D Unlimited Company.",
+    "currency": "USD",
+    "tax_mode": "Налоги не включены. Их платит клиент. Удержание gross-up.",
+    "assumptions": [
+      "Новый клиент. Объём не был задан.",
+      "Low: Fin на существующем helpdesk, 400 разговоров, 40% billable outcomes, без голоса и Pro.",
+      "Base: Essential, 5 seats по new-customer annual $19, 2000 разговоров, 76% по $0.99. Кривая калькулятора на этих вводных предлагает 6 seats.",
+      "High: Advanced annual list $85, 15 seats, 10000 разговоров, 7600 outcomes и 500 voice outcomes. Минуты телефона и Pro не включены.",
+      "Год 1 и стабильный год Early Stage считаются на тех же 1520 outcomes, что и base."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Заголовок $0.99 за outcome верен для resolution, procedure handoff, disqualification и self-serve. Qualification стоит $9.99, голос $1.99. Просьба о человеке и неуспешная попытка не тарифицируются.",
+      "$19 за seat — new-customer annual ставка Essential. List в plans article и pricing5_1: $39 в месяц или $29 при годовой оплате. На renewal terms разрешают вернуть then-current list.",
+      "Год Fin и 93% для стартапа — это пакет Early Stage за $65 с 300 outcomes в месяц, не безлимит. 93% от заявленных $903 даёт $63.21, опубликованная цена $65.",
+      "Pro на витрине — от $100 и 500 разговоров. Отдельная billing-статья той же недели даёт другую формулу: $99 за первые 1000, затем $0.12, $0.10 и $0.06.",
+      "На чужом helpdesk нет seat fee и setup fee. Есть минимум $49, который сгорает, если 50 outcomes не использованы."
+    ],
+    "formula": "Invoice_month = seats(plan, term, new_or_renewal) + external_helpdesk_49_including_50 + max(0, chat_outcomes - included) * 0.99 + qualifications * 9.99 + voice_outcomes * 1.99 + one_pro_schedule + operator_credits * 0.01 + copilot + proactive_support + channels + services - discounts + taxes. На один разговор не больше одного outcome. Две сетки Pro не складываются.",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": ["public_working", "lead_form_only"],
+    "searched_locations": [
+      "https://fin.ai/pricing estimator",
+      "Публичный JS калькулятора и rate card pricing5_1 / fin_for_platforms",
+      "Contact sales и карточка existing helpdesk",
+      "https://fin.ai/roi-calculator как ROI-страница, не как смета",
+      "https://www.intercom.com/pricing/calculator найден, не запускался",
+      "Публичная таблица, PDF-смета или order form не найдены"
+    ],
+    "formula": "outcomes = min(round(volume * rate / 100), cap). Для Intercom cap = floor(spendLimit / 0.99), цена = outcomes * 0.99. Для чужого helpdesk цена = 49 + max(0, outcomes - 50) * 0.99. Seats = max(1, round(0.33 * sqrt(нерешённые) - 1.414)) и тарифицируются только на Intercom по $19. При 50000 разговорах цена становится пустой.",
+    "test_results": [
+      "По умолчанию 200 разговоров, 76%, лимит $1000, Intercom: 152 outcomes, $150.48, 1 seat × $19, итого $169.48. Повтор после других прогонов дал те же числа.",
+      "Ввод 0 разговоров поднимается до минимума 50: Fin $37.62 и 1 seat, итого $56.62.",
+      "Нулевой resolution rate на 200 разговорах обнуляет Fin и оставляет 3 seats, $57. Стопроцентный resolution даёт $198 и всё равно 1 seat.",
+      "Лимит $50 поднимается до $100. На 1000 разговорах и 76% остаётся 101 outcome, Fin $99.99, 8 seats, итого $251.99.",
+      "Чужой helpdesk при тех же 200 и 76%: $149.98 и без seat. Это 49 + (152 - 50) * 0.99."
+    ],
+    "discrepancies": [
+      "Калькулятор считает только Essential new-customer annual. В нём нет Advanced, Expert, голоса, qualification, Pro и каналов.",
+      "Число seats — оценка штата по кривой, а не обязательство договора.",
+      "После $7500 кнопка меняется на Talk to Sales, но сумма ещё видна. С 50000 разговоров сумма пропадает.",
+      "Строка Early Stage $65 показывается только до 200 разговоров.",
+      "Пример в help на 100 outcomes за $99.50 не сходится ни с формулой $98.50, ни с калькулятором."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Fin outcome at $0.99",
+      "definition": "Не больше одного списания на разговор: resolution, настроенный procedure handoff, disqualification или self-serve routing. Resolution — это настоящий ответ и подтверждение либо уход клиента. В статье Fin молчание 24 часа считается assumed resolution. Приветствие и уточняющий вопрос без ответа не считаются. Просьба о человеке, эскалация из-за раздражения, правило workspace, сбой процедуры и спам не считаются. Повторное открытие того же разговора снимает списание, даже в другом периоде. На чужом helpdesk $49 включают 50 outcomes, остаток сгорает. На планах Intercom включения 50 нет, и неиспользуемый Fin не тарифицируется.",
+      "aggregation": "sum",
+      "quota": 50,
+      "overage_rate": 0.99,
+      "unit": "outcome",
+      "evidence_status": "fact",
+      "source_ids": ["src_fin_outcomes", "src_ic_outcomes", "src_ratecard"]
+    },
+    {
+      "name": "Qualification",
+      "definition": "Совпадение с критерием квалификации и маршрутизация, например на звонок или trial. Пока исход не помечен Self-serve, он остаётся по полной ставке. Self-serve routing — отдельный outcome по $0.99. Ставка описана для Fin внутри Intercom.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 9.99,
+      "unit": "qualification",
+      "evidence_status": "fact",
+      "source_ids": ["src_ic_outcomes", "src_ratecard"]
+    },
+    {
+      "name": "Fin Voice outcome",
+      "definition": "Одно списание на звонок, если был хотя бы один содержательный ответ и звонок завершился по любой причине, либо procedure закончилась handoff. Нет списания, если просили человека, если обрыв случился во время перевода, или если это preview. Первые 14 дней voice outcomes на чужом helpdesk бесплатны с момента, когда линия впервые стала live. Номер и минуты считаются отдельно.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 1.99,
+      "unit": "voice outcome",
+      "evidence_status": "fact",
+      "source_ids": ["src_ic_outcomes", "src_plans", "src_ratecard"]
+    },
+    {
+      "name": "Full seat",
+      "definition": "Лицензия сотрудника. List: Essential $39 или $29 в год, Advanced $99 или $85, Expert $139 или $132. На витрине новый клиент Essential видит $29 в месяц или $19 в год. У Fin на чужом helpdesk seats нет. FAQ и калькулятор держат минимум 1 seat. Plans article говорит, что минимума нет.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "seat per month",
+      "evidence_status": "fact",
+      "source_ids": ["src_plans", "src_pricing", "src_ratecard", "src_terms"]
+    },
+    {
+      "name": "Lite seat",
+      "definition": "Включено 0 на Essential, 20 на Advanced и 50 на Expert. Цена lite seat сверх включения не опубликована.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "lite seat",
+      "evidence_status": "fact",
+      "source_ids": ["src_plans", "src_ratecard"]
+    },
+    {
+      "name": "Pro conversation",
+      "definition": "Разговор считается один раз, когда ответили Fin, сотрудник или workflow, когда завершился отвеченный звонок, или когда клиент ответил на исходящее. Это не outcome. Одна официальная сетка: $0.20 и минимум 500, пример 6000 разговоров = $1200. Другая, более новая billing-статья: $99 включает 1000, затем $0.12, $0.10 и $0.06, пример 6000 = $679.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "conversation",
+      "evidence_status": "fact",
+      "source_ids": ["src_pro", "src_usage", "src_ratecard", "src_pricing"]
+    },
+    {
+      "name": "Operator credit",
+      "definition": "Единица работы Operator. Ставка сверх включения $0.01. Включение опубликовано и как 6000 без автоматической остановки на месячном плане, и как 2000 с остановкой. Early Stage явно даёт 2000. Кредиты не переносятся. Сколько действий в одном кредите, публично не задано.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.01,
+      "unit": "credit",
+      "evidence_status": "fact",
+      "source_ids": ["src_pro", "src_usage", "src_limits", "src_early", "src_ratecard"]
+    },
+    {
+      "name": "Copilot seat",
+      "definition": "На каждом full seat есть 10 разговоров Copilot и 10 автопереводов в месяц. Безлимит стоит $35 в месяц или $29 при годовой оплате по rate card. FAQ для чужого helpdesk называет только $35.",
+      "aggregation": "max",
+      "quota": 10,
+      "overage_rate": 29,
+      "unit": "copilot seat per month, annual rate",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_ratecard", "src_faqs"]
+    },
+    {
+      "name": "Messages Sent",
+      "definition": "Нужен Proactive Support Plus за $99 в месяц, внутри 500 показов. Пост, push, tour, carousel и survey считаются без клика. Один пост на web и mobile — два сообщения. После 500 маржинальные ставки от $0.07 до $0.0175.",
+      "aggregation": "sum",
+      "quota": 500,
+      "overage_rate": null,
+      "unit": "message impression",
+      "evidence_status": "fact",
+      "source_ids": ["src_psp", "src_usage", "src_ratecard"]
+    },
+    {
+      "name": "Bulk email sent",
+      "definition": "Каждый получатель исходящего письма, включая bounce и дубли. Alias на 50 адресов считается как 50. Входящие и ответы из Inbox бесплатны. Маржинальные ставки от $0.045 до $0.00025.",
+      "aggregation": "sum",
+      "quota": 0,
+      "overage_rate": null,
+      "unit": "email",
+      "evidence_status": "fact",
+      "source_ids": ["src_usage", "src_ratecard"]
+    },
+    {
+      "name": "SMS segment",
+      "definition": "Входящие и исходящие сегменты, включения нет. В США первые 500 по $0.06, дальше ставка снижается до $0.01. Обычный потолок отправки — 10000 сегментов в месяц.",
+      "aggregation": "sum",
+      "quota": 0,
+      "overage_rate": 0.06,
+      "unit": "US segment in tier 1",
+      "evidence_status": "fact",
+      "source_ids": ["src_usage", "src_ratecard"]
+    },
+    {
+      "name": "WhatsApp message",
+      "definition": "Исходящие, включая ответы Fin, идут по категории и стране Meta. Входящие от клиента в текущей billing-статье бесплатны. На номер есть 1000 бесплатных service messages в календарный месяц. В rate card ещё лежат отдельные входящие ставки Intercom, эта статья их не применяет.",
+      "aggregation": "sum",
+      "quota": 1000,
+      "overage_rate": null,
+      "unit": "outbound message",
+      "evidence_status": "fact",
+      "source_ids": ["src_usage", "src_ratecard"]
+    },
+    {
+      "name": "Phone minute and number",
+      "definition": "США: местный номер $1 в месяц, toll-free $2, входящая местная минута $0.012, toll-free минута $0.037, запись $0.0035. Это сверху Fin Voice outcome.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.012,
+      "unit": "US local inbound minute",
+      "evidence_status": "fact",
+      "source_ids": ["src_phone", "src_ic_outcomes", "src_usage"]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Клиент задаёт вопрос в чате или почте",
+      "chain": [
+        "входящий разговор",
+        "ответ Fin или procedure",
+        "молчание, подтверждение, настроенный handoff или бесплатная эскалация",
+        "не больше одного outcome",
+        "отдельный Pro conversation, если модуль включён",
+        "seat человека, только если случай всё ещё надо обработать"
+      ],
+      "billable_links": [
+        "Ответ и молчание или подтверждение создают 1 outcome по $0.99",
+        "Настроенный procedure handoff создаёт 1 outcome по $0.99 и не увеличивает resolution rate",
+        "Просьба о человеке и эскалация по умолчанию создают 0 outcomes",
+        "Ответ Fin или сотрудника при включённом Pro создаёт ещё 1 conversation по отдельной сетке"
+      ],
+      "factor": {"low": 0.4, "base": 0.76, "high": 0.9}
+    },
+    {
+      "business_action": "Клиент звонит, и Fin отвечает",
+      "chain": [
+        "звонок",
+        "хотя бы один ответ",
+        "разъединение по любой причине",
+        "один voice outcome",
+        "номер и минуты"
+      ],
+      "billable_links": [
+        "Ответ и разъединение создают 1 voice outcome по $1.99",
+        "Минуты и номер создают отдельный телефонный счёт. Длительность в $1.99 не входит"
+      ],
+      "factor": {"low": 0.5, "base": 0.8, "high": 0.95}
+    },
+    {
+      "business_action": "Fin квалифицирует лид",
+      "chain": [
+        "разговор с лидом",
+        "routing outcome",
+        "qualification по $9.99 или self-serve по $0.99"
+      ],
+      "billable_links": [
+        "Исход, который не переключили на Self-serve, создаёт 1 qualification по $9.99"
+      ],
+      "factor": {"low": 0, "base": 0, "high": 1}
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 157.9,
+      "currency": "USD",
+      "components": [
+        {"name": "base_includes_50", "amount": 49},
+        {"name": "outcomes_above_50", "amount": 108.9}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 1599.8,
+      "currency": "USD",
+      "components": [
+        {"name": "essential_seats", "amount": 95},
+        {"name": "fin_outcomes", "amount": 1504.8}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 9794,
+      "currency": "USD",
+      "components": [
+        {"name": "advanced_seats", "amount": 1275},
+        {"name": "fin_outcomes", "amount": 7524},
+        {"name": "fin_voice", "amount": 995}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 49,
+      "currency": "USD",
+      "components": [
+        {"name": "base_includes_50", "amount": 49},
+        {"name": "outcomes_above_50", "amount": 0}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 3104.6,
+      "currency": "USD",
+      "components": [
+        {"name": "essential_seats", "amount": 95},
+        {"name": "fin_outcomes", "amount": 3009.6}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 1272.8,
+      "currency": "USD",
+      "components": [
+        {"name": "early_stage_fee", "amount": 65},
+        {"name": "outcomes_above_allowance", "amount": 1207.8}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 1807.8,
+      "currency": "USD",
+      "components": [
+        {"name": "early_stage_fee", "amount": 451.5},
+        {"name": "outcomes_above_allowance", "amount": 1356.3}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "data_export_fee", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 19197.6,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Base $1599.80 в месяц на 12 ровных месяцев. Та же конфигурация на renewal по annual list $29 за seat становится $1649.80 в месяц. Это list, не цена сделки."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Self-serve и внешний helpdesk без setup fee. Deployment Services без публичной цены. Trial 14 дней без карты."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Отдельной платы за миграцию не опубликовано. Контент всё равно надо подключить."
+    },
+    {
+      "category": "integration",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Плата Intercom за подключение поддерживаемого helpdesk не берётся. Стоимость собственной разработки API не опубликована и в ноль не записывалась."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Публичного прайса партнёра на внедрение нет."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Люди обрабатывают бесплатные эскалации и оплаченные handoff. Часы и ставка часа не заданы."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "База знаний и процедуры остаются на клиенте. Operator может делать часть работы и тратить кредиты."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "В base SMS, WhatsApp, телефон и bulk email приняты равными нулю по объёму. Сами ставки не нулевые: SMS США от $0.06, номер от $1."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "HIPAA и SSO входят в Expert, отдельного audit fee нет."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Обычная поддержка включена. Premier Support без публичной цены."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Платы за выгрузку нет в публичных документах. Доступ к данным кончается с подпиской. Удаление возможно через 30 дней."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Публичные 76% — это resolution rate, а не доля счёта. Молчание после ответа и настроенный handoff тоже создают $0.99. На голосе хватает одного ответа и разъединения.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Outcomes, голос, Pro, письма и SMS сгорают по границе месяца. Seats и номера — запас лицензий. Тихий месяц не гасит пиковый.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "double_counting",
+      "explanation": "Один разговор может оплатить outcome и Pro. Звонок оплачивает $1.99 и минуты. Procedure handoff оплачивает Fin, а человек всё равно обрабатывает случай. Пост на web и mobile — два Messages Sent.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "Alias на 50 адресов — 50 писем. Дубли считаются отдельно. Tour и carousel можно показать одному человеку несколько раз, и каждый показ считается.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Чужой helpdesk держит $49 до 50 outcomes. Early Stage на тех же шести seats идёт $65, затем $451.50 и $677.25. У Pro минимум 500 или 1000 разговоров в зависимости от сетки. Калькулятор не принимает потолок расходов ниже $100.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "Калькулятор не опускается ниже одного full seat даже при 100% resolution. Early Stage всегда считает шесть seats. Plans article одновременно говорит, что минимума нет.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Early Stage нельзя разобрать: Pro, Proactive Support Plus, шесть Copilot и шесть full seats остаются в пакете. SSO, HIPAA и multibrand требуют Expert. Старый routing outcome остаётся по $9.99, пока его не переключат.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "paid_security",
+      "explanation": "SSO и HIPAA не отдельный SKU. Они входят в Expert: $132 за seat в год или $139 в месяц. Uptime SLA платформы от этого плана не зависит.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "Нет таблицы кредитов на действие Operator. Опубликованы и 2000, и 6000 включённых кредитов. AWS Marketplace продаёт кредит по $0.01 без перевода в outcome.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "$19 — цена нового клиента на годовом Essential. List — $29 в год и $39 в месяц. Early Stage стоит $65 против заявленных $903, затем скидка 50% и 25%, потом list. 93% математически не равны $65.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Год и контракт продлеваются сами. Нужно уведомление за 30 дней. Пропущенное уведомление по контракту продлевает его на 12 месяцев. Жёсткий лимит нельзя поставить ниже committed outcomes. Из Early Stage нельзя вернуться.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Исходящий WhatsApp, включая ответы Fin, считается по категории и стране Meta. Входящий WhatsApp в текущей billing-статье бесплатный.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Assumed resolution классифицирует сам Fin. На месячном описании Pro Operator продолжает работать после 6000 кредитов и пишет $0.01, если клиент сам не поставил лимит.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "После окончания подписки данные workspace недоступны. Через 30 дней их можно удалить. Платы за полную выгрузку в документах нет. Fin поверх чужого helpdesk оставляет этот helpdesk у клиента.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Оплата за заявленный результат, а не за место агента, на самом Fin",
+      "Land-and-expand: дешёвый seat и $0.99 на входе, затем Pro, голос, каналы и квалификация",
+      "Скидка первого срока с правом вернуть list на renewal",
+      "Модули и кредиты, которые растут от действий самого продукта",
+      "Пакет Early Stage, который нельзя уменьшить и из которого нельзя выйти с сохранением цены"
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Ставки outcome, seats, SMS, почты и телефона опубликованы и проверены калькулятором. Pro и включение кредитов описаны двумя официальными формулами. $19 не подписано как цена продления."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "Есть жёсткий лимит outcomes и пауза Fin. Assumed resolution, разъединение голоса и Operator без лимита на месячном описании Pro делают месяц плавающим. Неиспользованные 50 outcomes сгорают."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент задаёт procedures, лимит и может выключить Fin. Классификацию молчания и факт разъединения звонка задаёт поведение клиента и логика Fin. Квалификация остаётся по $9.99, пока её не переключат."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "$0.99 за закрытый разговор связано с результатом, а неуспешная эскалация бесплатна. Связь слабеет на assumed resolution, оплаченном handoff и двойном счёте с Pro."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "До 50000 разговоров list линейный, дальше калькулятор перестаёт называть цену. Публичной шкалы скидки за объём нет. Early Stage на том же объёме дорожает по годам."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Один контакт может двигать outcome, Pro conversation, voice outcome, минуты, номер, seat человека и Copilot."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "medium",
+        "rationale": "Месячный self-serve отменяется до конца периода. Год и контракт продлеваются сами, цена может стать list, committed outcomes нельзя обрезать лимитом."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Отдельной платы за выход нет, но данные workspace перестают быть доступны и могут быть удалены через 30 дней. Для Fin на чужом helpdesk выход уже, потому что очередь остаётся в прежней системе."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Chat/email outcome $0.99, qualification $9.99, Fin Voice $1.99, не больше одного outcome на разговор.",
+      "Чужой helpdesk: база $49 включает 50 outcomes, дальше $0.99. Калькулятор на 152 outcomes даёт $149.98.",
+      "List seats: Essential $39/$29, Advanced $99/$85, Expert $139/$132. New-customer Essential в коде витрины: $29 и $19.",
+      "Калькулятор по умолчанию: 200 разговоров, 76%, $150.48 плюс $19, итого $169.48.",
+      "Early Stage: $65, затем $451.50 и $677.25. Включения outcomes 300, 150 и 75. Шесть seats нельзя убрать.",
+      "SLA 99.8% в месяц. Единственное средство — расторжение и возврат предоплаты за остаток после двух месяцев подряд.",
+      "Налоги исключены. Год продлевается без уведомления за 30 дней. Данные можно удалить через 30 дней после окончания."
+    ],
+    "calculations": [
+      "Low: 49 + (160 - 50) * 0.99 = $157.90 в месяц, $0.39475 на входящий разговор.",
+      "Base: 5 * 19 + 1520 * 0.99 = $1599.80 в месяц, $19197.60 за 12 ровных месяцев. Эффективно $0.7999 на разговор.",
+      "Плюс 10% разговоров к base при тех же 5 seats: ещё 152 outcomes и $150.48. Удвоение разговоров даёт stress $3104.60.",
+      "Renewal тех же 5 seats по annual list $29: $1649.80 в месяц, на $50 больше base.",
+      "High list: 15 * 85 + 7600 * 0.99 + 500 * 1.99 = $9794. Минуты телефона не включены.",
+      "51-й outcome на чужом helpdesk поднимает счёт с $49 до $49.99.",
+      "Early Stage на 1520 outcomes: год 1 = 65 + 1220 * 0.99 = $1272.80. Год 2 = 451.50 + 1370 * 0.99 = $1807.80. Год 3 на том же объёме = $2107.80.",
+      "Pro на 2000 разговоров: $400 по сетке $0.20 или $219 по сетке $99 плюс $0.12. На опубликованном примере 6000 разговоров: $1200 или $679. В итоги сценариев не включено.",
+      "Кривая калькулятора для base предлагает 6 seats, не 5. Разница $19 в месяц по цене $19."
+    ],
+    "inferences": [
+      "$19 — цена первого срока для нового клиента, а $29 annual — list, к которой terms разрешают вернуться на renewal.",
+      "Более новая billing-статья Pro вероятнее описывает текущий workspace Intercom, но витрина fin.ai всё ещё показывает рамку $100 и 500 разговоров. Поэтому Pro не попал в итог сценария.",
+      "76% нельзя подставлять как долю счёта, если procedures заканчиваются handoff: такие разговоры оплачиваются и в resolution rate не входят. В base эта доля всё равно взята как гипотеза.",
+      "Высокий сценарий — потолок list. Скидка sales выше этого объёма возможна и не опубликована."
+    ],
+    "hypotheses": [
+      "Доля billable outcomes 0.40 / 0.76 / 0.90 на входящий разговор. Средняя точка равна опубликованному resolution rate только если handoff почти не настроены.",
+      "Доля voice outcomes 0.50 / 0.80 / 0.95 на отвеченный звонок. Документ задаёт правило разъединения, но не долю таких звонков.",
+      "Месячный Pro без лимита может копить кредиты по $0.01, если действуют 6000 кредитов и отсутствие default stop из статьи Pro, а не остановка на 2000 из usage article."
+    ],
+    "contradictions": [
+      "Essential $19/$29 new-customer против list $29 annual и $39 monthly.",
+      "Pro: $0.20 и минимум 500, пример $1200, против $99 за 1000 и пример $679.",
+      "Кредиты Operator: 6000 без остановки против 2000 с остановкой. Early Stage отдельно фиксирует 2000.",
+      "Пример 100 outcomes за $99.50 не равен формуле $49 + 50 * $0.99 = $98.50 и не равен 100 * $0.99.",
+      "Нет минимума seats в plans article против минимума 1 seat в FAQ и калькуляторе.",
+      "Год Fin и 93% против 300 outcomes в месяц и цены $65, которая не равна 7% от $903.",
+      "Входящий WhatsApp бесплатен в billing-статье, но в pricing5_1 ещё есть входящие ставки."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "pro_schedule",
+      "potential_effect": "На объёме base две сетки расходятся на $181 в месяц, на примере 6000 разговоров — на $521.",
+      "risk": "high",
+      "resolving_data": "Цена Pro в Billing нового workspace от 2026-12-11 или строка order form."
+    },
+    {
+      "field": "operator_credit_inclusion_and_default_cap",
+      "potential_effect": "Без default stop счёт кредитов не имеет потолка, пока клиент сам не поставит лимит.",
+      "risk": "high",
+      "resolving_data": "Включение и лимит по умолчанию на новой месячной подписке Pro."
+    },
+    {
+      "field": "renewal_seat_price",
+      "potential_effect": "Пять seats с $19 на $29 добавляют $50 в месяц, $600 в год.",
+      "risk": "medium",
+      "resolving_data": "Зафиксирована ли new-customer ставка в order form на срок продления."
+    },
+    {
+      "field": "high_volume_outcome_discount",
+      "potential_effect": "$9794 в месяц в high — это list, не коммерческое предложение.",
+      "risk": "medium",
+      "resolving_data": "Order form или текущая шкала sales при 7600 outcomes в месяц."
+    },
+    {
+      "field": "deployment_and_premier_prices",
+      "potential_effect": "Услуги запуска могут превысить подписку первого года. Публичной ставки нет.",
+      "risk": "medium",
+      "resolving_data": "Statement of work Launch или Scale и прайс Premier Support."
+    },
+    {
+      "field": "extra_lite_seats",
+      "potential_effect": "Сверх 20 или 50 lite seats цена не опубликована. Большая внутренняя аудитория может потребовать full seats.",
+      "risk": "low",
+      "resolving_data": "Строка lite seat сверх включения в Billing или order form."
+    },
+    {
+      "field": "credits_per_operator_action",
+      "potential_effect": "Разбор базы или генерацию процедур нельзя перевести в деньги до появления весов кредита.",
+      "risk": "medium",
+      "resolving_data": "Таблица кредитов на анализ, тест и написание procedure."
+    },
+    {
+      "field": "realized_price",
+      "potential_effect": "Публичного инвойса или тендера с ценой сделки нет. Кейс объёма не заменяет ставку.",
+      "risk": "medium",
+      "resolving_data": "Текущий order form или инвойс со ставкой outcome, ценой seat и commit."
+    }
+  ],
+  "sources": [
+    {"id": "src_home", "title": "Fin homepage", "url": "https://fin.ai/", "retrieved_at": "2026-12-11"},
+    {"id": "src_pricing", "title": "Fin pricing", "url": "https://fin.ai/pricing", "retrieved_at": "2026-12-11"},
+    {"id": "src_calc_js", "title": "Pricing calculator script", "url": "https://fin.ai/_next/static/immutable/chunks/2qizhc_ql8yx6.js", "retrieved_at": "2026-12-11"},
+    {"id": "src_ratecard", "title": "pricing5_1 rate card", "url": "https://fin.ai/_next/static/immutable/chunks/3qrruse71m4mb.js", "retrieved_at": "2026-12-11"},
+    {"id": "src_fin_outcomes", "title": "Fin pricing: Outcomes", "url": "https://fin.ai/help/en/articles/13975800-fin-pricing-outcomes", "retrieved_at": "2026-12-11"},
+    {"id": "src_ic_outcomes", "title": "Fin AI Agent outcomes", "url": "https://www.intercom.com/help/en/articles/8205718-fin-ai-agent-outcomes", "retrieved_at": "2026-12-11"},
+    {"id": "src_plans", "title": "Fin and Intercom plans explained", "url": "https://www.intercom.com/help/en/articles/9061614-fin-and-intercom-plans-explained", "retrieved_at": "2026-12-11"},
+    {"id": "src_usage", "title": "Usage-based channels", "url": "https://www.intercom.com/help/en/articles/9061703-usage-based-channels", "retrieved_at": "2026-12-11"},
+    {"id": "src_pro", "title": "Fin pricing: Pro add-on", "url": "https://fin.ai/help/en/articles/17243506-fin-pricing-pro-add-on", "retrieved_at": "2026-12-11"},
+    {"id": "src_early", "title": "Early Stage program", "url": "https://www.intercom.com/help/en/articles/15359850-early-stage-program", "retrieved_at": "2026-12-11"},
+    {"id": "src_terms", "title": "Subscription terms", "url": "https://www.intercom.com/legal/terms-and-policies", "retrieved_at": "2026-12-11"},
+    {"id": "src_sla", "title": "Service Level Agreement", "url": "https://www.intercom.com/legal/service-level-agreement", "retrieved_at": "2026-12-11"},
+    {"id": "src_cancel", "title": "Cancel a subscription", "url": "https://www.intercom.com/help/en/articles/9088378-how-to-cancel-your-subscription", "retrieved_at": "2026-12-11"},
+    {"id": "src_phone", "title": "Phone pricing", "url": "https://www.intercom.com/help/en/articles/8488934-phone-pricing", "retrieved_at": "2026-12-11"},
+    {"id": "src_psp", "title": "Proactive Support Plus", "url": "https://www.intercom.com/help/en/articles/9061648-proactive-support-plus-add-on", "retrieved_at": "2026-12-11"},
+    {"id": "src_contract", "title": "Billing on a contract", "url": "https://www.intercom.com/help/en/articles/9271870-understand-how-billing-works-on-contract", "retrieved_at": "2026-12-11"},
+    {"id": "src_limits", "title": "Fin usage alerts and limits", "url": "https://fin.ai/help/en/articles/13975777-manage-fin-usage-alerts-and-limits", "retrieved_at": "2026-12-11"},
+    {"id": "src_faqs", "title": "Fin FAQs", "url": "https://fin.ai/help/en/articles/13975799-faqs", "retrieved_at": "2026-12-11"},
+    {"id": "src_deploy", "title": "Deployment Services", "url": "https://fin.ai/deployment-services", "retrieved_at": "2026-12-11"},
+    {"id": "src_aws", "title": "AWS Marketplace listing", "url": "https://aws.amazon.com/marketplace/pp/prodview-5hc7hc5bz2vu6", "retrieved_at": "2026-12-11"}
+  ]
+}

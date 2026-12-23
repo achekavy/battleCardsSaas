@@ -1,0 +1,700 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Ступенчатая предоплата за запас контактов: план CDP по всей базе плюс каналы по достижимым контактам. Доставка SMS и Viber в эту цену не входит.",
+    "hidden_driver": "Не число писем, а уровень хранимой базы и отдельно уровень контактов каждого канала. Рядом остаются непрозрачные лимит сообщений и платные запуски сценариев.",
+    "main_risk": "Скачок ступени и оплата неактивных контактов плюс доставка SMS/Viber, которую калькулятор не показывает. На книге other Universum до 50 000 контактов дороже, чем Professional со всеми каналами по отдельности.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "eSputnik",
+    "version": "CDP calculator, country book other, retrieved 2026-12-11",
+    "as_of": "2026-12-11",
+    "geography": "other",
+    "currency": "USD",
+    "tax_mode": "list prices exclude VAT and other indirect taxes",
+    "assumptions": [
+      "Страна не задана: сервер отдал countryCode=other и USD, потому что запрос определился как Montenegro.",
+      "Новый prepaid-клиент, помесячная оплата, один аккаунт, без годовой скидки.",
+      "Low: Basic + Email, 25 000 контактов. Base: дефолт калькулятора, Professional + Email, 100 000. High: Professional + Email + доступ к SMS и Viber, 500 000, доставка не включена.",
+      "Книга ua/UAH и книги us/eu в итоги не входят."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Калькулятор показывает цену без обращения в продажи, но сам называет её приблизительной.",
+      "Basic равен 0: платите за каналы. AI-модули в письмах равны 0 и требуют Professional.",
+      "Universum включает девять каналов. Бейдж -36% не является скидкой в формуле.",
+      "FAQ обещает отсутствие платы за send, но там же описаны пакет сообщений и платные запуски.",
+      "0.0038 USD за Viber не заменяет минимум 204.77 EUR на тарифной странице."
+    ],
+    "formula": "Invoice_month = CDP(plan, all_contacts) + Channels(reachable_contacts) + WebsiteRecom(all_contacts) + WorkflowLaunchOverage + MessageVolumeOverage + PassThrough_SMS_Viber + Taxes. Первые три слагаемых берутся из публичной сетки. Остальные в калькуляторе не посчитаны. Налоги в list price не входят.",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "public_working"
+    ],
+    "searched_locations": [
+      "https://esputnik.com/uk/pricing",
+      "https://esputnik.com/pricing",
+      "https://esputnik.com/pricing.md",
+      "script#prices-calculator-data",
+      "https://cdn.esputnik.com/build/assets/prices-DCRPJKlD.js",
+      "https://esputnik.com/uk/prices-data",
+      "https://esputnik.com/uk/vartist-sms-rozsylky",
+      "https://esputnik.com/uk/viber-rozsylky",
+      "https://docs.esputnik.com/docs/faq-billing"
+    ],
+    "formula": "Сумма считается в браузере по JSON, встроенному в страницу. Ставки отдаёт сервер, итог складывает frontend. На Universum девять каналов дают 0. Рекомендации на сайте остаются платными. Если цена ступени не найдена, функция возвращает 0.",
+    "test_results": [
+      "Повтор одного входа даёт тот же итог: Professional + Email, 100 000, other = 349 + 275 = 624 USD.",
+      "Basic + Email, 25 000 = 96 USD.",
+      "Professional + Email + SMS + Viber, 500 000 = 1179 + 928 + 270 + 270 = 2647 USD без доставки.",
+      "Universum, 100 000 = 799 USD. С рекомендациями на сайте: 799 + 399 = 1198 USD.",
+      "Professional + Email: 370 USD на 50 000 и 502 USD на 75 000."
+    ],
+    "discrepancies": [
+      "pricing.md от 2026-07-31 описывает украинскую книгу в гривне и на 1 000 000 контактов ставит индивидуальный тариф. Живой JSON книги ua на 2026-12-11 содержит числа и для 1 000 000.",
+      "Бейдж -36% не вычитается из JSON-цены Universum. На книге other до 50 000 Universum дороже Professional плюс все девять каналов.",
+      "Страницы SMS и Viber не собирают полный счёт. Их числовые сетки в prices-data имеют publish_status 0.",
+      "Форма консультации на странице цен цену не считает и калькулятором не является."
+    ]
+  },
+  "meters": [
+    {
+      "name": "CDP contacts",
+      "definition": "Все профили аккаунта. Email и телефон в одном профиле — один контакт. Неактивные и отписавшиеся входят, удалённые не входят.",
+      "aggregation": "max stock, hard tier cap",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "profile",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_billing",
+        "s_delete",
+        "s_calc_js"
+      ]
+    },
+    {
+      "name": "Channel contacts",
+      "definition": "Email по адресам, SMS/Viber/Telegram по телефонам, Web Push и Mobile Push по токенам, In-App по device id. App Inbox и виджеты идут по всей базе.",
+      "aggregation": "max stock per channel",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "reachable contact / month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_calc_js",
+        "s_calc_json"
+      ]
+    },
+    {
+      "name": "Website recommendations",
+      "definition": "Отдельная плата по всей базе на любом плане, включая Universum.",
+      "aggregation": "max stock",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "contact tier / month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_calc_js"
+      ]
+    },
+    {
+      "name": "Workflows and launches",
+      "definition": "Активные сценарии 10/75/200/unlim. Запуски на контакт 5/25/unlim/unlim. Докупка запуска есть, публичной ставки нет.",
+      "aggregation": "sum of launches; concurrent cap of workflows",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "launch",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_pricing",
+        "s_billing"
+      ]
+    },
+    {
+      "name": "Message volume",
+      "definition": "Дневной и месячный пакет описан в FAQ. Письмо с ошибкой доставки считается отправленным. К калькулятору CDP ставка не привязана.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "sent message",
+      "evidence_status": "hypothesis",
+      "source_ids": [
+        "s_billing"
+      ]
+    },
+    {
+      "name": "SMS part and delivered Viber",
+      "definition": "Вне канальной подписки. SMS — за отправленную часть. Viber — за доставленное и с месячным минимумом, остаток сгорает.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "message",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s_sms",
+        "s_viber_tariff",
+        "s_viber_mkt"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Хранить клиента с email и телефоном",
+      "chain": [
+        "профиль",
+        "CDP-лимит",
+        "лимит Email",
+        "лимиты SMS, Viber и Telegram",
+        "лимиты push"
+      ],
+      "billable_links": [
+        "1 профиль = 1 CDP-контакт",
+        "адрес добавляет канал Email",
+        "номер добавляет каждый подключённый телефонный канал"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 2,
+        "high": 5
+      }
+    },
+    {
+      "business_action": "Отправить одно промо-сообщение",
+      "chain": [
+        "запуск",
+        "отправка",
+        "ошибка email всё равно считается",
+        "части SMS",
+        "доставленный Viber",
+        "открытие без отдельной цены"
+      ],
+      "billable_links": [
+        "запуск может упереться в квоту сценариев",
+        "SMS создаёт pass-through на каждую часть",
+        "Viber создаёт pass-through на доставку и съедает месячный минимум"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 3
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 96,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "cdp_basic",
+          "amount": 0
+        },
+        {
+          "name": "email_channel",
+          "amount": 96
+        },
+        {
+          "name": "pass_through",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 624,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "cdp_professional",
+          "amount": 349
+        },
+        {
+          "name": "email_channel",
+          "amount": 275
+        },
+        {
+          "name": "ai_group",
+          "amount": 0
+        },
+        {
+          "name": "pass_through",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 2647,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "cdp_professional",
+          "amount": 1179
+        },
+        {
+          "name": "email_channel",
+          "amount": 928
+        },
+        {
+          "name": "sms_channel_access",
+          "amount": 270
+        },
+        {
+          "name": "viber_channel_access",
+          "amount": 270
+        },
+        {
+          "name": "delivery",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 502,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "professional_email_75000",
+          "amount": 502
+        },
+        {
+          "name": "professional_email_50000",
+          "amount": 370
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 1054,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "professional_email_200000",
+          "amount": 1054
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 7488,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "platform_12x624",
+          "amount": 7488
+        },
+        {
+          "name": "implementation",
+          "amount": null
+        },
+        {
+          "name": "pass_through",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 624,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "platform_month",
+          "amount": 624
+        },
+        {
+          "name": "renewal_uplift",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "next_period_if_autorenewal_off",
+          "amount": 0
+        },
+        {
+          "name": "export_and_migration",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 7488,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Двенадцать месяцев base без налога и без доставки. Это list price, не цена сделки."
+    },
+    {
+      "category": "onboarding",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Бесплатная консультация новым клиентам. Дальнейшее внедрение публичной цены не имеет."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Для квалифицированных Professional и Universum перенос заявлен. Трудозатраты клиента не оценены."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "API и плагины входят в планы. Часы разработки не опубликованы."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Агентское меню есть, актуальной ставки нет."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Нет ни часов, ни стоимости часа."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Один шаблон письма бесплатный. Производство кампаний не тарифицировано публично."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Доставка SMS/Viber не посчитана. На украинской странице минимум Viber 204.77 EUR, на маркетинговой — 0.0038 и 0.002 USD."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Согласие и аутентификация домена на клиенте. Платного аудита в прайсе нет."
+    },
+    {
+      "category": "support",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Чат и email входят во все планы. Отдельного платного уровня и SLA credits не найдено."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Следующий период можно не продлевать. Плата за CSV не опубликована. Стоимость параллельной миграции неизвестна."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Подписка продаёт запас контактов. Доставка и часть квот продают поток сообщений и запусков.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "С 50 000 до 75 000 Professional + Email дорожает с 370 до 502 USD. Лишний контакт либо молчит, либо оплачивает всю ступень.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "AI-группа в письмах форсирует Professional. Universum выгоднее набора каналов только с 75 000 контактов на книге other.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "Отписавшиеся занимают лимит, пока их не удалить. Удаление обратимо при новой отправке на тот же адрес.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Канальная плата SMS и Viber не покрывает доставку.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "Неиспользованные сообщения и неиспользованный минимум Viber сгорают.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Автопродление, пять дней grace, списание остатка сообщений и право сменить цену на следующем периоде.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Лимит сообщений и цена лишнего запуска есть в биллинге и отсутствуют в калькуляторе.",
+      "evidence_status": "hypothesis"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Дочерний аккаунт на тарифе по базе платит отдельно.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Экспорт CSV ограничен по времени и ролям. Удаление аккаунта идёт через поддержку, а условия возврата в двух текстах договора расходятся.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по географии: четыре книги, причём US и EU — одни числа в разных валютах, а other держит более высокий пол Universum.",
+      "Land-and-expand: Basic за 0 и платные каналы, AI поднимает клиента на Professional.",
+      "Налог на рост базы, а не на отправленные письма, в публичном калькуляторе.",
+      "Перенос риска объёма доставки и неиспользованного минимума Viber на клиента.",
+      "Модульная монетизация каналов и рекомендаций на сайте."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Сетка CDP и формула сложения публичны и воспроизводятся. Доставка, лимит писем, цена запуска и годовая цена — нет."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "Пока база внутри ступени, платформа фиксирована. Ступень, включение канала и трафик SMS/Viber цену ломают."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент выбирает каналы, чистит базу и отключает автопродление. Импорт, отписки и токены увеличивают запас без отдельного согласия на счёт."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Цена привязана к размеру аудитории, а не к выручке и не к успешным доставкам email. Для редких рассылок по большой базе это дорого относительно результата."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "Цена Professional + Email на контакт падает с 0.01212 USD на 25 000 (207 + 96) до 0.00624 USD на 100 000 и до 0.004214 USD на 500 000 (1179 + 928). Переход идёт ступенью, а не гладко."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Один человек занимает CDP и каждый подключённый канал. AI связан с планом. Доставка связана с каналом, но платится отдельно."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "medium",
+        "rationale": "Одностороннее изменение цены на продлении, предоплата, блокировка без возврата при спаме и расхождение украинской оферты с английскими terms."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Отдельной платы за CSV не найдено, но полный перенос сценариев не описан, а параллельная работа двух платформ в кейсе длилась недели."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Калькулятор CDP публичный: итог считается в браузере по встроенному JSON.",
+      "Для этой загрузки книга other, валюта USD. Дефолт — 100 000 контактов, Professional и Email, 624 USD в месяц.",
+      "Basic в прайсе отсутствует и в коде даёт 0. Девять каналов на Universum дают 0. Рекомендации на сайте платные всегда.",
+      "Превышение лимита контактов не доначисляет цену: лишние контакты не получают сообщения.",
+      "Тарифы на сайте без НДС. Оплата предоплатная. Цену можно изменить на обновлённый план."
+    ],
+    "calculations": [
+      "Basic + Email, 25 000 = 96 USD, 0.00384 USD на контакт в месяц.",
+      "Professional + Email, 100 000 = 624 USD, 0.00624 USD на контакт.",
+      "Professional + Email + доступ SMS + доступ Viber, 500 000 = 2647 USD без доставки.",
+      "Ступень 50 000 → 75 000 для Professional + Email: 370 → 502 USD, скачок 132 USD.",
+      "Удвоение базы 100 000 → 200 000: 624 → 1054 USD.",
+      "Первый год base без скидки: 624 × 12 = 7488 USD.",
+      "На книге other Universum дороже Professional плюс все девять каналов на 5 000–50 000 и дешевле начиная с 75 000."
+    ],
+    "inferences": [
+      "Публичная модель монетизирует хранимую аудиторию и число каналов. Объём email-кампаний в калькуляторе почти не виден, поэтому редкая рассылка по большой базе не дешевеет.",
+      "Один сценарий, который пишет в несколько каналов, не увеличивает подписку повторно, но включает pass-through на SMS и Viber.",
+      "Книги US и EU с одинаковыми числами в долларах и евро — ценовая дискриминация по валюте, а не курс."
+    ],
+    "hypotheses": [
+      "Текущий self-serve Professional на книге other может всё же иметь пакет сообщений и платные запуски, несмотря на формулировку FAQ про отсутствие платы за send.",
+      "Минимум Viber 204.77 EUR может не быть минимумом для клиента книги other.",
+      "Пол Universum 799 USD до 100 000 на книге other — отдельное региональное условие, а не ошибка выгрузки."
+    ],
+    "contradictions": [
+      "pricing.md от 31 июля 2026 устарел относительно живого JSON на уровне 1 000 000 контактов украинской книги.",
+      "FAQ одновременно отрицает плату за send и описывает лимит сообщений и платные запуски.",
+      "Оферта: 12 месяцев неактивности без возврата. Английские terms: 24 месяца и пропорциональный возврат, если аккаунт удалил исполнитель.",
+      "Viber: 0.0038/0.002 USD на одной странице и минимум 204.77 EUR на другой. Украинская книга в гривне не является пересчётом книги other: на 100 000 контактов Professional 13 743 UAH и Email 10 788 UAH против 349 USD и 275 USD."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "Ставка доставки SMS и Viber для книги other",
+      "potential_effect": "Может превысить платформенную подписку. Минимум Viber на украинской странице уже 204.77 EUR в месяц.",
+      "risk": "high",
+      "resolving_data": "Действующий прайс частей SMS, доставленных Viber и месячного минимума в валюте договора."
+    },
+    {
+      "field": "Лимит сообщений и цена лишнего запуска",
+      "potential_effect": "Рассылки остановятся или появятся в счёте по ставке, которой нет в калькуляторе.",
+      "risk": "high",
+      "resolving_data": "Карточка текущего плана Professional: есть ли пакет писем и сколько стоит один запуск сверх лимита."
+    },
+    {
+      "field": "Годовая скидка и индексация продления",
+      "potential_effect": "7 488 USD — только двенадцать текущих месяцев, не цена второго года.",
+      "risk": "medium",
+      "resolving_data": "Order form с процентом годовой оплаты и правилом изменения цены."
+    },
+    {
+      "field": "Цена реальной сделки и postpaid",
+      "potential_effect": "List price не равен закрытому договору. Postpaid Basic, Extended и Pro считаются в аккаунте.",
+      "risk": "medium",
+      "resolving_data": "Счёт или order form с датой, валютой и уровнем контактов."
+    },
+    {
+      "field": "Внедрение и выход",
+      "potential_effect": "Первый год и смена платформы могут стоить больше подписки.",
+      "risk": "medium",
+      "resolving_data": "Оценка часов и ставка, плюс состав выгрузки сценариев и истории."
+    },
+    {
+      "field": "Какая оферта применяется к неактивности",
+      "potential_effect": "Срок 12 или 24 месяца и наличие возврата меняют судьбу остатка на балансе.",
+      "risk": "medium",
+      "resolving_data": "Версия оферты в аккаунте и договор с региональным лицензиатом."
+    }
+  ],
+  "sources": [
+    {
+      "id": "s_pricing",
+      "title": "Ціни на омніканальну CDP",
+      "url": "https://esputnik.com/uk/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_calc_json",
+      "title": "prices-calculator-data",
+      "url": "https://esputnik.com/uk/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_calc_js",
+      "title": "prices-DCRPJKlD.js",
+      "url": "https://cdn.esputnik.com/build/assets/prices-DCRPJKlD.js",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_pricing_md",
+      "title": "eSputnik pricing.md",
+      "url": "https://esputnik.com/pricing.md",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_prices_data",
+      "title": "prices-data",
+      "url": "https://esputnik.com/uk/prices-data",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_billing",
+      "title": "FAQ: Billing",
+      "url": "https://docs.esputnik.com/docs/faq-billing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_offer",
+      "title": "Публічна оферта eSputnik",
+      "url": "https://esputnik.com/uk/umovy-vykorystannya-servisu",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_terms_en",
+      "title": "Terms of Use",
+      "url": "https://docs.esputnik.com/docs/terms-of-use",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_viber_tariff",
+      "title": "Ціни на Viber-розсилки",
+      "url": "https://esputnik.com/uk/viber-rozsylky",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_viber_mkt",
+      "title": "Viber marketing page",
+      "url": "https://esputnik.com/uk/viber",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_sms",
+      "title": "Вартість SMS-розсилок",
+      "url": "https://esputnik.com/uk/vartist-sms-rozsylky",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_contacts",
+      "title": "Using the All Contacts Tab",
+      "url": "https://docs.esputnik.com/docs/using-the-all-contacts-tab",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_delete",
+      "title": "Contact Management Options",
+      "url": "https://docs.esputnik.com/docs/contact-management-options",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_workflows",
+      "title": "Introduction to Workflows",
+      "url": "https://docs.esputnik.com/docs/introduction-to-workflows",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_users",
+      "title": "Managing Users",
+      "url": "https://docs.esputnik.com/docs/user-management",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_rate",
+      "title": "Rate Limits",
+      "url": "https://docs.esputnik.com/reference/rate-limits",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s_case",
+      "title": "Кейс Prometheus",
+      "url": "https://esputnik.com/uk/blog/kejs-prometheus-migraciya-na-esputnik-bez-vtrati-reputaciyi",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

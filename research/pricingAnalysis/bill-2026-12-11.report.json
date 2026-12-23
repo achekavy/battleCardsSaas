@@ -1,0 +1,693 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Прямой клиент платит за пользователя AP/AR по открытому тарифу: $49, $65 или $89 в месяц, и отдельно за каждый платёж. ACH и чек стоят фикс, карта и instant — процент от суммы. Софт Spend & Expense стоит $0: в отчётности это interchange, который платит поставщик, плюс процент на деньги клиента, пока платёж идёт.",
+    "hidden_driver": "Число и способ выплат, а не штат. В квартале, закончившемся 30 сентября 2026, транзакционная выручка AP/AR была $137.7 млн против $62.7 млн подписки. Pay by Card берёт 2.9% суммы: $100 000 картой стоят $2 900, те же 20 платежей по ACH — $11.80.",
+    "main_risk": "Открытая цена места не фиксирует счёт и не фиксирует следующий год. Оферта позволяет поднять сборы с уведомлением и не возвращает текущий период. Заказ может быть неотменяемой предоплатой. Скидка approver-only, procurement add-on, маржа FX и годовая цена не опубликованы.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "BILL Holdings, Inc. (BILL)",
+    "version": "Прайс снят 2026-12-11; оферта от 2025-02-10 действует до 2026-12-31; замена оферты с 2027-01-01; 10-Q за квартал, закончившийся 2026-09-30; заказ Missoula от 2025-02-05 на срок 2025-12-25 — 2027-03-24",
+    "as_of": "2026-12-11",
+    "geography": "United States",
+    "currency": "USD",
+    "tax_mode": "налоги сверху, по адресу биллинга",
+    "assumptions": [
+      "Новый прямой SMB в США, не бухгалтерская фирма и не банк-партнёр",
+      "Валюта USD, налог не включён",
+      "Оплата помесячно по открытому прайсу; годовая скидка не опубликована, поэтому год = 12 месячных list price",
+      "Low: 2 пользователя Essentials, 40 ACH плательщика, 10 чеков, 20 ACH получателя",
+      "Base: 5 пользователей Team, 200 ACH, 40 чеков, 80 ACH получателя, пять карточных платежей по $2 000",
+      "High: 15 feature-пользователей Corporate, 800 ACH, 100 чеков, 200 ACH получателя, 20 USD-wire, 30 карточных платежей по $5 000; approver-only не включены, потому что их цена не опубликована",
+      "Скидка с list price декабря 2026 не применяется. Скидка Missoula относится только к тому заказу"
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Essentials $49, Team $65, Corporate $89 за пользователя в месяц. Enterprise — по запросу. FAQ прямо говорит, что итог зависит от плана, числа пользователей и объёма платежей.",
+      "Spend & Expense — $0 за пользователя и без software fee. На странице rewards написано, что нет initiation fee и скрытых платежей. В 10-Q выручка Spend & Expense определена как interchange по Divvy Card.",
+      "Виртуальная карта для плательщика помечена Free. Поставщик платит interchange эмитенту, и BILL признаёт его выручкой.",
+      "Пробная страница говорит о $0.59 за ACH. Это не описание карты (2.9%) и instant (1% с полом $9.99 и потолком $100).",
+      "Approver-only на Corporate и Enterprise дешевле полного места, но сумма скидки не напечатана. На Essentials и Team каждый пользователь, включая согласующего, — полное место.",
+      "Безлимитные purchase requesters входят в Corporate. На Essentials и Team закупки — add-on без цены. Безлимитное хранилище заявлено у Corporate; цены за гигабайт нет.",
+      "Бесплатные Basic Payables и Basic Receivables есть в help: без sync, согласований и платежей не-BILL контрагентам. Более широкий Basic прямо сидит на transaction fees. Карточки прайса этот план не показывают.",
+      "Консоль бухгалтера — $49 в месяц плюс оптовая цена за сущность клиента, не за сотрудника фирмы. Ставка за клиента не опубликована."
+    ],
+    "formula": "Invoice = Seats(plan, role, users) + ProcurementAddOn + PayorFees(rail, count, amount) + ReceiverFees + ExceptionFees + Form1099 + FxMargin + CardholderFees + Services - Discounts + Taxes. Spend & Expense software = 0. Открытого minimum spend для прямого SMB нет. Подписанный заказ может сделать предоплату неотменяемой.",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": ["public_working", "lead_form_only"],
+    "searched_locations": [
+      "https://www.bill.com/product/pricing — статические ставки и сетка комиссий, без полей объёма и без итога",
+      "https://www.bill.com/lp/trial — заявка на демо, расчёта нет",
+      "Help по подписке и биллингу — смена плана внутри продукта, публичного оценщика нет",
+      "Отдельный URL калькулятора на bill.com, который возвращает сумму, не найден",
+      "Архив 2025 года для этой страницы в этом проходе не отдался",
+      "Публичный marketplace-листинг с метром не найден",
+      "Чужие страницы, которые умножают открытые ставки, калькулятором BILL не считались"
+    ],
+    "formula": "Страница печатает цену единицы и сама её не умножает. Итог ниже — произведение напечатанных ставок. Enterprise, скидка approver-only, procurement add-on, маржа FX и опт бухгалтерам ставки не имеют.",
+    "test_results": [
+      "2 пользователя Essentials, 40 ACH, 10 чеков, 20 входящих ACH: $153.30 в месяц. Ставки $49, $0.59 и $1.99 на повторных загрузках 2026-12-11 те же.",
+      "5 пользователей Team и базовый микс платежей, включая $10 000 картой: $859.80 в месяц.",
+      "15 пользователей Corporate и высокий микс: $6 873.80 в месяц. Approver-only в сумму не входит.",
+      "Enterprise не возвращает число. Форма демо не отправлялась."
+    ],
+    "discrepancies": [
+      "Страница не рисует итог. Итоги посчитаны по напечатанным ставкам.",
+      "Матрица включает API на всех планах, а SSO и multi-entity — на Corporate. Карточка Enterprise перечисляет API, SSO и multi-entity как добавку поверх Corporate.",
+      "На одной странице сеть то больше 4 млн поставщиков, то 8 млн. В 10-Q — больше 9 млн участников сети. Определения разные."
+    ]
+  },
+  "meters": [
+    {
+      "name": "AP/AR user",
+      "definition": "На Essentials и Team каждый пользователь — полное место по цене плана. Corporate и Enterprise обещают более дешёвое approver-only место без опубликованной ставки. Держатели карт Spend & Expense местами AP/AR не являются. Неполный цикл всё равно оплачивается целиком, пропорциональный возврат не положен.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "user per month",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_tos"]
+    },
+    {
+      "name": "Payer ACH or ePayment",
+      "definition": "Одна комиссия за каждый ACH или ePayment с банка, BILL Balance или BILL Cash Account. List price 11 декабря 2026 — $0.59 независимо от суммы.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.59,
+      "unit": "payment",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing"]
+    },
+    {
+      "name": "Mailed check",
+      "definition": "Обычный чек, который BILL печатает и отправляет, — $1.99. Ускоренная почта: overnight $24.99, два дня $19.99, три дня $14.99. Аннулирование чека — $25, возвращённого почтой — $3.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 1.99,
+      "unit": "check",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing"]
+    },
+    {
+      "name": "Pay by card",
+      "definition": "Плательщик финансирует платёж кредитной или дебетовой картой. BILL берёт 2.9% суммы и дальше платит поставщику ACH, чеком или виртуальной картой. Страница продукта говорит, что получателю отдельную комиссию за это не начисляют. Ускоренный чек добавляет почтовый тариф сверху. Международная карта добавляет курс и другие неопубликованные сборы. Комиссия исходного карточного платежа не возвращается при диспуте.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.029,
+      "unit": "fraction of payment amount",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_paybycard", "src_tos"]
+    },
+    {
+      "name": "Instant payment",
+      "definition": "1.0% суммы при фондировании с банка или баланса, минимум $9.99 и максимум $100. Ниже $999 работает пол, выше $10 000 — потолок.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.01,
+      "unit": "fraction of payment amount, bounded",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing"]
+    },
+    {
+      "name": "International payout",
+      "definition": "Международный USD wire — $19.99, и эту комиссию можно переложить на получателя. Wire или local transfer в местной валюте без sending fee, но с курсом, в который включена неопубликованная маржа. Отмена после фиксации курса оставляет убыток от пересчёта на клиенте.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 19.99,
+      "unit": "USD wire",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_intl", "src_help_rails"]
+    },
+    {
+      "name": "Receiver ACH",
+      "definition": "В сетке получателя ACH или ePayment стоит отдельные $0.59. Отказ от этой комиссии для бесплатного Basic-получателя не найден.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.59,
+      "unit": "received ACH",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing"]
+    },
+    {
+      "name": "Receiver card, instant transfer, mailed invoice",
+      "definition": "Приём карточного платежа — 2.9%. Instant transfer получателю — 1.25% с минимумом $1. Бумажный инвойс — $1.99.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.029,
+      "unit": "received card payment or mailed invoice",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing"]
+    },
+    {
+      "name": "Payment exceptions",
+      "definition": "Неуспешный ACH после того, как получатель уже получил деньги, — $50. Повторное списание после срыва фондирования — $25. В заказе Missoula те же $50 названы NSF.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 50,
+      "unit": "failed ACH after the receiver is paid",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_missoula"]
+    },
+    {
+      "name": "1099 filing and delivery",
+      "definition": "За каждую форму: $2.99 в IRS, $1.99 через консоль бухгалтера, $1.49 прямой штат, $1.99 почта поставщику. Это годовой поток, не включённый в место.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 2.99,
+      "unit": "1099 form",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing"]
+    },
+    {
+      "name": "Virtual card and Divvy card",
+      "definition": "На счёте плательщика виртуальная карта и Divvy-карта стоят $0 комиссией BILL. Годовой и покартачной платы нет. Interchange платит поставщик. Rewards уменьшают эту выручку. Поздние, валютные и трансграничные сборы отнесены к карточному договору, суммы на прайсе нет.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0,
+      "unit": "card disbursement on the payer invoice",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing", "src_10q", "src_cards"]
+    },
+    {
+      "name": "Divvy rewards points",
+      "definition": "Множитель категории действует на первые $5 000 трат месяца, дальше — ставка Everything Else. Кэш — $520 за 100 000 баллов. Месяц ниже 30% кредитной линии сжигает баллы этого месяца. Первое погашение через 12 месяцев. Иностранные операции баллов не дают. Таблицу BILL может менять.",
+      "aggregation": "sum",
+      "quota": 5000,
+      "overage_rate": null,
+      "unit": "point per eligible dollar, then a lower multiplier",
+      "evidence_status": "fact",
+      "source_ids": ["src_rewards", "src_rewards_legal", "src_10q"]
+    },
+    {
+      "name": "Foreign-exchange margin",
+      "definition": "Маржа — разница между оптовым курсом, который получает BILL, и курсом платежа. Она называется в момент операции, постоянного спреда в базисных пунктах нет.",
+      "aggregation": "unknown",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "undisclosed margin on converted amount",
+      "evidence_status": "fact",
+      "source_ids": ["src_intl", "src_pricing", "src_tos"]
+    },
+    {
+      "name": "Accountant client entity",
+      "definition": "Фирма платит $49 в месяц за консоль и оптовую цену по числу клиентских сущностей и продуктов, а не по числу своих сотрудников. Ставка и ступени скидки не опубликованы.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "client entity",
+      "evidence_status": "fact",
+      "source_ids": ["src_pricing"]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Оплатить один счёт поставщика",
+      "chain": [
+        "счёт поставщика",
+        "место согласующего, если он ещё не куплен",
+        "выбор рельса",
+        "одна выплата",
+        "комиссия получателя, если он на BILL",
+        "interchange поставщика, если выплата виртуальной картой",
+        "исключение, если фондирование сорвалось или чек аннулирован",
+        "1099 в конце года",
+        "процент на деньги, пока платёж клирится"
+      ],
+      "billable_links": [
+        "Новый согласующий на Essentials или Team — ещё одно полное место на весь цикл, а не на один счёт",
+        "Банковский ACH — $0.59 у плательщика",
+        "Сетка получателя добавляет ещё $0.59; отказ для Basic не найден",
+        "Карта — 2.9% суммы, одна операция",
+        "Виртуальная карта на счёте плательщика — $0; interchange платит поставщик",
+        "Срыв ACH после выплаты получателю — $50; повторное списание — $25",
+        "Процент на остаток клиенту не начисляется и в его счёт не ставится"
+      ],
+      "factor": {"low": 1, "base": 1, "high": 1.15}
+    },
+    {
+      "business_action": "Сотрудник платит картой Divvy",
+      "chain": [
+        "покупка",
+        "клиринг",
+        "interchange мерчанта",
+        "баллы, если месяц закроется на 30% линии или выше",
+        "категорийный множитель только на первые $5 000",
+        "погашение закрыто 12 месяцев",
+        "сгорание при низкой утилизации, просрочке или уходе"
+      ],
+      "billable_links": [
+        "На software-счёте клиента за доллар Divvy — $0",
+        "Баллы — не строка счёта, а снижение interchange-выручки BILL",
+        "Месяц ниже 30% линии обнуляет баллы этого месяца"
+      ],
+      "factor": {"low": 0, "base": 0, "high": 0}
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 153.3,
+      "currency": "USD",
+      "components": [
+        {"name": "seats", "amount": 98},
+        {"name": "payor_ach", "amount": 23.6},
+        {"name": "checks", "amount": 19.9},
+        {"name": "receiver_ach", "amount": 11.8},
+        {"name": "pay_by_card", "amount": 0},
+        {"name": "taxes", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 859.8,
+      "currency": "USD",
+      "components": [
+        {"name": "seats", "amount": 325},
+        {"name": "payor_ach", "amount": 118},
+        {"name": "checks", "amount": 79.6},
+        {"name": "receiver_ach", "amount": 47.2},
+        {"name": "pay_by_card", "amount": 290},
+        {"name": "taxes", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 6873.8,
+      "currency": "USD",
+      "components": [
+        {"name": "seats", "amount": 1335},
+        {"name": "payor_ach", "amount": 472},
+        {"name": "checks", "amount": 199},
+        {"name": "receiver_ach", "amount": 118},
+        {"name": "usd_wires", "amount": 399.8},
+        {"name": "pay_by_card", "amount": 4350},
+        {"name": "approver_only", "amount": null},
+        {"name": "taxes", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 979.8,
+      "currency": "USD",
+      "components": [
+        {"name": "essentials_total", "amount": 779.8},
+        {"name": "team_total", "amount": 859.8},
+        {"name": "corporate_seats", "amount": 445},
+        {"name": "payment_fees", "amount": 534.8},
+        {"name": "step_essentials_to_team", "amount": 80},
+        {"name": "step_team_to_corporate", "amount": 120}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 3469.8,
+      "currency": "USD",
+      "components": [
+        {"name": "seats", "amount": 325},
+        {"name": "payor_ach", "amount": 118},
+        {"name": "checks", "amount": 79.6},
+        {"name": "receiver_ach", "amount": 47.2},
+        {"name": "pay_by_card", "amount": 2900},
+        {"name": "same_dollars_as_20_ach", "amount": 11.8}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 10317.6,
+      "currency": "USD",
+      "components": [
+        {"name": "seats", "amount": 3900},
+        {"name": "payor_ach", "amount": 1416},
+        {"name": "checks", "amount": 955.2},
+        {"name": "receiver_ach", "amount": 566.4},
+        {"name": "pay_by_card", "amount": 3480},
+        {"name": "implementation", "amount": null},
+        {"name": "taxes", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 10317.6,
+      "currency": "USD",
+      "components": [
+        {"name": "seats", "amount": 3900},
+        {"name": "payment_fees", "amount": 6417.6}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "termination_fee", "amount": null},
+        {"name": "prorated_refund", "amount": 0},
+        {"name": "export_fee", "amount": null},
+        {"name": "unused_prepay_forfeiture", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 3900,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "База: Team, 5 пользователей, 12 месяцев по $65. Софт Spend & Expense, если его включить, — $0."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": 6417.6,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Платёжные комиссии базового года: ACH, чеки, входящий ACH и $10 000 в месяц через карту. Это открытые ставки, умноженные на принятый объём."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Цены внедрения для прямого SMB нет. Бухгалтерским фирмам говорят, что обязательного сбора нет, а сложный запуск оценивают отдельно."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Для фирм миграция опциональна и без прайса. Для прямого SMB ставка не найдена."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Sync с QuickBooks Online, Pro, Premier и Xero входит в Team. Essentials — CSV. NetSuite, Intacct и Dynamics сидят в индивидуальном Enterprise. Часы клиента не оценивались."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Опт бухгалтерской фирмы — другая модель. Прайс партнёра не найден."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Нужны и часы, и полная стоимость часа. Ни того ни другого нет, поэтому сумма не ставится."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "1099 в IRS — $2.99 за форму, если формы подаются. В базовый год не включено: число форм не задано. Возмещения Spend & Expense — $0."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Налог сверху и зависит от адреса. Какие строки облагаются, статьи не разложили."
+    },
+    {
+      "category": "support",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Чат и телефон входят во все планы. Отдельной платы за поддержку Team нет. Premium phone — функция Enterprise, не отдельный SKU с ценой."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Отдельного сбора за расторжение не найдено. Текущий цикл не возвращают. Незавершённые платежи могут сдвинуть отмену на следующий цикл. Неиспользованная предоплата заказа сгорает. Платы за выгрузку не найдено, CSV-экспорт описан."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Место — запас на цикл. Каждый платёж — отдельный поток. За квартал до 30 сентября 2026 подписка дала $77.310 млн, транзакции — $239.078 млн. Внутри AP/AR транзакции $137.701 млн против подписки $62.688 млн.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "В заголовке цена места. Счёт двигают число платежей и, для карты и instant, сумма. Виртуальная карта за $0 на счёте плательщика монетизируется interchange поставщика. Выручка Spend & Expense $92.463 млн в том квартале — это interchange Divvy при объёме около $6.9 млрд.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "Один счёт поставщика может дать комиссию плательщика, комиссию получателя, годовой 1099 и, на карточном рельсе, interchange на стороне поставщика. Исключение добавляет $25 или $50. Процент на деньги в клиринге — выручка BILL и не строка клиента.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "double_counting",
+      "explanation": "Тариф ставит $0.59 на ACH плательщика и $0.59 на ACH получателя. Документа, который снимает вторую комиссию, нет. Если обе стороны начисляются, один платёж несёт $1.18 до подписки.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Ретроактивной ступени по числу мест нет. Порог — смена плана. Пять пользователей: плюс $80 в месяц с Essentials на Team ради sync и плюс $120 с Team на Corporate ради закупок. NetSuite, Intacct и Dynamics уходят с открытого прайса. Instant ниже $999 стоит $9.99, выше $10 000 — не больше $100.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Открытые платные цены — одно место сразу на AP и AR. Отдельной платной цены только AP или только AR нет. Бесплатная альтернатива — узкий Basic, который ходит только к другим счетам BILL, либо Basic с транзакционными комиссиями.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "paid_security",
+      "explanation": "SSO не отдельный SKU. В матрице он на Corporate, то есть шаг с Team стоит $24 за пользователя в месяц. Карточка Enterprise тоже перечисляет SSO, и это конфликт. Dual Control без добавочной платы и указан только на Enterprise. Premium phone — Enterprise. API в матрице отмечен на всех планах.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Цена для фирмы считается по сущностям клиентов, ставка не опубликована. Multi-entity для прямого клиента в матрице входит в Corporate, в карточке Enterprise подан как добавка, в FAQ — как повод для индивидуальной цены.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "100 000 баллов — это $520 кэшем, $510 подарочной картой или $490 statement credit. Множитель только на первые $5 000 месяца и зависит от частоты погашения карты. Месяц ниже 30% линии сжигает баллы. 12 месяцев их нельзя забрать. Таблицу можно изменить.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Подписка с сайта продлевается каждый цикл. Сборы можно изменить с уведомлением, средство защиты — уйти. Текущий цикл не возвращают. Заказ Missoula неотменяем 15 месяцев, оплачен вперёд, неиспользованное сгорает, дальше идут 30-дневные продления с уведомлением за 20 дней. С первого продления цену можно менять по оферте.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Маржа FX — косвенный расход без опубликованного спреда. Interchange поставщика не стоит строкой у плательщика. Налог добавляется по адресу. Суммы просрочки, иностранной операции и cross-border сидят в карточном договоре и на прайс не вынесены.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Платы за экспорт нет, CSV описан. Стоимость выхода — неоплачиваемый возврат цикла или сгорающая предоплата, сдвиг отмены до конца платежей в пути, потеря баллов и право BILL зачесть удерживаемые остатки. Процент на BILL Balance клиенту не платится.",
+      "evidence_status": "inference"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по способности платить: открытые ступени для SMB и индивидуальная цена Enterprise, а публичный заказ Missoula показывает скидку 44% от собственного list price того предложения",
+      "Дешёвый вход: Basic с нулевой подпиской и Spend & Expense за $0, дальше места AP/AR и комиссии с платежей",
+      "Налог на рост использования: фикс за ACH и чек и процент за карту и instant, без включённой квоты",
+      "Метрика ближе к движению денег, чем к рабочему месту: карта 2.9% и interchange виртуальной карты",
+      "Колебания курса, просрочки и смены прайса остаются на клиенте",
+      "Модули не процентом от базы, а воротами плана: sync с Team, закупки с Corporate, ERP с Enterprise",
+      "Удержание через платежный контур, неотменяемую предоплату и сеть контрагентов",
+      "Субсидированный карточный контур: софт бесплатный, выручка сидит в interchange и в проценте на клиентские деньги"
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Три плана и сетка рельсов напечатаны. Не напечатаны approver-only, procurement add-on, маржа FX, годовая цена, опт за сущность клиента и карточные исключения. Матрица функций спорит с карточкой Enterprise."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "low",
+        "rationale": "Место предсказуемо. Карта и instant зависят от суммы, ACH — от числа платежей. Оферта разрешает менять сборы. Год по list price не является зафиксированным продлением."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент выбирает рельс: $100 000 двадцатью ACH стоят $11.80, картой — $2 900. Число мест на Essentials и Team он тоже выбирает. Курс, interchange поставщика и процент на float он не ставит."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Платёж и карта привязаны к движению денег. Место привязано к доступу, включая согласующего на младших планах, а не к проведённому счёту. Бесплатная виртуальная карта ценна плательщику и оплачена поставщиком."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "Квоты платежей нет, поэтому рост ACH линеен по $0.59. Рост карты линеен по 2.9% и быстро обгоняет места. Потолок instant $100 смягчает очень крупные срочные платежи. ERP уводит на индивидуальную цену."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Один счёт связывает место, рельс плательщика, возможную комиссию получателя, 1099 и, на карте, interchange. Смена способа оплаты меняет счёт сильнее, чем найм ещё одного бухгалтера на Team."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Полный цикл даже при частичном использовании, одностороннее изменение цены, отсутствие пропорционального возврата, неотменяемый заказ, продление и право зачёта остатков. С 1 января 2027 оферта меняется самим продолжением использования."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Отдельного сбора за уход и за CSV не найдено. Деньги теряются как невозвращённый цикл, сгоревшая предоплата, баллы до 12 месяцев и платежи, которые задерживают дату отмены. Процент на удерживаемый баланс клиенту не выплачивается."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "11 декабря 2026 открытый прайс: Essentials $49, Team $65, Corporate $89 за пользователя в месяц; Enterprise без цены.",
+      "Банковский ACH $0.59, обычный чек $1.99, виртуальная карта для плательщика $0, USD wire $19.99, instant 1% при минимуме $9.99 и максимуме $100, Pay Faster ACH $11.99.",
+      "Pay by Card — 2.9% суммы, дальше выплата поставщику идёт ACH, чеком или виртуальной картой.",
+      "Оферта от 10 февраля 2025 берёт полную плату цикла, не возвращает её пропорционально и позволяет менять сборы с уведомлением. Просрочка после 5 рабочих дней — 1.5% в месяц либо законный потолок.",
+      "За квартал до 30 сентября 2026: подписка $77.310 млн, транзакции $239.078 млн, процент на деньги клиентов $37.386 млн, всего $353.774 млн. AP/AR подписка $62.688 млн, AP/AR транзакции $137.701 млн, Spend & Expense $92.463 млн и в примечании определены как interchange.",
+      "TPV квартала около $101.8 млрд, из них AP/AR около $85.0 млрд и Divvy около $6.9 млрд.",
+      "Заказ аэропорта Missoula от 5 февраля 2025: 15 месяцев, 14 feature users и 1 auditor, $12 933.15 к подписанию, налоги сверху, транзакции по Schedule 1 в долг. Feature user в заказе $1 635 list и $915.60 net за 15 месяцев, то есть $109 и $61.04 в месяц. Срок неотменяемый.",
+      "Schedule 1 того заказа: ACH $0.49, чек $1.69. Это цена того контракта до 24 марта 2027, не list price декабря 2026.",
+      "Кэш rewards: $520 за 100 000 баллов. Первые $5 000 месяца идут по категорийному множителю. Ниже 30% линии баллы месяца сгорают. Погашение закрыто на первые 12 месяцев.",
+      "Клиент не получает процент на BILL Balance. CSV-экспорт счетов и платежей описан без цены."
+    ],
+    "calculations": [
+      "Low месяц: 2×49 + 40×0.59 + 10×1.99 + 20×0.59 = $153.30. На одну из 50 исходящих выплат, вместе с местами, $3.07.",
+      "Base месяц: 5×65 + 200×0.59 + 40×1.99 + 80×0.59 + 5×2000×0.029 = $859.80. Год без годовой скидки: $10 317.60, из них места $3 900 и платежи $6 417.60.",
+      "High месяц: 15×89 + 800×0.59 + 100×1.99 + 200×0.59 + 20×19.99 + 30×5000×0.029 = $6 873.80. Карта в этом миксе — $4 350 из суммы.",
+      "Пять пользователей и базовые платежи $534.80: Essentials $779.80, Team $859.80, Corporate $979.80. Шаг на Team +$80, шаг на Corporate ещё +$120.",
+      "Стресс: те же 5 мест и банковские рельсы плюс $100 000 картой = $3 469.80. Те же $100 000 как 20 ACH были бы $11.80 вместо $2 900. Разница рельса $2 888.20 за месяц.",
+      "Instant на $500 стоит $9.99, то есть 2.0% суммы. На $50 000 стоит $100, то есть 0.2%.",
+      "Missoula: скидка $10 071.60 с list $22 890 по feature users — ровно 44%. $12 933.15 / 15 месяцев = $862.21 в месяц за места, без транзакций и налога.",
+      "Выручка Divvy $92.463 млн на объёме около $6.9 млрд — примерно 1.34% объёма карты уже после rewards. Это выручка компании за квартал, не ставка в счёте клиента."
+    ],
+    "inferences": [
+      "Для нового прямого клиента 11 декабря 2026 применим сайт, а не Schedule 1 Missoula. Для самого аэропорта до 24 марта 2027 применим заказ.",
+      "Если ACH плательщика и ACH получателя начисляются вместе, сетевой платёж стоит $1.18 комиссий до подписки.",
+      "Платные планы продают AP и AR одним местом: отдельного платного прайса на одну сторону нет.",
+      "Бесплатный карточный контур субсидирован interchange и процентом на float, а не отсутствием экономики.",
+      "Сравнение матрицы и карточки Enterprise не позволяет сказать, входит ли SSO, API и multi-entity в Corporate."
+    ],
+    "hypotheses": [
+      "Годовая предоплата может быть дешевле 12 месячных list price. Ставка не найдена, поэтому в сценарии год посчитан без скидки.",
+      "Скидка approver-only может сделать Corporate выгоднее Team при длинной цепочке согласования. Пока ставки нет, порог неизвестен.",
+      "Маржа FX на local transfer может перекрыть заявленное отсутствие wire fee. Спреда в базисных пунктах нет.",
+      "Создание электронного инвойса может оказаться отдельной единицей: 10-Q упоминает creation of invoices среди транзакций, а прайс оценивает только бумажную отправку за $1.99."
+    ],
+    "contradictions": [
+      "Матрица прайса и карточка Enterprise по-разному раскладывают API, SSO и multi-entity. FAQ ещё и относит multi-entity к индивидуальной цене.",
+      "FAQ называет AP/AR платными и отвечает на вопрос о бесплатном плане только Spend & Expense. Help описывает подписочно-бесплатные Basic Payables и Basic Receivables.",
+      "Протокол совета Missoula говорит о трёх годах по $12 933.15 в год. Заказ — 15 месяцев и $12 933.15 всего. Применим заказ.",
+      "Schedule 1 от февраля 2025: ACH $0.49 и чек $1.69. Сайт 11 декабря 2026: $0.59 и $1.99. Для нового клиента применим сайт.",
+      "Страница rewards пишет и 0.0052 цента за балл, и $520 за 100 000 баллов. Совместимо только второе: это $0.0052 за балл. Договор позволяет менять курс погашения.",
+      "Сеть на прайсе — и 4 млн, и 8 млн поставщиков. 10-Q говорит о более чем 9 млн участниках сети."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "approver_only_price",
+      "potential_effect": "На Corporate каждый дополнительный согласующий может стоить заметно меньше $89 или почти столько же. На Essentials и Team скидки нет, и цепочка согласования покупает полные места.",
+      "risk": "high",
+      "resolving_data": "Текущий заказ или строка биллинга с ценой approver-only на Corporate."
+    },
+    {
+      "field": "procurement_addon_price",
+      "potential_effect": "Заказы на Essentials и Team с открытого прайса не посчитать. Шаг на Corporate — $24 за пользователя в месяц и может быть как дешевле, так и дороже add-on.",
+      "risk": "medium",
+      "resolving_data": "Цена SKU и база: за аккаунт или за пользователя."
+    },
+    {
+      "field": "annual_rate",
+      "potential_effect": "Годовая предоплата существует. Неизвестная скидка завысит год из 12 месячных цен, а неотменяемый commit этот год ещё и закроет.",
+      "risk": "medium",
+      "resolving_data": "Прайс annual либо заказ, где месячная и годовая цена одного плана стоят рядом."
+    },
+    {
+      "field": "fx_margin_bps",
+      "potential_effect": "Платёж в местной валюте без wire fee может оказаться дороже банковского wire после маржи. Расход растёт вместе с суммой.",
+      "risk": "high",
+      "resolving_data": "Постоянный спред или выборка раскрытых курсов против оптового бенчмарка."
+    },
+    {
+      "field": "both_sides_of_ach",
+      "potential_effect": "Если обе стороны по $0.59 начисляются, сетевой ACH стоит $1.18 до подписки. Отказ для Basic-получателя срезал бы половину.",
+      "risk": "medium",
+      "resolving_data": "Квитанция одного ACH между двумя счетами BILL с указанием, кого списали."
+    },
+    {
+      "field": "cardholder_exception_fees",
+      "potential_effect": "Просрочка, возврат, валюта и cross-border могут съесть кэшбэк около 0.52% на обычной месячной ставке. Сумм на прайсе нет.",
+      "risk": "medium",
+      "resolving_data": "Тарифный лист карточного договора банка-эмитента."
+    },
+    {
+      "field": "direct_implementation",
+      "potential_effect": "Прямой SMB может стартовать без сбора или с отдельной услугой, которой нет на прайсе. Внедрение для банков-партнёров этот вопрос не закрывает.",
+      "risk": "medium",
+      "resolving_data": "Заказ прямого клиента со строкой implementation $0 или с платным SKU."
+    },
+    {
+      "field": "sales_tax_base",
+      "potential_effect": "Налог на места, на комиссии или на оба меняет кассу на местную ставку. В сценарии налог не начислен.",
+      "risk": "medium",
+      "resolving_data": "Раздел FAQ, который перечисляет облагаемые продукты, и юрисдикция адреса биллинга."
+    },
+    {
+      "field": "storage_and_invoice_caps",
+      "potential_effect": "Если электронный инвойс или гигабайт окажутся единицей, модель перестанет быть только платой за платёж. Сейчас опубликован только бумажный инвойс за $1.99.",
+      "risk": "low",
+      "resolving_data": "Определение в биллинге, считается ли создание электронного инвойса или хранение документа."
+    },
+    {
+      "field": "multi_entity_gate",
+      "potential_effect": "Компании с несколькими сущностями могут остаться на $89 за пользователя или уйти в индивидуальный Enterprise. Три формулировки одной страницы это не решают.",
+      "risk": "high",
+      "resolving_data": "Сноска матрицы или заказ, где сказано, self-serve ли multi-entity на Corporate."
+    },
+    {
+      "field": "trial_waiver",
+      "potential_effect": "Живая страница пробного доступа 11 декабря 2026 не называет длительность и не говорит, списывается ли первый месяц подписки. Карточные комиссии в пробе, если старое правило живо, всё равно остаются.",
+      "risk": "low",
+      "resolving_data": "Условия пробного доступа на шаге регистрации."
+    }
+  ],
+  "sources": [
+    {"id": "src_pricing", "title": "Pricing & Plans", "url": "https://www.bill.com/product/pricing", "retrieved_at": "2026-12-11"},
+    {"id": "src_tos", "title": "BILL General Terms of Service, effective February 10, 2025", "url": "https://www.bill.com/legal/terms-of-service", "retrieved_at": "2026-12-11"},
+    {"id": "src_tos_2027", "title": "Terms update posted December 1, 2026, effective January 1, 2027", "url": "https://www.bill.com/legal/tos-updates-2026", "retrieved_at": "2026-12-11"},
+    {"id": "src_10q", "title": "Form 10-Q for the quarter ended September 30, 2026", "url": "https://www.sec.gov/Archives/edgar/data/1786352/000162828026071196/bill-20260930.htm", "retrieved_at": "2026-12-11"},
+    {"id": "src_missoula", "title": "Missoula County Airport Authority order form in the March 25, 2025 board packet", "url": "https://admin.flymissoula.com/wp-content/uploads/2025/03/Board-Packet-2025.03.pdf", "retrieved_at": "2026-12-11"},
+    {"id": "src_missoula_minutes", "title": "Missoula board minutes, March 25, 2025", "url": "https://admin.flymissoula.com/wp-content/uploads/2025/04/2.-2025.03-Minutes.pdf", "retrieved_at": "2026-12-11"},
+    {"id": "src_rewards", "title": "BILL Rewards", "url": "https://www.bill.com/product/rewards", "retrieved_at": "2026-12-11"},
+    {"id": "src_rewards_legal", "title": "BILL Rewards Program Agreement, June 11, 2025", "url": "https://www.bill.com/legal/bill-rewards-program", "retrieved_at": "2026-12-11"},
+    {"id": "src_cards", "title": "BILL Divvy Card", "url": "https://www.bill.com/product/corporate-cards", "retrieved_at": "2026-12-11"},
+    {"id": "src_paybycard", "title": "Pay By Card", "url": "https://www.bill.com/product/pay-by-card", "retrieved_at": "2026-12-11"},
+    {"id": "src_intl", "title": "International receivables terms, FX margin", "url": "https://www.bill.com/legal/terms-of-service-international", "retrieved_at": "2026-12-11"},
+    {"id": "src_help_basic", "title": "Subscription-free Basic Payables", "url": "https://billcom.my.site.com/direct/s/article/115005954863", "retrieved_at": "2026-12-11"},
+    {"id": "src_help_types", "title": "BILL account types, September 10, 2026", "url": "https://billcom.my.site.com/direct/s/article/360038475671", "retrieved_at": "2026-12-11"},
+    {"id": "src_help_downgrade", "title": "Downgrade to a subscription-free Basic account", "url": "https://billcom.my.site.com/direct/s/article/115005454563", "retrieved_at": "2026-12-11"},
+    {"id": "src_help_tax", "title": "How billing address determines sales tax", "url": "https://help.bill.com/direct/s/article/000005001", "retrieved_at": "2026-12-11"},
+    {"id": "src_help_rails", "title": "Local transfer fee, December 4, 2026", "url": "https://help.bill.com/direct/s/article/000005064", "retrieved_at": "2026-12-11"},
+    {"id": "src_help_reimburse", "title": "Spend and Expense reimbursements, November 20, 2026", "url": "https://help.bill.com/direct/s/article/000004958", "retrieved_at": "2026-12-11"},
+    {"id": "src_help_dual", "title": "Dual Control has no added fee, November 11, 2026", "url": "https://help.bill.com/direct/s/article/000004980", "retrieved_at": "2026-12-11"},
+    {"id": "src_export", "title": "Export BILL records", "url": "https://developer.bill.com/docs/export-bill-records", "retrieved_at": "2026-12-11"},
+    {"id": "src_trial", "title": "Trial landing page", "url": "https://www.bill.com/lp/trial", "retrieved_at": "2026-12-11"},
+    {"id": "src_capterra", "title": "Capterra copy of the Enterprise feature list", "url": "https://www.capterra.com/p/166559/BILL/pricing/", "retrieved_at": "2026-12-11"}
+  ]
+}

@@ -1,0 +1,827 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Именная подписка с минимумом 100 пользователей плюс отдельный кошелёк AI-кредитов. Cloud: $999 в месяц за 100 пользователей, далее маржинально $5–$2 блоками по 5. On-Premises per user: $499 и $3–$1.20. On-Premises per application: $1,999 за приложение без доплаты за пользователей. Скидки 35% и 30% уменьшают только лицензию.",
+    "hidden_driver": "На Cloud платит каждый человек, который может увидеть дашборд, включая клиентов встроенного продукта. Договор распространяет лицензию на скриншот и производный материал и оставляет число мест за Syncfusion. Хранилище Cloud упирается в 10 ГБ без опубликованной ставки.",
+    "main_risk": "У Cloud нет тарифа с безлимитом пользователей. С 315 оплачиваемых мест Cloud ($2,009) дороже одного on-prem приложения ($1,999), а прямой перенос с Cloud на On-Premises не предусмотрен. Сверх 10 ГБ и сверх неопубликованных лимитов плана счёт уходит в квоту. Обещание возврата за 30 дней расходится с невозвратными сборами в agreements.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Bold BI (Syncfusion, Inc.)",
+    "version": "Pricing.md reviewed 2026-12-02; баннер сайта Bold BI 17.3.14; Cloud agreement effective 2026-04-09; Embedded agreement effective May 2026; terms page modified 2026-09-09",
+    "as_of": "2026-12-11",
+    "geography": "United States",
+    "currency": "USD",
+    "tax_mode": "exclusive",
+    "assumptions": [
+      "Пользователь не задал страну. List price опубликован в USD, Cloud хостится в первую очередь в США, региональная скидка 30% для США не действует: США не входят в low, lower-middle и upper-middle income по классификации World Bank.",
+      "Все опубликованные ставки и калькулятор номинированы в долларах США. Налоги в цену не включены.",
+      "Pricing page и Cloud agreement говорят, что сборы указаны без налогов, пошлин и удержаний. Ставка налога зависит от юрисдикции и в счёт сценариев не включена.",
+      "Пользователь не указал, новый это клиент или действующий. Сценарии считают нового покупателя по текущему list price, без grandfathered-плана.",
+      "Калькулятор на pricing page по умолчанию открывает Cloud. On-Premises посчитан как альтернативная редакция и в итог Cloud-сценариев не смешан.",
+      "Калькулятор показывает месячную оценку. Годовая оплата заявлена, но отдельной годовой скидки на странице нет. Год в сценариях равен 12 месячным list price.",
+      "Выручка покупателя неизвестна, поэтому скидка 35% для выручки ниже $10 млн не применена. Региональная скидка 30% для штаб-квартиры в США не применяется. Скидки не распространяются на AI-кредиты.",
+      "Объём не задан. Low — минимум включённых 100 именных пользователей. Base — 250, команда продукта плюс внешние зрители. High — 1 000 именных зрителей встроенной аналитики. Платные AI-пакеты в базовых сценариях равны нулю: 500 кредитов в месяц входят в лицензию.",
+      "На опубликованных планах эти возможности входят в лицензию. Отдельный enterprise, developer license, dedicated hosting и Priority Support в сценарии не включены: публичной ставки нет.",
+      "Публичных инвойсов, тендеров и листинга AWS Marketplace с ценой сделки не найдено. Все суммы — list price калькулятора, не цена подписанного order form."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Cloud Edition: $999 в месяц за 100 пользователей, далее $5 за дополнительного. On-Premises per user: $499 и далее $3. On-Premises per application: $1,999 за приложение с неограниченным числом пользователей.",
+      "Лицензия не usage-metered: цена лицензии не меняется от потребления, отдельно покупаются только AI-кредиты. Setup fee нет. Сравнение с Qlik добавляет, что нет лимита по объёму данных.",
+      "Meta description pricing page говорит: pricing starts at $499 a month for unlimited viewers. Карточки той же страницы продают именных пользователей, а не отдельный безлимит зрителей.",
+      "Первые 100 пользователей входят в базу, даже если их меньше. Сверх 100 пользователи добавляются блоками по 5. Скидка за объём маржинальная: 0–60% только на пользователей своего диапазона.",
+      "Скидка малого бизнеса 35% при годовой выручке ниже $10 млн, затем региональная 30% для стран World Bank low, lower-middle и upper-middle income. Вместе 54,5% с лицензии. На AI-кредиты скидки не действуют.",
+      "Pricing page, страница AI и калькулятор называют цену AI-кредитов $40 за блок 1 000. На Cloud свой ключ OpenAI, Azure OpenAI или Anthropic недоступен.",
+      "Каждая покупка имеет 30-дневную гарантию полного возврата. Пробный период 30 дней, карта не нужна.",
+      "В каждую платную редакцию входят дизайнер, 145 коннекторов, embedding SDK, white-label, row-level security, расписание отчётов, multi-tenancy и SSO. White-label отдельно не тарифицируется. Bold Data Hub входит в продукт.",
+      "Заявлена бесплатная guided migration с Power BI, Tableau или внутренней разработки. Объём согласуется в квоте. Прямой миграции с Cloud на On-Premises нет: дашборды скачивают и загружают заново.",
+      "Подписка выставляется помесячно или за год, в USD, налоги сверху. Продление и многолетние условия задаются в квоте."
+    ],
+    "formula": "Invoice_t = max(Minimum, Base(users rounded up to 5)_t - VolumeDiscount_t) * SmallBusiness_t * Regional_t + AICredits_t + Services_t + CustomStorage_t - other discounts none published + PassThrough_t + Taxes_t",
+    "minimum": 999,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "public_working",
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://www.boldbi.com/pricing/ — публичный помесячный estimator",
+      "https://www.boldbi.com/pricing.md — текстовая копия ставок, last reviewed 2026-12-02",
+      "https://www.boldbi.com/_astro/pricing.astro_astro_type_script_index_0_lang.cGbbQES4.js — формула во frontend",
+      "https://www.boldbi.com/license-type/",
+      "https://www.boldbi.com/legal/terms-of-use/",
+      "https://help.boldbi.com/artificial-intelligence-and-machine-learning/ai-credits/ — прямой fetch пустой, текст из индекса",
+      "Поиск site:boldbi.com по calculator, quote, overage, quota, SLA, onboarding",
+      "Поиск публичных инвойсов, тендеров и AWS Marketplace listing для Bold BI — цена сделки не найдена",
+      "Панель Request a quote на калькуляторе и форма custom quote для developer, dedicated hosting и enterprise"
+    ],
+    "formula": "Per-user: base + extra_users * per_user - marginal_volume_discount; затем *0.65 если SMB; затем *0.70 если regional. Per-application: applications * 1999, те же две скидки. AI: packs * 40, скидки не применяются. Налоги не считаются.",
+    "test_results": [
+      "Cloud 100 пользователей = $999. Совпадает с суммой на странице.",
+      "Cloud 400 = $2,349. Совпадает с опубликованным примером: 100×$5 + 100×$4.50 + 100×$4.",
+      "Cloud 101 округляется до 105 и стоит $1,024. Это правило JS, на странице отдельным примером не разобрано.",
+      "On-Premises 825 пользователей = $1,999, ровно цена одного приложения.",
+      "Cloud 250 со скидками SMB и regional = $784.42. Скидки последовательные, 54,5%.",
+      "Один AI-пакет $40 не попадает под скидку 35%: $999×0.65 + $40 = $689.35.",
+      "Расчёт воспроизводится из публичного JS, считается в браузере, сервер цену не возвращает."
+    ],
+    "discrepancies": [
+      "Калькулятор продаёт AI только пакетами по $40 за 1 000. Блог и help описывают подписки Standard $20 / 2 000, Enterprise $50 / 5 500 и Pro $100 / 12 000, которых в калькуляторе нет.",
+      "Калькулятор позволяет добавить AI-пакеты без платной AI-подписки. Help и блог разрешают add-on только при активной платной подписке.",
+      "Калькулятор не применяет договорный потолок Cloud 10 ГБ и не показывает налоги.",
+      "Блог оценивает add-on как 100 кредитов за $1. Pricing page, страница AI и калькулятор — $40 за 1 000."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Named user",
+      "definition": "Именная лицензия на человека, который входит в Bold BI, смотрит дашборд или публикует его. Cloud agreement относит к пользователям сотрудников, консультантов, клиентов и других третьих лиц. Отдельной цены зрителя нет. Лицензия непередаваемая, один логин нельзя делить. Первые 100 мест входят в базу Cloud $999 или On-Premises $499 даже при меньшей численности. Сверх 100 места покупаются блоками по 5. Syncfusion оставляет за собой окончательное определение числа лицензий. На per-application лицензии цена от числа пользователей не растёт.",
+      "aggregation": "unique",
+      "quota": 100,
+      "overage_rate": null,
+      "unit": "named user / month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_terms",
+        "src_pricing",
+        "src_calc_js"
+      ]
+    },
+    {
+      "name": "Customer application",
+      "definition": "On-Premises per application: $1,999 в месяц за одно именное приложение клиента, неограниченные пользователи и неограниченные серверы этого приложения. Второе приложение — вторая лицензия. Enterprise на неограниченное число приложений — только квота. Редакция Cloud такого тарифа не публикует. Встроенный договор требует, чтобы у каждого пользователя всё равно была именная запись, но отдельной ставки за пользователя на этом тарифе нет.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": 1999,
+      "unit": "application / month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_pricing",
+        "src_terms",
+        "src_calc_js"
+      ]
+    },
+    {
+      "name": "AI credit",
+      "definition": "Кредит списывается за действие AI: сводка дашборда, вопрос на естественном языке, Q&A-виджет, AI Assistant, Copilot. Списание зависит от функции, размера входа и числа колонок, постоянной ставки за действие нет. Пул один на лицензию, между лицензиями не переносится. Активная лицензия получает 500 кредитов в месяц; платная подписка заменяет эти 500, а не добавляется к ним. Подписки: Standard $20 / 2 000, Enterprise $50 / 5 500, Pro $100 / 12 000. Add-on не сгорает и доступен только при платной подписке. Публичная цена add-on расходится: $40 за 1 000 на pricing page и в калькуляторе, 100 кредитов за $1 в блоге. Пока кредиты не куплены, AI-функции останавливаются. На Cloud ключ своего провайдера нельзя подставить.",
+      "aggregation": "sum",
+      "quota": 500,
+      "overage_rate": null,
+      "unit": "credit / license / month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_ai_blog",
+        "src_ai_help",
+        "src_ai_config",
+        "src_pricing",
+        "src_ai_page"
+      ]
+    },
+    {
+      "name": "Cloud stored data",
+      "definition": "Cloud SaaS agreement от 9 апреля 2026 разрешает хранить в сервисе не больше 10 ГБ в любой момент. Сверх этого нужен отдельный custom agreement. Опубликованной ставки за гигабайт нет. Это потолок, а не overage. Pricing page этот потолок не показывает и говорит, что цена лицензии от usage не зависит.",
+      "aggregation": "max",
+      "quota": 10,
+      "overage_rate": null,
+      "unit": "GB stored",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_terms",
+        "src_retention"
+      ]
+    },
+    {
+      "name": "Embedded support hours",
+      "definition": "В Embedded agreement сопровождение включено в активную подписку и ограничено fair use: до 160 часов работы в месяц либо, по мнению Syncfusion, объём обращений выше отраслевого. Тикеты подаёт только сам клиент, не третье лицо. Страница поддержки для платных лицензий обещает неограниченное число тикетов. Какой SLA-tier входит в $999 и $499, страница цены не назначает: уровень предлагают узнавать у Client Services.",
+      "aggregation": "sum",
+      "quota": 160,
+      "overage_rate": null,
+      "unit": "support hour / month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_terms",
+        "src_support",
+        "src_sla"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Конечный пользователь SaaS открывает встроенный дашборд",
+      "chain": [
+        "клиент продукта открывает экран аналитики",
+        "Bold BI создаёт или сопоставляет именную учётную запись",
+        "просмотр дашборда",
+        "экспорт, скриншот или пересылка",
+        "вопрос к AI по тому же дашборду"
+      ],
+      "billable_links": [
+        "клиент продукта открывает экран аналитики → именная учётная запись: billable=True, meter=m_named_user, units=1",
+        "просмотр дашборда → экспорт или скриншот: billable=None, meter=m_named_user, units=None",
+        "вопрос к AI → списание кредитов лицензии: billable=True, meter=m_ai_credit, units=None"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 5,
+        "high": 25
+      }
+    },
+    {
+      "business_action": "Пользователь или расписание запускает AI-действие",
+      "chain": [
+        "вопрос, сводка или создание виджета",
+        "токены модели",
+        "списание кредитов из общего пула лицензии",
+        "остановка AI при нулевом балансе либо add-on или смена подписки"
+      ],
+      "billable_links": [
+        "AI-действие → кредиты: billable=True, meter=m_ai_credit, units=None"
+      ],
+      "factor": {
+        "low": 0.03,
+        "base": 0.1,
+        "high": 0.33
+      }
+    },
+    {
+      "business_action": "Дашборд переводят в extract и ставят расписание обновления",
+      "chain": [
+        "источник",
+        "extract или Bold Data Hub pipeline",
+        "сохранённый снимок в хранилище",
+        "регулярное обновление",
+        "рост занятых гигабайт на Cloud"
+      ],
+      "billable_links": [
+        "extract → сохранённые данные: billable=None, meter=m_cloud_storage, units=None"
+      ],
+      "factor": {
+        "low": null,
+        "base": null,
+        "high": null
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 999,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "cloud_base_100_users",
+          "amount": 999
+        },
+        {
+          "name": "additional_users",
+          "amount": 0
+        },
+        {
+          "name": "ai_credits",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 1724,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "cloud_base_100_users",
+          "amount": 999
+        },
+        {
+          "name": "additional_users_gross_150_at_5",
+          "amount": 750
+        },
+        {
+          "name": "volume_discount_on_50_users",
+          "amount": -25
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 3849,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "cloud_base_100_users",
+          "amount": 999
+        },
+        {
+          "name": "additional_users_gross_900_at_5",
+          "amount": 4500
+        },
+        {
+          "name": "volume_discount",
+          "amount": -1650
+        },
+        {
+          "name": "ai_credits",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 1024,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "cloud_base_100_users",
+          "amount": 999
+        },
+        {
+          "name": "block_of_5_at_5",
+          "amount": 25
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 2699,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "cloud_monthly_at_500_users",
+          "amount": 2699
+        },
+        {
+          "name": "increase_versus_base_250",
+          "amount": 975
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 20688,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "cloud_license_12_months",
+          "amount": 20688
+        },
+        {
+          "name": "ai_within_500_monthly",
+          "amount": 0
+        },
+        {
+          "name": "taxes",
+          "amount": null
+        },
+        {
+          "name": "services",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 20688,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "cloud_license_12_months_if_price_unchanged",
+          "amount": 20688
+        },
+        {
+          "name": "renewal_uplift",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "vendor_export_fee",
+          "amount": null
+        },
+        {
+          "name": "customer_reembed_and_reload",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 20688,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "required, customer, recurring. Cloud, 250 именных пользователей, 12 месяцев list price без SMB и региональной скидки и без платных AI-кредитов"
+    },
+    {
+      "category": "onboarding",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "required, vendor, one_time. Cloud agreement: до 3 часов вебинара для клиента, который раньше лицензии не имел. Отдельной цены нет."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "required, customer, one_time. Часы своей команды на установку, права и первые дашборды. Ставка часа не задана, поэтому сумма не считается."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "optional, vendor, one_time. Guided migration заявлен бесплатным, объём согласуется в квоте. Фиксированной корзины дашбордов в публичной цене нет."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "required, customer, one_time. Встраивание SDK или iframe, SSO и коннекторы делает клиент. Лицензии сторонних источников не входят в Bold BI. Трудозатраты не опубликованы."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "optional, partner, unknown. Интегратор не обязателен. Реселлер получает 20% скидки, интегратор — 20% комиссии с привлечённой подписки. Цена услуг партнёра не опубликована."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "required, customer, recurring. Договор прямо говорит, что дашборды строит клиент, если не куплены Consulting Hours. Часы и стоимость часа клиента неизвестны."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "optional, vendor, unknown. Consulting appendix содержит две ставки в одной фразе: Sixty U.S. Dollars per hour и $1000.00 USD/hour. Priority Support — блоки 40 часов, цена через sales, даташит 2023 года."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "required, vendor, recurring. Хостинг, обновления и backup Cloud входят в лицензию. Отдельной строки за инфраструктуру Bold BI на Cloud нет. Потолок 10 ГБ при превышении становится custom agreement."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "optional, customer, recurring. Склад данных и лицензии источников остаются у клиента. Для On-Premises серверы тоже у клиента; в Cloud-сценарий эта сумма не включена."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "optional, vendor, one_time. Копию SOC 2 Type 2 можно запросить. Отдельной цены аудита для клиента на pricing page нет. Публичный BAA, который снимал бы запрет Cloud agreement на передачу PHI, не найден."
+    },
+    {
+      "category": "support",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "required, vendor, recurring. Тикеты на платном плане заявлены без доплаты. Fair use Embedded agreement — 160 часов в месяц. Какой из трёх SLA-tier входит в $999, не опубликовано."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "optional, customer, recurring. Business и Enterprise SLA, другой retention backup и DR в Dedicated Cloud SLA описаны как уровни, которые назначает Client Services. DR помечен pricing-dependent. Ставка не опубликована."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "optional, customer, one_time. Публичной платы за выгрузку нет. Клиент сам сохраняет данные. После 60 дней неоплаты данные Cloud удаляются. Перенос на On-Premises — ручная выгрузка дашбордов."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "seat_minimum",
+      "explanation": "База Cloud $999 и On-Premises $499 продаётся за 100 пользователей и не уменьшается, если пользователей меньше. Калькулятор принимает ввод от 5, но цена остаётся базовой. Сверх 100 счёт округляется вверх до блока из 5 мест.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "101-й пользователь Cloud округляется до 105 и добавляет $25, то есть $25 за одного реального человека на границе блока. On-Premises per user сравнивается с одним приложением ровно на 825 пользователях ($1,999). Cloud сравнивается с одним on-prem приложением на 315 оплачиваемых пользователях: $2,009 против $1,999. Свыше 10 ГБ Cloud уходит в custom agreement без опубликованной ставки.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Платёжный прокси для встроенной аналитики на Cloud — не дашборд и не запрос, а человек, который может увидеть результат. Cloud agreement требует лицензию также на скриншот дашборда и на всё, что произведено из сервиса, и отдаёт Syncfusion право самому определить число лицензий.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "Один дашборд, встроенный в продукт, размножает именные места по зрителям каждого клиента. На per-application этот множитель цены выключен: растёт число приложений, не число зрителей. На Cloud per-application тарифа нет.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Именные места — запас на срок подписки. AI-кредиты — поток за период, общий на всю лицензию. Хранилище Cloud — отдельный запас с потолком 10 ГБ. Рост зрителей и рост AI-вопросов попадают в разные строки счёта.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "Число кредитов за действие не фиксировано. Калькулятор показывает только дорогой add-on $40 за 1 000 и не показывает подписки, где кредит стоит около $0.01 и ниже. Платная подписка заменяет бесплатные 500, а не суммируется с ними. Блог называет add-on вчетверо дешевле калькулятора.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Нельзя купить Cloud на одного автора: минимум — пакет 100 мест. Add-on кредитов нельзя купить на бесплатном AI-балансе. Безлимит пользователей опубликован только для On-Premises per application, не для Cloud.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Cloud-подписка продлевается сама. Повышение цены действует со следующего срока после письменного уведомления за 30 дней, потолка повышения нет. Оба соглашения называют сборы невозвратными. Чтобы Embedded-подписка не продлилась, клиент должен заявить о прекращении и удалить продукт. Именные лицензии non-transferable.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Переход с Cloud на On-Premises — ручная выгрузка и загрузка дашбордов, не миграция тенанта. После 60 дней неоплаты данные Cloud удаляются. Отдельной платы за экспорт не опубликовано. Встроенный продукт придётся переподключить на новой лицензии. Ответственность Cloud agreement за данные ограничена, сервис предоставляется as is.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Налоги, лицензии источников данных и, на On-Premises, счёт своего AI-провайдера и серверов проходят мимо лицензии Bold BI. Хостинг Cloud в $999 уже сидит.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "paid_security",
+      "explanation": "SSO и white-label на опубликованных планах не являются доплатой. Dedicated Cloud SLA при этом помечает DR как pricing-dependent и просит узнавать уровень поддержки у Client Services. На Cloud нет customer-managed keys, air-gap и выбора своего AI-провайдера: эти требования переводят покупателя на другую редакцию с другой формулой.",
+      "evidence_status": "hypothesis"
+    },
+    {
+      "pattern": "double_counting",
+      "explanation": "Один и тот же просмотр может быть именным местом зрителя и, по букве Cloud agreement, отдельным основанием лицензировать получателя скриншота или производного материала. Применяется ли это как второй платный seat, публично не показано.",
+      "evidence_status": "hypothesis"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "Extract и пайплайны Bold Data Hub сохраняют данные. Если снимок лежит в Cloud, он занимает потолок 10 ГБ. Отдельной платы за хранение истории нет, зато превышение потолка выводит клиента из опубликованной сетки.",
+      "evidence_status": "hypothesis"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Дискриминация по размеру и платёжеспособности: минимум 100 мест, маржинальные скидки до 60%, скидка 35% по выручке, 30% по доходу страны, enterprise квотой.",
+      "Land-and-expand на зрителях: встроенный дашборд на Cloud превращает каждого клиента продукта в именное место.",
+      "Usage-based надбавка вынесена в AI-кредиты и в договорное право перевыставить превышение лимитов. Сама лицензия до порога мест и 10 ГБ от потребления не растёт.",
+      "Для крупного embedded-сценария On-Premises per application отключает плату за зрителей и тем самым продаёт не место, а право встроить продукт в одно приложение.",
+      "Риск изменения цены и лимитов оставлен клиенту: уведомление за 30 дней без потолка, auto-renewal, custom agreement сверх 10 ГБ.",
+      "Вход для микрокоманды субсидирован Community License при выручке ниже $1 млн. Коммерческий вход с первого места не продаётся."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Ставки, блоки и маржинальные скидки лежат в открытом калькуляторе и сходятся с примером на 400 пользователей. Рядом не показаны 10 ГБ, SLA-tier, подписки AI и противоречие add-on $40 против $10."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "При известном числе именных пользователей лицензия считается точно. Блок из 5, право повысить цену за 30 дней и несформулированные лимиты плана ломают прогноз на границе."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент решает, кому выдать логин и включать ли AI. Число мест при встраивании задают конечные пользователи, а договор оставляет последнее слово за вендором. Кредиты общие на лицензию: один активный сценарий расходует запас всех."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Per-application хорошо совпадает с ценностью встроенной аналитики для многих зрителей. Cloud берёт ту же цену с автора и с человека, который только смотрит. Отдельного viewer SKU нет."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "Маржинальная цена места на Cloud падает до $2, но не обнуляется. On-Premises per application после 825 пользователей дешевле per-user и не растёт от аудитории. Cloud упирается в 10 ГБ."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "medium",
+        "rationale": "Места и кредиты считаются раздельно, скидка с мест на кредиты не переносится. Встраивание связывает бизнес-клиентов с числом мест. Хранилище при превышении 10 ГБ может переписать всю квоту."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Невозвратные сборы против публичной гарантии, потолок ответственности $1, одностороннее изменение условий, право выставить excess usage, запрет PHI при заявлении о HIPAA, auto-renewal и 18% на просрочку по Embedded agreement."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Отдельной платы за экспорт нет. Выход стоит ручной переноски дашбордов, риска удаления данных через 60 дней неоплаты и повторного встраивания. Денежный штраф за выход не опубликован."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Cloud $999 за 100 пользователей, далее маржинально $5–$2. On-Premises $499 и $3–$1.20. Per application $1,999. Пример 400 пользователей Cloud = $2,349 подтверждён JS.",
+      "Пользователи сверх 100 округляются вверх до 5. Скидка объёма не ретроактивная.",
+      "SMB 35% при выручке ниже $10 млн, затем regional 30%, вместе 54,5% только с лицензии.",
+      "Cloud agreement: именной пользователь на каждый просмотр, потолок 10 ГБ, auto-renewal, повышение цены за 30 дней, сборы невозвратны, онбординг до 3 часов.",
+      "500 AI-кредитов на лицензию в месяц заменяются платной подпиской $20 / $50 / $100. Add-on не сгорает и требует платную подписку.",
+      "White-label, SSO, multi-tenancy и Bold Data Hub на опубликованных планах не выделены в отдельную цену. Setup fee заявлен как ноль.",
+      "Публичного инвойса, тендера и листинга AWS Marketplace с ценой Bold BI не найдено."
+    ],
+    "calculations": [
+      "Cloud 100 = $999 в месяц, $9.99 за место. Следующий реальный пользователь стоит $25 из-за блока 5.",
+      "Cloud 250 = $1,724 в месяц: $999 + 100×$5 + 50×$4.50. Эффективно $6.896 за место. Плюс 10% пользователей (275) = $1,836.50.",
+      "Cloud 500 = $2,699. Удвоение base добавляет $975 в месяц.",
+      "Cloud 1000 = $3,849, эффективно $3.849 за место. Тот же объём On-Premises per user = $2,209, одно приложение = $1,999.",
+      "Cloud становится дороже одного on-prem приложения на 315 оплачиваемых пользователях: $2,009 против $1,999. На 310 Cloud ещё $1,989.",
+      "On-Premises per user равен $1,999 ровно на 825 пользователях.",
+      "Год Cloud на 250 пользователях без скидок и без платного AI = $20,688. Это list price, не цена сделки.",
+      "SMB и regional на Cloud 250 дали бы $784.42 в месяц. В сценарии США эта пара скидок не применена."
+    ],
+    "inferences": [
+      "Для продукта, который показывает аналитику своим клиентам, Cloud переносит рост аудитории в счёт один к одному. Per-application этот налог отключает, но только на своей инфраструктуре и только в пределах одного приложения.",
+      "Калькулятор оптимизирован под продажу add-on по $40 за 1 000 и не показывает более дешёвые подписки кредитов. Покупатель, который смотрит только pricing page, видит завышенную относительно подписок цену кредита.",
+      "Три часа онбординга в договоре и обещание бесплатной миграции на сайте — разные объёмы. Миграция ограничена тем, что согласуют в квоте.",
+      "Dedicated Cloud SLA с пометкой confidential и фразой contact Client Services не доказывает, что $999 включает Enterprise 99.95%."
+    ],
+    "hypotheses": [
+      "Скриншот и производный материал могут потребовать лицензию человеку без логина. Это текст договора, не наблюдённый счёт.",
+      "Extract в Cloud занимает те же 10 ГБ. Документ не раскладывает, какие объекты входят в гигабайты.",
+      "DR и более высокий SLA оплачиваются отдельно. PDF говорит pricing-dependent для DR и не публикует сумму.",
+      "Удаление пользователя может не освободить место до конца срока, потому что лицензия названа non-transferable."
+    ],
+    "contradictions": [
+      "Meta description pricing page обещает старт от $499 в месяц с unlimited viewers. Тело страницы и калькулятор продают именных пользователей, а Cloud agreement требует лицензию каждому, кто смотрит дашборд. Безлимит пользователей опубликован только для On-Premises per application за $1,999.",
+      "Pricing page и license page обещают полный возврат в течение 30 дней. Embedded и Cloud agreements называют все сборы невозвратными. Для спора о деньгах ближе clickwrap, если гарантия отдельно не вписана в order form.",
+      "Pricing page и статья против Qlik говорят, что лицензия не метрируется usage и объёмом данных. Cloud agreement ограничивает хранение 10 ГБ и требует custom agreement сверх лимита. Embedded agreement разрешает счёт за превышение лимитов плана.",
+      "Pricing page относит Cloud, On-Premises и Embedded к HIPAA business associate. Cloud agreement запрещает передавать Syncfusion PHI и иные защищённые данные.",
+      "Калькулятор, pricing page и help оценивают add-on в $40 за 1 000 кредитов. Блог пишет 100 кредитов за $1, то есть $10 за 1 000. Подписки $20, $50 и $100 в обоих описаниях совпадают и в калькуляторе отсутствуют.",
+      "Cloud agreement называет подписку месячной. Pricing page говорит, что счета выставляются помесячно или за год. Годовой скидки страница не публикует.",
+      "Marketing Community License — одно приложение на год с продлением. Community addendum в terms говорит, что лицензия остаётся в силе, пока соблюдены пороги выручки, без отдельного ежегодного renewal.",
+      "llms-full.txt от 23 октября 2026 описывает модель как application/deployment-based rather than strict per-user. Действующая сетка Cloud — per user с минимумом 100 мест."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "annual_discount_and_multi_year",
+      "potential_effect": "Год в сценариях равен 12 месяцам. Скрытая годовая скидка или, наоборот, предоплата без скидки меняет TCO первого года.",
+      "risk": "medium",
+      "resolving_data": "Order form с помесячной и годовой ценой на одно и то же число пользователей."
+    },
+    {
+      "field": "included_sla_tier",
+      "potential_effect": "В $999 может входить Standard 99.5% и 8x5, а 99.95%, 24x7 и DR окажутся отдельной ценой. Backup retention тоже зависит от tier.",
+      "risk": "high",
+      "resolving_data": "Фраза order form, какой SLA tier входит в Cloud Edition без доплаты, и есть ли сервисный кредит."
+    },
+    {
+      "field": "ai_addon_unit_price",
+      "potential_effect": "Add-on в калькуляторе в четыре раза дороже формулировки блога: $40 за 1 000 против $10 за 1 000. Для активного AI это отдельная строка счёта.",
+      "risk": "high",
+      "resolving_data": "Экран покупки кредитов в аккаунте или счёт на конкретный пакет. Портал без входа не открывался."
+    },
+    {
+      "field": "cloud_storage_above_10gb",
+      "potential_effect": "Extract-режим и история могут упереться в 10 ГБ. Дальше цена перестаёт быть опубликованной сеткой.",
+      "risk": "high",
+      "resolving_data": "Подтверждение, что пункт 7.1(d) Cloud agreement действует для Fully Managed Cloud, и ставка или пакет сверх 10 ГБ."
+    },
+    {
+      "field": "screenshot_and_derivative_enforcement",
+      "potential_effect": "Если получатель PDF или скриншота считается отдельным пользователем, число мест обгоняет число логинов.",
+      "risk": "high",
+      "resolving_data": "Письменное определение billable user: логин, уникальный зритель или любой получатель выгрузки."
+    },
+    {
+      "field": "seat_reassignment_and_downgrade",
+      "potential_effect": "Non-transferable лицензия может не отпустить место уволенному зрителю до продления. Снижение числа мест в середине срока не описано.",
+      "risk": "medium",
+      "resolving_data": "Правило reassignment и можно ли уменьшить количество мест со следующего месяца."
+    },
+    {
+      "field": "mid_cycle_true_up",
+      "potential_effect": "Короткий всплеск новых именных зрителей может быть оплачен за весь месяц или задним числом. Калькулятор считает выбранное количество, не пик.",
+      "risk": "medium",
+      "resolving_data": "Порядок добавления пользователя в середине цикла: prorate, полный месяц или true-up в конце срока."
+    },
+    {
+      "field": "consulting_rate",
+      "potential_effect": "Одна фраза называет $60 и $1 000 в час. На сотне часов разница — порядок величины. Priority Support 2023 года тоже без цены.",
+      "risk": "medium",
+      "resolving_data": "Актуальный rate card или SOW с часовой ставкой."
+    },
+    {
+      "field": "enterprise_developer_redistribution",
+      "potential_effect": "Enterprise, developer licensing и redistribution на чужих серверах могут быть дешевле или дороже per-application. В сценарии high это развилка для ISV.",
+      "risk": "medium",
+      "resolving_data": "Квота на число разработчиков, приложений и право redistribution."
+    },
+    {
+      "field": "realized_price",
+      "potential_effect": "List price может отличаться от сделки за счёт квоты, многолетнего срока и реселлерских 20%. Публичного инвойса нет.",
+      "risk": "medium",
+      "resolving_data": "Order form или инвойс с датой, регионом и числом пользователей."
+    },
+    {
+      "field": "money_back_versus_nonrefundable",
+      "potential_effect": "Покупатель может рассчитывать на 30 дней возврата, а clickwrap называет сборы невозвратными.",
+      "risk": "high",
+      "resolving_data": "Какой документ побеждает: текст pricing page, order form или clickwrap, и закреплена ли гарантия письменно."
+    },
+    {
+      "field": "hipaa_baa",
+      "potential_effect": "Медицинские данные на Cloud могут быть запрещены текущим agreement, несмотря на заявление о HIPAA business associate.",
+      "risk": "high",
+      "resolving_data": "Подписываемый BAA и указание, отменяет ли он пункт 11.5 Cloud agreement."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_pricing",
+      "title": "live page; meta description and plan cards; product banner Bold BI 17.3.14",
+      "url": "https://www.boldbi.com/pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_pricing_md",
+      "title": "Last reviewed 2026-12-02",
+      "url": "https://www.boldbi.com/pricing.md",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_calc_js",
+      "title": "frontend bundle linked from the pricing page",
+      "url": "https://www.boldbi.com/_astro/pricing.astro_astro_type_script_index_0_lang.cGbbQES4.js",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_license",
+      "title": "pricing_page",
+      "url": "https://www.boldbi.com/license-type/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_terms",
+      "title": "Embedded agreement effective May 2026; Cloud SaaS agreement effective 2026-04-09; page dateModified 2026-09-09",
+      "url": "https://www.boldbi.com/legal/terms-of-use/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_support",
+      "title": "2026 SLA summary",
+      "url": "https://www.boldbi.com/support/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_sla",
+      "title": "Bold BI Dedicated Cloud Edition SLA, last updated February 2026, marked confidential",
+      "url": "https://www.boldbi.com/blog/images/support-and-service-level-agreement-in-2026/bold-bi-cloud-sla.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_ai_blog",
+      "title": "billing_docs",
+      "url": "https://www.boldbi.com/blog/ai-credits-purchase-track-and-manage-usage/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_ai_page",
+      "title": "pricing_page",
+      "url": "https://www.boldbi.com/ai-analytics/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_ai_help",
+      "title": "help center page; direct fetch returned an empty shell, text taken from the indexed page",
+      "url": "https://help.boldbi.com/artificial-intelligence-and-machine-learning/ai-credits/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_ai_config",
+      "title": "example on a 43-column Sales datasource",
+      "url": "https://help.boldbi.com/artificial-intelligence-and-machine-learning/configure-ai/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_retention",
+      "title": "billing_docs",
+      "url": "https://help.boldbi.com/security-configuration/security-in-cloud-bi/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_priority_ds",
+      "title": "datasheet copyright 2001-2023, code DSQ32023",
+      "url": "https://cdn.boldbi.com/wp/datasheet/V3/Bold_BI_Priority_Datasheet_V3.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_priority_kb",
+      "title": "billing_docs",
+      "url": "https://support.boldbi.com/kb/article/12830/how-do-i-activate-or-deactivate-priority-support-in-bold-bi",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_partners",
+      "title": "reseller",
+      "url": "https://www.boldbi.com/resources/partners/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_datahub",
+      "title": "billing_docs",
+      "url": "https://www.boldbi.com/data-hub/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_onboarding",
+      "title": "other",
+      "url": "https://www.boldbi.com/onboarding-process/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_qlik",
+      "title": "compares Bold BI 17.1.30 released 2026-10-01; updated 2026-10-23",
+      "url": "https://www.boldbi.com/blog/bold-bi-vs-qlik-sense-analytics-compared/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_llms",
+      "title": "Last Updated 2026-10-23",
+      "url": "https://www.boldbi.com/llms-full.txt",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_whitelabel",
+      "title": "pricing_page",
+      "url": "https://www.boldbi.com/white-label-analytics/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_deployment",
+      "title": "other",
+      "url": "https://www.boldbi.com/deployment/",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

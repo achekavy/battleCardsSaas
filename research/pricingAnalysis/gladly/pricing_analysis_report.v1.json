@@ -1,0 +1,687 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Two separate surfaces. Shopify self-serve bills team members at 120 USD per 30 days plus 1.50 per AI resolution and 0.25 per AI assist, under a spending cap. Enterprise Gladly Team bills contracted user-months from an Order Form, a quarterly activity true-up, assisted-conversation overage, and a monthly telephony invoice. The enterprise seat and AI rates are not public.",
+    "hidden_driver": "On enterprise, the invoice moves with any person who sends one customer message in a month, with assisted conversations that include auto-close and configured handoffs, and with voice minutes that include hold. On Shopify, assists and the spending cap sit beside the resolution price.",
+    "main_risk": "The enterprise commit cannot be priced from public sources. A partial month of extra activity becomes a true-up, silent conversations auto-close into a billable AI outcome after two hours, and the published voice rates are estimates that can change. The 2016 website terms are not the MSA.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Gladly",
+    "version": "Shopify card read 2026-12-11. Billing overview updated 2026-07-16. Voice rates updated 2026-08-03. Implementation sheet linked from a help page updated 2025-08-19. Website terms effective 2016-06-21. Product rename 2026-01-28.",
+    "as_of": "2026-12-11",
+    "geography": "US. Voice tables also publish Canada. International voice is quoted, not listed.",
+    "currency": "USD",
+    "tax_mode": "exclusive; telephony taxes and regulatory pass-throughs are extra; subscription tax unpublished",
+    "assumptions": [
+      "New customer. Priced totals use only the Shopify card. Enterprise seat and assisted-conversation rates stay null.",
+      "Low: Free plan, 1 seat, at most 100 AI interactions. The 100 may be one-time.",
+      "Base: Starter, 3 team members at 120 including the first, 600 resolutions, 400 assists, spending cap raised to at least 1000, one 30-day cycle.",
+      "High: 10 team members, 3000 resolutions, 1500 assists, cap raised.",
+      "Twelve Shopify cycles stand in for a year and equal 360 days.",
+      "Implementation dollars are taken from a sheet that prints $ and not the code USD.",
+      "Third-party seat prices near 180 and 210 are not used."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "The pricing URL has no price. Contact Sales is a demo form, not a quote.",
+      "Information users are free only while they do not message a customer or process a task. One such act reclassifies the month.",
+      "Shopify Free is 100 AI interactions and 1 seat, not an unlimited free product. Starter says unlimited interactions up to a spending cap.",
+      "The December 10 release says payment is only when AI helps resolve. The listing still prices assists at 0.25.",
+      "License true-up has no premium. The premium-free rate itself is the unpublished contract rate.",
+      "Voice features such as recording and storage are inside a per-minute estimate, and that estimate is subject to change.",
+      "The RFP hub says export has no fee. The public terms do not say that, and the MSA was not found."
+    ],
+    "formula": "Shopify_30d = team_members * 120 + min(spending_cap, resolutions * 1.50 + assists * 0.25) + external Gladly charges. Enterprise_period = contracted Support, Task, Analyst and Resale user-months at Order Form rates + true-up of excess user-months at the same rates + assisted-conversation overage * R_ai + successful chat payments * 0.25 + telephony usage and telecom taxes + services (0, 5500, 9250, or Custom) - SLA credits on the subscription fee only. R_support, R_task, R_analyst, R_resale, R_ai and the number-rental rate are not public.",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": ["lead_form_only", "downloadable"],
+    "searched_locations": [
+      "https://www.gladly.ai/ and https://www.gladly.ai/pricing/ have no rate card",
+      "https://www.gladly.ai/contact/ is Marketo form 2036 and returns no price",
+      "Implementation-Package.pdf linked from the help page updated 2025-08-19",
+      "https://apps.shopify.com/gladly is a unit-price card, not a calculator",
+      "Help-center billing, voice, metrics, and workflow pages",
+      "No Gladly AWS Marketplace unit price and no public spreadsheet or quote API"
+    ],
+    "formula": "Services fee is a fixed package price: 0, 5500, 9250, or Custom. The sales form has no formula. Shopify prices are unit rates, and the page does not multiply them.",
+    "test_results": [
+      "Contact page, 2026-12-11: introductory-call form, no total. The form was not submitted.",
+      "PDF read from a render: Self-Guided 0, Essentials 5500, Essentials Plus 9250, Custom blank.",
+      "Gladly's own voice example reproduces: 5 * 0.02794 + 5 * 0.06216 = 0.4505, and 5 * 0.02794 + 0.06216 = 0.20186.",
+      "Shopify arithmetic under the base assumption: 3 * 120 + 600 * 1.50 + 400 * 0.25 = 1360."
+    ],
+    "discrepancies": [
+      "The help page names five implementation packages. The sheet prices four.",
+      "The sheet does not price seats, AI conversations, or telephony.",
+      "Employee count and revenue appear in the privacy policy as data Gladly may collect. They were not visible as rendered form fields."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Support user-month",
+      "definition": "Enterprise. A person who in a month starts, joins, or accepts a call, or sends a customer message. One act qualifies the month. Contracted user-months are prepaid. Excess is trued up at the same unpublished rate. Role name does not decide the fee.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "user-month",
+      "evidence_status": "fact",
+      "source_ids": ["src_billing", "src_user_events", "src_roles"]
+    },
+    {
+      "name": "Task user-month",
+      "definition": "Enterprise. Task edits without a customer message. Gladly says the rate is lower. A customer message in the same month reclassifies the person as Support. The reduced rate is unpublished.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "user-month",
+      "evidence_status": "fact",
+      "source_ids": ["src_billing", "src_user_events"]
+    },
+    {
+      "name": "Analyst license",
+      "definition": "Enterprise add-on for Insight Builder. Billed per licensed Analyst even if the role is later unassigned. The feature stays on only while at least one Analyst is permissioned. Extra assignments are trued up. Rate unpublished.",
+      "aggregation": "max",
+      "quota": 1,
+      "overage_rate": null,
+      "unit": "analyst license",
+      "evidence_status": "fact",
+      "source_ids": ["src_billing"]
+    },
+    {
+      "name": "Information user",
+      "definition": "Administration, reports, and moving conversations without a customer message or a task event. Currently not invoiced.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": 0,
+      "unit": "user",
+      "evidence_status": "fact",
+      "source_ids": ["src_billing"]
+    },
+    {
+      "name": "Assisted conversation",
+      "definition": "Enterprise Gladly AI unit. Includes resolutions, auto-close two hours after the customer's last reply, and configured handoffs. Excludes unexpected error handoffs and conversations with no AI reply. Invoice line: Sidekick Conversation True Up - Overage. Rate and allowance are on the Order Form.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "assisted conversation",
+      "evidence_status": "fact",
+      "source_ids": ["src_metrics", "src_reporting", "src_billing"]
+    },
+    {
+      "name": "Shopify AI resolution",
+      "definition": "Starter card: 1.50 USD. Free plan includes 100 AI interactions, and the listing does not say they reset.",
+      "aggregation": "sum",
+      "quota": 100,
+      "overage_rate": 1.5,
+      "unit": "AI resolution",
+      "evidence_status": "fact",
+      "source_ids": ["src_shopify", "src_pr"]
+    },
+    {
+      "name": "Shopify AI assist",
+      "definition": "Starter card: 0.25 USD. Separate from the resolution price. Enterprise uses one assisted-conversation line instead of this split.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.25,
+      "unit": "AI assist",
+      "evidence_status": "fact",
+      "source_ids": ["src_shopify"]
+    },
+    {
+      "name": "Shopify team member",
+      "definition": "Starter card: 120 USD per team member per 30 days. Free plan includes 1 seat. The card does not say seat 1 stays free on Starter.",
+      "aggregation": "max",
+      "quota": 1,
+      "overage_rate": 120,
+      "unit": "team member per 30 days",
+      "evidence_status": "fact",
+      "source_ids": ["src_shopify"]
+    },
+    {
+      "name": "Voice minute",
+      "definition": "US toll-free inbound 0.02794, US local inbound 0.01860, outbound 0.02296. Hold is billed. Estimates include recording and storage, and they can change. Reports miss about 30 seconds of IVR per call.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.02794,
+      "unit": "minute",
+      "evidence_status": "fact",
+      "source_ids": ["src_voice", "src_billing"]
+    },
+    {
+      "name": "Voice AI minute",
+      "definition": "0.06216 USD per minute on top of telephony, only while Voice AI is engaged.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.06216,
+      "unit": "minute",
+      "evidence_status": "fact",
+      "source_ids": ["src_voice"]
+    },
+    {
+      "name": "SMS segment",
+      "definition": "Billed per segment, not per visible message. US local 0.00273. GSM is 160 characters. UCS-2 is 70. A 480-character GSM message is 3 segments. Failed-delivery processing fee exists and is unpriced.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.00273,
+      "unit": "segment",
+      "evidence_status": "fact",
+      "source_ids": ["src_voice", "src_billing"]
+    },
+    {
+      "name": "Chat payment transaction",
+      "definition": "Optional. 0.25 USD per successful chat payment. Gladly does not acquire the card. The customer's processor is extra.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0.25,
+      "unit": "successful payment",
+      "evidence_status": "fact",
+      "source_ids": ["src_billing", "src_chatpay"]
+    },
+    {
+      "name": "Phone number monthly fee",
+      "definition": "Each purchased number has a monthly keep fee plus usage. The monthly amount is not in the rate table.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "number-month",
+      "evidence_status": "fact",
+      "source_ids": ["src_numbers", "src_voice"]
+    },
+    {
+      "name": "SMS campaign registration",
+      "definition": "15 USD one-time and 10 USD per month, passed through for US A2P registration. Not divided into the per-message quantity.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": 10,
+      "unit": "campaign-month",
+      "evidence_status": "fact",
+      "source_ids": ["src_billing"]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "A shopper asks a question in chat or email",
+      "chain": [
+        "Inbound message",
+        "Classify or route without a customer-facing reply",
+        "AI sends a message",
+        "Resolve, assist, auto-close, or unexpected handoff",
+        "A person may reply",
+        "Optional successful chat payment"
+      ],
+      "billable_links": [
+        "Classification, routing, and a silent spam close do not bill.",
+        "A customer-facing AI message that resolves bills 1 resolution on Shopify, or 1 assisted conversation on enterprise.",
+        "A configured handoff bills 1 Shopify assist at 0.25, or 1 enterprise assisted conversation at an unpublished rate.",
+        "Auto-close two hours after silence is a billable assisted conversation.",
+        "An unexpected error handoff is not an AI charge. The later human reply can still create a Support user-month.",
+        "One human reply in the month qualifies one Support user-month. It does not bill per message.",
+        "A successful chat payment adds 0.25."
+      ],
+      "factor": {"low": 0, "base": 1, "high": 1}
+    },
+    {
+      "business_action": "Gladly sends one SMS",
+      "chain": ["One visible SMS", "GSM or UCS-2 encoding", "Segments", "Optional failed-delivery fee"],
+      "billable_links": [
+        "Each segment bills. A short GSM message is 1. A 480-character GSM message is 3.",
+        "Emoji and some accents switch the message to 70-character segments.",
+        "A failed send can still incur an unpublished processing fee."
+      ],
+      "factor": {"low": 1, "base": 1, "high": 3}
+    },
+    {
+      "business_action": "A customer calls a toll-free number and Voice AI picks up",
+      "chain": ["Connected call including hold and IVR", "Voice AI minutes while engaged", "Optional spoken menu", "Optional human handoff"],
+      "billable_links": [
+        "Every connected minute bills, including hold.",
+        "Voice AI adds 0.06216 per engaged minute.",
+        "A spoken menu adds 0.01050 per 15 seconds.",
+        "Whether the same call is also one assisted conversation is not stated."
+      ],
+      "factor": {"low": 0, "base": 0.2, "high": 1}
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 0,
+      "currency": "USD",
+      "components": [{"name": "shopify_free_allotment", "amount": 0}],
+      "evidence_status": "hypothesis"
+    },
+    {
+      "name": "base",
+      "total": 1360,
+      "currency": "USD",
+      "components": [
+        {"name": "team_members", "amount": 360},
+        {"name": "ai_resolutions", "amount": 900},
+        {"name": "ai_assists", "amount": 100}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 6075,
+      "currency": "USD",
+      "components": [
+        {"name": "team_members", "amount": 1200},
+        {"name": "ai_resolutions", "amount": 4500},
+        {"name": "ai_assists", "amount": 375}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 369,
+      "currency": "USD",
+      "components": [
+        {"name": "team_member", "amount": 120},
+        {"name": "ai_resolutions_at_cap_edge", "amount": 249}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "toll_free_inbound_5000_min", "amount": 139.7},
+        {"name": "voice_ai_5000_min", "amount": 310.8},
+        {"name": "subscription", "amount": null},
+        {"name": "assisted_conversations", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 16320,
+      "currency": "USD",
+      "components": [
+        {"name": "twelve_starter_cycles", "amount": 16320},
+        {"name": "self_guided_implementation", "amount": 0}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 16320,
+      "currency": "USD",
+      "components": [{"name": "twelve_starter_cycles", "amount": 16320}],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {"name": "export_fee", "amount": null},
+        {"name": "port_out_and_migration", "amount": null}
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 1360,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Shopify base, one 30-day cycle, under the stated seat and cap assumptions. Not the enterprise commit."
+    },
+    {
+      "category": "subscription",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Enterprise Gladly Team subscription and assisted-conversation rate. Order Form only."
+    },
+    {
+      "category": "onboarding",
+      "amount": 5500,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Essentials on the official sheet, under 20 agents and one brand, 4 to 6 weeks. The sheet prints $ without an ISO code."
+    },
+    {
+      "category": "onboarding",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Self-Guided is 0. A phone-port add-on is 500 for up to 2 US or Canada numbers. Purchased hours expire after 4 weeks."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Included up to 750,000 rows, or 2 years from 1 source, or 3 years from 2 sources. Above the cap the price is Custom."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Zapier, LUA, custom dashboards, scripts, and IVR data dips are Custom. No rate."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "No public partner price was used. Named implementation managers are Gladly's own Essentials packages."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Self-Guided requires customer staff for network, content, testing, and go-live. Hours and wage are unpublished, so labor is not turned into money."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Threads and workflows are operated by the customer. No separate content fee was found. A customer-facing AI message can create usage."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": 450.5,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "5000 US toll-free inbound minutes plus Voice AI for all of them. Excludes number rental, taxes, and the subscription. Rates are estimates."
+    },
+    {
+      "category": "compliance",
+      "amount": 10,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Monthly US SMS campaign registration. One-time registration is an additional 15. Required only if US SMS is used."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "In-product support hours are published. No priced premium-support tier was found."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "The RFP hub says there is no export fee. That claim is not in the public terms. The zero is not recorded as the fee."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Enterprise AI bills assisted conversations, including auto-close and configured handoffs. SMS bills segments. Voice bills hold time, and contact reports omit most of the IVR.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Contracted user-months and Analyst licenses are stock. Conversations, minutes, segments, and chat payments are flow. Shopify repeats the split with seats plus resolutions and assists.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "peak_billing",
+      "explanation": "A holiday temp who works two weeks and exceeds the contract is billed as a true-up. Gladly does not say those two weeks are prorated.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "One 480-character GSM SMS is three segments. One call can add telephony minutes, Voice AI minutes, voice-input segments, and a Support user-month.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "double_counting",
+      "explanation": "Voice AI minutes and assisted conversations are separate published units. The docs do not say whether one Voice AI call counts as both.",
+      "evidence_status": "hypothesis"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Free Shopify usage ends at 100 interactions. A 250 cap holds 166 resolutions at 1.50 and not the 167th. Implementation bands change under 10, under 20, under 50, and at 100 or more agents.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "Contracted user-months are paid even when fewer people are active. Analyst licenses keep billing after the role is unassigned.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "The voice minute estimate bundles conference, monitoring, recording, storage, and IVR. Insight Builder requires an Analyst license.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "A sandbox is included on Essentials Plus and Custom and marked No on Self-Guided and Essentials. No separate sandbox price is printed.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "Sidekick Conversation True Up - Overage implies an allowance and a rate. Neither is public. Shopify shows 250 as a cap without the rule for what happens at the cap.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "Shopify includes a free allotment, and the December 10 release adds 30 days of unlimited use. Self-Guided implementation is 0. No renewal discount is published.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Notice usually arrives 60 days before expiration. The renewal invoice follows the original agreement. No public cap on the renewal price was found.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Telephony invoices add telecom taxes and regulatory fees, campaign-registry fees, and Twilio lookups. The card network fee on a chat payment is the customer's processor.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Gladly AI bills a conversation it auto-closes after two hours of silence, and a workflow becomes billable if it sends one message before closing. Unexpected error handoffs are excluded.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Marketing says export is free. The public terms grant a surviving content license and do not state an export right. History import is capped by package, and Self-Guided porting help is 500.",
+      "evidence_status": "inference"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Sales-led price discrimination on the enterprise commit, with the ability to pay left on the Order Form.",
+      "Usage-based growth tax on AI outcomes, voice minutes, and SMS segments.",
+      "Land through a Shopify free allotment and a 0 implementation package, then metered resolutions, assists, and seats.",
+      "Activity-based seats transfer seasonal staffing risk to the customer, while the contracted floor stays prepaid.",
+      "Modular monetization of Analyst licenses, chat payments, branded calling, and implementation bands."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "low",
+        "rationale": "Telephony, chat payments, Shopify unit prices, and implementation packages are published. The enterprise seat rate and the AI conversation rate, which set the commit, are not."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "Shopify can be capped, and license overage uses the contract rate. Voice rates are estimates that can change, auto-close creates usage the customer did not send, and SMS segment counts depend on characters."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "The customer controls threads, whether a workflow sends a message, and the Shopify cap. A two-hour auto-close, hold time, and a single agent reply that creates a user-month are harder to stop after the fact."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Shopify charges 1.50 to resolve and 0.25 to assist, so the completed outcome costs more. Enterprise folds resolutions, handoffs, and abandoned auto-closes into one unpublished unit. Support fees follow real customer contact rather than a named login."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "Shopify usage scales linearly until the cap, and seats scale with people. No public volume discount was found. Enterprise adds a second meter for every extra active person and a third for minutes."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "One customer conversation can create an AI outcome, a Support user-month, SMS segments, voice minutes, a Voice AI minute, a lookup, and a chat-payment fee."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "The MSA is unpublished. Renewal notice is usually 60 days, telephony rates can change, and the public website terms allow termination at will with a 100 USD liability cap that may not govern the paid contract."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Marketing promises a free export and a deletion certificate. Import caps and a 500 porting add-on show that moving history is packaged and sometimes paid. The contractual exit fee is unknown."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "gladly.ai/pricing has no rate card. Enterprise billing is an Order Form plus subscription, renewal, monthly telephony, and a true-up.",
+      "Support and Task fees follow listed activity events. Analyst fees follow licenses. Information users are not invoiced.",
+      "Assisted conversations are the enterprise AI unit and include auto-close and configured handoffs. Unexpected handoffs are excluded.",
+      "Shopify lists 1.50 per resolution, 0.25 per assist, and 120 per team member, billed every 30 days, with a card price of 250 and a free allotment of 100 interactions and 1 seat.",
+      "Voice AI is 0.06216 per engaged minute on top of telephony. US toll-free inbound is 0.02794. Both are labeled estimates.",
+      "Chat payments are 0.25 per successful transaction and optional. Campaign registration is 15 once and 10 per month.",
+      "Implementation sheet: Self-Guided 0, Essentials 5500, Essentials Plus 9250, Custom unpriced.",
+      "SLA target is 99.50 percent. Credits are 10 to 30 percent of the monthly subscription fee and are the sole remedy.",
+      "On 2026-01-28 Sidekick became Gladly and Hero became Gladly Team, with pricing said to be unchanged and not published."
+    ],
+    "calculations": [
+      "Base Shopify cycle: 3 * 120 + 600 * 1.50 + 400 * 0.25 = 360 + 900 + 100 = 1360. Effective price per resolution, seats included, is 1360 / 600 = 2.2667. Per AI conversation it is 1360 / 1000 = 1.36.",
+      "Ten percent more resolutions, same assists and seats: 660 * 1.50 = 990, total 1450. The bill rises 90, which is 6.6 percent, because seats and assists do not move.",
+      "Double the AI conversations and keep 3 seats: 1200 * 1.50 + 800 * 0.25 + 360 = 2360. That is 73.5 percent more than 1360, not double.",
+      "A 250 cap holds 166 resolutions at 249 and not 167 resolutions at 250.50. With one Starter seat the edge case is 369.",
+      "High cycle: 10 * 120 + 3000 * 1.50 + 1500 * 0.25 = 6075. Twelve base cycles: 12 * 1360 = 16320.",
+      "Voice stress: 5000 * 0.02794 = 139.70 and 5000 * 0.06216 = 310.80. Marginal toll-free minute with Voice AI engaged is 0.0901. Gladly's 5-minute examples equal 0.4505 and 0.20186.",
+      "The full enterprise invoice is not summed, because the seat and assisted-conversation rates are null."
+    ],
+    "inferences": [
+      "The single Sidekick overage line means enterprise Assist and Resolve share one unit. It does not prove they share one price until the Order Form is read, but there is no public second rate.",
+      "A two-week temp billed as a true-up is likely one user-month rather than a prorated half month. The article does not show the fraction.",
+      "The applicable reading of the true-up conflict is monthly measurement and quarterly license invoice, with chat payments possibly monthly. The heading that says monthly true-up is less specific than the quarter-end dates.",
+      "For a signed enterprise customer the Order Form and MSA are more likely to govern fees than the 2016 website terms. That precedence is not written in the public terms.",
+      "The implementation prices on the PDF are the commercial menu. Foundations and Enterprise in the help text do not have a price on that menu."
+    ],
+    "hypotheses": [
+      "A Voice AI call is also one assisted conversation. The docs define both units and never join them.",
+      "The 100 free Shopify interactions reset every cycle. The listing does not say so, and the press release describes 30 unlimited days instead.",
+      "Competitor figures of about 180 and 210 per seat describe some historical deals. They are not a current Gladly list price and are excluded from the totals.",
+      "The first Starter team member might still be free because the free plan includes one seat. The base total assumes they are not."
+    ],
+    "contradictions": [
+      "Billing overview says both a monthly true-up and a quarterly bill after January 31, April 30, July 31, and October 31. The short index says the true-up invoice is quarterly.",
+      "Help text names five implementation packages. The linked sheet prices four.",
+      "The December 10 release says pay only when AI resolves. The Shopify listing on December 11 still charges 0.25 per assist.",
+      "Comparison sites publish seat prices and minimums. Gladly's pricing URL publishes neither, and the rename note did not disclose a number.",
+      "The RFP hub says data is unconditionally the customer's and export is free, and also says 450M+ retail conversations are in the training base. The 2016 terms give Gladly a surviving license to user content."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "enterprise_user_rates",
+      "potential_effect": "Support, Task, Analyst, and Resale rates set the enterprise commit. Without them the annual contract cannot be totaled.",
+      "risk": "high",
+      "resolving_data": "Current Order Form for a new US customer, with user-month rates and any seat floor."
+    },
+    {
+      "field": "assisted_conversation_rate_and_allowance",
+      "potential_effect": "Auto-closed and handed-off conversations may be priced as one unit. The allowance and the dollar rate are unpublished.",
+      "risk": "high",
+      "resolving_data": "Order Form SKU for Gladly AI conversations, including whether Assist and Resolve differ."
+    },
+    {
+      "field": "voice_ai_plus_assisted_conversation",
+      "potential_effect": "Voice AI could bill per minute and again as an assisted conversation.",
+      "risk": "high",
+      "resolving_data": "One sample call shown on both the telephony invoice and the AI true-up."
+    },
+    {
+      "field": "shopify_cap_and_first_seat",
+      "potential_effect": "A hard 250 cap blocks the 1360 base case. A free first seat lowers it by 120. Dropping the assist charge lowers it by 100.",
+      "risk": "high",
+      "resolving_data": "Shopify charge setup: recurring fee, usage cap, seat 1, and whether assists still bill after December 10."
+    },
+    {
+      "field": "renewal_uplift_and_downgrade",
+      "potential_effect": "Year two can step up, and seats may not be reducible. The opt-out is usually 60 days.",
+      "risk": "high",
+      "resolving_data": "Order Form renewal, indexation, downgrade, and cancellation clauses."
+    },
+    {
+      "field": "msa_versus_2016_tos",
+      "potential_effect": "The website terms cap liability at 100 USD and allow termination without notice. Treating that as the paid-subscription contract would misstate the deal.",
+      "risk": "high",
+      "resolving_data": "Master Subscription Services Agreement and its precedence over the website terms."
+    },
+    {
+      "field": "partial_month_proration",
+      "potential_effect": "Seasonal staff may cost a full user-month after a short stretch of activity.",
+      "risk": "medium",
+      "resolving_data": "True-up calculation for a user active on part of the month."
+    },
+    {
+      "field": "did_monthly_rent",
+      "potential_effect": "Every kept phone number adds an unpublished monthly fee.",
+      "risk": "medium",
+      "resolving_data": "Current US local and toll-free monthly number rates."
+    },
+    {
+      "field": "export_fee",
+      "potential_effect": "Exit software fees may be zero, as marketed, or may be a services engagement. Port-out labor is separate.",
+      "risk": "medium",
+      "resolving_data": "MSA data-return clause and a sample export."
+    },
+    {
+      "field": "subscription_tax",
+      "potential_effect": "Telecom tax is extra. Tax on the software subscription and on Shopify charges is not stated, so totals here are pre-tax.",
+      "risk": "medium",
+      "resolving_data": "Tax and Fee Disclosures and Shopify tax treatment."
+    },
+    {
+      "field": "minimum_enterprise_seats",
+      "potential_effect": "A contractual floor would set the smallest enterprise commit. Public pages do not state one.",
+      "risk": "medium",
+      "resolving_data": "Current Gladly Team minimums. Historical Hero minimums on comparison sites do not answer it."
+    }
+  ],
+  "sources": [
+    {"id": "src_home", "title": "Gladly homepage", "url": "https://www.gladly.ai/", "retrieved_at": "2026-12-11"},
+    {"id": "src_pricing_url", "title": "Gladly pricing URL", "url": "https://www.gladly.ai/pricing/", "retrieved_at": "2026-12-11"},
+    {"id": "src_contact", "title": "Contact Sales", "url": "https://www.gladly.ai/contact/", "retrieved_at": "2026-12-11"},
+    {"id": "src_billing", "title": "Invoice and Billing Overview", "url": "https://help.gladly.com/implementation/docs/invoice-and-billing-overview", "retrieved_at": "2026-12-11"},
+    {"id": "src_billing_index", "title": "Invoice and billing resources", "url": "https://help.gladly.com/docs/invoice-and-billing-resources", "retrieved_at": "2026-12-11"},
+    {"id": "src_user_events", "title": "Track user events for billing", "url": "https://help.gladly.com/implementation/docs/track-user-events-for-billing-purposes", "retrieved_at": "2026-12-11"},
+    {"id": "src_roles", "title": "Managing users and roles", "url": "https://help.gladly.com/docs/managing-users-and-roles", "retrieved_at": "2026-12-11"},
+    {"id": "src_voice", "title": "Voice, Voice AI, and SMS usage costs", "url": "https://help.gladly.com/docs/voice-and-sms-phone-number-costs/", "retrieved_at": "2026-12-11"},
+    {"id": "src_numbers", "title": "Purchase voice phone numbers", "url": "https://help.gladly.com/docs/purchase-and-configure-voice-phone-numbers", "retrieved_at": "2026-12-11"},
+    {"id": "src_metrics", "title": "Metrics glossary", "url": "https://help.gladly.com/docs/metrics-glossary", "retrieved_at": "2026-12-11"},
+    {"id": "src_reporting", "title": "Reporting concepts", "url": "https://help.gladly.com/docs/reporting-concepts/", "retrieved_at": "2026-12-11"},
+    {"id": "src_workflows", "title": "Workflows billing", "url": "https://help.gladly.com/product-docs/docs/what-is-workflows", "retrieved_at": "2026-12-11"},
+    {"id": "src_chatpay", "title": "Chat payment FAQs", "url": "https://help.gladly.com/docs/chat-payment-faqs", "retrieved_at": "2026-12-11"},
+    {"id": "src_impl", "title": "Implementation packages and price sheet", "url": "https://help.gladly.com/implementation/docs/implementation-packages", "retrieved_at": "2026-12-11"},
+    {"id": "src_self_guided", "title": "Self-guided implementation", "url": "https://help.gladly.com/implementation/docs/self-guided-implementation-overview", "retrieved_at": "2026-12-11"},
+    {"id": "src_shopify", "title": "Gladly Shopify app", "url": "https://apps.shopify.com/gladly", "retrieved_at": "2026-12-11"},
+    {"id": "src_pr", "title": "Shopify self-serve launch", "url": "https://www.prnewswire.com/news-releases/gladly-launches-self-serve-ai-app-for-shopify-brands-of-any-size-302962970.html", "retrieved_at": "2026-12-11"},
+    {"id": "src_rename", "title": "January 2026 releases", "url": "https://help.gladly.com/docs/january-2026-releases", "retrieved_at": "2026-12-11"},
+    {"id": "src_ai_blog", "title": "AI pricing: deflection versus outcomes", "url": "https://www.gladly.ai/blog/ai-pricing-deflection-vs-outcomes/", "retrieved_at": "2026-12-11"},
+    {"id": "src_sla", "title": "Service level availability", "url": "https://www.gladly.ai/service-level-availability/", "retrieved_at": "2026-12-11"},
+    {"id": "src_tos", "title": "Terms of Service", "url": "https://www.gladly.ai/terms-of-service/", "retrieved_at": "2026-12-11"},
+    {"id": "src_privacy", "title": "Privacy policy", "url": "https://www.gladly.ai/privacy-policy/", "retrieved_at": "2026-12-11"},
+    {"id": "src_rfp", "title": "RFP hub", "url": "https://www.gladly.ai/rfp-hub/", "retrieved_at": "2026-12-11"},
+    {"id": "src_ai_security", "title": "AI security and compliance", "url": "https://help.gladly.com/docs/ai-security-and-compliance", "retrieved_at": "2026-12-11"},
+    {"id": "src_open", "title": "Open.cx Gladly pricing note", "url": "https://www.open.cx/blog/gladly-ai-pricing", "retrieved_at": "2026-12-11"}
+  ]
+}

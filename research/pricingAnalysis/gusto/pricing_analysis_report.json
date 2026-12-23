@@ -1,0 +1,1061 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Monthly plan base plus a per-person rate. Active W-2 employees are billed every month they remain on the roster. US contractors are billed at the same rate only in months they are paid. Standard payroll runs are unlimited.",
+    "hidden_driver": "Headcount that stays active, including employees with no paycheck, plus a second-state upgrade that reprices the whole company from Simple onto Plus.",
+    "main_risk": "The invoice follows the roster and the state footprint, not the number of payroll runs. A second state, unpaid employees, stacked per-person add-ons, and a 30-day right to change fees move the bill without a matching increase in payrolls.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Gusto",
+    "version": "Public US list prices observed 2026-12-11. Employer Terms last updated 2025-08-01. Payroll Terms last updated 2025-08-18. 401(k) prices applicable as of 2026-02-23.",
+    "as_of": "2026-12-11",
+    "geography": "United States",
+    "currency": "USD",
+    "tax_mode": "Scenario totals are pre-sales-tax list prices for a new direct employer.",
+    "assumptions": [
+      "geography: United States",
+      "currency: USD",
+      "customer_status: new",
+      "channel: direct",
+      "billing: monthly in arrears",
+      "tax_mode: pre-sales-tax",
+      "low: Simple, 5 active W-2 employees, 0 contractors, 1 state, no add-ons",
+      "base: Plus, 25 active W-2 employees, 4 US contractors paid every month, 2 states, no Business Compliance, no faster-pay events, no benefits admin",
+      "high: Premium, 80 active W-2 employees, 15 US contractors paid every month",
+      "person_scope_for_simple_addons: active employees plus US contractors paid that month"
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Headline: Simple, transparent pricing. No hidden fees. Cancel any time.",
+      "Simple $49/mo + $6/mo per person for basic payroll in one state. Unlimited payrolls, tax filings, basic PTO.",
+      "Plus $80/mo + $12/mo per person. Includes time tracking, unlimited next-day pay, multi-state payroll, contractor invoice management.",
+      "Premium $180/mo + $22/mo per person. Includes Premium Account Support, HR tools, Business Compliance, unlimited same-day and instant pay, project costing.",
+      "Every plan includes unlimited payroll runs. Gusto says it will not charge extra for off-cycle payrolls.",
+      "Month-to-month. No long-term contract. Cancel any time. Upgrade applies immediately; downgrade applies on the 1st.",
+      "Charged for active employees. US contractors billed at the plan per-person rate only in months they are paid.",
+      "Health insurance administration has no Gusto fee when Gusto is the broker. Outside broker integration is $6/mo per eligible employee.",
+      "Pricing-page disclaimer: Gusto Money includes 25 invoice payments and bank transfers per month at no additional cost, with other fees applying.",
+      "R&D tax credits: pay 15% of identified credits. Pricing page says save up to $250,000 in annual payroll tax offsets."
+    ],
+    "formula": "Invoice_t = Base(plan) + Rate(plan) * (ActiveEmployees_t + USContractorsPaid_t) + AddOns_t + EventFees_t + Services_t - Discounts_t + PassThrough_t + SalesTax_t",
+    "minimum": 49,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "not_found"
+    ],
+    "searched_locations": [
+      "https://gusto.com/product/pricing",
+      "https://gusto.com/product/pricing Pay Myself tab",
+      "https://gusto.com/about/contact",
+      "https://gusto.com/resources/calculators/employer-tax-calculator",
+      "https://gusto.com/partners/accountants",
+      "support.gusto.com billing, plans, payment speeds, 401(k), Money",
+      "public web search for a Gusto invoice calculator, spreadsheet, and AWS Marketplace listing"
+    ],
+    "formula": null,
+    "test_results": [
+      "No public calculator returns a custom invoice. The pricing page is a rate card. The contact link collects a sales conversation. The employer tax calculator computes employment taxes, not Gusto's fee.",
+      "Manual rate-card check matches Gusto's own guide dated 2026-11-23: 25 employees Simple $199, Plus $380, Premium $730; 50 employees Simple $349, Plus $680, Premium $1,280.",
+      "Browser reload of the pricing page on 2026-12-11 reproduced Simple $49 + $6, Plus $80 + $12, Premium $180 + $22, and Solo $49 + $6."
+    ],
+    "discrepancies": [
+      "Ledger Stack's 2026-11-06 recheck and a search-index copy of the pricing URL show Simple $49 + $7, Plus $99 + $12, Premium $179 + $22. The live page, the help-center contractor rates, and checks dated 2026-11-15, 2026-11-23, and 2026-12-02 show $6, $80, and $180."
+    ]
+  },
+  "meters": [
+    {
+      "name": "plan_base_fee",
+      "definition": "Monthly base fee while the employer account is enrolled, including months with no payroll. Simple and Solo $49, Plus $80, Premium $180.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "USD per company per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s01",
+        "s02",
+        "s04"
+      ]
+    },
+    {
+      "name": "active_w2_employee",
+      "definition": "An onboarded employee who is not dismissed. Counted from the month of the start date through the month of dismissal, including a mid-month dismissal, whether or not they were paid.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "USD per active employee per month: 6 Simple or Solo, 12 Plus, 22 Premium",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s01",
+        "s04",
+        "s09"
+      ]
+    },
+    {
+      "name": "us_contractor_paid_month",
+      "definition": "A US contractor with at least one payment, or a reported historical payment, in the month. One fee per contractor per month. An unpaid contractor profile is free. International contractors are not on this meter.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "USD per paid contractor per month: 6, 12, or 22 by plan",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s01",
+        "s04",
+        "s25"
+      ]
+    },
+    {
+      "name": "standard_payroll_run",
+      "definition": "A regular, off-cycle, bonus, or correction payroll submitted on 4-day or 2-day direct deposit. Unlimited on every current plan. No per-run plan fee.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0,
+      "unit": "USD per standard payroll run",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s01",
+        "s06",
+        "s09"
+      ]
+    },
+    {
+      "name": "same_day_pay",
+      "definition": "Faster pay on a qualified payroll or US contractor payment run. Included on Premium. On Simple and Plus: $90 per payroll and $45 per contractor payment run. Not employer-toggleable; eligibility applies.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 90,
+      "unit": "USD per qualified payroll; contractor runs are $45",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s01",
+        "s06",
+        "s04"
+      ]
+    },
+    {
+      "name": "instant_pay",
+      "definition": "Instant funding on a qualified payroll or US contractor payment run. Included on Premium. On Simple and Plus: $100 per payroll and $50 per contractor payment run.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 100,
+      "unit": "USD per qualified payroll; contractor runs are $50",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s01",
+        "s06",
+        "s04"
+      ]
+    },
+    {
+      "name": "next_day_pay_addon",
+      "definition": "Included on Plus and Premium. On Simple: $15 per month plus $3 per person per month once billing has started, including months with no next-day payroll. Removing it still bills the removal month.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": 3,
+      "unit": "USD per person per month plus $15 company base, Simple only",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s01",
+        "s04",
+        "s06"
+      ]
+    },
+    {
+      "name": "priority_support",
+      "definition": "Simple and Plus add-on, $30 per month plus $3 per employee and per contractor per month. Premium includes Premium Account Support instead.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": 3,
+      "unit": "USD per employee or contractor per month plus $30 base",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s01",
+        "s07"
+      ]
+    },
+    {
+      "name": "time_attendance_plus",
+      "definition": "Simple add-on after a free trial: $6 per person per month. Plus and Premium include time tracking. Trial length is not stated on the pricing page.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": 6,
+      "unit": "USD per person per month on Simple",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s01"
+      ]
+    },
+    {
+      "name": "business_compliance_state",
+      "definition": "Optional registered-agent and ongoing state compliance subscription. $85 per state per month. Adding a state is a 12-month commitment. Included on Premium. Not sold without payroll. Filing fees are passed through at cost.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": 85,
+      "unit": "USD per state per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s01",
+        "s08"
+      ]
+    },
+    {
+      "name": "state_tax_agency_registration",
+      "definition": "One-time Middesk registration. $199 for each state tax agency. Most states need one or two agencies. Each additional PFML or local agency adds $199. No charge if every requested account already exists. Premium is steered to Business Compliance instead.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 199,
+      "unit": "USD per agency",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s08",
+        "s04"
+      ]
+    },
+    {
+      "name": "international_contractor_payment",
+      "definition": "No monthly per-contractor fee. One fee per payment: $5 to a US bank; 1.5–2% for local currency; 0.75–1.5% for a local account paid in USD, minimum $15 and maximum $100; 1.5% for an eligible wallet. Ukraine, Taiwan, and Turkey minimum $18. The contractor's bank may charge separately.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "USD or percent per payment",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s01",
+        "s11"
+      ]
+    },
+    {
+      "name": "crb_compliance_employee",
+      "definition": "Required for specified cannabis-related businesses on Simple and Plus: $18 per employee per month. Included on Premium. Applies to CRBs joining on or after January 20, 2026 and to current CRBs not already on Premium for CRBs.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": 18,
+      "unit": "USD per employee per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s16",
+        "s01"
+      ]
+    },
+    {
+      "name": "remote_i9_and_everify",
+      "definition": "Remote I-9 is $20 per submission on Simple and Plus, included on Premium. E-Verify is $5 per submission and is charged on top of the $20 I-9 fee, included on Premium.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 20,
+      "unit": "USD per I-9 submission; E-Verify adds $5",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s01"
+      ]
+    },
+    {
+      "name": "health_broker_integration",
+      "definition": "When an outside broker manages plans inside Gusto, $6 per eligible employee per month. When Gusto is the broker, Gusto charges no administration fee; the employer pays carrier premiums outside the Gusto subscription invoice.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": 6,
+      "unit": "USD per eligible employee per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s01"
+      ]
+    },
+    {
+      "name": "401k_active_participant",
+      "definition": "Separate monthly invoice. Starter $49 + $6, Core $119 + $8, Premium $179 + $8 per active participant. Active means currently employed and holding a balance, including an employee who opted out but still has a balance. AUM fee is 0.15–0.35% per year, usually paid by the participant.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "USD per active participant per month plus plan base",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s12",
+        "s04"
+      ]
+    },
+    {
+      "name": "hsa_fsa_commuter",
+      "definition": "One $200 annual service charge covers HSA, FSA, dependent-care FSA, and commuter benefits. HSA is $2.50 per participant per month with no minimum. FSA, dependent-care FSA, and commuter are $4 per participant per month with a $20 per month minimum.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "USD per participant per month plus one $200 annual charge",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s01"
+      ]
+    },
+    {
+      "name": "rd_tax_credit_fee",
+      "definition": "15% of R&D credits Gusto identifies. $0 if no credits are found. Paying in one lump sum takes an additional 15% off that fee. Premium discounts are mentioned and not quantified.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "percent of identified credits",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s01",
+        "s13"
+      ]
+    },
+    {
+      "name": "debit_failure_fee",
+      "definition": "$100 added no more than once per calendar day when a faster-payroll debit or a contractor-payment debit fails, including non-US contractor debits. Bank-verification failures and failed Gusto invoice debits are excluded.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 100,
+      "unit": "USD per calendar day with a qualifying failed debit",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s04",
+        "s11"
+      ]
+    },
+    {
+      "name": "gusto_money_transactions",
+      "definition": "Money Basic is included. Money Plus is $19/month, or included on Premium. 3-day bill-pay ACH is $1 on Basic and 25 free then $0.50 on Plus. Same-day ACH is 2% on Basic and 1% capped at $30 on Plus. Card payments are 2.9%. Payroll Bridge fee is disclosed per offer and not published as a rate card.",
+      "aggregation": "sum",
+      "quota": 25,
+      "overage_rate": null,
+      "unit": "USD or percent per bill-pay or invoice payment",
+      "evidence_status": "fact",
+      "source_ids": [
+        "s14",
+        "s15",
+        "s01"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Hire one W-2 employee and keep them active for the month",
+      "chain": [
+        "Hire",
+        "Onboard with a start date",
+        "Active-employee seat for that month and later months until dismissal",
+        "Optional new-state registration",
+        "Optional I-9, benefits, and 401(k) records"
+      ],
+      "billable_links": [
+        "Hire -> Active-employee seat: billable=True, units=1",
+        "Active-employee seat -> Standard payroll run: billable=False, units=0",
+        "Hire in a new state -> State tax registration: billable=True, units=None"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 1
+      }
+    },
+    {
+      "business_action": "Place one employee in a second state while on Simple",
+      "chain": [
+        "Work address in a new state",
+        "Simple no longer covers the company",
+        "Upgrade to Plus reprices the base and every existing person",
+        "Optional $199-per-agency registration",
+        "Optional $85-per-state Business Compliance with a 12-month term"
+      ],
+      "billable_links": [
+        "Second state -> Plus plan for the whole company: billable=True, units=1",
+        "Plus upgrade -> Reprice every active employee from $6 to $12: billable=True, units=None"
+      ],
+      "factor": {
+        "low": 0,
+        "base": 1,
+        "high": null
+      }
+    },
+    {
+      "business_action": "Pay one US contractor",
+      "chain": [
+        "Contractor profile",
+        "Payment or historical payment",
+        "One contractor-month",
+        "Further payments to the same contractor in that month add no seat",
+        "Optional same-day or instant fee on the payment run"
+      ],
+      "billable_links": [
+        "Contractor profile -> Monthly seat: billable=False, units=0",
+        "First payment in the month -> Contractor-month: billable=True, units=1",
+        "Later payment same month -> Another contractor-month: billable=False, units=0"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 1
+      }
+    },
+    {
+      "business_action": "Run one payroll",
+      "chain": [
+        "Payroll submitted",
+        "Standard 4-day or 2-day debit",
+        "No extra plan unit",
+        "Qualified faster pay can add one same-day or instant fee",
+        "A failed faster debit can add one daily debit-failure fee"
+      ],
+      "billable_links": [
+        "Standard payroll -> Plan fee: billable=False, units=0",
+        "Qualified same-day or instant payroll -> Per-run fee: billable=True, units=1"
+      ],
+      "factor": {
+        "low": 0,
+        "base": 0,
+        "high": 1
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 79,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 49
+        },
+        {
+          "name": "active_employees",
+          "amount": 30
+        },
+        {
+          "name": "contractors",
+          "amount": 0
+        },
+        {
+          "name": "addons",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 428,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 80
+        },
+        {
+          "name": "active_employees",
+          "amount": 300
+        },
+        {
+          "name": "us_contractors",
+          "amount": 48
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 2270,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 180
+        },
+        {
+          "name": "active_employees",
+          "amount": 1760
+        },
+        {
+          "name": "us_contractors",
+          "amount": 330
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 212,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "simple_10_employees",
+          "amount": 109
+        },
+        {
+          "name": "plus_11_employees",
+          "amount": 212
+        },
+        {
+          "name": "simple_11_if_same_state",
+          "amount": 115
+        },
+        {
+          "name": "monthly_cliff_versus_staying_in_state",
+          "amount": 97
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 810,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "simple_plan",
+          "amount": 211
+        },
+        {
+          "name": "next_day",
+          "amount": 96
+        },
+        {
+          "name": "priority_support",
+          "amount": 111
+        },
+        {
+          "name": "time_attendance_plus",
+          "amount": 162
+        },
+        {
+          "name": "same_day_payrolls",
+          "amount": 180
+        },
+        {
+          "name": "instant_contractor_run",
+          "amount": 50
+        }
+      ],
+      "evidence_status": "inference"
+    },
+    {
+      "name": "year_1",
+      "total": 5136,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "plus_subscription",
+          "amount": 5136
+        },
+        {
+          "name": "vendor_implementation",
+          "amount": null
+        },
+        {
+          "name": "sales_tax",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 5136,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "plus_subscription_if_rates_unchanged",
+          "amount": 5136
+        }
+      ],
+      "evidence_status": "hypothesis"
+    },
+    {
+      "name": "exit",
+      "total": 428,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "final_month_switch_path",
+          "amount": 428
+        },
+        {
+          "name": "tax_filing_fees_switch_path",
+          "amount": 0
+        },
+        {
+          "name": "close_path_final_month_plus_filing",
+          "amount": 728
+        }
+      ],
+      "evidence_status": "calculation"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 5136,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Base scenario, direct list, pre-tax: Plus $80 + 25 x $12 + 4 x $12 = $428 per month, $5,136 per year."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Gusto describes help with payroll transfer and, for a larger team, doing the transfer. No public implementation price was found."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Partner materials describe payroll-history import from QuickBooks Online, QuickBooks Desktop, ADP Run, and Paychex. No separate migration price was found."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "No Gusto fee was found for connecting QuickBooks, Xero, or similar tools. Customer labor hours are unknown."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Not used in the direct scenario. A partner discount or revenue share is 10% Bronze, 15% Silver, or 20% Gold. The firm's retail markup to the client is not public."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Payroll administration remains with the customer. Cost = hours x fully loaded hourly cost. Neither input is known."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "No Gusto content or campaign meter exists. Ongoing HR operations labor is unknown."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Health and business-insurance premiums are paid to carriers. Workers comp adds up to $5 per month for pay-as-you-go on top of premium. Payroll Bridge fee is quote-specific."
+    },
+    {
+      "category": "compliance",
+      "amount": 2040,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "If Business Compliance is added for 2 states on Plus: $85 x 2 x 12 = $2,040 for the committed year, plus state filing fees at cost. Included on Premium. Not in the base payroll total."
+    },
+    {
+      "category": "support",
+      "amount": 1404,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Basic support is included. Priority Support on the base roster is ($30 + $3 x 29) x 12 = $1,404 per year. Premium includes named support."
+    },
+    {
+      "category": "exit",
+      "amount": 428,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Switch path for the base company: final month $428 and $0 tax-filing fees. Close path with Gusto paying and filing: $428 + $100 + $100 x 2 states = $728, plus $5 per mailed form."
+    },
+    {
+      "category": "subscription",
+      "amount": 3828,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Separate 401(k) invoice. Core, if all 25 employees are active participants: ($119 + $8 x 25) x 12 = $3,828 per year, plus AUM of 0.15–0.35% if the employer chooses to pay it. Not in the payroll total."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "The marketing meter sounds like people you pay. Billing counts every non-dismissed W-2 employee, including employees with no paycheck that month, and counts a US contractor when a historical payment is reported.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Active employees are a stock billed every enrolled month. US contractors are a flow billed only in payment months. Standard payroll runs are an unmetered flow. Same-day, instant, international payments, I-9, and registration are event flows on top.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "peak_billing",
+      "explanation": "Any overlap with the month bills the full month. A start date bills that month, and a mid-month dismissal still bills that month. There is no proration for a partial month of employment.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "One hire can add an employee-month, a state-registration charge, a plan upgrade, a Remote I-9, a broker-integration seat, an HSA or FSA participant, and a 401(k) participant on a second invoice.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Simple is a one-state plan. The first employee in a second state moves the company to Plus and reprices the base from $49 to $80 and every person from $6 to $12, in the current month.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "An enrolled company pays the plan base with zero people and zero payrolls. FSA, dependent-care FSA, and commuter accounts have a $20 monthly minimum, so participants 1 through 5 cost the same $20. International USD payments have a $15 minimum and a $100 cap.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Multi-state payroll, time tracking, and next-day pay are bundled into Plus. Compliance, same-day, instant pay, and Money Plus are bundled into Premium. On Simple, stacking next-day, time tracking, and priority support can cost more than Plus.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "paid_security",
+      "explanation": "Faster phone and chat support is a paid add-on on Simple and Plus at $30 plus $3 per person. Premium replaces it with a named account partner. HR Resources can no longer be purchased on its own as of September 15, 2026.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "percentage_modules",
+      "explanation": "R&D is 15% of credits found. International local-currency payments are 1.5–2% of the payment. Money card and same-day ACH fees are percentages. 401(k) AUM is 0.15–0.35% per year of the month-end balance.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Payroll itself is month-to-month, and Gusto may change fees on 30 days' notice with continued use treated as acceptance. Upgrades reprice the current month. Downgrades wait until the next 1st. Business Compliance commits 12 months per state. A transferred 401(k) must stay on the Premium 401(k) price for 12 calendar months.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Insurance premiums, state filing fees, foreign exchange, Money payment fees, Payroll Bridge, and a contractor bank's receiving fee sit outside the payroll base. Sales tax is added where the filing address is taxable.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Switching to another payroll provider avoids the post-cancel tax-filing fees, and Gusto refunds the tax balance. Closing without a new provider costs $100 federal plus $100 per state, plus $5 per form if Gusto mails W-2s or 1099s. State account closure is $549 per state plus state fees. After termination the account stays readable.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Price discrimination by plan bundle and by roster size",
+      "Land on a low base, then expand through per-person fees and higher tiers",
+      "Usage-based only on the edges: faster pay, international payments, registrations, and success fees",
+      "Modular add-ons, with the expensive compliance and support modules bundled into Premium",
+      "Switching cost is operational and filing-related more than a data-export toll"
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "The three plan prices and most add-ons are public. The invoice still shows charge totals rather than people, several per-person definitions differ, 401(k) and Money sit on other schedules, and a November price card disagrees with the December page."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "The payroll math is linear and month-to-month. Unpaid employees, historical contractor payments, faster-pay events, sales tax, and a 30-day fee-change right keep a forecast from being a contract."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "The customer controls dismissals, contractor payment months, and add-ons. A mid-month dismissal still bills, an upgrade reprices the whole month, and a second state forces a new plan."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Price tracks people on payroll more than payroll runs, which matches a compliance service. It charges for an active employee who was not paid, and international payments are a percentage of the transfer."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "Direct list price scales linearly with no published volume break. At 50 employees the Gusto guide shows Simple $349, Plus $680, and Premium $1,280 per month before add-ons."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "The same person can add the plan seat, a next-day dollar, a support dollar, a time-tracking dollar, a broker dollar, a 401(k) participant, and a benefits-account participant."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "medium",
+        "rationale": "Payroll has no annual lock. Fees can change on 30 days' notice, cancellation is not prorated, Business Compliance is 12 months per state, and a transferred 401(k) stays on Premium pricing for 12 months."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Moving to another payroll provider avoids the $100 federal and $100-per-state filing fees. Closing in place does not. Records stay readable. No export price was found. State account closure is $549 per state plus state fees."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Live pricing page on 2026-12-11: Simple $49 + $6, Plus $80 + $12, Premium $180 + $22, Solo $49 + $6.",
+      "Active W-2 employees are billed whether or not they are paid, from the start-date month through the dismissal month.",
+      "US contractors are $6, $12, or $22 in a month with a payment or a historical payment, once per contractor. International contractors have no monthly seat.",
+      "Standard payroll runs, including off-cycle runs, have no per-run fee. Same-day is $90 per payroll or $45 per contractor run. Instant is $100 or $50. Premium includes both.",
+      "Simple covers one state. Plus and Premium cover multiple states. Upgrades reprice the current month.",
+      "Invoices are monthly in arrears, posted on the 1st. Gusto may change fees with 30 days' notice."
+    ],
+    "calculations": [
+      "Low: 49 + 5 x 6 = $79 per month, $948 per year. Effective price $15.80 per active employee.",
+      "Base: 80 + 25 x 12 + 4 x 12 = $428 per month, $5,136 per year. Effective price $14.76 per paid person. Marginal employee is $12.",
+      "A 10% employee increase on the base roster is 2.5 x $12 = +$30, to $458. Doubling employees to 50, contractors unchanged: 80 + 50 x 12 + 48 = $728.",
+      "One same-day payroll on the base plan adds $90, to $518. The subscription does not move.",
+      "Threshold: Simple 10 employees = $109. Plus 11 employees = $212. Staying in-state on Simple with 11 employees = $115. The second state adds $97 per month versus that in-state alternative, before a $199-per-agency registration.",
+      "Stress stack on Simple for 25 employees and 2 contractors: 211 + 96 + 111 + 162 + 180 + 50 = $810. The same extras on Plus, where time tracking and next-day are included, are $745.",
+      "FSA floor: $4 x participants with a $20 minimum, so 1 through 5 participants cost $20 and the 6th adds $4.",
+      "Simple plus the $18 CRB employee fee is 49 + 24 x employees. Premium is 180 + 22 x employees. Those lines meet near 66 employees.",
+      "Core 401(k) if all 25 base employees are active participants: (119 + 200) x 12 = $3,828 per year on a separate invoice.",
+      "High: 180 + 95 x 22 = $2,270 per month, $27,240 per year. Marginal person is $22.",
+      "Gold partner 20% applied to the base payroll list of $428 would be $342.40. This is not the direct scenario."
+    ],
+    "inferences": [
+      "The applicable card for 2026-12-11 is the live page, because the browser, the help-center contractor rates, and three checks from November 15 through December 2 agree, while the November 6 card does not.",
+      "The stress scenario counts contractors inside next-day and time-tracking per-person fees because Priority Support does so and the other add-ons only say per person.",
+      "The pricing-page allowance of 25 Money payments matches the Money Plus 3-day ACH allowance, not Money Basic.",
+      "Simple's one-state limit is a hard product gate, so the second state is a plan change rather than an overage inside Simple."
+    ],
+    "hypotheses": [
+      "List rates stay flat in a steady second year. The terms allow a change on 30 days' notice, and a different card was reported on 2026-11-06.",
+      "Direct employers sometimes pay below list. No public direct discount schedule was found, so no haircut is applied.",
+      "A company that buys next-day and time tracking on Simple will usually pay less by moving to Plus once headcount is above about 6 people."
+    ],
+    "contradictions": [
+      "On 2026-12-11 the live pricing page shows Simple $49 + $6, Plus $80 + $12, and Premium $180 + $22. Ledger Stack's November 6, 2026 recheck, and a search-index copy of the same URL, show Simple $49 + $7, Plus $99 + $12, and Premium $179 + $22. Help-center contractor rates of $6, $12, and $22, the Gusto guide dated November 23, 2026, and independent checks on November 15 and December 2, 2026 match the live page.",
+      "Employer Terms say service fees are non-refundable and are not prorated on a mid-month cancellation. The cancel article says an employer who cancels on or before the 5th and does not run payroll that month can contact support about a refund.",
+      "The pricing page says R&D credits can save up to $250,000 in annual payroll tax offsets. The R&D help article says a qualified small business can use up to $500,000 of federal R&D credit against the employer share of Social Security and Medicare.",
+      "The billing-invoice article lists South Carolina among sales-tax jurisdictions. The tax-exemptions article's jurisdiction list does not include South Carolina. Both pages say the filing address sets the rate and neither publishes the rate.",
+      "The pricing-page disclaimer says 25 Gusto Money invoice payments and bank transfers are included per month. The Money fee table gives 25 free 3-day ACH bill payments to Money Plus, then $0.50, while Money Basic pays $1 per 3-day ACH. Money Plus is $19 or included on Premium."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "sales_tax_rate",
+      "potential_effect": "Taxable filing addresses add a separate percentage on top of every scenario. The dollar gap is the local SaaS sales-tax rate.",
+      "risk": "medium",
+      "resolving_data": "Avalara or a quote for the company's filing address, and which invoice lines are taxable."
+    },
+    {
+      "field": "next_day_and_time_person_definition",
+      "potential_effect": "The stress total of $810 treats contractors as persons for next-day and time tracking. If those add-ons bill employees only, each $3 and $6 line falls by 2 people.",
+      "risk": "medium",
+      "resolving_data": "Add-on billing article that says whether contractors and unpaid employees count."
+    },
+    {
+      "field": "subscription_start",
+      "potential_effect": "If the first billable month starts at signup rather than at the first payroll, an employer pays the base before running payroll.",
+      "risk": "medium",
+      "resolving_data": "Current signup terms stating whether the first invoice requires a processed payroll."
+    },
+    {
+      "field": "november_2026_price_card",
+      "potential_effect": "A Nov 6, 2026 report showed Simple +$7, Plus base $99, Premium base $179. Using that card would raise a 25-person Plus bill from $380 to $399 and a 25-person Simple bill from $199 to $224.",
+      "risk": "medium",
+      "resolving_data": "Gusto changelog or a dated screenshot archive between Nov 6 and Dec 2, 2026."
+    },
+    {
+      "field": "premium_rd_discount",
+      "potential_effect": "Premium is said to discount the 15% R&D fee. The discount size can move a five-figure success fee.",
+      "risk": "medium",
+      "resolving_data": "Premium R&D schedule or order form."
+    },
+    {
+      "field": "hr_partners_and_google_workspace",
+      "potential_effect": "Fractional HR and Google Workspace appear as paid attachments. Neither has a public rate in the sources reviewed, so they can sit outside the model.",
+      "risk": "low",
+      "resolving_data": "HR Partners price card and Google Workspace resale rates."
+    },
+    {
+      "field": "business_compliance_early_termination",
+      "potential_effect": "A 12-month state commitment may still be owed after removal. Two states at $85 is $170 per month for the remaining term.",
+      "risk": "high",
+      "resolving_data": "The concierge written policy for unused months."
+    },
+    {
+      "field": "eligible_employee_and_crb_employee",
+      "potential_effect": "Broker integration at $6 and the CRB add-on at $18 may or may not include contractors, ineligible staff, or dismissed-but-not-yet-removed people.",
+      "risk": "medium",
+      "resolving_data": "Definitions of eligible employee and CRB employee in billing docs."
+    },
+    {
+      "field": "payroll_bridge_fee",
+      "potential_effect": "The credit line is priced per approved offer. It is a financing fee, not part of the payroll subscription, and can be large relative to the software bill.",
+      "risk": "medium",
+      "resolving_data": "A sample Payroll Bridge disclosure with the flat fee formula."
+    },
+    {
+      "field": "direct_deal_discount",
+      "potential_effect": "List price is not a negotiated price. Only the accountant channel has a published 10–20% band. A direct concession would lower every scenario by an unknown percent.",
+      "risk": "medium",
+      "resolving_data": "A current direct order form or invoice."
+    },
+    {
+      "field": "export_and_internal_labor",
+      "potential_effect": "Exit software fees are small on the switch path, but employee time to run parallel payroll and rebuild integrations is unpriced.",
+      "risk": "medium",
+      "resolving_data": "Hours and a fully loaded rate, plus any unpublished export charge."
+    },
+    {
+      "field": "money_plus_allowance_wording",
+      "potential_effect": "The pricing-page line about 25 included payments can be read as applying to every plan. The fee table gives that allowance to Money Plus 3-day bill-pay ACH.",
+      "risk": "low",
+      "resolving_data": "A billing example for Money Basic versus Premium."
+    }
+  ],
+  "sources": [
+    {
+      "id": "s01",
+      "title": "https://gusto.com/product/pricing",
+      "url": "https://gusto.com/product/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s02",
+      "title": "https://gusto.com/legal/terms",
+      "url": "https://gusto.com/legal/terms",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s03",
+      "title": "https://gusto.com/legal/terms/payroll",
+      "url": "https://gusto.com/legal/terms/payroll",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s04",
+      "title": "https://support.gusto.com/article/101421371100000/view-your-gusto-billing-invoice-and-details-for-admins",
+      "url": "https://support.gusto.com/article/101421371100000/view-your-gusto-billing-invoice-and-details-for-admins",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s05",
+      "title": "https://support.gusto.com/article/100567434100000/cancel-your-companys-gusto-account-for-admins",
+      "url": "https://support.gusto.com/article/100567434100000/cancel-your-companys-gusto-account-for-admins",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s06",
+      "title": "https://support.gusto.com/article/999752211000000/direct-deposit-payment-speeds-in-gusto",
+      "url": "https://support.gusto.com/article/999752211000000/direct-deposit-payment-speeds-in-gusto",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s07",
+      "title": "https://support.gusto.com/article/214078708100000/priority-support-and-hr-services",
+      "url": "https://support.gusto.com/article/214078708100000/priority-support-and-hr-services",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s08",
+      "title": "https://support.gusto.com/article/222579327100000/let-gusto-help-you-with-state-tax-registration",
+      "url": "https://support.gusto.com/article/222579327100000/let-gusto-help-you-with-state-tax-registration",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s09",
+      "title": "https://support.gusto.com/article/178093167290313/understanding-gusto-plans",
+      "url": "https://support.gusto.com/article/178093167290313/understanding-gusto-plans",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s10",
+      "title": "https://support.gusto.com/article/106621945100000/change-your-gusto-plan-or-view-pricing",
+      "url": "https://support.gusto.com/article/106621945100000/change-your-gusto-plan-or-view-pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s11",
+      "title": "https://support.gusto.com/article/106622337100000/add-and-pay-non-us-international-contractors",
+      "url": "https://support.gusto.com/article/106622337100000/add-and-pay-non-us-international-contractors",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s12",
+      "title": "https://support.gusto.com/article/178052192555356/gusto-401k-pricing-plans-invoicing-and-billing",
+      "url": "https://support.gusto.com/article/178052192555356/gusto-401k-pricing-plans-invoicing-and-billing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s13",
+      "title": "https://support.gusto.com/article/197779649100000/calculate-rd-tax-credits-with-gusto",
+      "url": "https://support.gusto.com/article/197779649100000/calculate-rd-tax-credits-with-gusto",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s14",
+      "title": "https://gusto.com/product/money",
+      "url": "https://gusto.com/product/money",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s15",
+      "title": "https://support.gusto.com/article/250902171943540/gusto-money-overview",
+      "url": "https://support.gusto.com/article/250902171943540/gusto-money-overview",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s16",
+      "title": "https://gusto.com/product/solutions/industry/cannabis",
+      "url": "https://gusto.com/product/solutions/industry/cannabis",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s17",
+      "title": "https://gusto.com/product/solutions/size/solo",
+      "url": "https://gusto.com/product/solutions/size/solo",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s18",
+      "title": "https://gusto.com/partners/accountants",
+      "url": "https://gusto.com/partners/accountants",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s19",
+      "title": "https://support.gusto.com/article/107869632100000/billing-and-w-9-for-gusto-partners",
+      "url": "https://support.gusto.com/article/107869632100000/billing-and-w-9-for-gusto-partners",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s20",
+      "title": "https://gusto.com/resources/guides/best-payroll-25-50-employees",
+      "url": "https://gusto.com/resources/guides/best-payroll-25-50-employees",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s21",
+      "title": "https://workinsiders.com/gusto-pricing/",
+      "url": "https://workinsiders.com/gusto-pricing/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s22",
+      "title": "https://theledgerstack.com/articles/gusto-payroll-for-bookkeepers",
+      "url": "https://theledgerstack.com/articles/gusto-payroll-for-bookkeepers",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s23",
+      "title": "https://chronicle.fi/product/gusto",
+      "url": "https://chronicle.fi/product/gusto",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s24",
+      "title": "https://support.gusto.com/article/106622303100000/set-up-and-manage-tax-exemptions-for-admins",
+      "url": "https://support.gusto.com/article/106622303100000/set-up-and-manage-tax-exemptions-for-admins",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s25",
+      "title": "https://support.gusto.com/article/100739998100000/add-and-pay-us-contractors-in-gusto-for-admins",
+      "url": "https://support.gusto.com/article/100739998100000/add-and-pay-us-contractors-in-gusto-for-admins",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "s26",
+      "title": "https://gusto.com/product/solutions/size/solo",
+      "url": "https://gusto.com/product/solutions/size/solo",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

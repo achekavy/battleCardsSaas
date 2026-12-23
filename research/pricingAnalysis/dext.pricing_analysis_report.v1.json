@@ -1,0 +1,876 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Два прайса. Business — предоплата за пакет из 5 пользователей и 250 документов, дальше каждый пользователь добавляет 50 документов. Practice — место клиента с минимумом 10, документы без лимита, а тяжелое извлечение — общие кредиты.",
+    "hidden_driver": "Для компании место покупается как прокси документов: 300 документов в месяц нельзя получить, не купив шестого пользователя. Для практики место клиента выглядит безлимитным, но 20 мест дают только 100 страниц банковских выписок в месяц на всех.",
+    "main_risk": "Пик документов нельзя доплатить. Он поднимает пакет пользователей до конца срока, а снижение ждет renewal. У практики цена на 19, 49 и 99 клиентах выше, чем на следующем круглом числе.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Dext",
+    "version": "US Business and Practice list prices observed 2026-12-11. Terms last updated 25 April 2025. AI Assist licence table applies from 1 February 2027.",
+    "as_of": "2026-12-11",
+    "geography": "United States",
+    "currency": "USD",
+    "tax_mode": "exclusive",
+    "assumptions": [
+      "New customer. Taxes excluded. Business annual is paid upfront. Practice annual is billed monthly.",
+      "Low is the 5-user floor. Base is 10 users and 500 documents. High adds a 100-document line-item bundle, AI Assist at the launch price and Commerce Lite.",
+      "Practice numbers are annualized from the public monthly API and are not added to the Business totals.",
+      "The 1,000-user price inside the frontend is not on the slider and is not used."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Headline $25.21 is 302.50 divided by 12 and rounded. The monthly plan at the same floor is $31.50, so the base annual discount is 20%. An extra user is $56.50 a year against $69 month-to-month, about 18% off.",
+      "Users and documents are one purchase. There is no document overage. At the cap, extraction stops and the next 50 documents cost another user.",
+      "Practice unlimited document extraction sits next to shared credits: 5 bank sheets and 1 line-item, 1 supplier statement and 1 Boost per business seat. Fair use can still suspend excessive volume.",
+      "AI Assist at $10.50 is uncapped only until 31 January 2027. After that the same price buys 10,000 credits, and one line-item extraction costs 300 of them.",
+      "Vault's free tier is 100 MB on the pricing page and 500 MB plus 5 AI credits in billing help."
+    ],
+    "formula": "Business annual = 302.50 + (users-5)*56.50 + 12*(bundles + commerce + vault + AI Assist) + monthly PAYG - discounts + tax. Documents do not have a PAYG term. Practice month = server price for the client seats + per-client add-ons + shared-credit overage + tax.",
+    "minimum": 302.5,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "public_working",
+      "hidden_public",
+      "lead_form_only"
+    ],
+    "searched_locations": [
+      "https://dext.com/us/business/pricing slider and monthly/annual toggle",
+      "https://dext.com/_next/static/chunks/7407-487968de794ad568.js rate tables",
+      "https://dext.com/us/business/pricing/extraction-pricing",
+      "https://dext.com/en/partner/pricing and https://dext.com/en/partner/build-plan",
+      "https://app.dext.com/api/marketing/prices?number_of_clients=&country_code=",
+      "In-app Subscription page, which shows a price only after login and was not opened",
+      "Multi-entity and custom-volume links, which collect a sales enquiry",
+      "No public Dext spreadsheet, PDF quote or marketplace price list was found"
+    ],
+    "formula": "Business price is computed in the page from the embedded USD table. Practice price is returned by app.dext.com/api/marketing/prices. Extraction bundles are computed in the same frontend. Multi-entity and custom volume do not return a price.",
+    "test_results": [
+      "Browser, annual, 5 users: $25.21 per month and $302.50 billed, 250 documents.",
+      "Browser, monthly, 5 users: $31.50. Six users: $37.25, which is 31.50 + 5.75.",
+      "Browser, annual, 6 users: $29.92 shown and $359 billed, 300 documents, 15 bank sheets, 10 line items, 6 supplier statements.",
+      "Twelve times the rounded $29.92 is $359.04. The billed figure stays $359.",
+      "Line-item bundle of 50 on an annual plan: $20.50 a month against $25 PAYG. Bank-statement bundle of 50: $13 against $16.",
+      "Practice API, US, twice: 10 clients Essentials annual-paid-monthly $207.99. At 19 clients $380.99, at 20 clients $353.99. Five clients returns HTTP 404."
+    ],
+    "discrepancies": [
+      "The rounded monthly equivalent times 12 is not the annual cash at 6 users.",
+      "The pricing card omits Boost. Help includes it.",
+      "Marketing says a bundle can be cancelled any time. Billing help limits annual removal to the last 30 days.",
+      "Annual practice discount is advertised as 13% and measures 13.04% on the US samples."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Business user",
+      "definition": "A purchased Business seat. The base plan is 5. Each seat above 5 is a Business Single User Add-On and raises every monthly allowance. The invoice can show add-on seats at more than one unit price. The meter is seats purchased, not people active that month. A reduction is a downgrade and waits until the end of the term.",
+      "aggregation": "max",
+      "quota": 5,
+      "overage_rate": 56.5,
+      "unit": "user-year on the annual plan; 5.75 USD per user-month on the monthly plan",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_plans",
+        "src_invoice",
+        "src_biz_js",
+        "src_terms"
+      ]
+    },
+    {
+      "name": "Extracted document",
+      "definition": "A cost or sales document extracted under the monthly document allowance. The allowance is 50 per purchased user, so 250 at 5 users and 500 at 10. It resets each monthly billing period on both monthly and annual plans, and unused units do not roll over. There is no PAYG and no document bundle. At the cap, new uploads stay in Processing until the reset or an upgrade. Bank-statement sheets are not this meter. The help does not define whether one file, one page or one invoice is the unit.",
+      "aggregation": "sum",
+      "quota": 250,
+      "overage_rate": null,
+      "unit": "document per month at the 5-user floor",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_plans",
+        "src_usage",
+        "src_retention",
+        "src_biz_pricing"
+      ]
+    },
+    {
+      "name": "Bank statement sheet",
+      "definition": "One page of a processed bank or card statement. Every page counts, including pages with no transactions and including pages Dext cannot read. Processing the statement counts even if it is later deleted. Business allowance is 10 sheets plus 5 per user above 5. Practice allowance is 5 sheets per purchased business or Solo seat, shared across the practice. Above the allowance plus any bundle, extraction continues and PAYG is billed in arrears. On an annual US plan the published PAYG rate is $0.32 per sheet. A 50-sheet annual bundle is $13 a month, $0.26 per sheet. Higher bundles step down, to $0.16 per sheet from 1,001 sheets.",
+      "aggregation": "sum",
+      "quota": 10,
+      "overage_rate": 0.32,
+      "unit": "sheet",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_bank",
+        "src_plans",
+        "src_credits",
+        "src_extract_page",
+        "src_biz_js"
+      ]
+    },
+    {
+      "name": "Supplier statement",
+      "definition": "One supplier statement extracted for reconciliation. Business allowance is 5 plus 1 per user above 5. Practice allowance is 1 per business seat, shared. The US annual bundle uses the same rates as Line Item Extraction: $0.41 per statement at 50, $20.50 a month. Annual-plan PAYG is $0.50. Monthly-plan PAYG in the same table is $0.63.",
+      "aggregation": "sum",
+      "quota": 5,
+      "overage_rate": 0.5,
+      "unit": "statement",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_plans",
+        "src_extract_page",
+        "src_biz_js",
+        "src_credits"
+      ]
+    },
+    {
+      "name": "Line item document",
+      "definition": "One document on which line items are extracted. Business allowance is 5 plus 5 per user above 5. Practice allowance is 1 per business seat, shared. US annual bundle rates match supplier statements, starting at $0.41 and stepping down to $0.28 from 1,001 documents. Annual-plan PAYG is $0.50 per document. From 1 February 2027, a business or client with an AI Assist licence spends 300 AI Assist credits per document instead, and cannot buy a Line Item bundle or PAYG.",
+      "aggregation": "sum",
+      "quota": 5,
+      "overage_rate": 0.5,
+      "unit": "document",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_plans",
+        "src_extract_page",
+        "src_ai",
+        "src_credits"
+      ]
+    },
+    {
+      "name": "Boost",
+      "definition": "A priority extraction of items already in Processing. One Boost action moves every eligible item in that account, not one chosen document. Supplier line-item items cannot be boosted. Business allowance is 5 documents plus 5 per user above 5. Practice allowance is 1 Boost per business seat, shared, and clients on a practice plan cannot use Boost themselves. PAYG exists. The public calculator does not show the rate.",
+      "aggregation": "sum",
+      "quota": 5,
+      "overage_rate": null,
+      "unit": "boosted document",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_boost",
+        "src_plans",
+        "src_credits",
+        "src_addons"
+      ]
+    },
+    {
+      "name": "Vault storage and AI credit",
+      "definition": "Stock of files in Vault plus a monthly AI credit used to extract summary, tags, file name and due date. Billing help includes 500 MB and 5 credits. Each paid bundle adds 1 GB and 50 credits and applies from the next bill date. Without a credit, upload still works and AI extraction does not. The pricing page's $4 floor is not tied in help to a specific bundle size.",
+      "aggregation": "max",
+      "quota": 500,
+      "overage_rate": null,
+      "unit": "MB included; paid unit is 1 GB plus 50 credits",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_vault",
+        "src_addons",
+        "src_biz_pricing"
+      ]
+    },
+    {
+      "name": "AI Assist credit",
+      "definition": "Until 31 January 2027 the launch licence is $10.50 per month with uncapped use, and the free trial of 2,500 credits does not start billing by itself. From 1 February 2027 a US licence is $10.50 per 10,000 credits a month, then $21, $31.50 and $42 for 20,000, 30,000 and 40,000. Further blocks are $10.50 per 10,000. Creating a suggestion costs 5 credits, applying it costs 25, and a line-item extraction costs 300. Core guidance costs 0. Annual contracts are sized on a 6-month monthly average. The default at the cap is an auto-upgrade that the customer accepts explicitly; opting out costs $21 per extra 10,000 credits, twice the in-licence rate.",
+      "aggregation": "average",
+      "quota": 10000,
+      "overage_rate": 21,
+      "unit": "10,000 credits per month above the licence from February 2027",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_ai",
+        "src_addons",
+        "src_biz_pricing"
+      ]
+    },
+    {
+      "name": "Commerce Lite",
+      "definition": "A business add-on that connects up to 5 commerce platforms and imports sales and fees as documents. The US frontend price is $7.50 per month on an annual plan and $10 on a monthly plan. The invoice also has a Commerce Lite Transaction Bundle, so transactions are a separate credit. The transaction rate and the question of whether imported documents also consume the document allowance were not published. Practice list price on the partner page is $7.50 per client per month.",
+      "aggregation": "sum",
+      "quota": 5,
+      "overage_rate": null,
+      "unit": "platform connection on the licence; transactions on the bundle",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_commerce",
+        "src_biz_js",
+        "src_invoice",
+        "src_partner_page"
+      ]
+    },
+    {
+      "name": "Practice client seat",
+      "definition": "A client seat on Practice Essentials or Advanced. Minimum 10. The public US API prices the whole practice per month. Annual is a commitment billed monthly, about 13% below month-to-month. Document extraction for those clients is not capped. Empty seats still buy the shared credit allowance and still cost the seat. Disconnecting a client does not lower the bill. Self-serve downgrade is not available.",
+      "aggregation": "max",
+      "quota": 10,
+      "overage_rate": null,
+      "unit": "client per month",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_prices_api",
+        "src_practice",
+        "src_credits",
+        "src_partner_page"
+      ]
+    },
+    {
+      "name": "Dext Payments transaction",
+      "definition": "A wallet deposit or a supplier payment, including an expense-note payment. Available for Xero or QuickBooks accounts in the UK and Canada, not in the measured US scenario. Free local payments are used first. Help gives an example of £0.25 or $0.90 per payment after that. Fees are invoiced monthly to the client's business, separate from the subscription. A practice add-on is listed at £10 or $20 per client per month. A business Payments licence can be $0.00, and approval can add a one-off connection fee of an unpublished amount.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "payment or deposit",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_payments",
+        "src_invoice"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Submit one supplier invoice",
+      "chain": [
+        "person or fetch sends a file",
+        "Dext extracts it",
+        "optional line-item extraction",
+        "optional Boost of the queue",
+        "optional AI suggestion",
+        "publish to accounting software"
+      ],
+      "billable_links": [
+        "extraction creates one document-allowance unit",
+        "line-item extraction creates one line-item unit, or 300 AI credits from February 2027",
+        "one Boost click can consume a unit per eligible item already in the queue",
+        "an applied AI suggestion costs 30 credits"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 2
+      }
+    },
+    {
+      "business_action": "Upload one bank statement",
+      "chain": [
+        "PDF uploaded",
+        "each page extracted",
+        "page with no transactions still counted",
+        "deletion leaves the count in place"
+      ],
+      "billable_links": [
+        "every page counts as one sheet, including blank and unreadable pages",
+        "deletion does not reverse the count"
+      ],
+      "factor": {
+        "low": 1,
+        "base": null,
+        "high": null
+      }
+    },
+    {
+      "business_action": "Import one commerce order",
+      "chain": [
+        "platform transaction",
+        "Commerce Lite creates a sales or cost document",
+        "possible document-allowance consumption",
+        "possible transaction-bundle credit"
+      ],
+      "billable_links": [
+        "a transaction bundle exists on the invoice",
+        "whether the generated inbox document also uses the document allowance is not established"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 2
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 302.5,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base",
+          "amount": 302.5
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 585.0,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base_5_users",
+          "amount": 302.5
+        },
+        {
+          "name": "five_extra_users",
+          "amount": 282.5
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 2104.5,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base_and_25_users",
+          "amount": 1432.5
+        },
+        {
+          "name": "line_item_bundle_100",
+          "amount": 456.0
+        },
+        {
+          "name": "ai_assist_launch",
+          "amount": 126.0
+        },
+        {
+          "name": "commerce_lite",
+          "amount": 90.0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 359.0,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "base_5_users",
+          "amount": 302.5
+        },
+        {
+          "name": "one_extra_user",
+          "amount": 56.5
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 4571.88,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "practice_essentials_19_clients_annualized",
+          "amount": 4571.88
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 585.0,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "subscription",
+          "amount": 585.0
+        },
+        {
+          "name": "implementation",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 585.0,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "subscription_at_list",
+          "amount": 585.0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "unused_prepay_refund",
+          "amount": 0
+        },
+        {
+          "name": "data_return_expenses",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 585.0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Base year: 10 Business users, annual prepay, no add-ons, tax excluded."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "GBP",
+      "estimate_class": "benchmark_or_hypothesis",
+      "note": "No Dext fee. A UK bookkeeper quotes setup at £500–£1,500. Trial is 14 days and does not need a card."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "No public migration price."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Accounting connectors are included. The customer's rule-building time is not priced."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "A practice or a bookkeeper may sit between Dext and the business. That price is separate."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Review and publishing remain with the customer. Hours were not estimated."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Supplier rules are customer-maintained. No content fee was found."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "The accounting system, banks and commerce platforms are not part of the Dext invoice."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "No priced SSO, security or audit module was found."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Standard support is described as included. No premium tier or SLA credit was found."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Prepaid fees are not refunded. Data return within 10 days can carry unpublished reasonable expenses."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "The slider is labelled in users, and the scarce unit is extracted documents. One person who needs 300 documents a month must buy the 6-user plan. Help states that case directly.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Seats and Vault storage persist. Document extraction and the credit features reset every month and do not roll over. A quiet month does not create a credit against a busy one.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "double_counting",
+      "explanation": "One invoice can consume a document slot and, if line items are extracted, a second meter. From February 2027 that second meter becomes 300 AI Assist credits instead of a line-item bundle.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "fan_out",
+      "explanation": "One Boost click prioritises every eligible item already processing in the account. The allowance is counted in documents, so the billable result can be the whole queue.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "A processed bank-statement page stays on the monthly meter after the file is deleted. Vault files and the 10-year active retention are stock on top of the monthly extraction flow.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Business capacity jumps by 50 documents and one forced user. Practice US Essentials costs $380.99 a month at 19 clients and $353.99 at 20. The same drop appears at 50 and at 100. The API tells the user it is cheaper to buy the next bucket.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "seat_minimum",
+      "explanation": "Business cannot be bought below 5 users. Practice cannot be quoted below 10 clients: the price API returns 404. Solo, at a fixed £ or $2.50-class rate in the frontend, is a UK self-assessment plan and is not the US business floor.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Documents, bank sheets, line items, supplier statements and Boost all move together when a user is added. From February 2027, keeping AI Assist removes the ability to buy line items on their own.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "opaque_credits",
+      "explanation": "AI Assist credits are not documents: a suggestion is 5, an application is 25, and a line-item extraction is 300. Annual sizing uses a six-month average. Vault AI credits are a different pool until February 2027, when help says they share the AI Assist licence.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "The $10.50 AI Assist price is a launch offer through 31 January 2027. Terms let Dext replace any order-form discount with the current list price at renewal. The measured US practice API did not include an introductory discount.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Upgrades start immediately and are prorated. Downgrades, and removal of an annual bundle, wait until the end of the term, with the annual bundle removable only in the last 30 days. A one-month document spike therefore keeps the extra user for the rest of a prepaid year. Practice client reductions are not self-serve, and an empty seat still bills.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "peak_billing",
+      "explanation": "There is no intra-month peak charge. A peak that crosses the document cap forces a higher seat, and that seat cannot be reduced until renewal. Annual AI Assist is sized on a six-month average, so one high month raises the next recommendation.",
+      "evidence_status": "inference"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "Auto-apply spends 30 credits on every suggestion Dext creates. The default response at the February 2027 credit cap is an auto-upgrade to the next licence. Commerce Lite creates inbox documents from platform events.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Where Payments exists, transaction fees are a second invoice to the client business. The subscription can show a Payments licence at zero plus a connection fee. This product is UK and Canada, so it is outside the US totals.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Prepaid fees are not refunded. After the term, Dext may delete customer data unless a backup is requested within 10 days. Delivery is a reasonable-endeavours obligation within 30 days, and the customer pays Dext's reasonable expenses. The DPA says personal-data return inside 10 days is at no additional cost, which is narrower than the customer-data clause.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Land-and-expand: a 14-day trial with no card, then a floor that couples the next documents to another user.",
+      "Price discrimination: practice price falls as the client list grows, and a custom quote sits behind multi-entity and high volume.",
+      "Usage-based growth tax on credits, with a hard stop instead of a tax on ordinary documents.",
+      "Risk of a short peak is left with the customer because the higher seat lasts until renewal.",
+      "Switching cost is the non-refundable prepay plus a 10-day window before data can be destroyed."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "The user slider, extraction bundles and practice API show a price without a sales call. Boost, Vault bundles, commerce transactions and the connection fee do not."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "A steady document volume maps cleanly onto users. A month over the cap, a Boost of a full queue, or the February 2027 credit change does not."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "low",
+        "rationale": "The customer chooses uploads and add-ons. The customer cannot buy documents alone, cannot drop a seat before renewal, and cannot stop a Boost click from covering the whole queue."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "The invoice follows extracted paperwork, which is the product's outcome. Empty purchased seats and unread statement pages also cost money."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "Practice per-client rates fall as the list grows, with cliffs just below 20, 50 and 100. Business scales in forced steps of one user and 50 documents up to the public slider limit of 100."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "high",
+        "rationale": "Adding a user raises documents and every credit allowance together. From February 2027, AI Assist, line items and Vault AI share one credit pool."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Fees are non-refundable, list price can replace a discount at renewal, terms can change by continued use, and fair use has no numeric ceiling."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "high",
+        "rationale": "There is no refund of the prepaid year. Customer data can be destroyed 10 days after the end unless a backup was requested, and that return can be charged."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "US Business annual floor observed in the browser: $25.21 a month, $302.50 a year, 250 documents, 5 users.",
+      "Monthly floor observed at $31.50. Six users observed at $37.25 monthly and $359 a year.",
+      "Help schedule matches the 6-user card: 300 documents, 15 bank sheets, 10 line items, 6 supplier statements.",
+      "Practice API returned a price with no login. US Essentials, annual paid monthly: $207.99 at 10 clients and $353.99 at 20.",
+      "Terms dated 25 April 2025: fees exclusive of tax, non-refundable, 30 days' notice before a further term, price increases at the next term."
+    ],
+    "calculations": [
+      "10 users annual = 302.50 + 5*56.50 = 585. At full use that is $0.0975 per extracted document.",
+      "25 users annual = 1,432.50. A 100-document line-item bundle is 100 * 0.38 * 12 = 456.",
+      "High case adds AI Assist 10.50*12 = 126 and Commerce Lite 7.50*12 = 90, total 2,104.50 before tax.",
+      "19 practice clients annualize to 380.99*12 = 4,571.88. Twenty clients annualize to 4,247.88, which is $324 less.",
+      "Extra-user annual discount is 1 - 56.50/69 = 18.12%, against 20% on the base."
+    ],
+    "inferences": [
+      "One Boost action can spend one allowance unit per item already in Processing, because the allowance is per document and the action is account-wide.",
+      "A one-month document spike locks the higher user count until renewal, because a downgrade waits for the term end.",
+      "The billing articles are the better reading of the Vault allowance and of annual bundle removal."
+    ],
+    "hypotheses": [
+      "A commerce import may consume both a transaction credit and a document slot.",
+      "The pricing page's $4 Vault floor may be the first 1 GB bundle. Help does not say that.",
+      "An annual AI Assist purchase in December 2026 may keep $10.50 until renewal, or it may move to credits on 1 February 2027."
+    ],
+    "contradictions": [
+      "The US pricing page says Vault is free up to 100 MB. Vault help dated 17 July 2026 and the add-ons article updated the week of this analysis both say 500 MB plus 5 AI credits. The billing articles are the more specific source.",
+      "The extraction-pricing FAQ says a bundle can be changed or cancelled at any time, effective next cycle. Business-plan help says an annual bundle can be removed only within 30 days before renewal. The billing article matches the terms on downgrades.",
+      "The pricing FAQ says a monthly business plan can be cancelled any time before its renewal date. The April 2025 terms require 30 days' notice before any further term. Annual cancellation is 30 days in the FAQ, the cancellation article and the terms.",
+      "Terms allow Dext to charge the customer Dext's reasonable expenses to return customer data. The DPA says personal data can be returned within 10 days at no additional cost. The two texts cover different data categories and can both be read as applying to one exit."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "boost_payg_rate",
+      "potential_effect": "A Boost click can cover the whole processing queue, and the overage price of each boosted document is not public.",
+      "risk": "medium",
+      "resolving_data": "The PAYG unit price shown in Business settings > Subscription > Credits."
+    },
+    {
+      "field": "document_unit",
+      "potential_effect": "If a multi-page invoice counts as several documents, the 250-document floor is reached sooner and forces another user at $56.50 a year per 50 slots.",
+      "risk": "medium",
+      "resolving_data": "A definition of one extracted document: file, page or transaction."
+    },
+    {
+      "field": "commerce_transaction_rate",
+      "potential_effect": "The licence is $7.50 a month on a US annual plan. Imported orders may also spend a transaction bundle and possibly the document allowance.",
+      "risk": "medium",
+      "resolving_data": "Transaction bundle sizes and whether an imported sale counts as an extracted document."
+    },
+    {
+      "field": "vault_bundle_price",
+      "potential_effect": "The page says storage from $4 a month. Help defines the bundle as 1 GB and 50 credits and does not give its price. The two may not be the same SKU.",
+      "risk": "low",
+      "resolving_data": "The Vault upgrade price in the Subscription page."
+    },
+    {
+      "field": "ai_assist_mid_contract",
+      "potential_effect": "An annual launch licence bought in December 2026 may be repriced on 1 February 2027 or only at renewal. Those readings change the high scenario by the difference between $126 and a credit licence.",
+      "risk": "high",
+      "resolving_data": "Whether the launch price is locked until the annual renewal date."
+    },
+    {
+      "field": "practice_closed_form",
+      "potential_effect": "Between the published buckets the monthly total is not a smooth per-client rate. A practice that sits at 19, 49 or 99 clients pays more than the next round number.",
+      "risk": "medium",
+      "resolving_data": "The order form, or the API value for the exact client count."
+    },
+    {
+      "field": "us_sales_tax",
+      "potential_effect": "Tax is extra. The rate and whether Dext collects US sales tax are not on the price card.",
+      "risk": "low",
+      "resolving_data": "A US invoice or tax determination for the customer's state."
+    },
+    {
+      "field": "implementation_and_exit_cash",
+      "potential_effect": "Year-1 and exit cash can move by the unpublished services and data-return expenses. The only number found is a UK bookkeeper's £500–£1,500 setup range.",
+      "risk": "medium",
+      "resolving_data": "A Dext statement of work and the data-return expense quote."
+    },
+    {
+      "field": "payments_connection_fee",
+      "potential_effect": "The connection fee is a real invoice line and its amount is not public. It does not affect the US scenario while Payments is unavailable there.",
+      "risk": "low",
+      "resolving_data": "The connection fee on a UK or Canada approval invoice."
+    },
+    {
+      "field": "negotiated_price",
+      "potential_effect": "List and API prices are not a closed deal. Custom volume, multi-entity and renewal discounts can move the invoice in either direction.",
+      "risk": "high",
+      "resolving_data": "The order confirmation for the customer."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_home",
+      "title": "src_home",
+      "url": "https://dext.com",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_biz_pricing",
+      "title": "src_biz_pricing",
+      "url": "https://dext.com/us/business/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_biz_js",
+      "title": "src_biz_js",
+      "url": "https://dext.com/_next/static/chunks/7407-487968de794ad568.js",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_extract_page",
+      "title": "src_extract_page",
+      "url": "https://dext.com/us/business/pricing/extraction-pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_plans",
+      "title": "src_plans",
+      "url": "https://help.dext.com/en/articles/647776-dext-plans-for-businesses",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_invoice",
+      "title": "src_invoice",
+      "url": "https://help.dext.com/en/articles/938126-understanding-your-dext-business-subscription-invoice",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_addons",
+      "title": "src_addons",
+      "url": "https://help.dext.com/en/articles/688590-what-add-ons-are-available-for-the-dext-business-plan",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_usage",
+      "title": "src_usage",
+      "url": "https://help.dext.com/en/articles/215759-how-to-check-your-document-extraction-usage",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_bank",
+      "title": "src_bank",
+      "url": "https://help.dext.com/en/articles/455059-how-to-upload-bank-statements-in-dext",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_boost",
+      "title": "src_boost",
+      "url": "https://help.dext.com/en/articles/106031-what-is-boost-in-dext",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_vault",
+      "title": "src_vault",
+      "url": "https://help.dext.com/en/articles/437169-using-vault-upgrade-storage-and-ai-credits",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_ai",
+      "title": "src_ai",
+      "url": "https://help.dext.com/en/articles/944185-how-does-ai-assist-pricing-work-for-businesses-from-february-2027",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_cancel",
+      "title": "src_cancel",
+      "url": "https://help.dext.com/en/articles/416708-how-to-cancel-your-dext-account",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_retention",
+      "title": "src_retention",
+      "url": "https://help.dext.com/en/articles/106130-does-dext-comply-with-tax-authority-record-keeping-rules",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_terms",
+      "title": "src_terms",
+      "url": "https://dext.com/us/terms-and-conditions",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_fairuse",
+      "title": "src_fairuse",
+      "url": "https://f.hubspotusercontent30.net/hubfs/1614934/Dext-Legal/20210215%20Fair%20usage%20policy%20Dext.pdf",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_dpa",
+      "title": "src_dpa",
+      "url": "https://dext.com/us/data-processor-agreement",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_partner_page",
+      "title": "src_partner_page",
+      "url": "https://dext.com/en/partner/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_prices_api",
+      "title": "src_prices_api",
+      "url": "https://app.dext.com/api/marketing/prices",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_practice",
+      "title": "src_practice",
+      "url": "https://help.dext.com/en/articles/216169-how-to-manage-your-dext-practice-subscription",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_credits",
+      "title": "src_credits",
+      "url": "https://help.dext.com/en/articles/936865-credits-and-client-usage-on-your-dext-practice-plan",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_plans_practice",
+      "title": "src_plans_practice",
+      "url": "https://help.dext.com/en/articles/273220-dext-plans-for-accountants-and-bookkeepers",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_payments",
+      "title": "src_payments",
+      "url": "https://help.dext.com/en/articles/595967-dext-payments-understanding-usage-and-invoicing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_commerce",
+      "title": "src_commerce",
+      "url": "https://help.dext.com/en/articles/272696-using-commerce-lite-to-import-online-sales",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_change",
+      "title": "src_change",
+      "url": "https://help.dext.com/en/articles/377061-how-to-change-your-dext-business-plan",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_bbs",
+      "title": "src_bbs",
+      "url": "https://better-bookkeeping-solutions.co.uk/services/dext-implementation/",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}

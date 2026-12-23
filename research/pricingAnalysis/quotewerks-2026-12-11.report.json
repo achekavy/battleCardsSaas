@@ -1,0 +1,617 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Подписка за concurrent user и редакцию. Web: Essential $49 / $44.92, Balanced $79 / $72.42, Pinnacle $99 / $90.75 в месяц за одновременного пользователя. Котировки, шаблоны и именные пользователи не тарифицируются. QuickBooks Online и Xero — $20 за сайт, VendorRFQ — $20 за concurrent user. Первый срок любой платной подписки — 12 месяцев.",
+    "hidden_driver": "Пик одновременных сессий, а не число сотрудников и не число котировок. На Desktop к этому добавляются QuoteValet до полуночи ($28), Realtime на время сессии ($15) и Etilize с тем же числом лицензий ($9 в США и Канаде).",
+    "main_risk": "Главная страница говорит, что годовой контракт не обязателен. Соглашение от 31.12.2025 берёт 12 месяцев и при помесячной оплате, списывает аванс и не возвращает неиспользованный срок. Отмена запрашивается письменно за 7 рабочих дней.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "QuoteWerks (Aspire Technologies, Inc.)",
+    "version": "Web-карточка на 2026-12-11. Соглашение подписки обновлено 2025-12-31. Отдельного номера тарифной версии нет.",
+    "as_of": "2026-12-11",
+    "geography": "United States",
+    "currency": "USD",
+    "tax_mode": "Налог на карточке и в соглашении не указан и в суммы не включён.",
+    "assumptions": [
+      "Новый прямой клиент в США, не покупка через партнёра. Помесячная оплата опубликована только для прямых продаж.",
+      "Считается QuoteWerks Web. Desktop, гибридный add-on, Realtime, Etilize и отдельный QuoteValet описаны рядом и не смешаны с итогами Web-сценариев.",
+      "Low: 2 concurrent, Essential, годовая карточка $44.92, без аддонов. Base: 5 concurrent, Balanced, $72.42, один сайт QuickBooks Online. High: 15 concurrent, Pinnacle, $90.75, один сайт QuickBooks Online и 4 пользователя VendorRFQ.",
+      "Годовые итоги считают напечатанную месячную эквивалентную ставку на 12. У Essential и Balanced это на $0,04 за пользователя в год выше, чем 11 месячных ставок, из-за округления.",
+      "Вне сценариев: налог, телефон сверх 45 минут, внедрение, труд клиента, подписка Intuit или Xero, платёжный шлюз, SMS и цена партнёра."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "Оплата за одновременных пользователей. Семь человек и две одновременные сессии — две лицензии. Это совпадает с соглашением.",
+      "Котировки, шаблоны, именные пользователи и продукты названы безлимитными. Отдельной ставки за них нет. Соглашение оставляет право на лимит диска, канала или сообщений, если он указан в заказе. Числового лимита Web не найдено.",
+      "Нет activation fee, и платный onboarding не обязателен. Ускоренная сессия стоит $299. Услуги обычно $100–$150 в час.",
+      "Главная страница: обязательного годового контракта нет. Соглашение: первые 12 месяцев обязательны и при помесячной оплате. Калькулятор Desktop подписывает Monthly Billing как 12-month term.",
+      "Годовая оплата равна одному бесплатному месяцу. На карточке это $44.92, $72.42 и $90.75.",
+      "Телефон и почта обещаны на всех редакциях Web. Почта и тикеты входят в активную подписку. Телефон — 45 минут, дальше $1 за минуту, включая время исследования инженером.",
+      "CRM, PSA и SSO входят в Essential. QuoteValet, подпись и приём оплаты начинаются с Balanced. Автоналог США, контент дистрибьюторов и закупки — с Pinnacle. QuickBooks Online, Xero и VendorRFQ оплачиваются отдельно."
+    ],
+    "formula": "Invoice_t = Seats_t * EditionMonthly * MonthsBilled + SiteAddons_t + VendorRFQSeats_t * 20 * MonthsBilled + Services_t + max(0, PhoneMinutes_t - 45) * 1 - AnnualFreeMonth_t + PassThrough_t + Taxes_t. В первый год MonthsBilled = 12 даже при помесячной оплате. AnnualFreeMonth_t — один месяц ставки места при годовой оплате. Годовая скидка аддонов не опубликована и не вычитается. Отдельного минимума сверх выбранных мест нет.",
+    "minimum": null,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": ["public_working", "lead_form_only"],
+    "searched_locations": [
+      "https://quotewerks.com/prices/",
+      "https://desktop.quotewerks.com/prices.asp",
+      "https://desktop.quotewerks.com/priceList.asp",
+      "https://www.quotewerks.com/order.asp",
+      "https://info.quotewerks.com/quotewerks-roi-calculator",
+      "https://quotewerks.com/terms-of-use/",
+      "Поиск калькулятора, estimate, quote, marketplace и публичных контрактов"
+    ],
+    "formula": "Desktop, одна лицензия: Standard 15, Professional 21, Corporate 30. Realtime 15, Etilize 9, QuoteValet 28, Web add-on 10, database hosting 10. Etilize включает Realtime. Web add-on включает hosting и показывается только на Corporate. Годовая цена = сумма * 11/12. Число лицензий в скрипте зафиксировано как 1.",
+    "test_results": [
+      "Месяц без аддонов, 1 лицензия: Standard 15.00, Professional 21.00, Corporate 30.00.",
+      "Год без аддонов, 1 лицензия: 13.75, 19.25 и 27.50.",
+      "Месяц, Realtime и Etilize: Professional 45.00, Corporate 54.00. Standard скрипт считает как 39.00, но интерфейс его скрывает.",
+      "Месяц, QuoteValet: 43.00, 49.00 и 58.00.",
+      "Месяц, Web add-on: Corporate 50.00, Standard и Professional скрыты. Год для Corporate с Web и hosting: 45.83.",
+      "Карточка Web не умножает ставку на число мест и не прибавляет QuickBooks Online. Кнопка — Book a Demo. Форма не отправлялась.",
+      "ROI-калькулятор на info.quotewerks.com не содержит текущие ставки 44.92, 72.42 и 90.75. order.asp при открытии отдал главную страницу, не расчёт."
+    ],
+    "discrepancies": [
+      "Формула воспроизведена по inline-скрипту. Страница в браузере не нажималась.",
+      "До запуска скрипта в HTML стоят Professional 20.00 и Corporate 29.00. После загрузки скрипт ставит 21.00 и 30.00, как в прайс-листе.",
+      "Поле числа пользователей закомментировано. Годовая ветка умножает весь итог на 11/12 и не делит на число лицензий. Если поле вернуть, при 5 лицензиях в цену места попал бы общий итог.",
+      "Помесячная ветка подписывает сумму 11/12 как Year 2. Это остаток старой подписи. Живая годовая цена — один бесплатный месяц, а не более дешёвое продление.",
+      "QuickBooks Online виден по $20 за сайт, но в расчёт не входит. VendorRFQ в калькуляторе только текстом."
+    ]
+  },
+  "meters": [
+    {
+      "name": "QuoteWerks Web concurrent user",
+      "definition": "Право на одну одновременную сессию Web. Именные пользователи не оплачиваются. Один логин нельзя использовать двоим одновременно. Когда места заняты, следующий ждёт. Ставки сверх лимита нет: покупается запас мест.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "concurrent user",
+      "evidence_status": "fact",
+      "source_ids": ["src_web_prices", "src_terms", "src_license"]
+    },
+    {
+      "name": "Web edition",
+      "definition": "Essential, Balanced или Pinnacle задаёт ставку каждого места. Balanced добавляет QuoteValet, просмотр и акцепт, подпись, карты и ACH, SMS по крупному акцепту, Ask AI и отчёты по расписанию. Pinnacle добавляет автоналог США, контент дистрибьюторов, Amazon Business и закупки с онлайн-заказом.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "edition applied to each concurrent user",
+      "evidence_status": "fact",
+      "source_ids": ["src_web_prices"]
+    },
+    {
+      "name": "Quote document",
+      "definition": "Котировка, ревизия, шаблон или продукт. Отдельной цены нет. Соглашение разрешает лимит диска, канала или сообщений, если он есть в заказе. Для обычного database hosting фиксированный потолок не опубликован, но чрезмерное использование вендор вправе пресечь.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "document",
+      "evidence_status": "fact",
+      "source_ids": ["src_web_prices", "src_terms", "src_security"]
+    },
+    {
+      "name": "QuickBooks Online integration site",
+      "definition": "Одна лицензия на сайт, не на пользователя, за $20 в месяц. Подписка Intuit не входит. Годовая скидка упомянута на Desktop и не оценена. Self-Employed не поддерживается: нет API.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": 20,
+      "unit": "site per month",
+      "evidence_status": "fact",
+      "source_ids": ["src_web_prices", "src_price_list", "src_qbo", "src_terms"]
+    },
+    {
+      "name": "Xero integration site",
+      "definition": "Web-аддон Xero, $20 за сайт в месяц. Подписка Xero не входит. Отдельная годовая цена не напечатана.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": 20,
+      "unit": "site per month",
+      "evidence_status": "fact",
+      "source_ids": ["src_web_prices"]
+    },
+    {
+      "name": "VendorRFQ user",
+      "definition": "Соглашение задаёт обычный concurrent. Прайс-лист Desktop пишет reserved concurrency, $20 в месяц, и число может не совпадать с местами QuoteWerks. Карточка Web пишет $20 per user. На Desktop нужны Corporate и SQL. Годовая скидка не оценена.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": 20,
+      "unit": "concurrent user per month",
+      "evidence_status": "fact",
+      "source_ids": ["src_web_prices", "src_price_list", "src_terms", "src_desktop_calc"]
+    },
+    {
+      "name": "Phone support minute",
+      "definition": "Первая покупка или подписка включает 45 минут. Они не сгорают и не пополняются. Дальше $1 за минуту, включая исследование инженера и работу во время удержания вызова. Блок — 30 минут за $30. Решение не гарантировано.",
+      "aggregation": "sum",
+      "quota": 45,
+      "overage_rate": 1,
+      "unit": "minute",
+      "evidence_status": "fact",
+      "source_ids": ["src_support"]
+    },
+    {
+      "name": "Desktop edition concurrent user",
+      "definition": "Standard $15, Professional $21, Corporate $30 в месяц за concurrent user. Разовые цены «от» на матрице: $199, $279 и $419. Подписка включает обновления. Разовая лицензия без UMP не получает обновления и почтовую поддержку.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "concurrent user per month",
+      "evidence_status": "fact",
+      "source_ids": ["src_price_list", "src_desktop_calc", "src_edition_matrix", "src_ump"]
+    },
+    {
+      "name": "QuoteValet daily unique user",
+      "definition": "На Desktop $28 в месяц. Пользователь резервирует лицензию до местных полуночи. На Web Balanced и Pinnacle QuoteValet входит в редакцию. Соглашение всё равно описывает дневной резерв.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": 28,
+      "unit": "unique user reserved until midnight, billed monthly",
+      "evidence_status": "fact",
+      "source_ids": ["src_terms", "src_price_list", "src_desktop_calc", "src_web_prices"]
+    },
+    {
+      "name": "Realtime reserved concurrent user",
+      "definition": "Desktop-аддон $15 в месяц. Лицензия занята, пока у пользователя запущен QuoteWerks. Даёт цены и наличие дистрибьюторов, налог США и ставки FedEx или UPS. Etilize без него не продаётся.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": 15,
+      "unit": "reserved concurrent user per month",
+      "evidence_status": "fact",
+      "source_ids": ["src_terms", "src_price_list", "src_desktop_calc"]
+    },
+    {
+      "name": "Product content user",
+      "definition": "Etilize: $9 в месяц в США и Канаде, $12 в Австралии и Великобритании. Число лицензий равно числу Realtime. Комментарий в HTML у ставки $12 говорит 132 в год, то есть 12 умножить на 11. В Web Pinnacle контент дистрибьюторов входит в место.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": 9,
+      "unit": "user per month, US and Canada",
+      "evidence_status": "fact",
+      "source_ids": ["src_price_list", "src_desktop_calc", "src_web_prices"]
+    },
+    {
+      "name": "Desktop Web add-on and database hosting",
+      "definition": "Web add-on к Corporate — $10 за пользователя в месяц. Мест Desktop должно быть не меньше, чем пользователей Web, и веб-сессия также занимает место Desktop. Hosting — $10 за каждую лицензию Desktop, не только за веб-пользователей. Страница гибрида дополнительно пишет $20 за лицензию Desktop.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": 10,
+      "unit": "user per month",
+      "evidence_status": "fact",
+      "source_ids": ["src_price_list", "src_desktop_calc", "src_hybrid"]
+    },
+    {
+      "name": "Update Maintenance Program",
+      "definition": "Для актуальной разовой лицензии UMP — 20% прайса редакции и Realtime в год. После перерыва published reinstatement: 35%, 50% и 65%. Подписка редакции включает UMP. Телефонные минуты UMP не включает. Заголовок категории A говорит «меньше 30 дней», текст — ещё и про первые три месяца.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "percent of one-time list per year",
+      "evidence_status": "fact",
+      "source_ids": ["src_ump", "src_support", "src_license"]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Продавец создаёт и отправляет одну котировку в QuoteWerks Web.",
+      "chain": [
+        "Вход",
+        "Документ котировки",
+        "Позиции и цены",
+        "Согласование",
+        "Доставка клиенту",
+        "Просмотр и акцепт",
+        "Оплата",
+        "Заказ и закупка"
+      ],
+      "billable_links": [
+        "Вход занимает уже купленное место и не добавляет лицензию.",
+        "Документ, позиции, согласование, просмотр и акцепт не создают отдельную единицу.",
+        "На Web Balanced и Pinnacle QuoteValet входит в редакцию. На Desktop это отдельный дневной пользователь.",
+        "Оплата идёт через шлюз клиента. Закупка не тарифицируется по заказу; VendorRFQ — отдельный запас мест."
+      ],
+      "factor": {"low": 0, "base": 0, "high": 0}
+    },
+    {
+      "business_action": "Пользователь Desktop отправляет одну котировку через QuoteValet.",
+      "chain": [
+        "Вход в Desktop",
+        "Документ котировки",
+        "Первый заход в QuoteValet за день",
+        "Акцепт клиента"
+      ],
+      "billable_links": [
+        "Первый заход пользователя в QuoteValet за день резервирует одну лицензию до местных полуночи.",
+        "Выход из программы дневной резерв не освобождает.",
+        "Акцепт отдельную лицензию не добавляет. Пакет акцепта может остаться на QuoteValet после удаления документа из базы."
+      ],
+      "factor": {"low": 1, "base": 1, "high": 2}
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 1078.08,
+      "currency": "USD",
+      "components": [
+        {"name": "essential_seats", "amount": 1078.08}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 4585.2,
+      "currency": "USD",
+      "components": [
+        {"name": "balanced_seats", "amount": 4345.2},
+        {"name": "quickbooks_online_site", "amount": 240}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 17535,
+      "currency": "USD",
+      "components": [
+        {"name": "pinnacle_seats", "amount": 16335},
+        {"name": "quickbooks_online_site", "amount": 240},
+        {"name": "vendorrfq_seats", "amount": 960}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": 4345.2,
+      "currency": "USD",
+      "components": [
+        {"name": "balanced_seats", "amount": 4345.2}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 7192.32,
+      "currency": "USD",
+      "components": [
+        {"name": "balanced_seats", "amount": 6952.32},
+        {"name": "quickbooks_online_site", "amount": 240}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 4585.2,
+      "currency": "USD",
+      "components": [
+        {"name": "balanced_seats", "amount": 4345.2},
+        {"name": "quickbooks_online_site", "amount": 240}
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 4585.2,
+      "currency": "USD",
+      "components": [
+        {"name": "balanced_seats", "amount": 4345.2},
+        {"name": "quickbooks_online_site", "amount": 240}
+      ],
+      "evidence_status": "inference"
+    },
+    {
+      "name": "exit",
+      "total": 4585.2,
+      "currency": "USD",
+      "components": [
+        {"name": "forfeited_prepaid", "amount": 4585.2},
+        {"name": "published_export_fee", "amount": null}
+      ],
+      "evidence_status": "calculation"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 4585.2,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "База на 12 месяцев: 5 мест Balanced по карточной годовой ставке и один сайт QuickBooks Online. Low $1 078,08. High $17 535."
+    },
+    {
+      "category": "onboarding",
+      "amount": 299,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Необязательная сессия Accelerated Implementation, обычно 1,5–2,5 часа. Число сессий на проект не опубликовано. Использовать в течение 3 месяцев."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Отдельной цены миграции нет. Услуги $100–$150 в час, часы неизвестны."
+    },
+    {
+      "category": "integration",
+      "amount": 240,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Аддон QuickBooks Online, $20 в месяц за сайт. Счёт Intuit, Xero или платёжного шлюза публично не оценён."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Через партнёра помесячная оплата недоступна. Партнёрского прайса нет."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Клиент сам настраивает продукты, цены, шаблоны и пользователей. Часы и ставка часа не заданы."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "confirmed_range",
+      "note": "База продуктов, макеты и скрипты — услуги $100–$150 в час. Для QuoteValet и API на прайс-листе указаны $150 в час."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Хостинг Web входит в место. Шлюз, SMS и бухгалтерия клиента — отдельно. Corporate не включает лицензию SQL Server."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Платного пакета аудита нет. SSO входит в Essential. Кредитов за простой в соглашении нет."
+    },
+    {
+      "category": "support",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "45 минут телефона один раз, дальше $1 за минуту блоками по $30. Почта Web входит в подписку. Годовой объём минут неизвестен."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Платы за выгрузку не найдено. Предоплата не возвращается. Данные хостинга могут удалить через 60 дней. Труд клиента на выгрузку неизвестен."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "Безлимит сотрудников, котировок, шаблонов и продуктов стоит рядом с платным пиком одновременных сессий. На Desktop тот же человек может занять ещё QuoteValet, Realtime и Etilize.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "flow_and_stock",
+      "explanation": "Создание котировки — бесплатный поток. Счёт — запас мест, сайтов и, на Desktop, дневных или сессионных резервов. Удвоение числа котировок формулу не меняет.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "peak_billing",
+      "explanation": "Покупается пик, не средний час. Короткий одновременный всплеск требует мест на весь срок. QuoteValet держит лицензию Desktop до полуночи, Realtime — пока открыт QuoteWerks.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "double_counting",
+      "explanation": "В гибриде браузерный пользователь занимает и место Desktop, и Web add-on. Hosting считается по всем лицензиям Desktop. Дневных пользователей QuoteValet может быть больше, чем одновременных мест Desktop.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Порог Web — редакция, не число мест. Пять годовых мест: шаг с Essential на Balanced равен $1 650 в год. Дальше Pinnacle. На Desktop PSA, SQL и 1 500 строк документа начинаются с Corporate; у Standard и Professional потолок 600 строк.",
+      "evidence_status": "calculation"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Etilize требует столько же лицензий Realtime. Web add-on требует Corporate, SQL и не больше мест, чем есть у Desktop. Калькулятор при выборе Web принудительно включает hosting. Pinnacle упаковывает то, что Desktop продаёт отдельно.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Отдельный Web включает хостинг в место. Гибридный hosting — $10 за лицензию Desktop. Corporate не включает SQL Server. Удалённые PC и площадки есть только у разовой лицензии.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "percentage_modules",
+      "explanation": "Актуальная разовая лицензия платит UMP 20% прайса в год, после перерыва 35%, 50% или 65%. Подписка Web и Desktop включает сопровождение вместо этой доли.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Маркетинг отрицает обязательный годовой контракт. Соглашение фиксирует 12 месяцев, аванс, молчаливое годовое продление и письменное уведомление за 7 рабочих дней. Неиспользованный срок не возвращается.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Подписки бухгалтерии и комиссии шлюза остаются у клиента. Цены дистрибьюторов, налог и доставка приходят от третьих сторон. Доли от суммы котировки у QuoteWerks нет.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "vendor_generated_usage",
+      "explanation": "После 45 минут клиент платит за исследование инженера и за его работу во время удержания вызова. Оплата не ограничена временем речи и не гарантирует исправление.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Платы за экспорт нет, а данные Desktop лежат в SQL или Access клиента. Данные хостинга могут удалить через 60 дней. Подписку нельзя уступить без согласия. Предоплата не возвращается.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "Накопленные котировки сегодня не имеют цены за запись. Соглашение позволяет позже задать лимит хранения, а страница безопасности позволяет реагировать на нетипичный рост. Это право, не ставка.",
+      "evidence_status": "hypothesis"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "Разделение по глубине функций и каналу: три редакции Web, а помесячная оплата только напрямую.",
+      "Вход с малого числа мест и рост через редакцию, аддоны и пиковую одновременность.",
+      "Плата за мощность. Риск короткого пика сессий переложен на клиента, поток котировок налогом не облагается.",
+      "Модули бухгалтерии и VendorRFQ. На Desktop отдельно Realtime, Etilize, QuoteValet, hosting и Web add-on.",
+      "Удержание сроком: невозврат предоплаты, удаление данных через 60 дней и запрет уступки подписки без согласия."
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "medium",
+        "rationale": "Ставки мест и аддонов напечатаны. Срок на 12 месяцев, годовая скидка аддонов, партнёрская цена и правило дневного QuoteValet внутри Web на карточке не собраны."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "medium",
+        "rationale": "Число котировок счёт не двигает. Счёт меняется ступенями: место, редакция, сайт бухгалтерии и пик сессий. Прайс продления не закреплён."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "medium",
+        "rationale": "Клиент выбирает места и редакцию. Пик одновременности управляется расписанием команды. Минуты исследования инженера задаёт вендор."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Цена связана с одновременной работой в продукте и с набором функций, не с выигранной выручкой. Для редких пользователей это выгоднее именных мест."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "high",
+        "rationale": "Рост числа котировок по опубликованной формуле бесплатен. Рост команды линеен по пиковым местам и ступенчат по редакции."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "medium",
+        "rationale": "На Web функции в основном упакованы в редакцию, а бухгалтерия и VendorRFQ отдельны. На Desktop один человек связывает редакцию, QuoteValet, Realtime, Etilize, hosting и Web add-on."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "high",
+        "rationale": "Двенадцатимесячный минимум противоречит главной странице. Аванс, невозврат, короткое окно отказа, арбитраж во Флориде и отсутствие найденных кредитов за простой."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "Отдельной платы за выгрузку нет, но предоплаченный год не возвращается, а данные хостинга могут исчезнуть через 60 дней. Подписка не передаётся без согласия."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "Web-карточка: Essential $49 или $44.92, Balanced $79 или $72.42, Pinnacle $99 или $90.75 за concurrent user в месяц. QuickBooks Online и Xero — $20 за сайт. VendorRFQ — $20 за пользователя. Цены в USD, помесячно только напрямую.",
+      "Соглашение от 31.12.2025: у каждой платной подписки первые 12 месяцев, аванс, невозврат и письменная отмена за 7 рабочих дней. Помесячные платежи в этот срок — части одного обязательства.",
+      "Desktop-калькулятор и прайс-лист: $15, $21 и $30. Realtime $15, Etilize $9 или $12, QuoteValet $28, Web add-on $10, hosting $10.",
+      "Телефон: 45 минут один раз, далее $1 за минуту блоками по $30. Почта Web входит в активную подписку.",
+      "Внедрение не обязательно. Сессия $299, обучение продавцов $200, администраторов $100, услуги обычно $100–$150 в час."
+    ],
+    "calculations": [
+      "49 * 11 / 12 округляется до 44.92, 79 * 11 / 12 до 72.42, 99 * 11 / 12 равно 90.75. Карточный год Essential и Balanced на $0.04 за пользователя выше, чем ровно 11 месячных ставок.",
+      "Low: 2 * 44.92 * 12 = 1078.08. Base: 5 * 72.42 * 12 = 4345.20 плюс 240 = 4585.20. High: 15 * 90.75 * 12 = 16335 плюс 240 плюс 4 * 20 * 12 = 17535.",
+      "Пять мест Essential: 2695.20. Те же места Balanced: 4345.20. Шаг редакции — 1650 в год, по 330 на место.",
+      "Пик на 8 мест Balanced: 6952.32 плюс 240 = 7192.32. Три дополнительных места против базы стоят 2607.12.",
+      "Та же база помесячно, но всё ещё на 12 месяцев: 5 * 79 * 12 + 240 = 4980.",
+      "Одна лицензия Desktop на год по формуле калькулятора: 13.75, 19.25 и 27.50. Corporate с Web и hosting: 50 в месяц или 45.83 при умножении на 11/12."
+    ],
+    "inferences": [
+      "Для нового прямого клиента Web применима карточка quotewerks.com/prices, а не сентябрьский вторичный прайс и не начальные цифры HTML Desktop до запуска скрипта.",
+      "Год продления равен текущему прайсу только пока вендор его не изменит. Оговорки об индексации не найдено, поэтому равенство — вывод, не гарантия.",
+      "На Web QuoteValet, судя по карточке, покрыт местом редакции. Соглашение описывает его отдельно, поэтому это вывод о упаковке, а не отдельное подтверждение отсутствия дневного лимита."
+    ],
+    "hypotheses": [
+      "Высокий коэффициент QuoteValet, 2 дневные лицензии на одно место Desktop, возможен, если за день котировки отправляют больше людей, чем сидит в программе одновременно. Замера нет.",
+      "Рост базы может упереться в право вендора остановить чрезмерное хранение. Ставки за это нет.",
+      "Партнёрская цена и реализованные скидки могут отличаться от карточки. Публичного счёта или marketplace-цены не найдено."
+    ],
+    "contradictions": [
+      "Главная страница отрицает обязательный годовой контракт. Соглашение и подпись калькулятора задают 12 месяцев. Применимо соглашение.",
+      "Прайс-лист пишет, что у части аддонов нет обязательства. Соглашение включает эти аддоны в общий 12-месячный срок.",
+      "Соглашение не возвращает подписку. Прайс-лист даёт 30 дней, если вся первая покупка возвращается вместе, и 30 дней на незарегистрированную разовую лицензию. Какой документ победит, из публичных текстов не закрыто.",
+      "VendorRFQ на карточке — per user, в соглашении — concurrent, в прайс-листе Desktop — reserved concurrency.",
+      "Гибрид пишет и $20 за лицензию Desktop, и $10 плюс $10. Позиционный прайс — дважды по $10, причём hosting покрывает все места Desktop.",
+      "До скрипта Desktop показывает $20 и $29. Прайс-лист и скрипт — $21 и $30. FAQ Web ещё говорит Base, карточка — Essential. Вторичный текст от 25.09.2026 даёт $50/$78/$102 и $45.83/$71.50/$93.50.",
+      "Страница безопасности размещает Web в Azure Central US. Страница GDPR допускает для database hosting AWS или Azure."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "renewal_price_change",
+      "potential_effect": "Продление может уйти с текущей карточки. В стабильном годе взята сегодняшняя цена.",
+      "risk": "medium",
+      "resolving_data": "Subscription Billing Agreement или заказ: цена продления и применяется ли новый прайс к действующему клиенту."
+    },
+    {
+      "field": "addon_annual_discount",
+      "potential_effect": "QuickBooks Online, Xero и VendorRFQ на годовом контракте могут стоить меньше, чем 12 раз по $20. Скидка в сценарии не взята.",
+      "risk": "low",
+      "resolving_data": "Годовая ставка аддона в заказе."
+    },
+    {
+      "field": "web_quotevalet_meter",
+      "potential_effect": "Если дневной резерв QuoteValet действует и внутри Web, редким отправителям может понадобиться больше мест, чем одновременных сессий.",
+      "risk": "medium",
+      "resolving_data": "Правило Web: покрывает ли одно место редакции одного пользователя QuoteValet."
+    },
+    {
+      "field": "sms_and_storage_limits",
+      "potential_effect": "SMS по крупному акцепту и очень большая база могут получить лимит или плату. Ставки нет.",
+      "risk": "low",
+      "resolving_data": "Таблица fair use по сообщениям, диску и каналу."
+    },
+    {
+      "field": "tax",
+      "potential_effect": "Налог может добавиться к каждому сценарию.",
+      "risk": "medium",
+      "resolving_data": "Входят ли USD-цены в налог и в каких штатах Aspire его начисляет."
+    },
+    {
+      "field": "partner_and_realized_price",
+      "potential_effect": "Покупка через партнёра не даёт помесячной оплаты, а цена сделки может отличаться от карточки.",
+      "risk": "medium",
+      "resolving_data": "Текущий заказ, партнёрский прайс или карточка marketplace."
+    },
+    {
+      "field": "vendorrfq_reservation",
+      "potential_effect": "Обычный concurrent и резерв до конца сессии по-разному считают пик одной команды закупщиков. Ставка $20 известна, правило удержания — нет.",
+      "risk": "low",
+      "resolving_data": "Одно определение VendorRFQ для Web в заказе."
+    },
+    {
+      "field": "thirty_day_refund_scope",
+      "potential_effect": "Новый клиент Web может не получить 30-дневное окно с прайс-листа. В соглашении возврата нет.",
+      "risk": "medium",
+      "resolving_data": "Subscription Billing Agreement, на который ссылается раздел 10."
+    }
+  ],
+  "sources": [
+    {"id": "src_home", "title": "QuoteWerks homepage", "url": "https://quotewerks.com/", "retrieved_at": "2026-12-11"},
+    {"id": "src_web_prices", "title": "QuoteWerks Web pricing", "url": "https://quotewerks.com/prices/", "retrieved_at": "2026-12-11"},
+    {"id": "src_terms", "title": "Aspire Subscription Services Agreement and license", "url": "https://quotewerks.com/terms-of-use/", "retrieved_at": "2026-12-11"},
+    {"id": "src_license", "title": "QuoteWerks licensing overview", "url": "https://desktop.quotewerks.com/licensing.asp", "retrieved_at": "2026-12-11"},
+    {"id": "src_desktop_calc", "title": "Desktop pricing calculator", "url": "https://desktop.quotewerks.com/prices.asp", "retrieved_at": "2026-12-11"},
+    {"id": "src_price_list", "title": "Desktop price list", "url": "https://desktop.quotewerks.com/priceList.asp", "retrieved_at": "2026-12-11"},
+    {"id": "src_edition_matrix", "title": "Desktop edition comparison", "url": "https://desktop.quotewerks.com/editioncomparison.asp", "retrieved_at": "2026-12-11"},
+    {"id": "src_ump", "title": "Update Maintenance Program", "url": "https://desktop.quotewerks.com/ump.asp", "retrieved_at": "2026-12-11"},
+    {"id": "src_support", "title": "Support policies", "url": "https://quotewerks.com/technical-support/support-policies/", "retrieved_at": "2026-12-11"},
+    {"id": "src_implementation", "title": "Implementation and training prices", "url": "https://quotewerks.com/prices/cpq-implementation-training/", "retrieved_at": "2026-12-11"},
+    {"id": "src_hybrid", "title": "Hybrid Desktop and Web", "url": "https://quotewerks.com/quotewerks-hybrid/", "retrieved_at": "2026-12-11"},
+    {"id": "src_security", "title": "Security and hosting", "url": "https://quotewerks.com/security-2/", "retrieved_at": "2026-12-11"},
+    {"id": "src_gdpr", "title": "GDPR and export", "url": "https://quotewerks.com/gdpr/", "retrieved_at": "2026-12-11"},
+    {"id": "src_qbo", "title": "QuickBooks Online integration", "url": "https://desktop.quotewerks.com/QuickBooksOnline.asp", "retrieved_at": "2026-12-11"},
+    {"id": "src_salesopsclub", "title": "Secondary price check, 2026-09-25", "url": "https://www.salesopsclub.com/software/quotewerks", "retrieved_at": "2026-12-11"}
+  ]
+}

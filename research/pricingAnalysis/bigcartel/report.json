@@ -1,0 +1,744 @@
+{
+  "schema_version": "pricing_analysis_report.v1",
+  "verdict": {
+    "pricing_model": "Подписка ступенью каталога, а не процентом с продажи. Gold $0 до 5 товаров, Platinum $15 в месяц до 50, Diamond $30 в месяц до 500. Заказ для Big Cartel стоит $0. Год стоит $144 или $288, а на живой странице первый год стоит $129.60 или $259.20.",
+    "hidden_driver": "Число текущих листингов, включая скрытые, плюс платная функция и второй магазин. Объем продаж ступень не двигает. Деньги с оборота забирает Stripe, PayPal или почта.",
+    "main_risk": "После 500 товаров публичной докупки нет. Годовая предоплата в договоре названа невозвратной, справка оставляет 14 дней. Обещание 0% не покрывает комиссию процессора, которая растет вместе с выручкой.",
+    "confidence": "medium"
+  },
+  "scope": {
+    "vendor": "Big Cartel",
+    "version": "Gold, Platinum, and Diamond list prices observed 2026-12-11. Help plan article updated 2026-12-08. Merchant User Agreement updated 2026-11-18, effective 2020-06-29.",
+    "as_of": "2026-12-11",
+    "geography": "United States list prices for a new single shop",
+    "currency": "USD",
+    "tax_mode": "exclusive; subscription tax is added where it applies and is not included in the totals",
+    "assumptions": [
+      "Новый магазин, один логин, одна витрина.",
+      "Low: Gold, 5 товаров, платные функции не нужны.",
+      "Base: Platinum помесячно, 25 товаров, до 25 ГБ цифровых файлов.",
+      "High: Diamond помесячно, 200 товаров.",
+      "Иллюстрация карты: успешные платежи Stripe в США по опубликованному примеру 2.9% + $0.30. В итог подписки она не входит.",
+      "Годовой первый год взят с живой страницы цен. Продление взято из той же карточки и из справки: $144 и $288."
+    ]
+  },
+  "advertised_vs_actual": {
+    "claims": [
+      "На странице цен: 0% transaction fees on all features on all plans. Справка уточняет, что это комиссия самого Big Cartel: платеж идет через Stripe или PayPal, и их комиссию Big Cartel не вычитает.",
+      "Платные планы показаны как плоская цена: Platinum $15 в месяц, Diamond $30 в месяц. На годовом переключателе первый год стоит $129.60 и $259.20, затем $144 и $288 в год.",
+      "Бейдж Save 28% совпадает с $129.60 / $180 и $259.20 / $360. Надпись Save up to $100 округляет экономию Diamond в $100.80. Показ $11/mo и $22/mo округляет $10.80 и $21.60.",
+      "Верхний баннер обещает больше трех месяцев бесплатно на годовом плане. $50.40 / $15 и $100.80 / $30 равны 3.36 месяца. Это тот же первый год со скидкой 28%, а не дополнительные месяцы сверху.",
+      "Gold представлен как старт за $0 без карты и без подвоха. В тот же план входят только 5 листингов, одна картинка на товар и урезанный набор функций.",
+      "Страница premium говорит: flat monthly fees и what you see is what you pay, со скидкой 20% при годовой оплате. Рядом FAQ добавляет налог на подписку, а живая страница цен показывает первый год со скидкой 28%.",
+      "Месячная карточка Platinum говорит: 7 days free, then $15/mo. У годовой карточки и у Diamond этой строки нет. Справка по планам пробный период не описывает. Чекаут не проходился.",
+      "Страница цен обещает unlimited label printing и up to 90% off shipping. Справка дает безлимит ярлыков на Platinum и Diamond, а скидку описывает как тарифы Shippo. Royal Mail указан по обычным ставкам. Отдельной таблицы 90% нет.",
+      "Калькулятор розничной цены зашивает Big Cartel (0%) как selling fee и отдельно показывает иллюстрацию карточной комиссии 2.9% + $0.30. Это не калькулятор подписки."
+    ],
+    "formula": "Invoice_t = Plan(listings_t, paid_features_t, digital_storage_t) + SubscriptionTax_t - IntroDiscount_t + PassThrough_processor_t + PassThrough_postage_t + OtherVendors_t. Plan = $0, если листингов не больше 5 и не нужна платная функция. Plan = $15 в месяц, $144 в год или $129.60 в первый год живой годовой акции, если листингов 6–50 либо нужна платная функция Platinum. Plan = $30 в месяц, $288 в год или $259.20 в первый год акции, если листингов 51–500, нужно больше 25 ГБ или больше одного цифрового файла на товар, либо нужна функция только Diamond. Свыше 500 листингов публичного плана и платы за штуку нет. Заказы в Plan не входят. Ставка Big Cartel с заказа равна 0. SubscriptionTax сверху, ставка не опубликована.",
+    "minimum": 0,
+    "currency": "USD"
+  },
+  "calculator": {
+    "statuses": [
+      "public_working"
+    ],
+    "searched_locations": [
+      "https://www.bigcartel.com/product/pricing и годовой переключатель на этой странице",
+      "https://www.bigcartel.com/resources/pricing-calculator",
+      "https://www.bigcartel.com/plans/gold и https://www.bigcartel.com/plans/premium",
+      "Ссылки signup на my.bigcartel.com с параметрами frequency и coupon_code; аккаунт не создавался",
+      "Справка: планы, возвраты, комиссии, налоги, цифровые файлы, ярлыки, членства, закрытие, экспорт заказов",
+      "Merchant User Agreement, Terms of Service, API License Agreement",
+      "https://developers.bigcartel.com/api/v1/",
+      "Отдельной таблицы, PDF-квоты или калькулятора подписки не найдено. Форма контакта не отдает цену."
+    ],
+    "formula": "price = materials * (1 + markup) + shipping; platform_fee = 0 on Big Cartel, else 0.06 * price; card_raw = price * 0.029 + 0.30; profit = price - materials - shipping - platform_fee - card_raw. Подписку формула не считает.",
+    "test_results": [
+      "Ноль: материалы $0, доставка $0, Big Cartel 0%, наценка 0. Карточная иллюстрация $0.30, total cost $0.30, цена товара не показана.",
+      "Материалы $10, повторный прогон: цена $10, комиссия $0.59, total $10.59, прибыль -$0.59. Совпало с 2.9% от $10 плюс $0.30.",
+      "Материалы $10 и доставка $5: цена $15, комиссия $0.73, total $15.73, прибыль -$0.73.",
+      "Та же база и наценка 100%: цена $25 = $10 x 2 + $5. Ярлык комиссии $1.03, total cost $16.02, прибыль $8.98. Между ярлыком и суммой один цент.",
+      "Режим Other Platforms 6% на цене $25 добавляет ровно $1.50: total $17.52, прибыль $7.48.",
+      "Подписочную цену этот экран не возвращает. Ее показывает карточка плана."
+    ],
+    "discrepancies": [
+      "Калькулятор считает розничную цену изделия. Число товаров, план, годовую оплату и налог на подписку он не принимает.",
+      "При materials 10, shipping 5 и markup 100% цена равна $25, ярлык карточной комиссии показывает $1.03, а total cost $16.02 ведет себя так, будто в сумму вошло $1.02. Расхождение в один цент.",
+      "6% других платформ — сравнительная иллюстрация, не тариф Big Cartel. На цене $25 она добавляет ровно $1.50.",
+      "Страница цен округляет первый год до $11 и $22 в месяц, хотя к оплате указаны $129.60 и $259.20.",
+      "Справка от 8 декабря 2026 публикует только годовые $144 и $288. Акция 28% живет на маркетинговой странице."
+    ]
+  },
+  "meters": [
+    {
+      "name": "Product listing",
+      "definition": "Текущий товар в магазине. Лимиты: Gold 5, Platinum 50, Diamond 500. Скрытый товар явно входит в лимит. Вариант — это версия внутри листинга, до 150 на товар и до 3 опций, и отдельным листингом в справке по импорту не считается. Фраза Gold «including variations of each» на этом фоне означает варианты внутри пяти товаров. Превышающие лимит товары не импортируются. Отдельной цены за лишний товар нет: дальше либо более дорогой план, либо, после 500, публичного плана нет.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "current listing",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_plans_help",
+        "src_import",
+        "src_product",
+        "src_options",
+        "src_refund"
+      ]
+    },
+    {
+      "name": "Images displayed per product",
+      "definition": "Витрина показывает 1 изображение на Gold, 5 на Platinum и 25 на Diamond. Импорт на платных планах принимает до 25 изображений, лишние не загружаются. Изображения сверх витринного лимита остаются в админке и на витрине скрыты. Плата за лишнее изображение не опубликована.",
+      "aggregation": "max",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "image per product",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_plans_help",
+        "src_import",
+        "src_faq"
+      ]
+    },
+    {
+      "name": "Digital file storage",
+      "definition": "Цифровые товары только на платных планах. Platinum: 1 файл или ссылка на товар и 25 ГБ на магазин. Diamond: до 5 файлов или ссылок на товар и 250 ГБ. Файл до 1 ГБ. Скачивания покупателем безлимитны и отдельной платой не облагаются. Ставки за гигабайт сверх лимита нет: справка предлагает удалить файлы, поставить внешнюю ссылку или перейти на Diamond.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "gigabyte and file per product",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_digital"
+      ]
+    },
+    {
+      "name": "Big Cartel transaction fee",
+      "definition": "Доля заказа, которую забирает сам Big Cartel. Опубликованная ставка — 0% на всех планах. Успешный заказ, повтор, ошибка и членский платеж эту ставку не увеличивают. Деньги покупателя проводит Stripe или PayPal и удерживает свою комиссию.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": 0,
+      "unit": "share of successful order charged by Big Cartel",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_fees",
+        "src_pricing",
+        "src_memberships"
+      ]
+    },
+    {
+      "name": "Shop",
+      "definition": "Один магазин — одна подписка и один логин. Второй магазин на том же email создается отдельно и оплачивается отдельно. Бесплатного общего sandbox-плана не опубликовано. Maintenance mode сохраняет магазин без закрытия.",
+      "aggregation": "unique",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "shop",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_faq",
+        "src_close"
+      ]
+    },
+    {
+      "name": "Shipping label",
+      "definition": "Печать ярлыка внутри админки доступна Platinum и Diamond при отправке из США, Канады или Великобритании. Число ярлыков не лимитировано. Программа Big Cartel за ярлык платы не публикует. Почтовый сбор платится Shippo или перевозчику. Для ярлыка нужен аккаунт Shippo и карта. Royal Mail — по обычным ставкам. Неиспользованный return label не списывается, пока перевозчик его не сканирует.",
+      "aggregation": "sum",
+      "quota": null,
+      "overage_rate": null,
+      "unit": "label",
+      "evidence_status": "fact",
+      "source_ids": [
+        "src_labels",
+        "src_shipping"
+      ]
+    }
+  ],
+  "amplification": [
+    {
+      "business_action": "Добавить товар в каталог",
+      "chain": [
+        "создать листинг",
+        "добавить до 150 вариантов и до 25 изображений",
+        "оставить статус Active, Coming Soon, Sold Out или Hidden",
+        "сравнить число листингов и нужные функции с порогами 5, 50 и 500",
+        "при необходимости загрузить цифровой файл в квоту 25 или 250 ГБ"
+      ],
+      "billable_links": [
+        "создать листинг -> слот лимита товаров: billable=True, units=1",
+        "добавить вариант -> слот лимита товаров: billable=False, units=0",
+        "скрыть товар -> слот лимита товаров: billable=True, units=1",
+        "пересечь 5 или 50 листингов либо включить платную функцию -> ступень подписки: billable=True, units=1",
+        "загрузить цифровой файл -> квота гигабайтов: billable=False, units=None"
+      ],
+      "factor": {
+        "low": 1,
+        "base": 1,
+        "high": 1
+      }
+    },
+    {
+      "business_action": "Получить успешный заказ или членский платеж",
+      "chain": [
+        "покупатель оплачивает заказ или ежемесячное членство",
+        "Stripe или PayPal удерживает свою комиссию",
+        "для USD-магазина и адреса в США или Пуэрто-Рико Big Cartel забирает sales tax и перечисляет его",
+        "продавец при необходимости покупает почтовый ярлык",
+        "счет подписки Big Cartel не меняется"
+      ],
+      "billable_links": [
+        "успешная оплата -> счет подписки Big Cartel: billable=False, units=0",
+        "успешная карточная оплата в США -> комиссия Stripe: billable=False, units=1",
+        "заказ с адресом в США при валюте USD -> перечисление sales tax: billable=False, units=1",
+        "покупка ярлыка -> почтовый сбор Shippo: billable=False, units=1"
+      ],
+      "factor": {
+        "low": 0,
+        "base": 0,
+        "high": 0
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "low",
+      "total": 0,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "Gold subscription",
+          "amount": 0
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "base",
+      "total": 15,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "Platinum monthly subscription",
+          "amount": 15
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "high",
+      "total": 30,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "Diamond monthly subscription",
+          "amount": 30
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "threshold",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "5 listings, Gold",
+          "amount": 0
+        },
+        {
+          "name": "6 listings, Platinum monthly",
+          "amount": 15
+        },
+        {
+          "name": "50 listings, Platinum monthly",
+          "amount": 15
+        },
+        {
+          "name": "51 listings, Diamond monthly",
+          "amount": 30
+        },
+        {
+          "name": "500 listings, Diamond monthly",
+          "amount": 30
+        },
+        {
+          "name": "501 listings",
+          "amount": null
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "stress",
+      "total": 15,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "Platinum monthly subscription",
+          "amount": 15
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "year_1",
+      "total": 129.6,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "Platinum annual, first year",
+          "amount": 129.6
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "steady",
+      "total": 144,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "Platinum annual renewal",
+          "amount": 144
+        }
+      ],
+      "evidence_status": "calculation"
+    },
+    {
+      "name": "exit",
+      "total": null,
+      "currency": "USD",
+      "components": [
+        {
+          "name": "Forfeited annual remainder after day 14",
+          "amount": null
+        }
+      ],
+      "evidence_status": "unknown"
+    }
+  ],
+  "tco": [
+    {
+      "category": "subscription",
+      "amount": 180,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Базовый год помесячного Platinum: $15 x 12 = $180. Gold за год $0. Diamond помесячно $360. Первый год годовой акции для Platinum $129.60, продление $144. Налог на подписку сверху, ставка не включена."
+    },
+    {
+      "category": "onboarding",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Отдельной услуги внедрения с ценой нет. Gold запускается без карты. Часы настройки магазином не заданы."
+    },
+    {
+      "category": "data_migration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Импорт из Etsy, Squarespace и Shopify есть на всех планах и не имеет отдельной цены. Листинги сверх плана не переносятся. Трудозатраты на чистку каталога не заданы."
+    },
+    {
+      "category": "integration",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Zapier указан как возможность Diamond и тарифицируется Zapier. Printful подключается на платном плане, базовая себестоимость задается Printful. Цены этих вендоров в анализ не подставлялись."
+    },
+    {
+      "category": "partners",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Ярлыки идут через Shippo. Сумма равна почтовому тарифу конкретного отправления. ShipStation в обзоре инструментов указан от $14.99 в месяц как внешняя альтернатива, не как обязательный платеж."
+    },
+    {
+      "category": "internal_team",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "У магазина один логин. Отдельных платных мест нет. Часы и ставка часа клиента не заданы, поэтому сумма не считается."
+    },
+    {
+      "category": "content_operations",
+      "amount": null,
+      "currency": null,
+      "estimate_class": "unknown",
+      "note": "Товары, фото и описания делает магазин. Реклама Google и Meta оплачивается этим площадкам. Ставки рекламы не опубликованы Big Cartel."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "confirmed_range",
+      "note": "Домен через Big Cartel: от $1 в первый год, затем обычно $6–$20 в год. Регистратор при покупке через сервис — IONOS. Это диапазон из маркетингового чеклиста, не прейскурант с датой."
+    },
+    {
+      "category": "external_infrastructure",
+      "amount": 1051.2,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Иллюстрация базового года: 60 заказов в месяц по $40, все успешные карты Stripe в США, 2.9% + $0.30. Месяц $87.60, год $1051.20. Это не инвойс Big Cartel и не прогноз реальной смеси платежей."
+    },
+    {
+      "category": "compliance",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "unknown",
+      "note": "Для USD-магазина Big Cartel сам считает и перечисляет US sales tax. Отдельной платы за TaxJar в тарифе нет. Налог покупателя не добавлен как доход вендора. Налог на подписку Big Cartel и местные home-rule обязанности продавца остаются без опубликованной суммы."
+    },
+    {
+      "category": "support",
+      "amount": 0,
+      "currency": "USD",
+      "estimate_class": "exact_public_price",
+      "note": "Отдельного платного уровня поддержки нет. Приоритетная поддержка входит в Diamond. SLA и кредитов за простой в договоре нет: сервис дается as is, ответственность ограничена платой за предшествующий год."
+    },
+    {
+      "category": "exit",
+      "amount": null,
+      "currency": "USD",
+      "estimate_class": "formula",
+      "note": "Плата за CSV заказов не опубликована. Каталоговый экспорт отдельным прайсом не найден. Невозвращенный остаток годовой предоплаты после 14 дней зависит от даты отказа. Доступ к аккаунту после закрытия прекращается."
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "threshold_cliff",
+      "explanation": "Шестой листинг или первая платная функция переводит магазин с $0 на $15 в месяц. 51-й листинг, второй цифровой файл на товар, хранилище выше 25 ГБ или функция Diamond переводит на $30. 501-й листинг публично не продается: импорт останавливается на 500, overage нет.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "hidden_proxy_meter",
+      "explanation": "В лимит входят не только товары на витрине. Hidden прямо назван занимающим слот. Домен, скидки, склад, цифровые файлы и ярлыки требуют платный план даже при одном-пяти товарах. Второй магазин удваивает подписку, хотя это не строка на карточке цены.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "forced_bundle",
+      "explanation": "Функции не продаются поштучно. Минимальный платный набор — весь Platinum за $15. Функции роста, включая Zapier и брошенную корзину, входят только во весь Diamond за $30.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "intro_discount",
+      "explanation": "На 11 декабря 2026 годовой переключатель показывает первый год со скидкой 28%: $129.60 вместо $180 и $259.20 вместо $360. Постоянная годовая цена в справке и на той же карточке — скидка 20%.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "renewal_trap",
+      "explanation": "Продление годового плана на той же карточке уже написано: после первого года $144 и $288. Это на $14.40 и $28.80 больше первого года и по-прежнему на 20% ниже помесячной оплаты. Договор отдельно позволяет менять цены, а невозврат при уходе из-за изменения сервиса записан в соглашении. Шаг продления акции скрытым не является.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "pass_through",
+      "explanation": "Нулевая комиссия Big Cartel не обнуляет Stripe, PayPal, почтовый сбор и налог, который Big Cartel перечисляет штату. Налог на саму подписку тоже добавляется сверху. В выплате продавца налог может выглядеть как Application Fee.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "environment_tax",
+      "explanation": "Второй магазин на том же email — вторая подписка. Общего мультибрендового аккаунта и бесплатного дополнительного окружения в тарифе нет.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "historical_accumulation",
+      "explanation": "Цифровые файлы копят гигабайты, пока их не удалить, и упершись в 25 ГБ подталкивают к Diamond. История заказов подписку не увеличивает. Картинки сверх витринного лимита хранятся скрытыми и отдельно не тарифицируются.",
+      "evidence_status": "fact"
+    },
+    {
+      "pattern": "switching_tax",
+      "explanation": "Экспорт заказов в CSV опубликован без платы. После закрытия доступа к аккаунту нет, резервную копию Big Cartel не обещает. Домен, купленный через сервис, дальше живет у IONOS. Неиспользованный годовой остаток после 14 дней справка не возвращает, а текст договора называет fees невозвратными шире этого окна.",
+      "evidence_status": "fact"
+    }
+  ],
+  "policy": {
+    "strategy": [
+      "land-and-expand",
+      "price discrimination по размеру каталога и набору функций",
+      "субсидированный вход с потолком вместо usage-based growth tax",
+      "перенос платежной комиссии на внешнего процессора"
+    ],
+    "assessment": [
+      {
+        "criterion": "transparency",
+        "rating": "high",
+        "rationale": "Три цены и лимиты 5, 50 и 500 опубликованы без разговора с отделом продаж. Налог сверху, нулевая комиссия Big Cartel и комиссии процессоров тоже написаны. Округление $11 и $22 и расхождение акции 28% со справкой на 20% остаются."
+      },
+      {
+        "criterion": "predictability",
+        "rating": "high",
+        "rationale": "Внутри ступени счет Big Cartel не зависит от числа заказов. Продление годовой акции заранее написано как $144 и $288. Непредсказуем только будущий односторонний change of fees и местный налог на подписку."
+      },
+      {
+        "criterion": "controllability",
+        "rating": "high",
+        "rationale": "Числом листингов, удалением файлов и выбором месяца или года управляет магазин. Понижение ждет конца цикла. Нельзя докупить один листинг сверх 500 и нельзя отключить автоматический US sales tax на USD-магазине."
+      },
+      {
+        "criterion": "value_alignment",
+        "rating": "medium",
+        "rationale": "Цена следует за шириной каталога и набором функций. Магазин с большим оборотом на Diamond платит те же $30, что и магазин с 51 товаром. Для продавца это мягко, связь цены с выручкой слабая."
+      },
+      {
+        "criterion": "scalability",
+        "rating": "medium",
+        "rationale": "Заказы масштабируются без роста счета Big Cartel. Каталог масштабируется двумя скачками по $15 и останавливается на 500 листингах. Цифровые гигабайты выше 25 ГБ тоже требуют Diamond."
+      },
+      {
+        "criterion": "meter_coupling",
+        "rating": "low",
+        "rationale": "Варианты не размножают листинги, заказы не размножают подписку. Связка есть у второго магазина, который стоит как целый план, и у цифрового хранилища, которое может потребовать Diamond раньше 51-го товара."
+      },
+      {
+        "criterion": "contract_risk",
+        "rating": "medium",
+        "rationale": "Суммы маленькие, месячный отказ срабатывает в конце цикла, ответственность ограничена платой за предшествующий год. Риск в другом: договор называет fees невозвратными, справка дает 14 дней на год, а цены можно изменить."
+      },
+      {
+        "criterion": "exit_cost",
+        "rating": "medium",
+        "rationale": "CSV заказов выгружается без опубликованной платы. После закрытия аккаунта нет, копию Big Cartel не обещает, домен остается у IONOS, годовой остаток после 14 дней справка не возвращает. Отдельный экспорт каталога не найден."
+      }
+    ]
+  },
+  "evidence": {
+    "facts": [
+      "На странице цен: 0% transaction fees on all features on all plans. Справка уточняет, что это комиссия самого Big Cartel: платеж идет через Stripe или PayPal, и их комиссию Big Cartel не вычитает.",
+      "Платные планы показаны как плоская цена: Platinum $15 в месяц, Diamond $30 в месяц. На годовом переключателе первый год стоит $129.60 и $259.20, затем $144 и $288 в год.",
+      "Gold представлен как старт за $0 без карты и без подвоха. В тот же план входят только 5 листингов, одна картинка на товар и урезанный набор функций.",
+      "Страница premium говорит: flat monthly fees и what you see is what you pay, со скидкой 20% при годовой оплате. Рядом FAQ добавляет налог на подписку, а живая страница цен показывает первый год со скидкой 28%.",
+      "Месячная карточка Platinum говорит: 7 days free, then $15/mo. У годовой карточки и у Diamond этой строки нет. Справка по планам пробный период не описывает. Чекаут не проходился.",
+      "Страница цен обещает unlimited label printing и up to 90% off shipping. Справка дает безлимит ярлыков на Platinum и Diamond, а скидку описывает как тарифы Shippo. Royal Mail указан по обычным ставкам. Отдельной таблицы 90% нет.",
+      "Калькулятор розничной цены зашивает Big Cartel (0%) как selling fee и отдельно показывает иллюстрацию карточной комиссии 2.9% + $0.30. Это не калькулятор подписки.",
+      "Справка по ярлыкам от 19 ноября 2026: безлимит ярлыков на Platinum и Diamond, почтовый сбор через Shippo, Royal Mail по обычным ставкам.",
+      "Цифровые товары: Platinum 1 файл или ссылка и 25 ГБ, Diamond до 5 файлов или ссылок и 250 ГБ, файл до 1 ГБ.",
+      "Договор: оплата вперед, fees можно менять, налог на fees сверху, сервис as is, потолок ответственности — плата за предшествующий год."
+    ],
+    "calculations": [
+      "$15 x 12 = $180; 20% скидка дает $144. $30 x 12 = $360; 20% дает $288.",
+      "$180 x 0.72 = $129.60; $360 x 0.72 = $259.20. Экономия первого года $50.40 и $100.80, то есть 3.36 месяца по месячной цене.",
+      "$129.60 / 12 = $10.80, на карточке $11. $259.20 / 12 = $21.60, на карточке $22.",
+      "Базовая иллюстрация Stripe: 60 x $40 = $2,400; 2.9% + $0.30 x 60 = $87.60 в месяц и $1,051.20 в год.",
+      "Стресс того же чека при 120 заказах: $175.20 процессору и те же $15 Big Cartel.",
+      "Порог: 5 товаров $0, 6 товаров $15, 50 товаров $15, 51 товар $30, 500 товаров $30."
+    ],
+    "inferences": [
+      "Удаление листинга освобождает слот, потому что возврат на Gold требует оставить пять товаров, а импорт режется по текущему лимиту.",
+      "Active, Coming Soon и Sold Out тоже занимают слот: это записи товара, а исключение опубликовано только в обратную сторону для Hidden, который слот занимает.",
+      "Калькулятор розничной цены считает сумму в браузере: итог менялся сразу после ввода, без перехода на другую страницу.",
+      "Пример API с Diamond за $19.99 и 100 товарами — старый образец ответа, а не действующий прайс."
+    ],
+    "hypotheses": [
+      "Акция до 31 декабря относится к 2026 году и к маркетинговому signup. На апгрейд внутри админки она может не распространяться.",
+      "Семь бесплатных дней месячного Platinum требуют карту и не прилагаются к годовой оплате.",
+      "Внешняя ссылка на цифровой файл не расходует гигабайты, раз справка советует ее при заполненном хранилище. Прямо это не сказано.",
+      "Идентификатор titanium в API принадлежит старым аккаунтам и для нового магазина не продается."
+    ],
+    "contradictions": [
+      "Справка планов от 8 декабря 2026 и справка возвратов от 3 ноября 2026 называют годовую скидку 20% и цены $144 и $288. Живая страница цен 11 декабря 2026 берет за первый год $129.60 и $259.20, то есть 28%, и тут же пишет продление по $144 и $288. Для нового годового signup до заявленного 31 декабря ближе страница цен. Для продления и для периода без акции ближе справка.",
+      "Merchant User Agreement говорит, что все fees невозвратны и неиспользованные месяцы не кредитуются. Справка возвращает годовую подписку в течение 14 дней и не возвращает месячные планы. Договор приоритетнее Terms of Service, но справка — отдельный операционный документ. Пока поддержка следует справке, окно есть. По тексту договора окно может быть закрыто.",
+      "Пример в API показывает план Diamond с max_products 100 и monthly_rate 19.99 и перечисляет plan.id titanium. Действующие справка и страница цен дают три плана, Diamond до 500 товаров за $30 в месяц, без Titanium. Пример API выглядит устаревшим слепком, а не текущим прайсом.",
+      "Страница premium обещает save 20% annually и формулирует оплату как то, что видно на ценнике. FAQ в ту же дату добавляет sales tax сверху цены плана, а страница цен показывает первый годовой год со скидкой 28%."
+    ]
+  },
+  "unknowns": [
+    {
+      "field": "subscription_tax_rate",
+      "potential_effect": "Фактический платеж за план выше опубликованной цены на местный налог. Для части адресов добавка может быть несколько процентов от $15 или $30.",
+      "risk": "medium",
+      "resolving_data": "Чек или billing preview для конкретного штата и страны покупателя подписки."
+    },
+    {
+      "field": "promo_scope",
+      "potential_effect": "Первый год за $129.60 или $259.20 может не применяться к апгрейду внутри админки, к действующему клиенту или после 31 декабря. Тогда годовая цена сразу $144 или $288.",
+      "risk": "medium",
+      "resolving_data": "Дата окончания акции с годом и правило, действует ли она на in-app billing, а не только на маркетинговый signup."
+    },
+    {
+      "field": "platinum_trial_checkout",
+      "potential_effect": "Если 7 дней списывают карту сразу или не дают ее на годовом плане, первый месяц отличается от строки на карточке. В годовые итоги пробный период не вычитался.",
+      "risk": "low",
+      "resolving_data": "Экран checkout месячного Platinum до создания магазина: нужна ли карта и когда проходит первое списание."
+    },
+    {
+      "field": "above_500_products",
+      "potential_effect": "Магазин с каталогом больше 500 листингов не может купить публичное расширение. Обход — второй магазин за еще одну полную подписку или уход с платформы.",
+      "risk": "high",
+      "resolving_data": "Письменный ответ, предлагается ли непубличный план, и судьба идентификатора titanium у старых аккаунтов."
+    },
+    {
+      "field": "titanium_legacy",
+      "potential_effect": "Старый аккаунт может платить иную цену и иметь иной лимит. Для нового клиента публичный тариф его не содержит.",
+      "risk": "low",
+      "resolving_data": "Действующий billing screen или письмо поддержки о grandfathered Titanium."
+    },
+    {
+      "field": "membership_tier_counts_as_product",
+      "potential_effect": "Если каждый из 10 уровней членства занимает слот товара, маленький каталог раньше упирается в Platinum или Diamond.",
+      "risk": "medium",
+      "resolving_data": "Правило учета Membership tier в plan product limit."
+    },
+    {
+      "field": "external_link_storage",
+      "potential_effect": "Если внешняя ссылка не ест гигабайты, потолок 25 ГБ обходится без Diamond. Если ест, ссылка не спасает от апгрейда.",
+      "risk": "medium",
+      "resolving_data": "Правило, расходует ли download link квоту 25 или 250 ГБ."
+    },
+    {
+      "field": "product_catalog_export",
+      "potential_effect": "Уход может потребовать ручного снятия товаров и файлов. Прямой платы за экспорт заказов нет; плата или отсутствие выгрузки каталога меняет стоимость выхода.",
+      "risk": "medium",
+      "resolving_data": "Документация экспорта товаров, файлов и темы, отдельно от CSV заказов."
+    },
+    {
+      "field": "non_us_subscription_currency",
+      "potential_effect": "Магазин вне США может увидеть другую валюту списания или конвертацию. Публичная сетка этого не показывает.",
+      "risk": "medium",
+      "resolving_data": "Списание подписки для аккаунта с адресом вне США."
+    },
+    {
+      "field": "abandoned_cart_volume",
+      "potential_effect": "Если у писем есть непубличный потолок, функция Diamond перестает работать на всплеске, но текущий тариф за письмо не берет.",
+      "risk": "low",
+      "resolving_data": "Лимит писем abandoned cart на Diamond."
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_pricing",
+      "title": "Big Cartel pricing page",
+      "url": "https://www.bigcartel.com/product/pricing",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_plans_help",
+      "title": "Plans and features help",
+      "url": "https://www.bigcartel.com/resources/help/article/unlock-premium-features",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_refund",
+      "title": "Plan changes and refunds",
+      "url": "https://www.bigcartel.com/resources/help/article/plan-changes-and-refund-policies",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_fees",
+      "title": "Processing fees explained",
+      "url": "https://www.bigcartel.com/resources/help/article/processing-fees-explained",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_mua",
+      "title": "Merchant User Agreement",
+      "url": "https://www.bigcartel.com/resources/help/article/merchant-user-agreement",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_tos",
+      "title": "Terms of Service",
+      "url": "https://www.bigcartel.com/resources/help/article/terms-of-service",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_faq",
+      "title": "Help FAQ",
+      "url": "https://www.bigcartel.com/resources/help/article/faq",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_calculator",
+      "title": "Product pricing calculator",
+      "url": "https://www.bigcartel.com/resources/pricing-calculator",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_import",
+      "title": "Importing products",
+      "url": "https://www.bigcartel.com/resources/help/article/importing-products",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_options",
+      "title": "Create product options",
+      "url": "https://www.bigcartel.com/resources/help/article/create-product-options",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_product",
+      "title": "Add and update products",
+      "url": "https://www.bigcartel.com/resources/help/article/add-a-product",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_digital",
+      "title": "Selling digital products",
+      "url": "https://www.bigcartel.com/resources/help/article/selling-digital-products-on-big-cartel",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_labels",
+      "title": "Shipping labels",
+      "url": "https://www.bigcartel.com/resources/help/article/print-shipping-labels-from-the-big-cartel-admin",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_tax",
+      "title": "Automatic US sales tax",
+      "url": "https://www.bigcartel.com/resources/help/article/charge-tax-on-orders-us",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_memberships",
+      "title": "Memberships",
+      "url": "https://www.bigcartel.com/resources/help/article/memberships",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_close",
+      "title": "Close your account",
+      "url": "https://www.bigcartel.com/resources/help/article/close-your-account",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_export",
+      "title": "Download order data",
+      "url": "https://www.bigcartel.com/resources/help/article/download-order-data",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_api",
+      "title": "API v1 account plan fields",
+      "url": "https://developers.bigcartel.com/api/v1/",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_api_license",
+      "title": "API license agreement",
+      "url": "https://www.bigcartel.com/resources/help/article/api-license-agreement",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_domain",
+      "title": "Marketing checklist, domains",
+      "url": "https://www.bigcartel.com/resources/help/article/marketing-checklist",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_gold",
+      "title": "Gold plan page",
+      "url": "https://www.bigcartel.com/plans/gold",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_premium",
+      "title": "Premium plans page",
+      "url": "https://www.bigcartel.com/plans/premium",
+      "retrieved_at": "2026-12-11"
+    },
+    {
+      "id": "src_shipping",
+      "title": "Which shipping tool",
+      "url": "https://www.bigcartel.com/resources/help/article/which-shipping-tool-is-right-for-my-big-cartel-shop",
+      "retrieved_at": "2026-12-11"
+    }
+  ]
+}
