@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Live call cards for one competitor",
+  "type": "array",
+  "items": { "$ref": "#/$defs/card" },
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "checkedAt", "kind"],
+      "properties": {
+        "url": { "type": "string", "format": "uri", "pattern": "^https?://[^/\\s?#]+" },
+        "checkedAt": { "type": "string", "format": "date" },
+        "kind": { "enum": ["public", "private"] }
+      }
+    },
+    "card": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "topic", "title", "leadSays", "say", "points", "ask", "sources"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.[a-z]+\\.[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "topic": {
+          "enum": ["summary", "price", "feature", "integrations", "security", "implementation", "support", "reputation"]
+        },
+        "feature": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+        "title": { "type": "string", "pattern": "^\".*[^\\s\"].*\"$" },
+        "leadSays": {
+          "type": "array", "minItems": 5, "maxItems": 10, "uniqueItems": true,
+          "items": { "$ref": "#/$defs/text" }
+        },
+        "say": { "type": "string", "pattern": "^\\s*\\S+(\\s+\\S+){0,29}\\s*$" },
+        "points": {
+          "type": "array", "minItems": 2, "maxItems": 3, "uniqueItems": true,
+          "items": { "$ref": "#/$defs/text" }
+        },
+        "ask": { "type": "string", "pattern": "^[^?]*[^?\\s][^?]*\\?$" },
+        "sources": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "$ref": "#/$defs/source" }
+        }
+      },
+      "if": { "properties": { "topic": { "const": "feature" } } },
+      "then": { "required": ["feature"] },
+      "else": { "not": { "required": ["feature"] } }
+    }
+  }
+}
