@@ -42,23 +42,28 @@ describe('welcome, settings, log', () => {
     assert.equal((await tabs()).filter((u) => u === url).length, 1);
   });
 
-  test('welcome page: the title, the microphone step and 9 rules', async () => {
+  test('welcome page: the title, the microphone step and 10 rules', async () => {
     const page = await b.openExtPage('pages/welcome.html');
     try {
       assert.equal(await page.eval(`document.title`), 'BC assistant: how to avoid awkward moments');
       assert.equal(await page.eval(`document.querySelector('h1').textContent`), 'BC assistant: how to avoid awkward moments');
       const rules = await page.eval(`[...document.querySelectorAll('ol > li')].map((li) => li.textContent)`);
-      assert.equal(rules.length, 9);
+      assert.equal(rules.length, 10);
       assert.equal(await page.eval(`document.querySelector('#mic-allow').textContent`), 'Allow microphone');
       assert.equal(await page.eval(`document.querySelector('.before h2').textContent`), 'Before your first call');
       assert.match(rules[0], /^Share a tab, not a window or your entire screen\./);
       assert.match(rules[2], /click the BC icon in the Chrome toolbar, then Turn on\.$/);
       assert.match(rules[6], /^Works only with Google Meet in Chrome on a Mac\.$/);
       assert.equal(rules[7], 'Use headphones: without them the assistant may mix up who is speaking.');
-      // PRD 5, task 3: the presentation mode item is the last one
+      // PRD 5, task 3: the presentation mode item (the last one then)
       assert.equal(
         rules[8],
         'To show the assistant to colleagues or clients, turn on Presentation mode in the BC menu and share your entire screen. Viewers will see your real hints. Presentation mode turns off by itself at the end of the call.'
+      );
+      // Saved transcripts, task 7: the last item.
+      assert.equal(
+        rules[9],
+        "Transcripts of your calls are stored only on your computer. If you remove the plugin or clear Chrome data, they are gone: download the ones you need. Don't open Saved calls while you share your screen. Ask the other person if they agree to be recorded, if the rules of your country or state require it."
       );
     } finally {
       await page.close();

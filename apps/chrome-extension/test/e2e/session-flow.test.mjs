@@ -17,6 +17,17 @@ async function waitFor(fn, timeoutMs, what) {
 }
 
 const REMINDER = 'Turn on the assistant: click the BC icon in the Chrome toolbar.';
+const SAVED_LINE = 'Transcript of this call will be saved on this computer.';
+
+// The text of the reminder as it is in the panel (line breaks kept) and how the panel treats them.
+const reminderRaw = (meet) =>
+  meet.evalIso(`(() => {
+    const host = document.getElementById('bc-assistant-panel');
+    if (!host || host.dataset.kind !== 'reminder') return null;
+    const root = chrome.dom.openOrClosedShadowRoot(host);
+    const t = root.querySelector('.text');
+    return { text: t.textContent, whiteSpace: getComputedStyle(t).whiteSpace };
+  })()`);
 
 describe('session flow', () => {
   let b;
@@ -73,7 +84,10 @@ describe('session flow', () => {
     const seenAt = Date.now();
     const p = await meet.panel();
     assert.equal(p.visible, true);
-    assert.equal(p.text.startsWith(REMINDER), true, p.text);
+    // Task 7 of saved transcripts (a deliberate product change): the reminder got a second line.
+    const raw = await reminderRaw(meet);
+    assert.equal(raw.text, `${REMINDER}\n${SAVED_LINE}`);
+    assert.equal(raw.whiteSpace, 'pre-line');
     await sleep(13000);
     assert.equal((await meet.panel()).kind, 'reminder', 'still there at 13 s');
     await waitFor(async () => !(await meet.panel()).visible, 16500 - (Date.now() - seenAt), 'reminder gone');
@@ -280,7 +294,7 @@ describe('session flow', () => {
       const x = await meet.panel();
       return x.visible && x.kind === 'reminder' ? x : null;
     }, 2000, 'reminder');
-    assert.ok(p.text.startsWith(REMINDER), p.text);
+    assert.equal((await reminderRaw(meet)).text, `${REMINDER}\n${SAVED_LINE}`);
     // Meaningful only if the call was noticed after the turn-on, while it waited.
     const types = (await log()).filter((e) => e.ctx === 'page').map((e) => e.type);
     const on = types.lastIndexOf('session/turn-on');
@@ -337,6 +351,74 @@ describe('session flow', () => {
     await meet.evalMain(`(location.href = 'https://demo.bc-hints.test/', true)`);
     await waitFor(async () => (await session()).state === 'off', 5000, 'session off after leaving Meet');
     assert.equal((await session()).stopReason, 'call_ended');
+  });
+
+  test('no plugin errors', () => {
+    assert.deepEqual(b.problems, []);
+  });
+});
+
+// The second line of the reminder follows the switch "Save transcripts" (saved transcripts, task 7).
+describe('reminder and the saving switch', () => {
+  let b;
+  const waitReminder = async (meet) => {
+    await waitFor(async () => (await meet.panel()).kind === 'reminder' && (await meet.panel()).visible, 5000, 'reminder');
+    return (await reminderRaw(meet)).text;
+  };
+  const noReminder = async (meet, ms) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      const p = await meet.panel();
+      assert.ok(!(p.visible && p.kind === 'reminder'), `reminder came: ${p.text}`);
+      await sleep(100);
+    }
+  };
+
+  before(async () => {
+    b = await launch();
+  });
+  after(async () => {
+    await b?.close();
+  });
+
+  test('no key = on: two lines', async () => {
+    const meet = await b.openMeet();
+    assert.equal(await waitReminder(meet), `${REMINDER}\n${SAVED_LINE}`);
+  });
+
+  test('saveTranscripts: false -> the old reminder, one line', async () => {
+    await b.evalSW(`chrome.storage.local.set({ saveTranscripts: false })`);
+    const meet = await b.openMeet();
+    assert.equal(await waitReminder(meet), REMINDER);
+  });
+
+  test('saveTranscripts: true -> two lines again', async () => {
+    await b.evalSW(`chrome.storage.local.set({ saveTranscripts: true })`);
+    const meet = await b.openMeet();
+    assert.equal(await waitReminder(meet), `${REMINDER}\n${SAVED_LINE}`);
+  });
+
+  test('a late answer of the storage after leaving the call shows no reminder', async () => {
+    const meet = await b.openMeet();
+    await waitReminder(meet);
+    await meet.evalMain('leaveCall()'); // removes the leave button; the page notices the exit after ~2.5 s
+    await waitFor(async () => !(await meet.panel()).visible, 6000, 'reminder hidden by leaving');
+    // The storage answers slowly from now on; the call is joined again and left again before it answers.
+    await meet.evalIso(`(() => {
+      const real = chrome.storage.local.get.bind(chrome.storage.local);
+      chrome.storage.local.get = (...a) => new Promise((resolve, reject) => setTimeout(() => real(...a).then(resolve, reject), 8000));
+      return true;
+    })()`);
+    await meet.evalMain(`(() => {
+      const bt = document.createElement('button');
+      bt.id = 'leave';
+      bt.setAttribute('aria-label', 'Leave call');
+      document.body.append(bt);
+      return true;
+    })()`);
+    await sleep(1500); // the page ticks once a second: joined, the reminder waits for the storage
+    await meet.evalMain(`(document.getElementById('leave').remove(), true)`);
+    await noReminder(meet, 11000); // the slow answer comes at ~8 s, the exit is noticed at ~4 s
   });
 
   test('no plugin errors', () => {

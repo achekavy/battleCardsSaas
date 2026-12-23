@@ -15,6 +15,8 @@
 
   const TEXT = {
     reminder: 'Turn on the assistant: click the BC icon in the Chrome toolbar.',
+    // Second line of the reminder while saving is on (saved transcripts, "Напоминание в Meet и памятка").
+    reminderSaved: 'Transcript of this call will be saved on this computer.',
     closed: 'The hint window was closed.',
     failed: 'The hint window needs one more click.',
     card: 'New hint. The hint window is closed.',
@@ -44,6 +46,7 @@
   let cardsP = null;
   let turnOnsPending = 0; // session/start sent, no answer yet
   let reminderSkipped = false; // the call was joined while a turn-on waited for its answer
+  let reminderGen = 0; // each reminder request and each cancel bumps it: a late answer of storage is dropped
   let transcriber = null; // the last TranscriberStatus of the service worker: { state, error?, since }
   let notHearing = false; // the window's header says "not hearing" now (see notHearingNow)
   // Hidden period: from leaving none/tab until coming back. { since, cardIds: Set, offer: boolean }:
@@ -222,8 +225,25 @@
     pagePanel.showOffer({ kind, text, actionLabel: TEXT.showHints, onAction: () => openWindow('offer') });
   }
 
-  function showReminder() {
-    pagePanel.showReminder({ text: TEXT.reminder, timeoutMs: BC.config.REMINDER_MS });
+  // The one place that shows the reminder. It waits for the saving switch (chrome.storage.local), so it
+  // checks again afterwards that the call is still on and nobody asked for another reminder or cancelled it.
+  async function showReminder() {
+    const gen = ++reminderGen;
+    let saving = false; // unreadable (the plugin was updated): don't promise saving
+    try {
+      const got = await chrome.storage.local.get('saveTranscripts');
+      saving = !got || got.saveTranscripts !== false; // no key = on
+    } catch {
+      /* the plugin was updated or turned off */
+    }
+    if (dead || gen !== reminderGen || !callDetector.inCall() || isOn()) return;
+    const text = saving ? `${TEXT.reminder}\n${TEXT.reminderSaved}` : TEXT.reminder;
+    pagePanel.showReminder({ text, timeoutMs: BC.config.REMINDER_MS });
+  }
+
+  function cancelReminder() {
+    reminderGen++;
+    pagePanel.hide('reminder');
   }
 
   function hideOffers() {
@@ -283,7 +303,7 @@
         if (hidden) hidden.cardIds.clear(); // a new session: earlier hidden cards are not in its list
         transcriber = null; // the status of an earlier call must not say "not hearing" about this one
       }
-      pagePanel.hide('reminder');
+      cancelReminder();
       pagePanel.hide(STOPPED_KIND);
       if (!cards) loadCards().then(render, () => {}); // the load at start failed: without it the window stays blank
     } else {
@@ -423,7 +443,7 @@
     onLeft() {
       log('call/left', {});
       reminderSkipped = false;
-      pagePanel.hide('reminder');
+      cancelReminder();
       if (isOn()) send(BC.MSG.SESSION_STOP, { reason: 'call_ended' }).then(applySession, () => {});
     },
   });

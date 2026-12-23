@@ -12,7 +12,7 @@
       box-shadow: 0 2px 10px rgba(0, 0, 0, .4);
       font: 13px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
     .main { flex: 1; min-width: 0; }
-    .text { overflow-wrap: anywhere; }
+    .text { overflow-wrap: anywhere; white-space: pre-line; }
     .actions { margin-top: 6px; }
     button { font: inherit; border: 0; border-radius: 4px; cursor: pointer; }
     .action { background: #8ab4f8; color: #202124; font-weight: 600; padding: 4px 10px; }
