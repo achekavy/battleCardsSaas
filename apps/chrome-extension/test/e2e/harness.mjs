@@ -251,14 +251,18 @@ async function withPlugin(br, { audio }) {
     }
   });
   const attached = new Set(); // targetIds with a session of ours
-  const targetSessions = new Map();
-  const attach = async (targetId, kind) => {
+  const targetSessions = new Map(); // targetId -> Promise<sessionId>: the listener and evalSW may attach at once
+  const attach = (targetId, kind) => {
     attached.add(targetId);
-    const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
-    targetSessions.set(targetId, sessionId);
-    sessions.set(sessionId, { kind, iso: new Map() });
-    await send('Runtime.enable', {}, sessionId);
-    return sessionId;
+    const p = (async () => {
+      const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+      sessions.set(sessionId, { kind, iso: new Map() });
+      await send('Runtime.enable', {}, sessionId);
+      return sessionId;
+    })();
+    targetSessions.set(targetId, p);
+    p.catch(() => targetSessions.delete(targetId));
+    return p;
   };
   // Also watch targets the harness did not open: plugin pages the plugin opens itself (e.g. the
   // welcome tab), a restarted service worker, and out-of-process frames of Meet (main-world.js runs there).
@@ -291,29 +295,39 @@ async function withPlugin(br, { audio }) {
     if (t.url.startsWith(`chrome-extension://${extId}/`) && !attached.has(t.targetId)) await attach(t.targetId, 'plugin').catch(() => {});
   }
 
+  // The running service worker. After stopServiceWorker() the old session is dead: Chrome starts a new
+  // worker (a new target) on the next event for the plugin, e.g. a message from the hidden page.
   async function serviceWorkerTarget() {
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < 100; i++) {
       const { targetInfos } = await send('Target.getTargets');
       const target = targetInfos.find((t) => t.type === 'service_worker' && t.url.endsWith('/background/sw.js'));
-      if (target) {
-        let sessionId = targetSessions.get(target.targetId);
-        if (!sessionId) sessionId = await attach(target.targetId, 'plugin');
-        return { target, sessionId };
-      }
+      if (target) return { target, sessionId: await (targetSessions.get(target.targetId) ?? attach(target.targetId, 'plugin')) };
       await sleep(100);
     }
-    throw new Error('extension service worker did not start again');
+    throw new Error('extension service worker is not running (nothing woke it up after stopServiceWorker?)');
   }
   const evalSW = async (expr) => evalIn((await serviceWorkerTarget()).sessionId, expr);
+  // Stops the plugin's service worker like Chrome does when it idles (CDP ServiceWorker.stopAllWorkers;
+  // chrome.runtime.reload() would also reset the session). Resolves once the old worker target is gone;
+  // a new one may already be starting if the plugin got an event meanwhile.
   const stopServiceWorker = async () => {
-    await serviceWorkerTarget();
-    const pageSession = [...sessions].find(([, info]) => info.kind === 'page')?.[0];
-    if (!pageSession) throw new Error('no page target available to stop the service worker');
-    await send('ServiceWorker.enable', {}, pageSession);
-    await send('ServiceWorker.stopAllWorkers', {}, pageSession);
+    const { target: old } = await serviceWorkerTarget();
+    let stopped = false;
+    for (const [sessionId, info] of [...sessions].reverse()) {
+      if (info.kind !== 'page') continue;
+      try {
+        await send('ServiceWorker.enable', {}, sessionId);
+        await send('ServiceWorker.stopAllWorkers', {}, sessionId);
+        stopped = true;
+        break;
+      } catch {
+        // a page that is already closed: try another one
+      }
+    }
+    if (!stopped) throw new Error('no open page to stop the service worker from');
     for (let i = 0; i < 80; i++) {
       const { targetInfos } = await send('Target.getTargets');
-      if (!targetInfos.some((t) => t.type === 'service_worker' && t.url.endsWith('/background/sw.js'))) return;
+      if (!targetInfos.some((t) => t.targetId === old.targetId)) return;
       await sleep(100);
     }
     throw new Error('extension service worker did not stop');

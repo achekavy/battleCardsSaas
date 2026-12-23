@@ -333,31 +333,88 @@ test('TranscriptSegment callId is removed before hub delivery; invalid ids are i
   }
   assert.deepEqual(heard, Array(4).fill({ type: 'TranscriptSegment', payload: segment }));
   assert.deepEqual(await fake.dispatch(sw('TranscriptSegment', segment), offscreenSender), { ok: true });
-  assert.deepEqual(stored.map(([id]) => id), ['c1']);
+  assert.deepEqual(stored, [['c1', segment]], 'saved once, with the call id and the segment without it');
 });
 
-test('calls messages are restricted to Saved calls and validate call ids', async () => {
+test('calls messages are accepted only from the Saved calls page and validate call ids', async () => {
   const { BC, fake } = startServiceWorker();
-  BC.callStore = { list: async () => ['list'], get: async (id) => id, remove: async (id) => id, removeAll: async () => 2 };
+  const seen = [];
+  BC.callStore = {
+    list: async () => { seen.push('list'); return []; },
+    get: async (id) => { seen.push(['get', id]); return null; },
+    remove: async (id) => { seen.push(['remove', id]); return true; },
+    removeAll: async () => { seen.push('removeAll'); return 0; },
+  };
+  const savedCalls = extPageSender('saved-calls');
+  const outsiders = [
+    meetSender(1),
+    extPageSender('popup'),
+    extPageSender('options'),
+    offscreenSender,
+    { ...savedCalls, url: 'chrome-extension://other-extension-id/pages/saved-calls.html' },
+    { ...meetSender(1), url: `https://meet.google.com/abc-defg-hij?next=${savedCalls.url}` },
+  ];
   for (const type of ['calls/list', 'calls/get', 'calls/delete', 'calls/delete-all']) {
-    assert.equal((await fake.dispatch(sw(type, { callId: 'x' }), meetSender(1))).ok, false);
-    assert.equal((await fake.dispatch(sw(type, { callId: 'x' }), extPageSender('popup'))).ok, false);
-    assert.equal((await fake.dispatch(sw(type, { callId: 'x' }), extPageSender('options'))).ok, false);
-    assert.equal((await fake.dispatch(sw(type, { callId: 'x' }), offscreenSender)).ok, false);
+    for (const sender of outsiders) {
+      const r = await fake.dispatch(sw(type, { callId: 'x' }), sender);
+      assert.equal(r.ok, false, `${type} from ${sender.url}`);
+      assert.match(r.error, /only from the Saved calls page/);
+    }
   }
-  assert.equal((await fake.dispatch(sw('calls/get', {}), extPageSender('saved-calls'))).ok, false);
-  assert.equal((await fake.dispatch(sw('calls/delete', { callId: '' }), extPageSender('saved-calls'))).ok, false);
-  assert.deepEqual(await fake.dispatch(sw('calls/list'), extPageSender('saved-calls')), ['list']);
-  assert.equal(await fake.dispatch(sw('calls/get', { callId: 'x' }), extPageSender('saved-calls')), 'x');
-  assert.equal(await fake.dispatch(sw('calls/delete', { callId: 'x' }), extPageSender('saved-calls')), 'x');
-  assert.equal(await fake.dispatch(sw('calls/delete-all'), extPageSender('saved-calls')), 2);
+  for (const [type, payload] of [['calls/get', {}], ['calls/get', { callId: '' }], ['calls/delete', { callId: 7 }], ['calls/delete', {}]]) {
+    const r = await fake.dispatch(sw(type, payload), savedCalls);
+    assert.equal(r.ok, false);
+    assert.match(r.error, /callId must be a non-empty string/);
+  }
+  assert.deepEqual(seen, [], 'refused messages never reach the store');
+  // The call page has ?call=<id> in its address: still the Saved calls page.
+  assert.deepEqual(await fake.dispatch(sw('calls/list'), { ...savedCalls, url: `${savedCalls.url}?call=x` }), { ok: true, calls: [], totalBytes: 0 });
 });
 
-test('phrase persistence is fire-and-forget and cannot change the transcript reply', async () => {
+test('calls answers follow the message catalog', async () => {
   const { BC, fake } = startServiceWorker();
-  BC.callStore = { addPhrase: () => Promise.reject(new Error('storage failed')) };
+  const calls = [{ callId: 'b', bytes: 30 }, { callId: 'a', bytes: 12 }];
+  const found = { call: { callId: 'a' }, phrases: [{ callId: 'a', seq: 1 }] };
+  const removeResults = { open: 'in_progress', gone: true, broken: false };
+  BC.callStore = {
+    list: async () => calls,
+    get: async (id) => (id === 'a' ? found : null),
+    remove: async (id) => removeResults[id],
+    removeAll: async () => 2,
+  };
+  const page = extPageSender('saved-calls');
+  assert.deepEqual(await fake.dispatch(sw('calls/list'), page), { ok: true, calls, totalBytes: 42 });
+  assert.deepEqual(await fake.dispatch(sw('calls/get', { callId: 'a' }), page), { ok: true, ...found });
+  assert.deepEqual(await fake.dispatch(sw('calls/get', { callId: 'missing' }), page), { ok: false, error: 'not_found' });
+  assert.deepEqual(await fake.dispatch(sw('calls/delete', { callId: 'gone' }), page), { ok: true });
+  assert.deepEqual(await fake.dispatch(sw('calls/delete', { callId: 'open' }), page), { ok: false, error: 'in_progress' });
+  assert.equal((await fake.dispatch(sw('calls/delete', { callId: 'broken' }), page)).ok, false);
+  assert.deepEqual(await fake.dispatch(sw('calls/delete-all'), page), { ok: true, deleted: 2 });
+});
+
+test('phrase saving never changes or delays the hidden page answer', async () => {
   const segment = { track: 'lead', text: 'draft', isFinal: false, startMs: 0, endMs: 100, receivedAt: 1, engine: 'assemblyai' };
-  assert.deepEqual(await fake.dispatch(sw('TranscriptSegment', { ...segment, callId: 'c1' }), offscreenSender), { ok: true });
+  for (const addPhrase of [
+    () => Promise.reject(new Error('storage failed')),
+    () => { throw new Error('storage threw'); },
+    () => new Promise(() => {}), // a write that never finishes
+  ]) {
+    const { BC, fake } = startServiceWorker();
+    const heard = [];
+    BC.transcript.subscribe((type, payload) => heard.push(payload));
+    BC.callStore = { addPhrase };
+    assert.deepEqual(await fake.dispatch(sw('TranscriptSegment', { ...segment, callId: 'c1' }), offscreenSender), { ok: true });
+    assert.deepEqual(heard, [segment]);
+  }
+});
+
+test('a broken TranscriptSegment with a callId is not saved', async () => {
+  const { BC, fake } = startServiceWorker();
+  const stored = [];
+  BC.callStore = { addPhrase: (...args) => stored.push(args) };
+  const r = await fake.dispatch(sw('TranscriptSegment', { track: 'nobody', text: 'x', isFinal: true, startMs: 0, endMs: 1, receivedAt: 1, engine: 'assemblyai', callId: 'c1' }), offscreenSender);
+  assert.equal(r.ok, false);
+  assert.deepEqual(stored, []);
 });
 
 test('UsageRecord from the hidden page counts for the current call; another call is only logged', async () => {

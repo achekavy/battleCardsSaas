@@ -12,8 +12,13 @@
     return run;
   };
 
+  // Test-mode log, never with phrase text ("Журнал тестового режима" in docs/design/saved-transcripts.md).
+  function log(type, data) {
+    BC.diagLog?.append([{ t: Date.now(), type, data }], 'sw');
+  }
+
   function report(where, error) {
-    BC.diagLog?.append([{ t: Date.now(), type: 'calls/error', data: { where, name: error?.name || 'Error' } }], 'sw');
+    log('calls/error', { where, name: error?.name || 'Error' });
   }
 
   function database() {
@@ -48,9 +53,15 @@
     catch { return false; }
   }
 
-  async function sweep(db, now = Date.now()) {
-    const session = await BC.session?.get?.();
-    const current = session?.callId ?? null;
+  // The call of the session, read BEFORE the operation joins the queue. Every session change up to this
+  // snapshot has already queued its begin/end (onChange runs inside the change), so they run first:
+  // a call that is just being turned off is closed with its own reason, not taken for interrupted.
+  async function currentCallId() {
+    const session = await BC.session.get();
+    return session.state === 'on' ? session.callId : null;
+  }
+
+  async function sweep(db, current, now) {
     const tx = db.transaction(['calls', 'phrases'], 'readwrite');
     const callsStore = tx.objectStore('calls');
     const phrasesStore = tx.objectStore('phrases');
@@ -63,9 +74,12 @@
       if (!call || call.status !== 'open') continue;
       call.status = 'closed'; call.stopReason = 'interrupted'; call.endedAt = callId.endedAt;
       callsStore.put(call);
-      BC.diagLog?.append([{ t: now, type: 'calls/interrupted', data: { callId: call.callId, phraseCount: call.phraseCount } }], 'sw');
+      log('calls/interrupted', { callId: call.callId, phraseCount: call.phraseCount });
     }
-    for (const callId of plan.drop) { callsStore.delete(callId); phrasesStore.delete(IDBKeyRange.bound([callId, 0], [callId, Infinity])); }
+    for (const callId of plan.drop) {
+      callsStore.delete(callId); phrasesStore.delete(IDBKeyRange.bound([callId, 0], [callId, Infinity]));
+      log('calls/dropped-empty', { callId });
+    }
     await done(tx);
   }
 
@@ -75,29 +89,35 @@
   }
 
   const api = {
+    // Follows the session, like audio-control.js. begin and end are queued right in the listener, so the queue
+    // keeps the order of the changes: a phrase cannot overtake its call's start, a start cannot overtake the end.
     init() {
       if (initialized) return;
       initialized = true;
       BC.session.onChange((_public, current, prev) => {
         const ended = prev.state === 'on' && (current.state !== 'on' || prev.callId !== current.callId);
         const began = current.state === 'on' && (prev.state !== 'on' || prev.callId !== current.callId);
-        if (ended) api.end({ callId: prev.callId, stopReason: current.stopReason || 'call_ended' });
+        if (ended) api.end({ callId: prev.callId, stopReason: current.state === 'on' ? 'user' : current.stopReason });
         if (began) {
-          const callId = current.callId;
-          const startedAt = current.startedAt;
-          chrome.tabs.get(current.tabId).then((tab) => {
-            return api.begin({ callId, startedAt, meetCode: BC.callFormat.meetCodeOf(tab?.url) || null });
-          }).catch(() => api.begin({ callId, startedAt, meetCode: null }));
+          const tabId = current.tabId;
+          const meetCode = Promise.resolve()
+            .then(() => chrome.tabs.get(tabId))
+            .then((tab) => BC.callFormat.meetCodeOf(tab?.url), () => null);
+          api.begin({ callId: current.callId, startedAt: current.startedAt, meetCode });
         }
       });
     },
+    // meetCode may be a promise (the tab's address): it is awaited inside the queue.
     begin({ callId, startedAt, meetCode = null }) {
       return operation('begin', false, async (db) => {
+        const code = (await meetCode) ?? null;
         if (!(await enabled())) return false;
         const tx = db.transaction('calls', 'readwrite'); const store = tx.objectStore('calls');
         const existing = await new Promise((resolve, reject) => { const r = store.get(callId); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
-        if (!existing) store.add({ callId, meetCode, startedAt, status: 'open', endedAt: null, stopReason: null, phraseCount: 0, lastPhraseAt: null, bytes: 0 });
-        await done(tx); return !existing;
+        if (!existing) store.add({ callId, meetCode: code, startedAt, status: 'open', endedAt: null, stopReason: null, phraseCount: 0, lastPhraseAt: null, bytes: 0 });
+        await done(tx);
+        if (!existing) log('calls/begin', { callId, meetCode: code });
+        return !existing;
       });
     },
     addPhrase(callId, segment) {
@@ -108,8 +128,9 @@
         const call = await new Promise((resolve, reject) => { const r = calls.get(callId); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
         if (!call) { await done(tx); return false; }
         const seq = call.phraseCount + 1;
-        tx.objectStore('phrases').add({ callId, seq, ...phrase });
-        call.phraseCount = seq; call.lastPhraseAt = phrase.at; call.bytes += new TextEncoder().encode(phrase.text).length;
+        // SavedPhrase has no endMs: it only moves the call's lastPhraseAt (the end of the latest phrase).
+        tx.objectStore('phrases').add({ callId, seq, track: phrase.track, at: phrase.at, text: phrase.text });
+        call.phraseCount = seq; call.lastPhraseAt = Math.max(call.lastPhraseAt ?? phrase.endMs, phrase.endMs); call.bytes += new TextEncoder().encode(phrase.text).length;
         calls.put(call); await done(tx); return true;
       });
     },
@@ -117,21 +138,28 @@
       return operation('end', false, async (db) => {
         const tx = db.transaction('calls', 'readwrite'); const store = tx.objectStore('calls');
         const call = await new Promise((resolve, reject) => { const r = store.get(callId); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
-        if (call?.status === 'open') { Object.assign(call, { status: 'closed', stopReason, endedAt }); store.put(call); }
-        await done(tx); return Boolean(call);
+        const closing = call?.status === 'open';
+        if (closing) { Object.assign(call, { status: 'closed', stopReason, endedAt }); store.put(call); }
+        await done(tx);
+        if (closing) log('calls/end', { callId, stopReason, phraseCount: call.phraseCount });
+        return Boolean(call);
       });
     },
-    list({ now = Date.now() } = {}) {
+    async list({ now = Date.now() } = {}) {
+      let current;
+      try { current = await currentCallId(); } catch (error) { report('list', error); return []; }
       return operation('list', [], async (db) => {
-        await sweep(db, now);
+        await sweep(db, current, now);
         const tx = db.transaction('calls', 'readonly');
         const calls = await new Promise((resolve, reject) => { const r = tx.objectStore('calls').getAll(); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
         await done(tx); return calls.filter((c) => c.phraseCount > 0).sort((a, b) => b.startedAt - a.startedAt);
       });
     },
-    get(callId) {
+    async get(callId) {
+      let current;
+      try { current = await currentCallId(); } catch (error) { report('get', error); return null; }
       return operation('get', null, async (db) => {
-        await sweep(db);
+        await sweep(db, current, Date.now());
         const tx = db.transaction(['calls', 'phrases'], 'readonly'); const calls = tx.objectStore('calls');
         const call = await new Promise((resolve, reject) => { const r = calls.get(callId); r.onsuccess = () => resolve(r.result || null); r.onerror = () => reject(r.error); });
         const phrases = call ? await new Promise((resolve, reject) => { const r = tx.objectStore('phrases').getAll(IDBKeyRange.bound([callId, 0], [callId, Infinity])); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); }) : [];
@@ -142,8 +170,8 @@
       return operation('remove', false, async (db) => {
         const tx = db.transaction(['calls', 'phrases'], 'readwrite'); const store = tx.objectStore('calls');
         const call = await new Promise((resolve, reject) => { const r = store.get(callId); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
-        const session = await BC.session?.get?.();
-        if (call?.status === 'open' && callId === (session?.callId ?? null)) { await done(tx); return 'in_progress'; }
+        // An open call is in progress (interrupted ones are closed by list, before the page shows Delete).
+        if (call?.status === 'open') { await done(tx); return 'in_progress'; }
         store.delete(callId); tx.objectStore('phrases').delete(IDBKeyRange.bound([callId, 0], [callId, Infinity])); await done(tx); return true;
       });
     },

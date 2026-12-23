@@ -54,6 +54,24 @@
     if (!isOffscreenPage(sender)) throw new Error(`${type} is accepted only from the hidden page`);
   }
 
+  function onlyFromSavedCalls(sender, type) {
+    if (!isSavedCallsPage(sender)) throw new Error(`${type} is accepted only from the Saved calls page`);
+  }
+
+  function callIdOf(p) {
+    if (!isStr(p.callId)) throw new Error('callId must be a non-empty string');
+    return p.callId;
+  }
+
+  // Not awaited: the hidden page's answer, the hub and recognition never wait for or depend on the call store.
+  function savePhrase(callId, segment) {
+    try {
+      Promise.resolve(BC.callStore.addPhrase(callId, segment)).catch(() => {});
+    } catch {
+      // the store logs its own errors
+    }
+  }
+
   // Checks a transcript message and passes it on; errors become the answer's error.
   function accepted(type, payload) {
     const errors = BC.transcript.accept(type, payload);
@@ -150,26 +168,29 @@
       onlyFromOffscreen(sender, BC.MSG.TRANSCRIPT_SEGMENT);
       const { callId, ...segment } = p;
       const answer = accepted(BC.MSG.TRANSCRIPT_SEGMENT, segment);
-      if (isStr(callId) && BC.callStore) Promise.resolve(BC.callStore.addPhrase(callId, segment)).catch(() => {});
+      if (isStr(callId)) savePhrase(callId, segment);
       return answer;
     },
+    // Saved calls: only from the Saved calls page. Answers: "Сообщения" in docs/design/saved-transcripts.md.
     async [BC.MSG.CALLS_LIST](_p, sender) {
-      if (!isSavedCallsPage(sender)) throw new Error('calls/list is accepted only from Saved calls');
-      return BC.callStore?.list() ?? [];
+      onlyFromSavedCalls(sender, BC.MSG.CALLS_LIST);
+      const calls = await BC.callStore.list();
+      return { ok: true, calls, totalBytes: calls.reduce((sum, c) => sum + c.bytes, 0) };
     },
     async [BC.MSG.CALLS_GET](p, sender) {
-      if (!isSavedCallsPage(sender)) throw new Error('calls/get is accepted only from Saved calls');
-      if (!isStr(p.callId)) throw new Error('callId must be a non-empty string');
-      return BC.callStore?.get(p.callId) ?? null;
+      onlyFromSavedCalls(sender, BC.MSG.CALLS_GET);
+      const found = await BC.callStore.get(callIdOf(p));
+      return found ? { ok: true, call: found.call, phrases: found.phrases } : { ok: false, error: 'not_found' };
     },
     async [BC.MSG.CALLS_DELETE](p, sender) {
-      if (!isSavedCallsPage(sender)) throw new Error('calls/delete is accepted only from Saved calls');
-      if (!isStr(p.callId)) throw new Error('callId must be a non-empty string');
-      return BC.callStore?.remove(p.callId) ?? false;
+      onlyFromSavedCalls(sender, BC.MSG.CALLS_DELETE);
+      const result = await BC.callStore.remove(callIdOf(p));
+      if (result === 'in_progress') return { ok: false, error: 'in_progress' };
+      return result === true ? { ok: true } : { ok: false, error: 'storage_error' }; // false: the store logged a database error
     },
     async [BC.MSG.CALLS_DELETE_ALL](_p, sender) {
-      if (!isSavedCallsPage(sender)) throw new Error('calls/delete-all is accepted only from Saved calls');
-      return BC.callStore?.removeAll() ?? 0;
+      onlyFromSavedCalls(sender, BC.MSG.CALLS_DELETE_ALL);
+      return { ok: true, deleted: await BC.callStore.removeAll() };
     },
     async [BC.MSG.UTTERANCE_END](p, sender) {
       onlyFromOffscreen(sender, BC.MSG.UTTERANCE_END);
