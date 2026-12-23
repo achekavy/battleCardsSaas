@@ -27,6 +27,7 @@
 
   // The settings page opens in a tab (options_page), so it is told apart by its address, not by sender.tab.
   const isOptionsPage = (sender) => (sender?.url || '').split(/[?#]/)[0] === chrome.runtime.getURL('pages/options.html');
+  const isSavedCallsPage = (sender) => (sender?.url || '').split(/[?#]/)[0] === chrome.runtime.getURL('pages/saved-calls.html');
 
   // The hidden page (offscreen document) has no tab, so its own address is the only mark.
   const isOffscreenPage = (sender) =>
@@ -148,7 +149,27 @@
     async [BC.MSG.TRANSCRIPT_SEGMENT](p, sender) {
       onlyFromOffscreen(sender, BC.MSG.TRANSCRIPT_SEGMENT);
       const { callId, ...segment } = p;
-      return accepted(BC.MSG.TRANSCRIPT_SEGMENT, segment);
+      const answer = accepted(BC.MSG.TRANSCRIPT_SEGMENT, segment);
+      if (isStr(callId) && BC.callStore) Promise.resolve(BC.callStore.addPhrase(callId, segment)).catch(() => {});
+      return answer;
+    },
+    async [BC.MSG.CALLS_LIST](_p, sender) {
+      if (!isSavedCallsPage(sender)) throw new Error('calls/list is accepted only from Saved calls');
+      return BC.callStore?.list() ?? [];
+    },
+    async [BC.MSG.CALLS_GET](p, sender) {
+      if (!isSavedCallsPage(sender)) throw new Error('calls/get is accepted only from Saved calls');
+      if (!isStr(p.callId)) throw new Error('callId must be a non-empty string');
+      return BC.callStore?.get(p.callId) ?? null;
+    },
+    async [BC.MSG.CALLS_DELETE](p, sender) {
+      if (!isSavedCallsPage(sender)) throw new Error('calls/delete is accepted only from Saved calls');
+      if (!isStr(p.callId)) throw new Error('callId must be a non-empty string');
+      return BC.callStore?.remove(p.callId) ?? false;
+    },
+    async [BC.MSG.CALLS_DELETE_ALL](_p, sender) {
+      if (!isSavedCallsPage(sender)) throw new Error('calls/delete-all is accepted only from Saved calls');
+      return BC.callStore?.removeAll() ?? 0;
     },
     async [BC.MSG.UTTERANCE_END](p, sender) {
       onlyFromOffscreen(sender, BC.MSG.UTTERANCE_END);
@@ -246,6 +267,7 @@
     chrome.runtime.onInstalled.addListener(onInstalled);
     chrome.alarms.onAlarm.addListener((alarm) => BC.audioControl.onAlarm(alarm).catch((e) => console.error('BC router: alarm', e)));
     BC.session.init().catch((e) => console.error('BC router: session init failed', e));
+    BC.callStore?.init();
     BC.audioControl.init(); // after the session's init call: its listener must exist before any session change
     BC.trigger.start(); // PRD 3: subscribes to the transcript and the session
   }

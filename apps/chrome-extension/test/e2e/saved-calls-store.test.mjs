@@ -96,3 +96,46 @@ test('call store persists, filters, orders, sweeps and recovers IndexedDB writes
   assert.equal(result.call.phraseCount, 201);
   assert.equal(result.phrases.filter((p) => p.seq === 201).length, 1);
 });
+
+test('session changes create and close saved calls with the Meet code and stop reason', async () => {
+  await evalStore("chrome.storage.local.set({saveTranscripts:true}); BC.callStore.removeAll()");
+  const meet = await b.openMeet();
+  await b.turnOn(meet);
+  const callId = await evalStore("BC.session.get().then((s) => s.callId)");
+  let saved;
+  for (let i = 0; i < 30; i++) {
+    saved = await evalStore(`BC.callStore.get(${JSON.stringify(callId)})`);
+    if (saved?.call) break;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assert.ok(saved?.call, 'session start creates a saved call');
+  assert.equal(saved.call.status, 'open');
+  assert.equal(saved.call.meetCode, 'abc-defg-hij');
+  await evalStore("BC.session.stop('user')");
+  saved = await evalStore(`BC.callStore.get(${JSON.stringify(callId)})`);
+  assert.equal(saved.call.status, 'closed');
+  assert.equal(saved.call.stopReason, 'user');
+
+  // A late final still belongs to the call id captured before the next call starts.
+  await evalStore(`BC.callStore.addPhrase(${JSON.stringify(callId)}, ${JSON.stringify(segment('lead', 10, 'late final'))})`);
+  assert.equal((await evalStore(`BC.callStore.get(${JSON.stringify(callId)})`)).phrases[0].text, 'late final');
+  await b.turnOn(meet);
+  const nextCallId = await evalStore("BC.session.get().then((s) => s.callId)");
+  assert.notEqual(nextCallId, callId);
+  const next = await evalStore(`BC.callStore.get(${JSON.stringify(nextCallId)})`);
+  assert.equal(next.call.status, 'open');
+  assert.equal(next.call.phraseCount, 0);
+  await evalStore(`BC.callStore.addPhrase(${JSON.stringify(nextCallId)}, ${JSON.stringify(segment('rep', 20, 'before sleep'))})`);
+  await b.stopServiceWorker();
+  const afterWake = await evalStore(`BC.callStore.get(${JSON.stringify(nextCallId)})`);
+  assert.equal(afterWake.call.status, 'open');
+  assert.equal(afterWake.phrases[0].text, 'before sleep');
+  await evalStore("BC.session.stop('call_ended')");
+  assert.equal((await evalStore(`BC.callStore.get(${JSON.stringify(nextCallId)})`)).call.stopReason, 'call_ended');
+
+  await evalStore("chrome.storage.local.set({saveTranscripts:false})");
+  await b.turnOn(meet);
+  const disabledCallId = await evalStore("BC.session.get().then((s) => s.callId)");
+  assert.equal(await evalStore(`BC.callStore.get(${JSON.stringify(disabledCallId)})`), null);
+  await evalStore("BC.session.stop('user'); chrome.storage.local.set({saveTranscripts:true})");
+});

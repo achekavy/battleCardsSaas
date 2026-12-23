@@ -323,6 +323,8 @@ test('a broken TranscriptSegment from the hidden page gets an error and reaches 
 
 test('TranscriptSegment callId is removed before hub delivery; invalid ids are ignored', async () => {
   const { BC, fake } = startServiceWorker();
+  const stored = [];
+  BC.callStore = { addPhrase: (...args) => stored.push(args) };
   const heard = [];
   BC.transcript.subscribe((type, payload) => heard.push({ type, payload }));
   const segment = { track: 'lead', text: 'hi', isFinal: false, startMs: 0, endMs: 100, receivedAt: 1, engine: 'assemblyai' };
@@ -331,6 +333,31 @@ test('TranscriptSegment callId is removed before hub delivery; invalid ids are i
   }
   assert.deepEqual(heard, Array(4).fill({ type: 'TranscriptSegment', payload: segment }));
   assert.deepEqual(await fake.dispatch(sw('TranscriptSegment', segment), offscreenSender), { ok: true });
+  assert.deepEqual(stored.map(([id]) => id), ['c1']);
+});
+
+test('calls messages are restricted to Saved calls and validate call ids', async () => {
+  const { BC, fake } = startServiceWorker();
+  BC.callStore = { list: async () => ['list'], get: async (id) => id, remove: async (id) => id, removeAll: async () => 2 };
+  for (const type of ['calls/list', 'calls/get', 'calls/delete', 'calls/delete-all']) {
+    assert.equal((await fake.dispatch(sw(type, { callId: 'x' }), meetSender(1))).ok, false);
+    assert.equal((await fake.dispatch(sw(type, { callId: 'x' }), extPageSender('popup'))).ok, false);
+    assert.equal((await fake.dispatch(sw(type, { callId: 'x' }), extPageSender('options'))).ok, false);
+    assert.equal((await fake.dispatch(sw(type, { callId: 'x' }), offscreenSender)).ok, false);
+  }
+  assert.equal((await fake.dispatch(sw('calls/get', {}), extPageSender('saved-calls'))).ok, false);
+  assert.equal((await fake.dispatch(sw('calls/delete', { callId: '' }), extPageSender('saved-calls'))).ok, false);
+  assert.deepEqual(await fake.dispatch(sw('calls/list'), extPageSender('saved-calls')), ['list']);
+  assert.equal(await fake.dispatch(sw('calls/get', { callId: 'x' }), extPageSender('saved-calls')), 'x');
+  assert.equal(await fake.dispatch(sw('calls/delete', { callId: 'x' }), extPageSender('saved-calls')), 'x');
+  assert.equal(await fake.dispatch(sw('calls/delete-all'), extPageSender('saved-calls')), 2);
+});
+
+test('phrase persistence is fire-and-forget and cannot change the transcript reply', async () => {
+  const { BC, fake } = startServiceWorker();
+  BC.callStore = { addPhrase: () => Promise.reject(new Error('storage failed')) };
+  const segment = { track: 'lead', text: 'draft', isFinal: false, startMs: 0, endMs: 100, receivedAt: 1, engine: 'assemblyai' };
+  assert.deepEqual(await fake.dispatch(sw('TranscriptSegment', { ...segment, callId: 'c1' }), offscreenSender), { ok: true });
 });
 
 test('UsageRecord from the hidden page counts for the current call; another call is only logged', async () => {

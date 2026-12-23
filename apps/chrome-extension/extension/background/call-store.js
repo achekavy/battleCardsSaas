@@ -4,6 +4,7 @@
   const BC = (globalThis.BC = globalThis.BC || {});
   let dbPromise = null;
   let queue = Promise.resolve();
+  let initialized = false;
 
   const serial = (fn) => {
     const run = queue.then(fn);
@@ -74,6 +75,22 @@
   }
 
   const api = {
+    init() {
+      if (initialized) return;
+      initialized = true;
+      BC.session.onChange((_public, current, prev) => {
+        const ended = prev.state === 'on' && (current.state !== 'on' || prev.callId !== current.callId);
+        const began = current.state === 'on' && (prev.state !== 'on' || prev.callId !== current.callId);
+        if (ended) api.end({ callId: prev.callId, stopReason: current.stopReason || 'call_ended' });
+        if (began) {
+          const callId = current.callId;
+          const startedAt = current.startedAt;
+          chrome.tabs.get(current.tabId).then((tab) => {
+            return api.begin({ callId, startedAt, meetCode: BC.callFormat.meetCodeOf(tab?.url) || null });
+          }).catch(() => api.begin({ callId, startedAt, meetCode: null }));
+        }
+      });
+    },
     begin({ callId, startedAt, meetCode = null }) {
       return operation('begin', false, async (db) => {
         if (!(await enabled())) return false;
