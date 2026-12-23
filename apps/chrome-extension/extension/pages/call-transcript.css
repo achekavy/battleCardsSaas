@@ -9,7 +9,8 @@ body {
 #compact {
   box-sizing: border-box;
   height: 100%;
-  padding: 8px 10px;
+  margin-inline: 10px;
+  padding-block: 8px;
   overflow: hidden;
   white-space: nowrap;
   direction: ltr;

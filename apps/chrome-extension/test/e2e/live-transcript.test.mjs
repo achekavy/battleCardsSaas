@@ -335,10 +335,18 @@ test('expanded history follows the end and preserves an anchored row independent
     { text: '😀' + 'x'.repeat(999) },
   ]);
   await waitCompact(f, 'Lead ' + 'x'.repeat(999));
-  assert.equal(await f.eval(`(() => {
+  const compactLine = await f.eval(`(() => {
     const line = document.querySelector('#compact');
-    return line.scrollLeft > 0 && line.scrollWidth - line.clientWidth - line.scrollLeft <= 2;
-  })()`), true);
+    const bounds = line.getBoundingClientRect();
+    return {
+      atEnd: line.scrollLeft > 0 && line.scrollWidth - line.clientWidth - line.scrollLeft <= 2,
+      leftGap: bounds.left,
+      rightGap: innerWidth - bounds.right,
+    };
+  })()`);
+  assert.equal(compactLine.atEnd, true);
+  assert.ok(compactLine.leftGap >= 10, 'the scrolling text stays away from the left edge');
+  assert.ok(compactLine.rightGap >= 10, 'the scrolling text stays away from the right edge');
 
   const allIds = await b.evalSW('BC.cardset.load().then(({ cards }) => cards.map(({ id }) => id))');
   await showCards(b, allIds.slice(0, -1));
