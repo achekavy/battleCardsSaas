@@ -376,6 +376,7 @@ describe('reminder and the saving switch', () => {
 
   before(async () => {
     b = await launch();
+    await b.setTestMode(true); // the page's call/joined and call/left go to the log
   });
   after(async () => {
     await b?.close();
@@ -419,6 +420,155 @@ describe('reminder and the saving switch', () => {
     await sleep(1500); // the page ticks once a second: joined, the reminder waits for the storage
     await meet.evalMain(`(document.getElementById('leave').remove(), true)`);
     await noReminder(meet, 11000); // the slow answer comes at ~8 s, the exit is noticed at ~4 s
+  });
+
+  // Review of task 7: only the counter (reminderGen) drops an answer asked for before a leave and a new join.
+  test('left and joined again before the slow answer: only the reminder of the new join shows', async () => {
+    const meet = await b.openMeet();
+    await waitReminder(meet);
+    const pageLog = async (type) => (await b.evalSW('BC.diagLog.read()')).filter((e) => e.ctx === 'page' && e.type === type).length;
+    const leave = async () => {
+      const n = await pageLog('call/left');
+      await meet.evalMain('leaveCall()');
+      await waitFor(async () => (await pageLog('call/left')) > n, 6000, 'leave noticed');
+    };
+    const join = async () => {
+      const n = await pageLog('call/joined');
+      await meet.evalMain(`(() => {
+        const bt = document.createElement('button');
+        bt.id = 'leave';
+        bt.setAttribute('aria-label', 'Leave call');
+        document.body.append(bt);
+        return true;
+      })()`);
+      await waitFor(async () => (await pageLog('call/joined')) > n, 3000, 'join noticed');
+      return Date.now();
+    };
+    await leave();
+    await meet.evalIso(`(() => {
+      const real = chrome.storage.local.get.bind(chrome.storage.local);
+      chrome.storage.local.get = (...a) => new Promise((resolve, reject) => setTimeout(() => real(...a).then(resolve, reject), 8000));
+      return true;
+    })()`);
+    const first = await join(); // asks the storage: the answer comes ~8 s later
+    await leave();
+    const second = await join(); // asks again; the first answer comes while the call is on again
+    assert.ok(second - first < 7000, `the second join came after the first answer: ${second - first} ms`);
+    await noReminder(meet, first + 8000 + 1500 - Date.now()); // past the first answer: it is dropped
+    // The second answer comes at second + 8 s.
+    const shown = await waitFor(async () => {
+      const p = await meet.panel();
+      return p.visible && p.kind === 'reminder' ? (await reminderRaw(meet)).text : null;
+    }, second + 8000 + 2000 - Date.now(), 'the reminder of the second join');
+    assert.equal(shown, `${REMINDER}\n${SAVED_LINE}`);
+    assert.ok(Date.now() - second >= 7500, `shown ${Date.now() - second} ms after the second join, expected its own answer (~8 s)`);
+  });
+
+  // Review of task 7: a turn-on that starts while the reminder waits for the storage keeps its "needs one more click".
+  test('Turn on while the reminder waits for the storage: the offer stays; the turn-on fails -> the reminder', async () => {
+    const meet = await b.openMeet();
+    await waitReminder(meet);
+    await meet.evalMain('leaveCall()');
+    await waitFor(async () => !(await meet.panel()).visible, 6000, 'reminder hidden by leaving');
+    await meet.evalIso(`(() => {
+      const real = chrome.storage.local.get.bind(chrome.storage.local);
+      chrome.storage.local.get = (...a) => new Promise((resolve, reject) => setTimeout(() => real(...a).then((v) => {
+        window.__storageAnswered = Date.now();
+        resolve(v);
+      }, reject), 5000));
+      return true;
+    })()`);
+    // session/start fails only after a while, so the turn-on is still waiting when the storage answers.
+    await b.evalSW(
+      `(globalThis.__realStart ??= BC.session.start, BC.session.start = () => new Promise((_, reject) => setTimeout(() => reject(new Error('test: start fails late')), 6000)), true)`
+    );
+    const tabId = await meet.tabId();
+    const ext = await b.openExtPage('pages/popup.html', { newWindow: true });
+    let res;
+    try {
+      await meet.evalMain(`(() => {
+        const bt = document.createElement('button');
+        bt.id = 'leave';
+        bt.setAttribute('aria-label', 'Leave call');
+        document.body.append(bt);
+        return true;
+      })()`);
+      await sleep(1500); // the page notices the call: the reminder waits for the storage
+      // No user gesture: the window cannot open, the page offers "needs one more click".
+      const answer = ext.eval(`chrome.tabs.sendMessage(${tabId}, { to: 'page', type: 'session/turn-on', payload: {} }, { frameId: 0 })`);
+      const offer = await waitFor(async () => {
+        const p = await meet.panel();
+        return p.visible && p.kind === 'offer-failed' ? p : null;
+      }, 3000, 'offer-failed');
+      assert.ok(offer.text.startsWith('The hint window needs one more click.'), offer.text);
+      // Until the turn-on answers, the offer stays: the storage answers meanwhile.
+      let done = false;
+      answer.then(() => (done = true), () => (done = true));
+      while (!done) {
+        const p = await meet.panel();
+        assert.ok(done || (p.visible && p.kind === 'offer-failed'), `the offer was replaced: ${JSON.stringify(p)}`);
+        await sleep(100);
+      }
+      res = await answer;
+      const answered = await meet.evalIso('window.__storageAnswered ?? null');
+      assert.ok(answered, 'the storage answered while the turn-on waited');
+    } finally {
+      await ext.close();
+      await b.evalSW(`(BC.session.start = globalThis.__realStart, true)`);
+    }
+    assert.equal(res.ok, false, JSON.stringify(res));
+    // The failed turn-on shows the skipped reminder (after its own storage answer, 5 s here).
+    const text = await waitFor(async () => {
+      const p = await meet.panel();
+      return p.visible && p.kind === 'reminder' ? (await reminderRaw(meet)).text : null;
+    }, 8000, 'reminder after the failed turn-on');
+    assert.equal(text, `${REMINDER}\n${SAVED_LINE}`);
+  });
+
+  test('no plugin errors', () => {
+    assert.deepEqual(b.problems, []);
+  });
+});
+
+// Review of task 7: the reminder with the saving line follows the same privacy rule as before: while the screen is
+// shared it is not on the page at all (not even in the DOM), and it appears after the share ends.
+describe('reminder with the saving line while sharing the screen', () => {
+  let b;
+  before(async () => {
+    b = await launch({ picker: 'screen' });
+  });
+  after(async () => {
+    await b?.close();
+  });
+
+  test('joined while sharing: no reminder on the page; the share ends -> the reminder, two lines', async () => {
+    const meet = await b.openMeet();
+    await waitFor(async () => (await meet.panel()).kind === 'reminder', 5000, 'reminder');
+    await meet.evalMain('leaveCall()');
+    await waitFor(async () => !(await meet.panel()).visible, 6000, 'reminder hidden by leaving');
+    await meet.clickSelector('#presentScreen');
+    await waitFor(() => meet.evalMain('window.__presentedAt'), 5000, 'Meet got the picture');
+    await meet.evalMain(`(() => {
+      const bt = document.createElement('button');
+      bt.id = 'leave';
+      bt.setAttribute('aria-label', 'Leave call');
+      document.body.append(bt);
+      return true;
+    })()`);
+    // The page notices the call within ~1 s and asks the storage; watch well past that.
+    const t0 = Date.now();
+    while (Date.now() - t0 < 4000) {
+      const p = await meet.panel();
+      assert.equal(p.visible, false, JSON.stringify(p));
+      assert.ok(!p.text.includes(SAVED_LINE) && !p.text.includes(REMINDER), `reminder text in the page: ${p.text}`);
+      await sleep(100);
+    }
+    await meet.evalMain('stopPresent()');
+    const text = await waitFor(async () => {
+      const p = await meet.panel();
+      return p.visible && p.kind === 'reminder' ? (await reminderRaw(meet)).text : null;
+    }, 5000, 'reminder after the share');
+    assert.equal(text, `${REMINDER}\n${SAVED_LINE}`);
   });
 
   test('no plugin errors', () => {

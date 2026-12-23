@@ -52,3 +52,42 @@ test('day grouping preserves input order and sweep closes or drops correctly', (
   ];
   assert.deepEqual(f.planSweep(items, 'c', now), { close: [{ callId: 'a', endedAt: 10 }], drop: ['b', 'd'] });
 });
+
+// Final review of saved calls: the checks the design asks for and task 3 left out.
+test('local time in a second time zone: not UTC', () => {
+  const at = ms('2026-12-23T23:50:00Z');
+  const call = { callId: 'c1', startedAt: at, endedAt: ms('2026-12-24T00:20:00Z'), status: 'closed', meetCode: null };
+  const saved = process.env.TZ;
+  process.env.TZ = 'Asia/Kolkata'; // UTC+05:30: the next calendar day, and minutes that UTC hours would not give
+  try {
+    assert.equal(f.formatTime(at), '05:20');
+    assert.equal(f.formatClock(at + 51000), '05:20:51');
+    assert.equal(f.fileName(call), '2026-12-24_05-20_c1.md');
+    assert.equal(f.callTitle(call), 'Call, 24 Dec 2026, 05:20–05:50 (30 min)'); // one local day, though UTC crosses midnight
+    assert.equal(f.dayLabel(at, ms('2026-12-24T12:00:00Z')), 'Today');
+  } finally {
+    process.env.TZ = saved;
+  }
+  assert.equal(f.formatTime(at), '23:50');
+});
+
+test('meetCodeOf agrees with MEETING_PATH on the same addresses; phraseOf takes only lead and rep', () => {
+  for (const url of ['https://meet.google.com/abc-defg-hij', 'https://meet.google.com/abc-defg-hij?authuser=1', 'https://meet.google.com/abc-defg-hij/', 'https://meet.google.com/', 'https://meet.google.com/lookup/abc', 'https://meet.google.com/landing']) {
+    assert.equal(f.meetCodeOf(url) !== null, BC.config.MEETING_PATH.test(new URL(url).pathname), url);
+  }
+  const s = { track: 'lead', text: 'Hi', isFinal: true, startMs: 2, endMs: 4 };
+  assert.equal(f.phraseOf({ ...s, track: 'other' }), null);
+  assert.equal(f.phraseOf({ ...s, text: undefined }), null);
+  assert.equal(f.phraseOf(null), null);
+});
+
+test('planSweep: session off closes every open call; fresh empty and closed with phrases stay', () => {
+  const now = 1_000_000;
+  const items = [
+    { callId: 'a', status: 'open', phraseCount: 2, lastPhraseAt: 500 },
+    { callId: 'b', status: 'open', phraseCount: 0, lastPhraseAt: null },
+    { callId: 'e', status: 'closed', phraseCount: 0, endedAt: now - 60000 }, // exactly the grace: stays
+    { callId: 'f', status: 'closed', phraseCount: 3, endedAt: 1 },
+  ];
+  assert.deepEqual(f.planSweep(items, null, now), { close: [{ callId: 'a', endedAt: 500 }], drop: ['b'] });
+});

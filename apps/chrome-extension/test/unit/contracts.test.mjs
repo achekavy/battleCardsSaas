@@ -212,3 +212,12 @@ test('saved call contracts enforce state and phrase formats', () => {
 test('saved call messages match the design', () => {
   assert.deepEqual([BC.MSG.CALLS_LIST, BC.MSG.CALLS_GET, BC.MSG.CALLS_DELETE, BC.MSG.CALLS_DELETE_ALL], ['calls/list', 'calls/get', 'calls/delete', 'calls/delete-all']);
 });
+
+test('saved call contracts: a wrong stop reason or track is an error', () => {
+  const closed = { callId: 'c1', meetCode: 'abc-defg-hij', startedAt: 1, status: 'closed', endedAt: 2, stopReason: 'user', phraseCount: 1, lastPhraseAt: 2, bytes: 5 };
+  assert.deepEqual(check.SavedCall(closed), []);
+  assert.notDeepEqual(check.SavedCall({ ...closed, stopReason: 'whatever' }), []);
+  assert.notDeepEqual(check.SavedCall({ ...closed, status: 'open' }), []); // open with an end and a reason
+  assert.notDeepEqual(check.SavedCall({ ...closed, meetCode: '' }), []);
+  assert.notDeepEqual(check.SavedPhrase({ callId: 'c1', seq: 1, track: 'other', at: 2, text: 'Hi' }), []);
+});

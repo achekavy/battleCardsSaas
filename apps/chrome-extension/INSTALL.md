@@ -46,13 +46,13 @@ Your saved calls and settings stay.
 
 ## Move the folder
 
-Since 0.5.0 the plugin keeps its ID when the folder moves, so saved calls and settings stay. Checked on 23 Dec 2026 in a clean Chrome profile (Chrome for Testing 158, Mac): the plugin was loaded from one folder and saved a call; Chrome was closed; the folder was moved to another place; Chrome was started again; **Load unpacked** was used on the folder in its new place. The plugin had the same ID, and the saved call and the settings were there.
+Since 0.5.0 the plugin keeps its ID when the folder moves, so saved calls and settings stay. Checked on 23 Dec 2026 in a test copy of Chrome (Chrome for Testing 158, Mac): the plugin saved a call; Chrome was closed; the folder was moved to another place; Chrome was started again and the plugin was loaded from the new place. The ID, the saved call and the settings were the same.
 
 1. Close Chrome. Move the `bc-assistant` folder to the new place.
 2. Start Chrome, open `chrome://extensions`, click **Load unpacked** and select the folder in its new place.
 3. Open the BC icon → **Saved calls**: your calls are there.
 
-**Don't click Remove on the old card before this:** Remove deletes the saved calls. Not checked yet: what the old card looks like in a profile you have used for a long time. If something looks different, don't remove anything and send the developer a screenshot.
+**Don't click Remove on the old card:** Remove deletes the saved calls. Not checked yet in a regular Chrome: what the old card shows after the move, and whether Chrome remembers the new place after the next restart. If something looks different (an error on the card, two BC assistant cards, no calls), don't remove anything and send the developer a screenshot.
 
 ## Remove
 

@@ -234,9 +234,15 @@
       const got = await chrome.storage.local.get('saveTranscripts');
       saving = !got || got.saveTranscripts !== false; // no key = on
     } catch {
-      /* the plugin was updated or turned off */
+      checkAlive(); // the plugin was updated or turned off?
     }
     if (dead || gen !== reminderGen || !callDetector.inCall() || isOn()) return;
+    // A turn-on started while the storage answered: the reminder would replace "needs one more click".
+    // As in onJoined: if that turn-on fails, turnOn() shows the reminder then.
+    if (turnOnsPending > 0) {
+      reminderSkipped = true;
+      return;
+    }
     const text = saving ? `${TEXT.reminder}\n${TEXT.reminderSaved}` : TEXT.reminder;
     pagePanel.showReminder({ text, timeoutMs: BC.config.REMINDER_MS });
   }
