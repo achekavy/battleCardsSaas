@@ -46,7 +46,7 @@
   let turnOnsPending = 0; // session/start sent, no answer yet
   let reminderSkipped = false; // the call was joined while a turn-on waited for its answer
   let transcriber = null; // the last TranscriberStatus of the service worker: { state, error?, since }
-  let notHearing = false; // the window's header says "not hearing" now (see notHearingNow)
+  let notHearing = false; // The transcript shows a connection warning (see notHearingNow).
   let speaking = false;
   // Hidden period: from leaving none/tab until coming back. { since, cardIds: Set, offer: boolean }:
   // offer — window/screen/unknown was seen or the window was closed for privacy, so a click is needed after.
@@ -186,7 +186,7 @@
     return (state === 'connecting' || state === 'reconnecting') && Date.now() - since > BC.config.STATUS_GRACE_MS;
   }
 
-  // Called every second and on every status. Redraws only when the header really changes:
+  // Called every second and on every status. Redraws only when warning visibility changes:
   // a redraw in the middle of a click would lose it.
   function refreshNotHearing() {
     const now = notHearingNow();

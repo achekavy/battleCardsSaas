@@ -107,15 +107,13 @@ describe('hint window', () => {
     await meet.evalIso('delete documentPictureInPicture.requestWindow'); // back to the real method
   });
 
-  test('render: header, tip, 2 full cards, 5 rows, "1 more", the newest has the stripe', async () => {
+  test('render: tip, 2 full cards, 5 rows, "1 more", the newest has the stripe', async () => {
     assert.equal(await openWithClick(), true);
     await hw(`render(${JSON.stringify(MODEL)})`);
     const dom = await inPip(`
       const text = (e) => e && e.textContent;
       return {
         mode: doc.body.dataset.mode,
-        header: text(doc.querySelector('.hdr')),
-        dot: getComputedStyle(doc.querySelector('.dot')).backgroundColor,
         tip: text(doc.querySelector('.tip-text')),
         tipButton: text(doc.querySelector('.tip-ok')),
         cards: [...doc.querySelectorAll('.card')].map((c) => ({
@@ -139,8 +137,6 @@ describe('hint window', () => {
       };
     `);
     assert.equal(dom.mode, 'normal');
-    assert.equal(dom.header, 'Assistant is on');
-    assert.equal(dom.dot, 'rgb(52, 168, 83)');
     assert.equal(dom.tip, 'Share a tab, not a window or your entire screen — then only you see hints and the live transcript.');
     assert.equal(dom.tipButton, 'Got it');
     assert.equal(dom.windowBg, 'rgb(29, 33, 39)');
@@ -313,26 +309,21 @@ describe('hint window', () => {
     }
   });
 
-  test('status problem: header "Not hearing the call", yellow dot; back to ok: "Assistant is on", green dot', async () => {
-    // Task 9: the header reads the model's status; the dot colour comes from body[data-status] in the window's CSS.
-    const header = () =>
-      inPip(`return {
-        text: doc.querySelector('.hdr-text').textContent,
-        status: doc.body.dataset.status ?? null,
-        dot: getComputedStyle(doc.querySelector('.dot')).backgroundColor,
-      };`);
+  test('connection problem: warning in the transcript panel; blank mode removes it', async () => {
+    const warning = () =>
+      inPip(`
+        const status = doc.querySelector('.transcript [role="status"]');
+        return status && { text: status.textContent, color: getComputedStyle(status).color };
+      `);
     assert.equal(await openWithClick(), true);
     await hw(`render(${JSON.stringify({ ...MODEL, status: 'problem' })})`);
-    assert.deepEqual(await header(), {
+    assert.deepEqual(await warning(), {
       text: 'Not hearing the call. Reconnecting…',
-      status: 'problem',
-      dot: 'rgb(251, 188, 4)',
+      color: 'rgb(251, 188, 4)',
     });
-    await hw(`render(${JSON.stringify({ ...MODEL, status: 'ok' })})`);
-    assert.deepEqual(await header(), { text: 'Assistant is on', status: 'ok', dot: 'rgb(52, 168, 83)' });
-    // Blank model: no status left on the body.
     await hw('render({ mode: "blank" })');
-    assert.equal(await inPip(`return doc.body.dataset.mode + ' ' + (doc.body.dataset.status ?? 'none');`), 'blank none');
+    assert.equal(await warning(), null);
+    assert.equal(await inPip(`return doc.body.dataset.mode;`), 'blank');
   });
 
   test('source: no focus(), no HTML insertion', async () => {

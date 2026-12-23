@@ -409,7 +409,7 @@ stateDiagram-v2
 
 ### Статус расшифровки во вкладке Meet
 
-- Вкладка хранит последний `TranscriberStatus`. Раз в секунду (существующий таймер) проверяет: `state` — `connecting` или `reconnecting` дольше `STATUS_GRACE_MS` → в шапке окна «Not hearing the call. Reconnecting…» и жёлтая точка (`data-status="problem"`). Иначе шапка как в PRD «Показ подсказки и скрытие при демонстрации экрана».
+- Вкладка хранит последний `TranscriberStatus`. Раз в секунду (существующий таймер) проверяет: `state` — `connecting` или `reconnecting` дольше `STATUS_GRACE_MS` → жёлтое сообщение «Not hearing the call. Reconnecting…» в блоке живой расшифровки. При восстановлении связи сообщение исчезает.
 - Окно закрыто или пустое (показ экрана) — ничего не меняется. Правила приватности PRD «Показ подсказки и скрытие при демонстрации экрана» не трогаем.
 - Сеанс выключился с `stopReason` `time_limit` или `error` → сообщение на плашке, `kind: "stopped"`, только крестик, без таймера. При показе окна или экрана плашка скрыта, сообщение появится после показа. Это уже умеет плашка PRD «Показ подсказки и скрытие при демонстрации экрана». Исчезает при включении помощника. Текст для `error` — по последнему `TranscriberStatus.error`, его нет — как `other`.
 
@@ -449,7 +449,7 @@ Turn on:
 
 | Где | По-русски | В плагине |
 |---|---|---|
-| Окно: шапка, расшифровка не работает | Не слышу звонок. Переподключаюсь… | Not hearing the call. Reconnecting… |
+| Окно: блок живой расшифровки при обрыве связи | Не слышу звонок. Переподключаюсь… | Not hearing the call. Reconnecting… |
 | Плашка: лимит | Помощник выключился: прошло 2 часа. Включите снова, если звонок продолжается | The assistant turned off: 2 hours have passed. Turn it on again if the call is still going. |
 | Плашка: неверный ключ | Помощник выключился: ключ AssemblyAI неверный. Введите новый ключ в настройках BC и включите снова | The assistant turned off: the AssemblyAI key is wrong. Enter a new key in BC Settings, then turn it on again. |
 | Плашка: нет денег | Помощник выключился: на счёте AssemblyAI нет денег. Попросите того, кто дал ключ, пополнить счёт | The assistant turned off: the AssemblyAI account is out of funds. Ask whoever gave you the key to top it up. |
@@ -539,7 +539,7 @@ apps/chrome-extension/
       main-world.js         + микрофон Meet
       bridge.js             + onMicState
       controller.js         + mic/state, TranscriberStatus, сообщения о выключении
-      hint-window.js        + статус в шапке
+      hint-window.js        + предупреждение о связи
       page-panel.js         + showNotice
     pages/
       popup.*               + номер потока, нет ключа, прошлое выключение, разрешение микрофона, Live transcript
@@ -963,16 +963,16 @@ Task 2 и 3 выполнены под Soniox. Их строки «Прочита
 
 **Прочитать:** «Статус расшифровки во вкладке Meet», «Тексты интерфейса»; в дизайне PRD «Показ подсказки и скрытие при демонстрации экрана» — «Что делает плагин при каждом ShareState», «Плашка на странице Meet», task 10 «Чего не делать».
 
-**Что сделать.** Шапка окна показывает «не слышу», если расшифровка не работает дольше 5 с. Плашка сообщает о выключении по лимиту и по ошибке. Это правка кода PRD «Показ подсказки и скрытие при демонстрации экрана».
+**Что сделать.** В окне появляется предупреждение «не слышу», если расшифровка не работает дольше 5 с. Плашка сообщает о выключении по лимиту и по ошибке.
 
 **Файлы.**
 
-- Менять: `extension/content/controller.js` (сообщение `TranscriberStatus`; проверка раз в секунду; сообщение при `SessionState off` с `time_limit` и `error`; убрать его при включении), `extension/content/hint-window.js` (модель окна получает `status: "ok" | "problem"`; шапка и `body.dataset.status`), `extension/content/page-panel.js` (`showNotice({kind, text})` — только крестик), `test/e2e/hint-window.test.mjs`, `test/e2e/page-panel.test.mjs`.
+- Менять: `extension/content/controller.js` (сообщение `TranscriberStatus`; проверка раз в секунду; сообщение при `SessionState off` с `time_limit` и `error`; убрать его при включении), `extension/content/hint-window.js` (модель окна получает `status: "ok" | "problem"` и управляет предупреждением), `extension/content/page-panel.js` (`showNotice({kind, text})` — только крестик), `test/e2e/hint-window.test.mjs`, `test/e2e/page-panel.test.mjs`.
 - Создать: `test/e2e/transcriber-status.test.mjs`.
 
 **Проверка.** `npm run test:e2e`, `transcriber-status.test.mjs`. Сообщения во вкладку — из фоновой части через `chrome.tabs.sendMessage`:
 
-- `reconnecting` → 4 с шапка обычная, через 6 с — «Not hearing the call. Reconnecting…»; `live` → снова обычная;
+- `reconnecting` → через 4 с предупреждения ещё нет, через 6 с в блоке расшифровки видно «Not hearing the call. Reconnecting…», после `live` оно исчезает;
 - `SessionState off` `time_limit` → окно закрыто, на плашке текст лимита;
 - `TranscriberStatus error/bad_key`, затем `off` `error` → текст про ключ;
 - то же во время показа всего экрана (`picker: 'screen'`) → плашки нет; `stopPresent()` → текст появился;

@@ -7,24 +7,32 @@ import { launch } from './harness.mjs';
 import { presentedAt, sleep, waitFor, waitPanel } from './privacy-helpers.mjs';
 
 const NOW = () => Date.now();
+const RECONNECTING = 'Not hearing the call. Reconnecting…';
 
 describe('transcription status in the Meet tab', () => {
   let b;
   let meet;
 
-  // Our hint window's header as the page sees it, or null if the window is not open.
-  const header = () =>
+  const transcriptStatus = () =>
     meet.evalMain(`(() => {
       const w = documentPictureInPicture.window;
       if (!w || !w.document.documentElement.hasAttribute('data-bc-hints')) return null;
       const d = w.document;
-      return { text: d.querySelector('.hdr-text').textContent, status: d.body.dataset.status ?? null };
+      const status = d.querySelector('.transcript [role="status"]');
+      const frame = d.querySelector('.transcript-frame');
+      if (!status || !frame) return null;
+      return {
+        text: status.textContent,
+        height: status.getBoundingClientRect().height,
+        layout: d.querySelector('.workspace').dataset.layout,
+        bodyText: d.body.innerText,
+      };
     })()`);
-  const waitHeader = (text, timeoutMs = 4000) =>
+  const waitWarning = (text, timeoutMs = 4000) =>
     waitFor(async () => {
-      const h = await header();
-      return h && h.text === text ? h : null;
-    }, timeoutMs, `header "${text}"`);
+      const status = await transcriptStatus();
+      return status?.text === text ? status : null;
+    }, timeoutMs, `transcript warning "${text}"`);
 
   // The service worker sends a TranscriberStatus to the Meet tab, as offscreen-mgr does.
   async function sendStatus(payload) {
@@ -46,7 +54,7 @@ describe('transcription status in the Meet tab', () => {
   async function turnOnAgain() {
     const how = await b.turnOn(meet);
     console.log(`# turnOn opened the window by: ${how}`);
-    await waitHeader('Assistant is on');
+    await waitWarning('');
   }
 
   before(async () => {
@@ -58,27 +66,33 @@ describe('transcription status in the Meet tab', () => {
     await b?.close();
   });
 
-  test('turned on: the header says "Assistant is on" with the green status', async () => {
+  test('turned on: the transcript shows no connection warning or healthy-state header', async () => {
     await turnOnAgain();
-    assert.deepEqual(await header(), { text: 'Assistant is on', status: 'ok' });
+    const status = await transcriptStatus();
+    assert.equal(status.height, 0);
+    assert.doesNotMatch(status.bodyText, /Assistant is on/);
   });
 
-  test('reconnecting: normal up to STATUS_GRACE_MS, then "Not hearing the call"; live: back to normal', async () => {
-    // Started 4 s ago: still within the 5 s grace, so the header stays normal.
+  test('reconnecting: warning stays in the transcript through expansion and clears on recovery', async () => {
+    // Started 4 s ago: still within the 5 s grace.
     await sendStatus({ state: 'reconnecting', since: NOW() - 4000, engine: 'assemblyai' });
-    assert.deepEqual(await header(), { text: 'Assistant is on', status: 'ok' });
-    // The once-a-second check flips it when the grace is over.
-    await waitHeader('Not hearing the call. Reconnecting…', 3000);
-    assert.equal((await header()).status, 'problem');
+    assert.equal((await transcriptStatus()).text, '');
+    const compact = await waitWarning(RECONNECTING, 3000);
+    assert.equal(compact.layout, 'compact');
+    assert.ok(compact.height > 0);
+    await meet.evalMain(`documentPictureInPicture.window.document.querySelector('.transcript-toggle').click()`);
+    const expanded = await waitWarning(RECONNECTING);
+    assert.equal(expanded.layout, 'expanded');
+    assert.ok(expanded.height > 0);
     await sendStatus({ state: 'live', since: NOW(), engine: 'assemblyai' });
-    assert.deepEqual(await header(), { text: 'Assistant is on', status: 'ok' });
+    assert.equal((await waitWarning('')).height, 0);
   });
 
   test('connecting for longer than the grace also says "Not hearing the call"', async () => {
     await sendStatus({ state: 'connecting', since: NOW() - 6000, engine: 'assemblyai' });
-    await waitHeader('Not hearing the call. Reconnecting…', 3000);
+    await waitWarning(RECONNECTING, 3000);
     await sendStatus({ state: 'live', since: NOW(), engine: 'assemblyai' });
-    await waitHeader('Assistant is on', 3000);
+    await waitWarning('', 3000);
   });
 
   test('time limit: the window closes, the notice with the limit text shows, no timer', async () => {
@@ -107,17 +121,17 @@ describe('transcription status in the Meet tab', () => {
     // The old call is "not hearing" for 10 s. It is turned off with no "stopped" status in between
     // (a quick off and on: the service worker's stop is still waiting for the hidden page).
     await sendStatus({ state: 'reconnecting', since: NOW() - 10000, engine: 'assemblyai' });
-    await waitHeader('Not hearing the call. Reconnecting…', 3000);
+    await waitWarning(RECONNECTING, 3000);
     await turnOff('user');
     await turnOnAgain();
     await sleep(1500); // longer than the once-a-second check
-    assert.deepEqual(await header(), { text: 'Assistant is on', status: 'ok' });
+    assert.equal((await transcriptStatus()).text, '');
   });
 
-  test('a status that breaks the contract is ignored (no engine): the header stays normal', async () => {
+  test('a status that breaks the contract is ignored (no engine): no warning appears', async () => {
     await sendStatus({ state: 'reconnecting', since: NOW() - 10000 });
     await sleep(1500);
-    assert.deepEqual(await header(), { text: 'Assistant is on', status: 'ok' });
+    assert.equal((await transcriptStatus()).text, '');
   });
 
   test('error bad_key: the notice says the key is wrong', async () => {

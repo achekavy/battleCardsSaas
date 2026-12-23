@@ -6,8 +6,7 @@
   const BC = (globalThis.BC = globalThis.BC || {});
 
   const TITLE = 'BC hints';
-  const HEADER_TEXT = 'Assistant is on';
-  const HEADER_PROBLEM = 'Not hearing the call. Reconnecting…'; // transcription is down for longer than STATUS_GRACE_MS
+  const TRANSCRIPT_WARNING = 'Not hearing the call. Reconnecting…';
   const TIP_TEXT = 'Share a tab, not a window or your entire screen — then only you see hints and the live transcript.';
   const MODE_TEXT = 'Presentation mode: everyone sees hints and transcript';
 
@@ -19,21 +18,20 @@
     body[data-mode="blank"] { background: #4a4f57; }
     .top { flex: none; background: #1d2127; }
     .mode { background: #d93025; color: #fff; font-weight: 700; padding: 6px 10px; }
-    .hdr { display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 12px; color: #bdc1c6;
-      border-bottom: 1px solid #2f343b; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: #34a853; flex: none; }
-    body[data-status="problem"] .dot { background: #fbbc04; }
     .workspace { display: flex; flex: 1; flex-direction: column; min-height: 0; }
     .workspace[data-layout="expanded"] { flex-direction: row; }
-    .transcript { display: flex; align-items: center; background: #373e48; min-width: 0; }
+    .transcript { display: grid; grid-template: auto auto / minmax(0, 1fr) auto;
+      background: #373e48; min-width: 0; }
     .transcript[hidden] { display: none; }
-    .transcript-frame { border: 0; min-width: 0; width: 0; height: 34px; flex: 1; color-scheme: dark; }
+    .transcript-warning { grid-area: 1 / 1 / 2 / -1; color: #fbbc04; font-size: 12px; }
+    .transcript-warning:not(:empty) { padding: 6px 10px; overflow-wrap: anywhere; }
+    .transcript-frame { grid-area: 2 / 1; border: 0; width: 100%; height: 34px; color-scheme: dark; }
     .transcript-toggle { border: 0; background: transparent; color: inherit; font-size: 18px;
-      cursor: pointer; width: 34px; height: 34px; padding: 0; }
+      grid-area: 2 / 2; cursor: pointer; width: 34px; height: 34px; padding: 0; }
     .workspace[data-layout="expanded"] .transcript { flex: 1; min-height: 0;
-      display: grid; grid-template: minmax(0, 1fr) / 1fr auto; }
-    .workspace[data-layout="expanded"] .transcript-toggle { grid-area: 1 / 2; align-self: start; z-index: 1; }
-    .workspace[data-layout="expanded"] .transcript-frame { grid-area: 1 / 1 / 2 / -1; width: 100%; height: 100%; }
+      grid-template-rows: auto minmax(0, 1fr); }
+    .workspace[data-layout="expanded"] .transcript-toggle { align-self: start; z-index: 1; }
+    .workspace[data-layout="expanded"] .transcript-frame { grid-column: 1 / -1; height: 100%; }
     .cards { flex: 1; min-width: 0; overflow-y: auto; overflow-anchor: none; }
     .list { padding: 8px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
     .tip { display: flex; align-items: flex-start; gap: 8px; background: #2b3038; border-radius: 6px; padding: 8px 10px; }
@@ -309,7 +307,7 @@
         view.loaded = true;
         bind();
       });
-      rec.ui.transcript.prepend(frame);
+      rec.ui.transcript.insertBefore(frame, rec.ui.toggle);
       view.target = frame.contentWindow;
       try {
         const port = chrome.runtime.connect({ name: 'call-transcript-publisher' });
@@ -354,7 +352,6 @@
       rec.cardsScroll = rec.ui?.cards.scrollTop ?? rec.cardsScroll;
       rec.ui = null;
       body.dataset.mode = 'blank';
-      delete body.dataset.status;
       body.replaceChildren();
     }
 
@@ -362,17 +359,19 @@
       const top = el(doc, 'div', 'top');
       const workspace = el(doc, 'div', 'workspace');
       const transcript = el(doc, 'div', 'transcript');
+      const warning = el(doc, 'div', 'transcript-warning');
+      warning.setAttribute('role', 'status');
       const toggle = el(doc, 'button', 'transcript-toggle');
       toggle.addEventListener('click', () => {
         if (cur === rec && rec.ui?.toggle === toggle && transcriptSource?.(callId)) resize(rec);
       });
-      transcript.append(toggle);
+      transcript.append(warning, toggle);
       const cards = el(doc, 'div', 'cards');
       const list = el(doc, 'div', 'list');
       cards.append(list);
       workspace.append(transcript, cards);
       body.replaceChildren(top, workspace);
-      return { top, workspace, transcript, toggle, cards, list };
+      return { top, workspace, transcript, warning, toggle, cards, list };
     }
 
     function draw(rec) {
@@ -385,19 +384,18 @@
       }
       body.dataset.mode = 'normal';
       const problem = model.status === 'problem';
-      body.dataset.status = problem ? 'problem' : 'ok';
       const ui = rec.ui ??= createUI(rec, doc, body);
-      const { top, transcript, cards, list } = ui;
+      const { top, transcript, warning, toggle, cards, list } = ui;
       const source = transcriptSource?.(callId);
-      transcript.hidden = !source;
+      transcript.hidden = !source && !problem;
+      toggle.hidden = !source;
+      const warningText = problem ? TRANSCRIPT_WARNING : '';
+      if (warning.textContent !== warningText) warning.textContent = warningText;
       drawLayout(rec);
       if (source) mountTranscript(rec, doc, source);
       else clearTranscript(rec);
       top.replaceChildren();
       if (model.presentation) top.append(el(doc, 'div', 'mode', MODE_TEXT));
-      const header = el(doc, 'div', 'hdr');
-      header.append(el(doc, 'span', 'dot'), el(doc, 'span', 'hdr-text', problem ? HEADER_PROBLEM : HEADER_TEXT));
-      top.append(header);
       const scroll = rec.cardsScroll ?? cards.scrollTop;
       rec.cardsScroll = null;
       list.replaceChildren();

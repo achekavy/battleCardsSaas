@@ -30,7 +30,7 @@ describe('session flow', () => {
       const d = w.document;
       return {
         mode: d.body.dataset.mode ?? null,
-        text: d.body.innerText,
+        transcript: !!d.querySelector('.transcript-frame'),
         tip: !!d.querySelector('.tip'),
         expanded: [...d.querySelectorAll('.card')].map((e) => e.dataset.cardId),
         labels: [...d.querySelectorAll('.card .label')].map((e) => e.textContent),
@@ -80,13 +80,13 @@ describe('session flow', () => {
     assert.ok(Date.now() - seenAt <= 16500);
   });
 
-  test('turn on: window open, Assistant is on, tip shown; the session is on for this tab', async () => {
+  test('turn on: window, transcript and tip are visible; the session is on for this tab', async () => {
     await turnOn();
     const w = await waitFor(async () => {
       const x = await win();
       return x && x.mode === 'normal' ? x : null;
     }, 3000, 'normal window');
-    assert.match(w.text, /Assistant is on/);
+    assert.equal(w.transcript, true);
     assert.equal(w.tip, true);
     assert.deepEqual(w.expanded, []);
 
@@ -304,7 +304,7 @@ describe('session flow', () => {
     await winClosed();
   });
 
-  test('the card set failed to load at start -> turn on still shows Assistant is on', async () => {
+  test('the card set failed to load at start -> turn on still shows the transcript', async () => {
     await b.evalSW(`(globalThis.__realLoad ??= BC.cardset.load, BC.cardset.load = () => Promise.reject(new Error('test: no card set')), true)`);
     try {
       await meet.reload();
@@ -317,7 +317,7 @@ describe('session flow', () => {
       const x = await win();
       return x && x.mode === 'normal' ? x : null;
     }, 3000, 'normal window');
-    assert.match(w.text, /Assistant is on/);
+    assert.equal(w.transcript, true);
     await turnOff();
     await winClosed();
   });
