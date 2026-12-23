@@ -59,7 +59,7 @@
       engine: BC.assemblyai,
       credentials: s.engine,
       cfg: {},
-      onSegment: (seg) => toSW(BC.MSG.TRANSCRIPT_SEGMENT, seg),
+      onSegment: (seg) => toSW(BC.MSG.TRANSCRIPT_SEGMENT, { ...seg, callId: s.callId }),
       onUtteranceEnd: (end) => toSW(BC.MSG.UTTERANCE_END, end),
       onStatus: () => publishStatus(s),
       onUsage: (seconds) => {

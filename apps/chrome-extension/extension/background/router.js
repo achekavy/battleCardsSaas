@@ -147,7 +147,8 @@
     // From the hidden page only (PRD 2, "Каталог сообщений"). Text goes to subscribers and the test-mode feed, never to the log.
     async [BC.MSG.TRANSCRIPT_SEGMENT](p, sender) {
       onlyFromOffscreen(sender, BC.MSG.TRANSCRIPT_SEGMENT);
-      return accepted(BC.MSG.TRANSCRIPT_SEGMENT, p);
+      const { callId, ...segment } = p;
+      return accepted(BC.MSG.TRANSCRIPT_SEGMENT, segment);
     },
     async [BC.MSG.UTTERANCE_END](p, sender) {
       onlyFromOffscreen(sender, BC.MSG.UTTERANCE_END);

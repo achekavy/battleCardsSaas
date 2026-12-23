@@ -21,7 +21,7 @@ const tracks = {};
 const events = [];
 let stopGate = null;
 BC.trackStream = {
-  create: ({ track, onStatus }) => {
+  create: ({ track, onStatus, onSegment }) => {
     const t = { st: { state: 'idle', since: 0 }, start() {}, audioSeconds: () => 0 };
     t.stop = async () => {
       events.push(`${track}:stop`);
@@ -33,6 +33,7 @@ BC.trackStream = {
       t.st = st;
       onStatus(st);
     };
+    t.segment = onSegment;
     tracks[track] = t;
     return t;
   },
@@ -51,6 +52,25 @@ BC.audio = {
   close: async () => {},
 };
 loadScripts(['extension/offscreen/offscreen.js']);
+
+test('track segments keep the callId of their own connection after a new call starts', async () => {
+  const start = (callId) => send('audio/start', {
+    callId,
+    lead: { kind: 'device' },
+    mic: { sending: false, label: '' },
+    engine: {},
+  });
+  await start('old-call');
+  const oldTrack = tracks.lead;
+  await send('audio/stop', { callId: 'old-call' });
+  await start('new-call');
+  const newTrack = tracks.lead;
+
+  oldTrack.segment({ track: 'lead', text: 'late final', isFinal: true });
+  newTrack.segment({ track: 'lead', text: 'current', isFinal: true });
+  assert.equal(sent.at(-2).payload.callId, 'old-call');
+  assert.equal(sent.at(-1).payload.callId, 'new-call');
+});
 
 const send = (type, payload) =>
   new Promise((resolve) => listener({ to: 'offscreen', type, payload }, {}, resolve));

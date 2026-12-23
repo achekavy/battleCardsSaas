@@ -321,6 +321,18 @@ test('a broken TranscriptSegment from the hidden page gets an error and reaches 
   assert.deepEqual(heard, []);
 });
 
+test('TranscriptSegment callId is removed before hub delivery; invalid ids are ignored', async () => {
+  const { BC, fake } = startServiceWorker();
+  const heard = [];
+  BC.transcript.subscribe((type, payload) => heard.push({ type, payload }));
+  const segment = { track: 'lead', text: 'hi', isFinal: false, startMs: 0, endMs: 100, receivedAt: 1, engine: 'assemblyai' };
+  for (const callId of ['c1', '', 7, null]) {
+    assert.deepEqual(await fake.dispatch(sw('TranscriptSegment', { ...segment, callId }), offscreenSender), { ok: true });
+  }
+  assert.deepEqual(heard, Array(4).fill({ type: 'TranscriptSegment', payload: segment }));
+  assert.deepEqual(await fake.dispatch(sw('TranscriptSegment', segment), offscreenSender), { ok: true });
+});
+
 test('UsageRecord from the hidden page counts for the current call; another call is only logged', async () => {
   const { BC, fake } = startServiceWorker({ storage: { local: new Map([['testMode', true]]), session: new Map() } });
   await BC.usage.startCall({ callId: 'c1', startedAt: Date.now() });
