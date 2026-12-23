@@ -388,8 +388,17 @@ test('calls answers follow the message catalog', async () => {
   assert.deepEqual(await fake.dispatch(sw('calls/get', { callId: 'missing' }), page), { ok: false, error: 'not_found' });
   assert.deepEqual(await fake.dispatch(sw('calls/delete', { callId: 'gone' }), page), { ok: true });
   assert.deepEqual(await fake.dispatch(sw('calls/delete', { callId: 'open' }), page), { ok: false, error: 'in_progress' });
-  assert.equal((await fake.dispatch(sw('calls/delete', { callId: 'broken' }), page)).ok, false);
+  assert.deepEqual(await fake.dispatch(sw('calls/delete', { callId: 'broken' }), page), { ok: false, error: 'storage_error' });
   assert.deepEqual(await fake.dispatch(sw('calls/delete-all'), page), { ok: true, deleted: 2 });
+  // Empty is not an error: an empty list and nothing deleted are ok.
+  BC.callStore = { list: async () => [], removeAll: async () => 0 };
+  assert.deepEqual(await fake.dispatch(sw('calls/list'), page), { ok: true, calls: [], totalBytes: 0 });
+  assert.deepEqual(await fake.dispatch(sw('calls/delete-all'), page), { ok: true, deleted: 0 });
+  // A database error (the store gives false) is storage_error, not "no calls", "not found" or "0 deleted".
+  BC.callStore = { list: async () => false, get: async () => false, remove: async () => false, removeAll: async () => false };
+  for (const [type, payload] of [['calls/list', {}], ['calls/get', { callId: 'a' }], ['calls/delete', { callId: 'a' }], ['calls/delete-all', {}]]) {
+    assert.deepEqual(await fake.dispatch(sw(type, payload), page), { ok: false, error: 'storage_error' }, type);
+  }
 });
 
 test('phrase saving never changes or delays the hidden page answer', async () => {

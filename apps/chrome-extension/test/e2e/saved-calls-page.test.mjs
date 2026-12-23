@@ -2,7 +2,7 @@
 // "Как форматируем", "Переключатель", "Приватность". Expected texts are written here by hand from the design,
 // not taken from BC.callFormat: the test must catch a wrong format in the code.
 // Steps run in order on one browser: each starts from the state the previous one left.
-import { after, before, describe, test } from 'node:test';
+import { after, afterEach, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -55,7 +55,15 @@ const CALLS = {
 const bytesOf = (...calls) => calls.reduce((sum, c) => sum + c.phrases.reduce((s, p) => s + Buffer.byteLength(p.text), 0), 0);
 
 let b;
-let downloads = null;
+const downloadDirs = []; // every download folder, removed after the run
+// Every plugin page a step opens is closed after the step, even when it fails: a page left open would make the
+// later "the plugin opened no Saved calls tab" check fail for a reason that is not the plugin's.
+const opened = [];
+async function openPage(page, options) {
+  const ext = await b.openExtPage(page, options);
+  opened.push(ext);
+  return ext;
+}
 
 async function waitFor(fn, timeoutMs, what) {
   const t0 = Date.now();
@@ -87,14 +95,16 @@ const dbPhrases = (callId) =>
       q.onerror = () => reject(q.error);
     };
   })`);
-const inDb = async (callId) => (await b.evalSW(`BC.callStore.get(${JSON.stringify(callId)})`)) !== null;
+// A real call record: get gives null when there is no call and false after a database error.
+const inDb = async (callId) => (await b.evalSW(`BC.callStore.get(${JSON.stringify(callId)})`))?.call != null;
 
 async function openList() {
-  const ext = await b.openExtPage(PAGE);
-  await waitFor(() => ext.eval(`document.getElementById('summary').textContent !== ''`), 5000, 'list drawn');
+  const ext = await openPage(PAGE);
+  // drawn, and the switch shows the stored state (it is disabled until then)
+  await waitFor(() => ext.eval(`document.getElementById('summary').textContent !== '' && !document.getElementById('toggle').disabled`), 5000, 'list drawn');
   return ext;
 }
-const openCall = (callId) => b.openExtPage(`${PAGE}?call=${encodeURIComponent(callId)}`);
+const openCall = (callId) => openPage(`${PAGE}?call=${encodeURIComponent(callId)}`);
 const callPageDrawn = (ext) => waitFor(() => ext.eval(`document.getElementById('title').textContent !== ''`), 5000, 'call drawn');
 
 // What the list shows now.
@@ -139,7 +149,8 @@ const confirmState = (ext) =>
 
 // Waits for the one file in a fresh download folder and returns its name and text.
 async function takeDownload(trigger) {
-  downloads = mkdtempSync(path.join(tmpdir(), 'bc-downloads-'));
+  const downloads = mkdtempSync(path.join(tmpdir(), 'bc-downloads-'));
+  downloadDirs.push(downloads);
   await b.cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
   await trigger();
   const name = await waitFor(() => { const f = readdirSync(downloads); return f.length === 1 && !f[0].endsWith('.crdownload') && f[0]; }, 8000, 'downloaded file');
@@ -161,8 +172,11 @@ describe('Saved calls page', () => {
   before(async () => {
     b = await launch({ picker: null });
   });
+  afterEach(async () => {
+    while (opened.length) await opened.pop().close();
+  });
   after(async () => {
-    if (downloads) rmSync(downloads, { recursive: true, force: true });
+    for (const dir of downloadDirs) rmSync(dir, { recursive: true, force: true });
     if (b) await b.close();
   });
 
@@ -272,6 +286,110 @@ describe('Saved calls page', () => {
     await b.evalSW(`chrome.storage.local.remove('saveTranscripts')`);
   });
 
+  test('database error in the service worker: "could not read / delete", never "no calls" or "not found"; nothing is lost', async () => {
+    const listStatus = (ext) => ext.eval(`document.getElementById('list-status').textContent`);
+    const ext = await openList();
+    assert.deepEqual((await rowIds(ext)).sort(), [ID.today, ID.yday, ID.old].sort());
+    // The real store, with IndexedDB failing to open (the open connection is dropped first, as when the worker sleeps).
+    await b.evalSW(`(async () => {
+      await BC.callStore._closeForTest();
+      indexedDB.open = () => { throw new DOMException('test: the database is broken', 'UnknownError'); };
+    })()`);
+    try {
+      await click(ext, `.row[data-call-id="${ID.yday}"] [data-action="delete"]`);
+      await click(ext, '.confirm .yes');
+      await waitFor(async () => (await listStatus(ext)) === 'Could not delete. Try again.', 5000, 'delete error');
+      assert.equal(await confirmState(ext), null, 'the question is closed');
+      assert.equal(await ext.eval(`document.querySelector('.row[data-call-id="${ID.yday}"] [data-action="delete"]').hidden`), false, 'Delete is back');
+
+      await click(ext, '#delete-all');
+      await click(ext, '.confirm .yes');
+      await waitFor(async () => (await confirmState(ext)) === null && !(await ext.eval(`document.getElementById('delete-all').hidden`)), 5000, 'Delete all back');
+      assert.equal(await listStatus(ext), 'Could not delete. Try again.');
+
+      await click(ext, `.row[data-call-id="${ID.today}"] [data-action="download"]`);
+      await waitFor(async () => (await listStatus(ext)) === 'Could not read this call. Reload the page.', 5000, 'download error');
+      assert.deepEqual((await rowIds(ext)).sort(), [ID.today, ID.yday, ID.old].sort(), 'the list still shows the calls');
+      await ext.close();
+
+      const list = await openPage(PAGE);
+      await waitFor(async () => (await listStatus(list)) !== '', 5000, 'list error');
+      const s = await listState(list);
+      assert.equal(await listStatus(list), 'Could not read saved calls. Reload the page.');
+      assert.equal(s.empty, null, 'not "No saved calls yet"');
+      assert.notEqual(s.summary, '0 calls · 0 MB', 'not "0 calls"');
+      assert.deepEqual(s.items, []);
+      assert.equal(s.deleteAll.disabled, true, 'no Delete all that does nothing');
+      await list.close();
+
+      const page = await openCall(ID.today);
+      await waitFor(() => page.eval(`document.getElementById('status').textContent !== ''`), 5000, 'call error');
+      const c = await callState(page);
+      assert.equal(c.status, 'Could not read saved calls. Reload the page.', 'not "This call is not found"');
+      assert.deepEqual(c.buttons, { download: false, copy: false, del: false });
+      await page.close();
+    } finally {
+      await b.evalSW('delete indexedDB.open');
+    }
+    const again = await openList();
+    assert.deepEqual((await rowIds(again)).sort(), [ID.today, ID.yday, ID.old].sort(), 'nothing was lost or deleted');
+    await again.close();
+    for (const c of Object.values(CALLS)) assert.equal(await dbPhrases(c.id), c.phrases.length);
+  });
+
+  test('no answer, "in progress" answer, a failed setting write, a failed re-read: the page says so and shows nothing stale', async () => {
+    const ext = await openList();
+    const listStatus = () => ext.eval(`document.getElementById('list-status').textContent`);
+    // calls/delete gets the answer from window.__answer ('throw' = sendMessage throws at once, as after a plugin update);
+    // every other message goes to the real service worker.
+    await ext.eval(`(() => {
+      const real = chrome.runtime.sendMessage.bind(chrome.runtime);
+      chrome.runtime.sendMessage = (m) => {
+        if (m.type !== 'calls/delete') return real(m);
+        if (window.__answer === 'throw') throw new Error('Extension context invalidated.');
+        if (window.__answer === 'reject') return Promise.reject(new Error('Receiving end does not exist.'));
+        return Promise.resolve(window.__answer);
+      };
+    })()`);
+    const cases = [
+      [{ ok: false, error: 'in_progress' }, 'This call is still in progress. Delete it when the call is over.'],
+      ['reject', 'Could not delete. Try again.'],
+      ['throw', 'Could not delete. Try again.'],
+      [undefined, 'Could not delete. Try again.'], // no handler answered
+    ];
+    for (const [answer, text] of cases) {
+      await ext.eval(`window.__answer = ${answer === undefined ? 'undefined' : JSON.stringify(answer)}; document.getElementById('list-status').textContent = ''`);
+      await click(ext, `.row[data-call-id="${ID.today}"] [data-action="delete"]`);
+      await click(ext, '.confirm .yes');
+      await waitFor(async () => (await listStatus()) === text, 5000, `answer ${JSON.stringify(answer)}`);
+      assert.equal(await confirmState(ext), null);
+      assert.equal(await ext.eval(`document.querySelector('.row[data-call-id="${ID.today}"] [data-action="delete"]').hidden`), false);
+    }
+    assert.ok(await inDb(ID.today), 'the call is still there');
+
+    // chrome.storage.local.set fails: the switch goes back and the stored value is not changed
+    await ext.eval(`chrome.storage.local.set = () => Promise.reject(new Error('QUOTA_BYTES quota exceeded'))`);
+    await click(ext, '#toggle');
+    await waitFor(async () => (await listStatus()) === 'Could not change this setting. Try again.', 3000, 'setting error');
+    assert.equal(await ext.eval(`document.getElementById('toggle').checked`), true, 'the switch shows the real state again');
+    assert.equal(await b.evalSW(`chrome.storage.local.get('saveTranscripts').then((r) => r.saveTranscripts)`), undefined);
+
+    // The delete went through, the list cannot be read again: no stale row of the deleted call stays on screen.
+    await ext.eval(`(() => {
+      const send = chrome.runtime.sendMessage;
+      chrome.runtime.sendMessage = (m) => (m.type === 'calls/list' ? Promise.resolve({ ok: false, error: 'storage_error' }) : send(m));
+      window.__answer = { ok: true };
+    })()`);
+    await click(ext, `.row[data-call-id="${ID.today}"] [data-action="delete"]`);
+    await click(ext, '.confirm .yes');
+    await waitFor(async () => (await listStatus()) === 'Could not read saved calls. Reload the page.', 5000, 'list error after delete');
+    const s = await listState(ext);
+    assert.deepEqual(s.items, []);
+    assert.equal(s.deleteAll.disabled, true);
+    assert.ok(await inDb(ID.today), 'the answer was faked: the call itself is still there');
+    await ext.close();
+  });
+
   test('a call that does not exist: the message and the way back', async () => {
     const ext = await openCall('no-such-call');
     await waitFor(() => ext.eval(`document.getElementById('status').textContent !== ''`), 5000, 'message');
@@ -334,7 +452,7 @@ describe('Saved calls page', () => {
     assert.equal(page.fetch, 'blocked');
     assert.equal(page.sendMessage, 'blocked');
     // The same fetch from a plugin page does work: the check above is not blocked by something else.
-    const ext = await b.openExtPage('pages/options.html');
+    const ext = await openPage('pages/options.html');
     assert.equal(await ext.eval(`fetch('chrome-extension://${b.extId}/${PAGE}').then((r) => r.ok, () => false)`), true);
     await ext.close();
 
@@ -415,7 +533,7 @@ describe('Saved calls page', () => {
   });
 
   test('after Turn off the call becomes a normal row; the plugin still opened no Saved calls tab', async () => {
-    const menu = await b.openExtPage('pages/popup.html', { newWindow: true });
+    const menu = await openPage('pages/popup.html', { newWindow: true });
     try {
       const r = await menu.eval("chrome.runtime.sendMessage({ to: 'sw', type: 'session/stop', payload: { reason: 'user' } })");
       assert.equal(r.state, 'off');

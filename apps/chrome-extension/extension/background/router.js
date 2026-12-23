@@ -57,6 +57,8 @@
   function onlyFromSavedCalls(sender, type) {
     if (!isSavedCallsPage(sender)) throw new Error(`${type} is accepted only from the Saved calls page`);
   }
+  // BC.callStore gives false after a database error (it logged it): not "no calls" and not "not found".
+  const storageError = () => ({ ok: false, error: 'storage_error' });
 
   function callIdOf(p) {
     if (!isStr(p.callId)) throw new Error('callId must be a non-empty string');
@@ -175,22 +177,25 @@
     async [BC.MSG.CALLS_LIST](_p, sender) {
       onlyFromSavedCalls(sender, BC.MSG.CALLS_LIST);
       const calls = await BC.callStore.list();
+      if (calls === false) return storageError();
       return { ok: true, calls, totalBytes: calls.reduce((sum, c) => sum + c.bytes, 0) };
     },
     async [BC.MSG.CALLS_GET](p, sender) {
       onlyFromSavedCalls(sender, BC.MSG.CALLS_GET);
       const found = await BC.callStore.get(callIdOf(p));
+      if (found === false) return storageError();
       return found ? { ok: true, call: found.call, phrases: found.phrases } : { ok: false, error: 'not_found' };
     },
     async [BC.MSG.CALLS_DELETE](p, sender) {
       onlyFromSavedCalls(sender, BC.MSG.CALLS_DELETE);
       const result = await BC.callStore.remove(callIdOf(p));
       if (result === 'in_progress') return { ok: false, error: 'in_progress' };
-      return result === true ? { ok: true } : { ok: false, error: 'storage_error' }; // false: the store logged a database error
+      return result === true ? { ok: true } : storageError();
     },
     async [BC.MSG.CALLS_DELETE_ALL](_p, sender) {
       onlyFromSavedCalls(sender, BC.MSG.CALLS_DELETE_ALL);
-      return { ok: true, deleted: await BC.callStore.removeAll() };
+      const deleted = await BC.callStore.removeAll();
+      return deleted === false ? storageError() : { ok: true, deleted };
     },
     async [BC.MSG.UTTERANCE_END](p, sender) {
       onlyFromOffscreen(sender, BC.MSG.UTTERANCE_END);

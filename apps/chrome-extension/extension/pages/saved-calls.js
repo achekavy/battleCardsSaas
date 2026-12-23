@@ -22,9 +22,14 @@
   };
   const COPIED_MS = 1000;
 
-  const toSW = (type, payload = {}) => chrome.runtime.sendMessage(BC.msg(BC.TO.SW, type, payload));
-  // The service worker's answer; null if it did not answer at all.
-  const ask = (type, payload) => toSW(type, payload).catch(() => null);
+  // The service worker's answer; null if it did not answer at all (sendMessage may also throw at once).
+  async function ask(type, payload = {}) {
+    try {
+      return await chrome.runtime.sendMessage(BC.msg(BC.TO.SW, type, payload));
+    } catch {
+      return null;
+    }
+  }
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -61,7 +66,7 @@
     closeConfirm = restore;
     no.addEventListener('click', () => restore(true));
     box.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') restore(true);
+      if (e.key === 'Escape' && !yes.disabled) restore(true); // not while the request is on its way
     });
     yes.addEventListener('click', async () => {
       yes.disabled = true;
@@ -75,9 +80,11 @@
 
   // --- download and copy ---
 
+  // {call, phrases}; 'not_found' if there is no such call; null if it could not be read.
   async function loadCall(callId) {
     const res = await ask(BC.MSG.CALLS_GET, { callId });
-    return res?.ok ? res : null;
+    if (res?.ok) return res;
+    return res?.error === 'not_found' ? 'not_found' : null;
   }
   function saveFile(name, text) {
     const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
@@ -91,7 +98,7 @@
   }
   async function download(callId, say) {
     const found = await loadCall(callId);
-    if (!found || found.call.status !== 'closed') return say(TEXT.downloadFailed);
+    if (!found?.call || found.call.status !== 'closed') return say(TEXT.downloadFailed);
     say('');
     saveFile(F.fileName(found.call), F.fileText(found.call, found.phrases));
   }
@@ -167,6 +174,11 @@
     const res = await ask(BC.MSG.CALLS_LIST);
     if (mine !== listRun) return;
     if (!res?.ok) {
+      // Nothing stale: rows read before (one may be just deleted) and Delete all go away with the error.
+      $('summary').textContent = '';
+      $('empty').hidden = true;
+      $('list').replaceChildren();
+      $('delete-all').disabled = true;
       say(TEXT.readFailed);
       return;
     }
@@ -176,11 +188,15 @@
   }
 
   async function setupToggle() {
+    // The switch is disabled in the HTML until the stored state is known: an unchecked box must not say
+    // "off" while transcripts are being saved. If the state cannot be read, it stays disabled.
     const { saveTranscripts } = await chrome.storage.local.get('saveTranscripts');
     $('toggle').checked = saveTranscripts !== false; // no key = on
+    $('toggle').disabled = false;
     $('toggle').addEventListener('change', (e) => {
-      chrome.storage.local.set({ saveTranscripts: e.target.checked }).catch(() => {
-        e.target.checked = !e.target.checked;
+      const wanted = e.target.checked;
+      chrome.storage.local.set({ saveTranscripts: wanted }).catch(() => {
+        e.target.checked = !wanted; // the value before this click, whatever later clicks did
         say(TEXT.toggleFailed);
       });
     });
@@ -201,11 +217,12 @@
       $('status').textContent = text;
     };
     const res = await loadCall(callId);
-    // A call without a phrase is not in the list either (design, decision 13).
-    if (!res || res.call.phraseCount === 0) {
+    // A call without a phrase is not in the list either (design, decision 13). A read error is not "not found":
+    // the call may be there, and "It may have been deleted" would scare the manager for nothing.
+    if (!res?.call || res.call.phraseCount === 0) {
       $('title').textContent = 'Saved call';
       $('call-actions').hidden = true;
-      status(TEXT.notFound);
+      status(res === null ? TEXT.readFailed : TEXT.notFound);
       return;
     }
     const { call, phrases } = res;
@@ -252,7 +269,9 @@
       $('status').textContent = TEXT.readFailed;
     });
   } else {
-    setupToggle().catch(() => {});
+    setupToggle().catch(() => {
+      $('toggle').indeterminate = true; // neither on nor off: the state is unknown
+    });
     showList().catch(() => say(TEXT.readFailed));
   }
 })();

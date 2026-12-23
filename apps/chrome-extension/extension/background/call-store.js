@@ -83,6 +83,9 @@
     await done(tx);
   }
 
+  // A database error is logged and gives `fallback`. For list, get, remove and removeAll it is false, so the router
+  // tells it from "no calls", "not found" or "0 deleted" and answers storage_error ("Сообщения" in
+  // docs/design/saved-transcripts.md). begin, addPhrase and end also give false in normal cases (saving off, no call).
   async function operation(where, fallback, fn) {
     try { return await serial(async () => fn(await database())); }
     catch (error) { report(where, error); return fallback; }
@@ -147,8 +150,8 @@
     },
     async list({ now = Date.now() } = {}) {
       let current;
-      try { current = await currentCallId(); } catch (error) { report('list', error); return []; }
-      return operation('list', [], async (db) => {
+      try { current = await currentCallId(); } catch (error) { report('list', error); return false; }
+      return operation('list', false, async (db) => {
         await sweep(db, current, now);
         const tx = db.transaction('calls', 'readonly');
         const calls = await new Promise((resolve, reject) => { const r = tx.objectStore('calls').getAll(); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
@@ -157,8 +160,8 @@
     },
     async get(callId) {
       let current;
-      try { current = await currentCallId(); } catch (error) { report('get', error); return null; }
-      return operation('get', null, async (db) => {
+      try { current = await currentCallId(); } catch (error) { report('get', error); return false; }
+      return operation('get', false, async (db) => {
         await sweep(db, current, Date.now());
         const tx = db.transaction(['calls', 'phrases'], 'readonly'); const calls = tx.objectStore('calls');
         const call = await new Promise((resolve, reject) => { const r = calls.get(callId); r.onsuccess = () => resolve(r.result || null); r.onerror = () => reject(r.error); });
@@ -176,7 +179,7 @@
       });
     },
     removeAll() {
-      return operation('removeAll', 0, async (db) => {
+      return operation('removeAll', false, async (db) => {
         const tx = db.transaction(['calls', 'phrases'], 'readwrite'); const store = tx.objectStore('calls');
         const all = await new Promise((resolve, reject) => { const r = store.getAll(); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
         let deleted = 0; for (const call of all) if (call.status !== 'open') { store.delete(call.callId); tx.objectStore('phrases').delete(IDBKeyRange.bound([call.callId, 0], [call.callId, Infinity])); deleted++; }
