@@ -59,14 +59,18 @@
       const d = date(call.startedAt);
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}_${call.callId.replace(/[\\/:*?"<>|]/g, '_')}.md`;
     },
-    fileText(call, phrases) {
-      const start = date(call.startedAt); const end = date(call.endedAt);
+    // The title of a call: the first line of the file without "# " (docs/design/saved-transcripts.md, "Как форматируем").
+    // An open call has no end yet: only the start.
+    callTitle(call) {
+      const meet = call.meetCode ? `, Meet ${call.meetCode}` : '';
+      if (call.status === 'open' || call.endedAt == null) return `Call, ${dateLabel(call.startedAt)}, from ${clock(call.startedAt)}${meet}`;
       const sameDay = dayKey(call.startedAt) === dayKey(call.endedAt);
       const span = sameDay ? `${clock(call.startedAt)}–${clock(call.endedAt)}` : `${clock(call.startedAt)} – ${dateLabel(call.endedAt)}, ${clock(call.endedAt)}`;
-      const meet = call.meetCode ? `, Meet ${call.meetCode}` : '';
-      const header = `# Call, ${dateLabel(call.startedAt)}, ${span} (${api.formatDuration(call.endedAt - call.startedAt)}${meet})`;
+      return `Call, ${dateLabel(call.startedAt)}, ${span} (${api.formatDuration(call.endedAt - call.startedAt)})${meet}`;
+    },
+    fileText(call, phrases) {
       const lines = api.sortPhrases(phrases).map((p) => `[${api.formatClock(p.at)}] ${p.track === 'lead' ? 'Lead' : 'You'}: ${p.text}`);
-      return `${header}\n\n${lines.join('\n')}\n`;
+      return `# ${api.callTitle(call)}\n\n${lines.join('\n')}\n`;
     },
     planSweep(calls, currentCallId, now) {
       const close = []; const drop = [];

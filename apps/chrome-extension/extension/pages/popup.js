@@ -344,6 +344,10 @@
     );
   });
   $('settings').addEventListener('click', openSettings);
+  // Saved calls open only by this click, in a new tab (PRD "Сохранённые расшифровки звонков", "Приватность").
+  $('saved').addEventListener('click', () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL('pages/saved-calls.html') }).then(() => window.close());
+  });
   $('live').addEventListener('click', () => {
     chrome.tabs.create({ url: chrome.runtime.getURL('pages/live.html') }).then(() => window.close());
   });

@@ -42,6 +42,9 @@ describe('toolbar menu', () => {
       reason: document.getElementById('reason').hidden ? null : document.getElementById('reason').textContent,
       buttons: [...document.querySelectorAll('#actions button')].map((b) => b.textContent),
     })`);
+  // The Saved calls button of the footer: its label if the menu shows it, null if not. The menu shows it in every state.
+  const savedButton = (ext) =>
+    ext.eval(`(() => { const e = document.getElementById('saved'); return e && e.getClientRects().length > 0 ? e.textContent : null; })()`);
   // refresh(tab) in the menu, then what it shows.
   async function menuFor(ext, tab) {
     await ext.eval(`BC.popup.refresh(${JSON.stringify(tab)})`);
@@ -181,6 +184,7 @@ describe('toolbar menu', () => {
     assert.equal(m.text, 'Open your Google Meet call and click the BC icon there.');
     assert.deepEqual(m.buttons, ['Go to Meet tab']);
     assert.equal(await switchState(ext), null, 'no presentation switch outside a call');
+    assert.equal(await savedButton(ext), 'Saved calls', 'not-call');
     await ext.eval(`document.querySelector('#actions button').click()`).catch(() => {}); // the menu closes itself
     await waitFor(() => b.evalSW(`chrome.tabs.get(${meetId}).then((t) => t.active)`), 3000, 'Meet tab active');
     await ext.close();
@@ -192,6 +196,7 @@ describe('toolbar menu', () => {
     assert.equal(m.state, 'reload');
     assert.equal(m.text, 'Reload the Meet tab to use the assistant.');
     assert.deepEqual(m.buttons, ['Reload Meet tab']);
+    assert.equal(await savedButton(ext), 'Saved calls', 'reload');
     // a Meet page that is not a call (the start page), opened before the plugin: not "reload"
     assert.equal((await menuFor(ext, { id: demoId, url: 'https://meet.google.com/landing' })).state, 'not-call');
     await ext.close();
@@ -206,10 +211,24 @@ describe('toolbar menu', () => {
       assert.equal(m.text, 'Add your AssemblyAI key in Settings to use the assistant.');
       assert.deepEqual(m.buttons, ['Settings']);
       assert.equal(m.reason, null);
+      assert.equal(await savedButton(ext), 'Saved calls', 'no-key');
       await ext.close();
     } finally {
       await b.evalSW(`chrome.storage.local.set({ assemblyaiKey: 'test-key' })`);
     }
+  });
+
+  test('Saved calls: the button opens the page in a new tab, and nothing else opens it', async () => {
+    const savedTabs = () => b.evalSW(`chrome.tabs.query({}).then((tabs) => tabs.filter((t) => (t.url || '').includes('/pages/saved-calls.html')).map((t) => ({ id: t.id, url: t.url })))`);
+    assert.deepEqual(await savedTabs(), [], 'the plugin has not opened the page by itself');
+    const ext = await openMenu();
+    await menuFor(ext, { id: meetId, url: MEET_URL });
+    // the menu closes itself after the click: the answer of this evaluation may be lost
+    await ext.eval(`document.getElementById('saved').click()`, { userGesture: true }).catch(() => {});
+    const tabs = await waitFor(async () => { const t = await savedTabs(); return t.length === 1 && t; }, 3000, 'Saved calls tab');
+    assert.equal(tabs[0].url, `chrome-extension://${b.extId}/pages/saved-calls.html`);
+    await b.evalSW(`chrome.tabs.remove(${tabs[0].id})`);
+    await ext.close();
   });
 
   test('test hints and Live transcript are absent without test mode', async () => {
@@ -228,6 +247,7 @@ describe('toolbar menu', () => {
     assert.equal(m.text, 'Assistant is off.');
     assert.equal(m.reason, null);
     assert.deepEqual(m.buttons, ['Turn on']);
+    assert.equal(await savedButton(ext), 'Saved calls', 'off');
     assert.equal(await switchState(ext), null, 'no presentation switch while the assistant is off');
     await recordStreamIds();
     assert.equal(
@@ -256,6 +276,7 @@ describe('toolbar menu', () => {
     assert.equal(m.state, 'on');
     assert.equal(m.text, 'Assistant is on.');
     assert.deepEqual(m.buttons, ['Turn off']);
+    assert.equal(await savedButton(ext), 'Saved calls', 'on');
     await ext.close();
   });
 
@@ -266,6 +287,7 @@ describe('toolbar menu', () => {
     const m = await menuFor(ext, { id: meetId, url: MEET_URL });
     assert.equal(m.state, 'on-closed');
     assert.deepEqual(m.buttons, ['Show hint window', 'Turn off']);
+    assert.equal(await savedButton(ext), 'Saved calls', 'on-closed');
     assert.equal(await clickSendsAtOnce(ext, 'Show hint window'), true, 'window/open is sent inside the click');
     console.log(`# Show hint window opened the window by: ${await windowOpenedBy('Show hint window')}`);
     await ext.close();

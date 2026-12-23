@@ -520,6 +520,7 @@ async function withPlugin(br, { audio }) {
   return {
     extId,
     problems,
+    cdp: br.send, // raw CDP: browser-level commands such as Browser.setDownloadBehavior
     evalSW,
     stopServiceWorker,
     openMeet,

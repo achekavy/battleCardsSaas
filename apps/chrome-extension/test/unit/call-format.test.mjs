@@ -32,7 +32,13 @@ test('local time, durations, size, day labels, and file output', () => {
   assert.equal(f.dayLabel(ms('2026-12-16T12:00:00Z'), now), '16 Dec 2026');
   const call = { callId: 'c/1', startedAt: ms('2026-12-23T14:30:00Z'), endedAt: ms('2026-12-23T15:12:00Z'), status: 'closed', meetCode: 'abc-defg-hij' };
   assert.equal(f.fileName(call), '2026-12-23_14-30_c_1.md');
-  assert.equal(f.fileText(call, [{ callId: 'c/1', seq: 1, track: 'lead', at: ms('2026-12-23T14:31:51Z'), text: 'Hello' }]), '# Call, 23 Dec 2026, 14:30–15:12 (42 min, Meet abc-defg-hij)\n\n[14:31:51] Lead: Hello\n');
+  assert.equal(f.fileText(call, [{ callId: 'c/1', seq: 1, track: 'lead', at: ms('2026-12-23T14:31:51Z'), text: 'Hello' }]), '# Call, 23 Dec 2026, 14:30–15:12 (42 min), Meet abc-defg-hij\n\n[14:31:51] Lead: Hello\n');
+  // No Meet code: no comma and no "Meet …". A call across midnight names both dates.
+  assert.equal(f.fileText({ ...call, meetCode: null }, []).split('\n')[0], '# Call, 23 Dec 2026, 14:30–15:12 (42 min)');
+  const night = { ...call, startedAt: ms('2026-12-23T23:50:00Z'), endedAt: ms('2026-12-24T00:20:00Z') };
+  assert.equal(f.fileText(night, []).split('\n')[0], '# Call, 23 Dec 2026, 23:50 – 24 Dec 2026, 00:20 (30 min), Meet abc-defg-hij');
+  assert.equal(f.callTitle(night), 'Call, 23 Dec 2026, 23:50 – 24 Dec 2026, 00:20 (30 min), Meet abc-defg-hij');
+  assert.equal(f.callTitle({ ...call, status: 'open', endedAt: null }), 'Call, 23 Dec 2026, from 14:30, Meet abc-defg-hij');
 });
 test('day grouping preserves input order and sweep closes or drops correctly', () => {
   const now = ms('2026-12-23T12:00:00Z');

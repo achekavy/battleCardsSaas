@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BC assistant: Saved calls</title>
+<link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="saved-calls.css">
+</head>
+<body class="page saved">
+<main>
+  <section id="list-view" hidden aria-labelledby="list-title">
+    <header class="head">
+      <h1 id="list-title" tabindex="-1">Saved calls</h1>
+      <span id="summary" class="note"></span>
+    </header>
+    <label class="switch">
+      <input id="toggle" type="checkbox">
+      <span>Save transcripts of my calls</span>
+    </label>
+    <p class="note">Stored only on this computer. Removing the plugin or clearing Chrome data deletes them. Download the ones you need.</p>
+    <p id="list-status" class="note" role="status"></p>
+    <p id="empty" class="note" hidden>No saved calls yet. Turn on the assistant in a Meet call: its transcript will appear here.</p>
+    <div id="list"></div>
+    <footer class="foot">
+      <button id="delete-all" type="button">Delete all calls</button>
+    </footer>
+  </section>
+
+  <section id="call-view" hidden aria-labelledby="title">
+    <a id="back" href="saved-calls.html">← Saved calls</a>
+    <h1 id="title" tabindex="-1"></h1>
+    <div id="call-actions" class="buttons">
+      <button id="download" type="button">Download</button>
+      <button id="copy" type="button">Copy</button>
+      <button id="delete" type="button">Delete</button>
+    </div>
+    <p id="status" class="note" role="status"></p>
+    <div id="phrases"></div>
+  </section>
+</main>
+<script src="../shared/contracts.js"></script>
+<script src="../shared/call-format.js"></script>
+<script src="saved-calls.js"></script>
+</body>
+</html>
