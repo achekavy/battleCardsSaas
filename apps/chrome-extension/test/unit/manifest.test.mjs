@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { ROOT } from '../helpers/load-scripts.mjs';
@@ -77,8 +78,15 @@ test('isolated content scripts: contracts.js first, controller.js last', () => {
   assert.equal(cs.js.at(-1), 'content/controller.js');
 });
 
+test('extension ID is pinned by the public key', () => {
+  assert.equal(typeof manifest.key, 'string');
+  assert.match(manifest.key, /^[A-Za-z0-9+/]+={0,2}$/);
+  const id = createHash('sha256').update(Buffer.from(manifest.key, 'base64')).digest('hex').slice(0, 32).replace(/[0-9a-f]/g, (digit) => String.fromCharCode(97 + parseInt(digit, 16)));
+  assert.equal(id, 'jidlojnmggghgddajgagpodkncpionfn');
+});
+
 test('permissions are exactly the PRD 2 set and Meet', () => {
-  assert.deepEqual(manifest.permissions, ['storage', 'offscreen', 'tabCapture', 'activeTab', 'alarms']);
+  assert.deepEqual(manifest.permissions, ['storage', 'offscreen', 'tabCapture', 'activeTab', 'alarms', 'unlimitedStorage']);
   assert.deepEqual(manifest.host_permissions, ['https://meet.google.com/*']);
   assert.equal(manifest.optional_permissions, undefined);
   assert.equal(manifest.manifest_version, 3);

@@ -12,7 +12,7 @@ after(async () => {
 });
 
 test('service worker runs and has the contracts', async () => {
-  assert.match(b.extId, /^[a-p]{32}$/);
+  assert.equal(b.extId, 'jidlojnmggghgddajgagpodkncpionfn');
   assert.equal(await b.evalSW(`typeof BC.contracts.check.ShowCard`), 'function');
 });
 

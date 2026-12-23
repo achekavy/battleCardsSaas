@@ -3,8 +3,9 @@
   "name": "BC assistant",
   "version": "0.4.0",
   "description": "Battlecard hints for Google Meet calls. Pilot build.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqJtjx4suVW0aIt7PWQvpClsTYXPcjsExPzxykEX0NagxPEumpXc5g2IICuXaCJuF2Lpt9+gZNTPTPj80+UH8MZmV6I5dr5Rco191C24po30pBW5L4foxPQEWeO4FxU8N3bxtqgSmGif+OKMlfItFlDkFm6+BdtfeypEC6UIAMXXPPVS5Pjsax77A1HyDTF/NK31RtSn8JrqLaJrd6pJxxrKRgzPQbwOF/noI5AvnnWcj1G1XhpBBX2dbtFiId7mTs1feJJsIoyETQ6u+2R0Def/b/1jVr8JciKhleivE9wopFeFJMCjJq+kemcFO1+l3gMUdMOgUFml3zRNoe0ngkQIDAQAB",
   "minimum_chrome_version": "130",
-  "permissions": ["storage", "offscreen", "tabCapture", "activeTab", "alarms"],
+  "permissions": ["storage", "offscreen", "tabCapture", "activeTab", "alarms", "unlimitedStorage"],
   "host_permissions": ["https://meet.google.com/*"],
   "background": { "service_worker": "background/sw.js" },
   "icons": {
