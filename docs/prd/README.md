@@ -34,6 +34,19 @@
 
 Модели предварительные, уточним, когда PRD будет согласован.
 
+## Эпик «База знаний об игроках рынка»
+
+[Обзор эпика](market-knowledge/00-overview.md) — черновик. [Критерии базы](../market-knowledge-criteria.md) · [Решения владельца](../decisions/0006-market-knowledge.md).
+
+| Задача (PRD) | Статус | Зависит от | Технический дизайн | Реализация |
+|---|---|---|---|---|
+| [Профиль одного продукта](market-knowledge/product-profile.md) | Черновик, 23.12.2026 | — | Opus 5.5 max | Opus 5.5 high |
+| [Батлкарты из двух профилей](market-knowledge/battlecards-from-profiles.md) | Черновик, 23.12.2026 | [Профиль одного продукта](market-knowledge/product-profile.md) | Opus 5.5 max | Opus 5.5 high |
+| [Первые батлкарты по домену](market-knowledge/domain-preview.md) | Черновик, 23.12.2026 | [Батлкарты из двух профилей](market-knowledge/battlecards-from-profiles.md) | Opus 5.5 max, включая эксперимент со скоростью | Opus 5.5 high |
+| [Ночная проверка и автоматический выпуск](market-knowledge/nightly-refresh.md) | Черновик, 23.12.2026 | [Батлкарты из двух профилей](market-knowledge/battlecards-from-profiles.md) и [первые батлкарты по домену](market-knowledge/domain-preview.md) для проверки разового запроса | Opus 5.5 max | Opus 5.5 high |
+
+Предварительно для архитектуры эпика — Opus 5.5 max, для review каждого task — Opus 5.5 high. Для допуска реальных команд к приватным материалам нужен «Сервер и аккаунты» из [бэклога](../backlog.md).
+
 ## Старые номера PRD
 
 Для поиска по старым commit, тредам, комментариям в коде и путям к документам используем эту таблицу.
