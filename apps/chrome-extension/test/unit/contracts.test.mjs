@@ -166,6 +166,8 @@ test('config constants', () => {
     ASSEMBLYAI_MODE: 'min_latency',
     ASSEMBLYAI_TOKEN_TTL_S: 60,
     ASSEMBLYAI_MAX_SESSION_S: 7500,
+    CALLS_DB: 'bc-calls',
+    CALLS_EMPTY_GRACE_MS: 60000,
     TOKEN_TIMEOUT_MS: 10000,
     RATE_LIMIT_PAUSE_MS: 15000,
     // PRD 3, docs/design/03-trigger.md, "Константы"
@@ -193,4 +195,20 @@ test('the limit phrase for the notices', () => {
   assert.equal(limitPassed(120000), '2 minutes have passed');
   assert.equal(limitPassed(60000), '1 minute has passed');
   assert.equal(limitPassed(90000), '90 seconds have passed');
+});
+
+test('saved call contracts enforce state and phrase formats', () => {
+  const call = { callId: 'c1', meetCode: null, startedAt: 1, status: 'open', endedAt: null, stopReason: null, phraseCount: 0, lastPhraseAt: null, bytes: 0 };
+  assert.deepEqual(check.SavedCall(call), []);
+  assert.deepEqual(check.SavedCall({ ...call, status: 'closed', endedAt: 2, stopReason: 'interrupted' }), []);
+  assert.notDeepEqual(check.SavedCall({ ...call, status: 'open', endedAt: 2 }), []);
+  assert.notDeepEqual(check.SavedCall({ ...call, status: 'closed', endedAt: null }), []);
+  const phrase = { callId: 'c1', seq: 1, track: 'lead', at: 2, text: 'Hello' };
+  assert.deepEqual(check.SavedPhrase(phrase), []);
+  assert.notDeepEqual(check.SavedPhrase({ ...phrase, seq: 0 }), []);
+  assert.notDeepEqual(check.SavedPhrase({ ...phrase, text: ' Hello ' }), []);
+});
+
+test('saved call messages match the design', () => {
+  assert.deepEqual([BC.MSG.CALLS_LIST, BC.MSG.CALLS_GET, BC.MSG.CALLS_DELETE, BC.MSG.CALLS_DELETE_ALL], ['calls/list', 'calls/get', 'calls/delete', 'calls/delete-all']);
 });

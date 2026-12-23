@@ -36,6 +36,10 @@
     UTTERANCE_END: 'UtteranceEnd',
     USAGE_RECORD: 'UsageRecord',
     AUDIO_ENDED: 'audio/ended',
+    CALLS_LIST: 'calls/list',
+    CALLS_GET: 'calls/get',
+    CALLS_DELETE: 'calls/delete',
+    CALLS_DELETE_ALL: 'calls/delete-all',
   };
 
   BC.msg = (to, type, payload = {}) => ({ to, type, payload });
@@ -169,6 +173,38 @@
       checkNonNegative(errors, o, 'audioSeconds');
       return errors;
     },
+    SavedCall(o) {
+      if (!isObj(o)) return ['SavedCall must be an object'];
+      const errors = [];
+      checkString(errors, o, 'callId');
+      if (o.meetCode !== null && !isStr(o.meetCode)) errors.push('meetCode must be a non-empty string or null');
+      checkNumber(errors, o, 'startedAt');
+      checkOneOf(errors, o, 'status', ['open', 'closed']);
+      if (o.status === 'open') {
+        if (o.endedAt !== null) errors.push('endedAt must be null while open');
+        if (o.stopReason !== null) errors.push('stopReason must be null while open');
+      } else if (o.status === 'closed') {
+        checkNumber(errors, o, 'endedAt');
+        checkOneOf(errors, o, 'stopReason', [...STOP_REASONS, 'interrupted']);
+      } else {
+        if (o.endedAt !== null && !isNum(o.endedAt)) errors.push('endedAt must be a number or null');
+        if (o.stopReason !== null && ![...STOP_REASONS, 'interrupted'].includes(o.stopReason)) errors.push('stopReason is invalid');
+      }
+      checkNonNegative(errors, o, 'phraseCount');
+      if (o.lastPhraseAt !== null && !isNum(o.lastPhraseAt)) errors.push('lastPhraseAt must be a number or null');
+      checkNonNegative(errors, o, 'bytes');
+      return errors;
+    },
+    SavedPhrase(o) {
+      if (!isObj(o)) return ['SavedPhrase must be an object'];
+      const errors = [];
+      checkString(errors, o, 'callId');
+      if (!Number.isInteger(o.seq) || o.seq < 1) errors.push('seq must be an integer >= 1');
+      checkOneOf(errors, o, 'track', TRACKS);
+      checkNumber(errors, o, 'at');
+      if (typeof o.text !== 'string' || !o.text.trim() || o.text !== o.text.trim()) errors.push('text must be non-empty and trimmed');
+      return errors;
+    },
   };
 
   BC.contracts = {
@@ -227,6 +263,8 @@
     ASSEMBLYAI_MODE: 'min_latency',
     ASSEMBLYAI_TOKEN_TTL_S: 60,
     ASSEMBLYAI_MAX_SESSION_S: 7500,
+    CALLS_DB: 'bc-calls',
+    CALLS_EMPTY_GRACE_MS: 60000,
     TOKEN_TIMEOUT_MS: 10000,
     RATE_LIMIT_PAUSE_MS: 15000,
     // PRD 3: trigger. Design: docs/design/03-trigger.md, "Константы".

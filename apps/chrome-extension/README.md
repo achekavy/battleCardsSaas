@@ -2,6 +2,8 @@
 
 Плагин для Google Meet на Mac: показывает менеджеру карточки-подсказки и прячет их при показе окна или экрана. Что и зачем — [PRD «Показ подсказки и скрытие при демонстрации экрана»](../../docs/prd/chrome-extension/hint-display.md) и [обзор эпика](../../docs/prd/chrome-extension/00-overview.md). Как устроено — [технический дизайн PRD «Показ подсказки и скрытие при демонстрации экрана»](../../docs/design/01-hint-display.md) и [архитектура](../../docs/design/00-architecture.md). Прогресс по task — раздел «Прогресс» дизайна.
 
+Идентификатор плагина закреплён ключом `key` в манифесте: `jidlojnmggghgddajgagpodkncpionfn`.
+
 Образец — тестовый плагин эксперимента: `apps/experiments/0001-hint-window/` (не менять).
 
 ## Структура
@@ -39,7 +41,7 @@ tools/                make-icons.mjs, pack.mjs (архив для менедже
 ## Правила кода
 
 - Файлы в `extension/` — обычные скрипты, без `import`/`export`. Каждый файл: `(() => { 'use strict'; const BC = (globalThis.BC = globalThis.BC || {}); … BC.имя = {…}; })();`.
-- Порядок загрузки задают manifest, `importScripts` в `sw.js` и `<script>` на страницах. `shared/contracts.js` всегда первый.
+- Порядок загрузки задают manifest, `importScripts` в `sw.js` и `<script>` на страницах. `shared/contracts.js` всегда первый. В фоне форматирование сохранённых звонков загружается следующим: `shared/call-format.js`.
 - Модули отдают фабрики `create(...)` или наборы функций и ничего не делают при загрузке. Действуют при загрузке только `controller.js` во вкладке и `sw.js` в фоновой части.
 - `main-world.js` живёт в мире страницы Meet: без `BC`, без `chrome.*`, без глобальных имён.
 - Текст в DOM — только через `textContent`. Никаких `focus()`.
