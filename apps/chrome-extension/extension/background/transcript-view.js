@@ -17,8 +17,10 @@
   function validDraw(message) {
     switch (message?.type) {
       case 'transcript/reset':
-        return validLayout(message.layout) && Array.isArray(message.rows) && message.rows.every(validRow);
+        return validLayout(message.layout) && typeof message.speaking === 'boolean' &&
+          Array.isArray(message.rows) && message.rows.every(validRow);
       case 'transcript/layout': return validLayout(message.layout);
+      case 'transcript/speech': return typeof message.speaking === 'boolean';
       case 'transcript/upsert': return validRow(message.row);
       case 'transcript/remove': return validId(message.id);
       default: return false;

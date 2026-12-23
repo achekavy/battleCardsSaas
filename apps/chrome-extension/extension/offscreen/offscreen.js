@@ -61,6 +61,16 @@
       cfg: {},
       onSegment: (seg) => toSW(BC.MSG.TRANSCRIPT_SEGMENT, { ...seg, callId: s.callId }),
       onUtteranceEnd: (end) => toSW(BC.MSG.UTTERANCE_END, end),
+      onSpeaking: (speaking) => {
+        if (session !== s) return;
+        const wasSpeaking = s.speakers.size > 0;
+        if (speaking) s.speakers.add(name);
+        else s.speakers.delete(name);
+        const anySpeaking = s.speakers.size > 0;
+        if (anySpeaking !== wasSpeaking) {
+          toSW(BC.MSG.TRANSCRIPT_SPEECH, { callId: s.callId, speaking: anySpeaking });
+        }
+      },
       onStatus: () => publishStatus(s),
       onUsage: (seconds) => {
         const record = { callId: s.callId, engine: ENGINE, track: name, audioSeconds: s.base[name] + seconds };
@@ -121,6 +131,7 @@
       callId: String(p.callId),
       engine: p.engine,
       tracks: {},
+      speakers: new Set(),
       rep: null,
       base: { lead: 0, rep: 0 },
       usage: {},

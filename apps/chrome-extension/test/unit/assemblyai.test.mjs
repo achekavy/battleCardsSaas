@@ -295,7 +295,7 @@ test('parser: end_of_turn gives one final with the whole turn and an UtteranceEn
 test('parser: an empty final gives neither a segment nor an UtteranceEnd', () => {
   const { parser } = makeParser();
   const out = parser.feed(turn(0, '', [], true));
-  assert.deepEqual(out, { segments: [], utteranceEnds: [], finals: [] });
+  assert.deepEqual(out, { segments: [], utteranceEnds: [], finals: [], speaking: false });
   assert.deepEqual(parser.feed(turn(1, '   ', [], true)).segments, []);
 });
 
@@ -355,14 +355,24 @@ test('parser: flush() closes the open turn; with no text nothing is sent', () =>
   assert.equal(parser.flush().segments.length, 0, 'once');
 });
 
-test('parser: Error gives {code, text} and no segments; SpeechStarted and unknown types are ignored', () => {
+test('parser: Error gives {code, text} and no segments; Heartbeat and unknown types are ignored', () => {
   const { parser } = makeParser();
   const out = parser.feed(JSON.stringify({ type: 'Error', error_code: 1008, error: 'Unauthorized Connection: Invalid API key' }));
   assert.deepEqual(out.error, { code: 1008, text: 'Unauthorized Connection: Invalid API key' });
   assert.deepEqual(out.segments, []);
-  for (const type of ['SpeechStarted', 'Heartbeat', 'Whatever']) {
+  for (const type of ['Heartbeat', 'Whatever']) {
     assert.deepEqual(parser.feed(JSON.stringify({ type })), { segments: [], utteranceEnds: [], finals: [] }, type);
   }
+});
+
+test('parser: speech can start before text and end with an empty final', () => {
+  const { parser } = makeParser();
+  const started = parser.feed(JSON.stringify({ type: 'SpeechStarted' }));
+  assert.equal(started.speaking, true);
+  assert.deepEqual(started.segments, []);
+  assert.equal(parser.feed(turn(0, '', [], true)).speaking, false);
+  assert.equal(parser.feed(turn(1, 'synthetic', [w('synthetic', 100, 200)])).speaking, true);
+  assert.equal(parser.feed(turn(1, 'synthetic', [], true)).speaking, false);
 });
 
 test('parser: startMs and endMs come from the words; with no words both are now()', () => {

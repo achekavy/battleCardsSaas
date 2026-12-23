@@ -1,13 +1,53 @@
 :root { color-scheme: dark; }
 html, body { height: 100%; margin: 0; }
 body {
+  display: flex;
   color: #f1f3f4;
   background: #373e48;
   font: 13px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
+body[data-layout="expanded"] { flex-direction: column; }
+#transcript-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 34px;
+  gap: 8px;
+  padding-left: 10px;
+}
+body[data-layout="expanded"] #transcript-header { padding-right: 34px; }
+#transcript-header h1 { margin: 0; font-size: 13px; }
+#voice-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 21px;
+  height: 16px;
+  color: #b0b9c6;
+}
+#voice-indicator span {
+  width: 2px;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+}
+#voice-indicator[data-speaking] { color: #91c9ff; }
+#voice-indicator[data-speaking] span { height: 5px; }
+#voice-indicator[data-speaking] span:nth-child(2),
+#voice-indicator[data-speaking] span:nth-child(4) { height: 9px; }
+#voice-indicator[data-speaking] span:nth-child(3) { height: 14px; }
+@media (prefers-reduced-motion: no-preference) {
+  #voice-indicator[data-speaking] span { animation: voice-pulse 560ms ease-in-out infinite alternate; }
+  #voice-indicator[data-speaking] span:nth-child(even) { animation-delay: -280ms; }
+}
+@keyframes voice-pulse { from { transform: scaleY(.45); } to { transform: scaleY(1); } }
 [hidden] { display: none; }
+#transcript-header[hidden] { display: none; }
 #compact {
   box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
   height: 100%;
   margin-inline: 10px;
   padding-block: 8px;
@@ -17,7 +57,8 @@ body {
 }
 #history {
   box-sizing: border-box;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   padding: 0 10px 8px;
   overflow: auto;
   overflow-anchor: none;

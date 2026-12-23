@@ -6,7 +6,7 @@ const PUBLISHER = 'call-transcript-publisher';
 const VIEW = 'call-transcript-view';
 const publisher = meetSender(7);
 const frame = extPageSender('call-transcript');
-const synthetic = { type: 'transcript/reset', layout: 'compact', rows: [{ id: 1, track: 'lead', at: 0, text: 'Synthetic phrase' }] };
+const synthetic = { type: 'transcript/reset', layout: 'compact', speaking: false, rows: [{ id: 1, track: 'lead', at: 0, text: 'Synthetic phrase' }] };
 
 async function setup() {
   const { fake, BC } = startServiceWorker();
@@ -119,13 +119,17 @@ test('malformed drawing messages are rejected without breaking the paired view',
   for (const message of [
     { ...synthetic, rows: null },
     { ...synthetic, layout: 'other' },
+    { ...synthetic, speaking: null },
+    { type: 'transcript/speech', speaking: 'yes' },
     { type: 'transcript/upsert', row: { ...synthetic.rows[0], at: 9e15 } },
     { type: 'transcript/upsert', row: { ...synthetic.rows[0], text: false } },
     { type: 'transcript/remove', id: '1' },
   ]) await send(pub, message);
   assert.deepEqual(view.posted, []);
   await send(pub, synthetic);
-  assert.deepEqual(view.posted, [synthetic]);
+  const speaking = { type: 'transcript/speech', speaking: true };
+  await send(pub, speaking);
+  assert.deepEqual(view.posted, [synthetic, speaking]);
 });
 
 test('ending a session closes both ports, including with a draw pending', async () => {

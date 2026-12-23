@@ -52,8 +52,55 @@ async function startCall(t, picker, layout) {
   await say(EARLIER);
   await waitFor(async () => (await win(meet))?.expanded.includes(CARD), 5000, 'card from real recognition');
   await waitTranscript(b, meet, layout, EARLIER);
-  return { b, meet, say };
+  return { b, meet, say, srv };
 }
+
+test('speech indicator starts before text, follows either track and goes still in silence', async (t) => {
+  const { b, meet, srv } = await startCall(t, undefined, 'compact');
+  await waitFor(() => srv.connections.length === 2 && srv.connections.every((c) => c.audioBytes > 0),
+    10000, 'both fake AssemblyAI tracks receive audio');
+  const url = `chrome-extension://${b.extId}/pages/call-transcript.html`;
+  const { targetId } = await waitFor(async () => (await b.send('Target.getTargets')).targetInfos.find((t) =>
+    t.type === 'iframe' && t.url === url), 4000, 'transcript iframe');
+  const { sessionId } = await b.send('Target.attachToTarget', { targetId, flatten: true });
+  const inFrame = (expr) => b.evalIn(sessionId, expr);
+  const waitLabel = (label) => waitFor(() => inFrame(`
+    document.querySelector('#voice-indicator').getAttribute('aria-label') === ${JSON.stringify(label)}
+  `), 4000, label);
+  const compact = () => inFrame("document.querySelector('#compact').textContent");
+  await waitLabel('No speech detected');
+  const before = await compact();
+  srv.startSpeech(0);
+  await waitLabel('Speech detected');
+  assert.equal(await compact(), before, 'speech activity does not require a transcript update');
+  assert.equal(await inFrame("getComputedStyle(document.querySelector('#voice-indicator span')).animationName"), 'voice-pulse');
+  await inFrame(`(() => {
+    const indicator = document.querySelector('#voice-indicator');
+    globalThis.speechChanges = [];
+    new MutationObserver(() => speechChanges.push(indicator.hasAttribute('data-speaking')))
+      .observe(indicator, { attributes: true, attributeFilter: ['data-speaking'] });
+  })()`);
+
+  srv.startSpeech(1);
+  srv.say(0, 'End of the lead speech');
+  await waitFor(async () => (await compact()).includes('End of the lead speech'), 4000, 'lead final');
+  await waitLabel('Speech detected');
+  await meet.evalMain("documentPictureInPicture.window.document.querySelector('.transcript-toggle').click()");
+  await waitTranscript(b, meet, 'expanded', 'End of the lead speech');
+  assert.equal(await inFrame("document.querySelector('#voice-indicator').hasAttribute('data-speaking')"), true);
+  assert.equal(await meet.evalMain("!!documentPictureInPicture.window.document.querySelector('#voice-indicator')"), false);
+
+  srv.say(1, 'End of the manager speech');
+  await waitTranscript(b, meet, 'expanded', 'End of the manager speech');
+  await waitLabel('No speech detected');
+  assert.deepEqual(await inFrame('speechChanges'), [false], 'finishing the lead turn did not interrupt the indicator');
+  assert.equal(await inFrame("getComputedStyle(document.querySelector('#voice-indicator span')).animationName"), 'none');
+  srv.startSpeech(1);
+  await waitLabel('Speech detected');
+  srv.dropAll();
+  await waitLabel('No speech detected');
+  noProblems(b);
+});
 
 async function waitTranscript(b, meet, layout, phrase, { markProbe = false } = {}) {
   const selector = layout === 'compact' ? '#compact' : '#history';

@@ -209,10 +209,13 @@
         case 'Termination':
           out.terminated = true;
           return out;
+        case 'SpeechStarted':
+          out.speaking = true;
+          return out;
         case 'Turn':
           break;
         default:
-          return out; // SpeechStarted, Heartbeat, unknown types
+          return out; // Heartbeat, unknown types
       }
 
       const at = now();
@@ -227,6 +230,7 @@
       const transcript = typeof res.transcript === 'string' ? res.transcript : words.map((w) => w.text).join(' ');
       text = transcript.trim();
 
+      if (res.end_of_turn === true || text) out.speaking = res.end_of_turn !== true;
       if (res.end_of_turn === true) {
         noteLag(at, words);
         closeTurn(at, out);

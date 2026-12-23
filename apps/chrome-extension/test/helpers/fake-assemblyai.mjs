@@ -143,14 +143,14 @@ export async function startFakeAssemblyAI() {
       terminated: false,
       closed: false,
     };
-    const sess = { socket, info, turn: 0 };
+    const send = (obj) => {
+      if (!socket.destroyed) socket.write(frame(0x1, Buffer.from(JSON.stringify(obj))));
+    };
+    const sess = { socket, info, send, turn: 0 };
     connections.push(info);
     sessions.push(sess);
     sockets.add(socket);
 
-    const send = (obj) => {
-      if (!socket.destroyed) socket.write(frame(0x1, Buffer.from(JSON.stringify(obj))));
-    };
     const close = (code) => {
       if (info.closed) return;
       info.closed = true;
@@ -238,7 +238,7 @@ export async function startFakeAssemblyAI() {
         transcript: words.slice(0, n).join(' '),
         words: ws,
       };
-      if (!sess.socket.destroyed) sess.socket.write(frame(0x1, Buffer.from(JSON.stringify(msg))));
+      sess.send(msg);
     };
     for (let n = 1; n < words.length; n++) turn(n, false);
     turn(words.length, true);
@@ -275,6 +275,7 @@ export async function startFakeAssemblyAI() {
     tokens,
     connections,
     say,
+    startSpeech: (index) => sessions[index].send({ type: 'SpeechStarted', timestamp: 0, confidence: 0.95 }),
     dropAll,
     // The next session gets this error instead of Begin, then closes with its code.
     errorNext: (e) => {

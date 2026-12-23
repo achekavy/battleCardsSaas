@@ -63,11 +63,11 @@
   // Keep the Meet deliveries in order without holding up the hub or its subscribers.
   let transcriptDelivery = Promise.resolve();
 
-  function queueTranscriptSegment(callId, segment) {
+  function queueTranscriptDelivery(callId, type, payload) {
     transcriptDelivery = transcriptDelivery.then(async () => {
       const { state, callId: currentCallId, tabId, pageId } = await BC.session.get();
       if (state !== 'on' || currentCallId !== callId) return;
-      const message = BC.msg(BC.TO.PAGE, BC.MSG.LIVE_TRANSCRIPT_SEGMENT, { callId, pageId, segment });
+      const message = BC.msg(BC.TO.PAGE, type, { callId, pageId, ...payload });
       await chrome.tabs.sendMessage(tabId, message, { frameId: 0 });
     }).catch(() => {
       // The tab can close or navigate. Skip this delivery and keep the queue usable.
@@ -164,8 +164,14 @@
       const { callId, ...segment } = p;
       if (callId !== undefined && !isStr(callId)) throw new Error('callId must be a non-empty string');
       const answer = accepted(BC.MSG.TRANSCRIPT_SEGMENT, segment);
-      if (callId !== undefined) queueTranscriptSegment(callId, segment);
+      if (callId !== undefined) queueTranscriptDelivery(callId, BC.MSG.LIVE_TRANSCRIPT_SEGMENT, { segment });
       return answer;
+    },
+    [BC.MSG.TRANSCRIPT_SPEECH]({ callId, speaking }, sender) {
+      onlyFromOffscreen(sender, BC.MSG.TRANSCRIPT_SPEECH);
+      if (!isStr(callId) || typeof speaking !== 'boolean') throw new Error('Invalid speech activity');
+      queueTranscriptDelivery(callId, BC.MSG.TRANSCRIPT_SPEECH, { speaking });
+      return { ok: true };
     },
     async [BC.MSG.UTTERANCE_END](p, sender) {
       onlyFromOffscreen(sender, BC.MSG.UTTERANCE_END);

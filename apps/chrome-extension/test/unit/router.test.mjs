@@ -353,6 +353,20 @@ test('with test mode off, only the current call goes to its page and top frame; 
   assert.deepEqual(heard, ['Untagged', 'Old', 'Current', 'Off'].map(leadSegment));
 });
 
+test('speech activity is accepted only from offscreen for the current call', async () => {
+  const { fake } = startServiceWorker();
+  const { callId } = await fake.dispatch(sw('session/start', { pageId: 'p1' }), meetSender(7));
+  const current = { callId, speaking: true };
+  assert.equal((await fake.dispatch(sw('transcript/speech', current), meetSender(7))).ok, false);
+  assert.equal((await fake.dispatch(sw('transcript/speech', { ...current, speaking: 'yes' }), offscreenSender)).ok, false);
+  await fake.dispatch(sw('transcript/speech', { ...current, callId: 'old' }), offscreenSender);
+  assert.deepEqual(await fake.dispatch(sw('transcript/speech', current), offscreenSender), { ok: true });
+  await settle();
+  assert.deepEqual(fake.callsTo('tabs.sendMessage').filter(([, msg]) => msg.type === 'transcript/speech'), [[7, {
+    to: 'page', type: 'transcript/speech', payload: { ...current, pageId: 'p1' },
+  }, { frameId: 0 }]]);
+});
+
 test('the live route rechecks queued calls and continues after a tab delivery fails', async () => {
   const { BC, fake } = startServiceWorker();
   const heard = [];

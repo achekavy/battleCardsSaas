@@ -34,6 +34,7 @@
     AUDIO_STOP: 'audio/stop',
     TRANSCRIPT_SEGMENT: 'TranscriptSegment',
     LIVE_TRANSCRIPT_SEGMENT: 'transcript/segment',
+    TRANSCRIPT_SPEECH: 'transcript/speech',
     UTTERANCE_END: 'UtteranceEnd',
     USAGE_RECORD: 'UsageRecord',
     AUDIO_ENDED: 'audio/ended',

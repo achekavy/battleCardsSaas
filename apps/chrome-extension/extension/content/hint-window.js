@@ -26,16 +26,14 @@
     .workspace { display: flex; flex: 1; flex-direction: column; min-height: 0; }
     .workspace[data-layout="expanded"] { flex-direction: row; }
     .transcript { display: flex; align-items: center; background: #373e48; min-width: 0; }
-    .transcript[hidden], .transcript-title[hidden] { display: none; }
+    .transcript[hidden] { display: none; }
     .transcript-frame { border: 0; min-width: 0; width: 0; height: 34px; flex: 1; color-scheme: dark; }
     .transcript-toggle { border: 0; background: transparent; color: inherit; font-size: 18px;
       cursor: pointer; width: 34px; height: 34px; padding: 0; }
-    .transcript-title { margin: 0; padding-left: 10px; flex: 1; font-size: 13px; }
     .workspace[data-layout="expanded"] .transcript { flex: 1; min-height: 0;
-      display: grid; grid-template: auto minmax(0, 1fr) / 1fr auto; }
-    .workspace[data-layout="expanded"] .transcript-title { grid-area: 1 / 1; align-self: center; }
-    .workspace[data-layout="expanded"] .transcript-toggle { grid-area: 1 / 2; }
-    .workspace[data-layout="expanded"] .transcript-frame { grid-column: 1 / -1; width: 100%; height: 100%; }
+      display: grid; grid-template: minmax(0, 1fr) / 1fr auto; }
+    .workspace[data-layout="expanded"] .transcript-toggle { grid-area: 1 / 2; align-self: start; z-index: 1; }
+    .workspace[data-layout="expanded"] .transcript-frame { grid-area: 1 / 1 / 2 / -1; width: 100%; height: 100%; }
     .cards { flex: 1; min-width: 0; overflow-y: auto; overflow-anchor: none; }
     .list { padding: 8px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
     .tip { display: flex; align-items: flex-start; gap: 8px; background: #2b3038; border-radius: 6px; padding: 8px 10px; }
@@ -252,10 +250,9 @@
     }
 
     function drawLayout(rec) {
-      const { workspace, toggle, title } = rec.ui;
+      const { workspace, toggle } = rec.ui;
       const expanded = layout === 'expanded';
       workspace.dataset.layout = layout;
-      title.hidden = !expanded;
       toggle.textContent = expanded ? '⤡' : '⤢';
       toggle.setAttribute('aria-label', expanded ? 'Collapse transcript' : 'Expand transcript');
     }
@@ -331,7 +328,8 @@
             bind();
           } else if (message.type === 'transcript/ready' && view.loaded && view.registered && !view.ready) {
             view.ready = true;
-            sendTranscript(rec, { type: 'transcript/reset', layout, rows: transcriptSource(callId).snapshot() });
+            const current = transcriptSource(callId);
+            sendTranscript(rec, { type: 'transcript/reset', layout, rows: current.snapshot(), speaking: current.speaking });
           }
         });
         port.postMessage({ type: 'transcript/register', callId, pageId: source.pageId, viewId });
@@ -343,6 +341,10 @@
     function updateTranscript(change) {
       if (change?.type === 'upsert') sendTranscript(cur, { type: 'transcript/upsert', row: change.utterance });
       if (change?.type === 'remove') sendTranscript(cur, { type: 'transcript/remove', id: change.id });
+    }
+
+    function updateSpeech(speaking) {
+      sendTranscript(cur, { type: 'transcript/speech', speaking });
     }
 
     function clearWindow(rec) {
@@ -360,18 +362,17 @@
       const top = el(doc, 'div', 'top');
       const workspace = el(doc, 'div', 'workspace');
       const transcript = el(doc, 'div', 'transcript');
-      const title = el(doc, 'h1', 'transcript-title', 'Live transcript');
       const toggle = el(doc, 'button', 'transcript-toggle');
       toggle.addEventListener('click', () => {
         if (cur === rec && rec.ui?.toggle === toggle && transcriptSource?.(callId)) resize(rec);
       });
-      transcript.append(title, toggle);
+      transcript.append(toggle);
       const cards = el(doc, 'div', 'cards');
       const list = el(doc, 'div', 'list');
       cards.append(list);
       workspace.append(transcript, cards);
       body.replaceChildren(top, workspace);
-      return { top, workspace, transcript, title, toggle, cards, list };
+      return { top, workspace, transcript, toggle, cards, list };
     }
 
     function draw(rec) {
@@ -444,7 +445,7 @@
       return row;
     }
 
-    return { open, close, isOpen, isShown, waitClosed, render, resetCall, updateTranscript };
+    return { open, close, isOpen, isShown, waitClosed, render, resetCall, updateTranscript, updateSpeech };
   }
 
   BC.hintWindow = { create };

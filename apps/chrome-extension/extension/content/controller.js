@@ -47,6 +47,7 @@
   let reminderSkipped = false; // the call was joined while a turn-on waited for its answer
   let transcriber = null; // the last TranscriberStatus of the service worker: { state, error?, since }
   let notHearing = false; // the window's header says "not hearing" now (see notHearingNow)
+  let speaking = false;
   // Hidden period: from leaving none/tab until coming back. { since, cardIds: Set, offer: boolean }:
   // offer — window/screen/unknown was seen or the window was closed for privacy, so a click is needed after.
   let hidden = null;
@@ -84,7 +85,7 @@
   const pagePanel = BC.pagePanel.create();
   const hintWindow = BC.hintWindow.create({
     transcriptSource: (callId) => !dead && isOn() && hintsAllowed() && session.callId === callId
-      ? { pageId, snapshot: liveTranscript.snapshot }
+      ? { pageId, snapshot: liveTranscript.snapshot, speaking }
       : null,
     onCollapse: (cardId) => userAction(cardList.collapseByUser(cardId, Date.now())),
     onExpand: (cardId) => userAction(cardList.expandByUser(cardId, Date.now())),
@@ -295,6 +296,7 @@
         // The state comes both as the session/start answer and as a message.
         cardList.reset();
         liveTranscript.reset();
+        speaking = false;
         hintWindow.resetCall(s.callId);
         if (hidden) hidden.cardIds.clear(); // a new session: earlier hidden cards are not in its list
         transcriber = null; // the status of an earlier call must not say "not hearing" about this one
@@ -308,6 +310,7 @@
       hintWindow.resetCall();
       cardList.reset();
       liveTranscript.reset();
+      speaking = false;
       hideOffers();
       // The service worker sends stopReason only to the tab that was on: a page loaded later gets plain "off".
       stoppedText(s.stopReason).then((text) => {
@@ -399,6 +402,11 @@
     };
   }
 
+  function currentTranscriptDelivery(p, sender) {
+    return isOn() && p.pageId === pageId && p.callId === session.callId &&
+      sender.id === chrome.runtime.id && !sender.tab && sender.url === chrome.runtime.getURL('background/sw.js');
+  }
+
   function onMessage(m, sender, sendResponse) {
     if (!m || typeof m !== 'object' || m.to !== BC.TO.PAGE) return false;
     const p = m.payload && typeof m.payload === 'object' ? m.payload : {};
@@ -419,12 +427,14 @@
         onTranscriberStatus(p);
         return false;
       case BC.MSG.LIVE_TRANSCRIPT_SEGMENT:
-        if (
-          isOn() && p.pageId === pageId && p.callId === session.callId &&
-          sender.id === chrome.runtime.id && !sender.tab && sender.url === chrome.runtime.getURL('background/sw.js') &&
-          !BC.contracts.check.LiveTranscriptSegment(p).length
-        ) {
+        if (currentTranscriptDelivery(p, sender) && !BC.contracts.check.LiveTranscriptSegment(p).length) {
           hintWindow.updateTranscript(liveTranscript.accept(p.segment));
+        }
+        return false;
+      case BC.MSG.TRANSCRIPT_SPEECH:
+        if (currentTranscriptDelivery(p, sender) && typeof p.speaking === 'boolean' && speaking !== p.speaking) {
+          speaking = p.speaking;
+          hintWindow.updateSpeech(speaking);
         }
         return false;
       case BC.MSG.SHOW_CARD:
@@ -552,6 +562,7 @@
     dead = true;
     timers.forEach(clearInterval);
     liveTranscript.reset();
+    speaking = false;
     hintWindow.close('plugin_gone');
     pagePanel.hide();
     pagePanel.setSuppressed(true);

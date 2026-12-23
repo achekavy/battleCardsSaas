@@ -27,6 +27,7 @@
     timers = globalTimers,
     onSegment = () => {},
     onUtteranceEnd = () => {},
+    onSpeaking = () => {},
     onStatus = () => {},
     onUsage = () => {},
     log = () => {},
@@ -48,8 +49,15 @@
     let sentSamples = 0;
     let stopping = null; // {resolve, timer} while waiting for the engine's final answer
     let stopPromise = null;
+    let speaking = false;
 
     const audioSeconds = () => sentSamples / C.ASR_SAMPLE_RATE;
+
+    function setSpeaking(next) {
+      if (speaking === next) return;
+      speaking = next;
+      onSpeaking(next);
+    }
 
     function setStatus(state, error, since = state === status.state ? status.since : now()) {
       if (state === status.state && error === status.error) return;
@@ -171,6 +179,7 @@
         setStatus('live');
       }
       if (parser) deliver(out);
+      if (parser && !stopPromise && typeof out.speaking === 'boolean') setSpeaking(out.speaking);
       if (out.terminated && stopping) finishStop();
     }
 
@@ -186,6 +195,7 @@
 
     // The connection is gone. frame: the engine's error, or null for a drop without one.
     function connectionEnded(frame) {
+      setSpeaking(false);
       flushParser();
       if (stopping) {
         finishStop();
@@ -229,6 +239,7 @@
 
     function stop() {
       if (stopPromise) return stopPromise;
+      setSpeaking(false);
       stopPromise = new Promise((resolve) => {
         if (retryTimer !== null) timers.clearTimeout(retryTimer);
         retryTimer = null;

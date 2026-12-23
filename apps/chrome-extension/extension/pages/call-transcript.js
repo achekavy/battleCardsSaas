@@ -4,6 +4,9 @@
   const rows = new Map();
   const compact = document.getElementById('compact');
   const history = document.getElementById('history');
+  const header = document.getElementById('transcript-header');
+  const title = header.querySelector('h1');
+  const voice = document.getElementById('voice-indicator');
   const timeFormat = new Intl.DateTimeFormat(undefined, {
     hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
   });
@@ -44,6 +47,7 @@
     compact.replaceChildren();
     compact.hidden = true;
     history.hidden = true;
+    header.hidden = true;
     layout = undefined;
     followedTop = null;
   }
@@ -114,17 +118,30 @@
 
   function show(next) {
     layout = next;
+    document.body.dataset.layout = layout;
+    header.hidden = false;
+    title.hidden = layout !== 'expanded';
     compact.hidden = layout !== 'compact';
     history.hidden = layout !== 'expanded';
     if (layout === 'expanded') bottom();
     else drawCompact();
   }
 
+  function showSpeech(speaking) {
+    const label = speaking ? 'Speech detected' : 'No speech detected';
+    voice.toggleAttribute('data-speaking', speaking);
+    voice.title = label;
+    voice.setAttribute('aria-label', label);
+  }
+
   function receive(message) {
     if (message.type === 'transcript/reset') {
       clear();
       for (const row of message.rows) upsert(row);
+      showSpeech(message.speaking);
       show(message.layout);
+    } else if (layout && message.type === 'transcript/speech') {
+      showSpeech(message.speaking);
     } else if (layout && message.type === 'transcript/layout') {
       show(message.layout);
     } else if (layout && message.type === 'transcript/upsert') {
