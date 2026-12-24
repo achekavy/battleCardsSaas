@@ -1,0 +1,188 @@
+{
+  "home": {
+    "url": "https://northstar.example.com/",
+    "readAt": "2026-02-27T09:00:00Z",
+    "text": "Northstar Software products\nNorthstar Router is Northstar Software's platform for sales operations teams to route inbound leads. Official page: https://northstar.example.com/relay.\nRelay API is a separately sold Northstar Software product for developers to route events. Official page: https://northstar.example.com/api."
+  },
+  "platform": {
+    "url": "https://northstar.example.com/relay",
+    "readAt": "2026-02-27T09:01:00Z",
+    "text": "Northstar Router is Northstar Software's platform for sales operations teams to route inbound leads. Official page: https://northstar.example.com/relay."
+  },
+  "api": {
+    "url": "https://northstar.example.com/api",
+    "readAt": "2026-02-27T09:02:00Z",
+    "text": "Relay API is a separately sold Northstar Software product for developers to route events. Official page: https://northstar.example.com/api."
+  },
+  "competitor": {
+    "url": "https://lighthouse.example.org/beam",
+    "readAt": "2026-02-27T09:03:00Z",
+    "text": "Lighthouse Tools sells Beam, an inbound lead routing platform for sales operations teams. Official page: https://lighthouse.example.org/beam."
+  },
+  "homonym": {
+    "url": "https://evergreen.example.net/relay",
+    "readAt": "2026-02-27T09:04:00Z",
+    "text": "Evergreen Studio sells Relay, a warehouse scheduling product for dispatch teams. Official page: https://evergreen.example.net/relay."
+  },
+  "rename": {
+    "url": "https://northstar.example.com/relay/announcements/name",
+    "readAt": "2026-02-28T09:00:00Z",
+    "text": "On February 28, 2026, Northstar Software renamed Northstar Router to Relay. It is the same lead routing platform with the same plans. Its official pages are https://northstar.example.com/relay and https://relay.example.org/."
+  },
+  "secondDomain": {
+    "url": "https://relay.example.org/",
+    "readAt": "2026-02-28T09:01:00Z",
+    "text": "This is the second official site for Relay by Northstar Software, the same platform at https://northstar.example.com/relay. It was formerly called Northstar Router."
+  },
+  "redirect": {
+    "url": "https://evergreen.example.net/relay-old",
+    "finalUrl": "https://northstar.example.com/relay",
+    "readAt": "2026-03-09T09:02:00Z",
+    "text": "Relay is Northstar Software's platform for sales operations teams to route inbound leads. Official page: https://northstar.example.com/relay."
+  },
+  "closure": {
+    "url": "https://northstar.example.com/relay/announcements/retirement",
+    "readAt": "2026-03-22T09:00:00Z",
+    "text": "Northstar Software will stop selling Relay on April 1, 2026. Its successor is Northstar Flow at https://northstar.example.com/flow. The plans and terms of Relay do not carry over."
+  },
+  "successor": {
+    "url": "https://northstar.example.com/flow",
+    "readAt": "2026-03-22T09:01:00Z",
+    "text": "Northstar Flow is Northstar Software's separate inbound routing product for sales teams. Official page: https://northstar.example.com/flow."
+  },
+  "mistakenListing": {
+    "url": "https://northstar.example.com/relay/announcements/catalog",
+    "readAt": "2026-03-18T09:00:00Z",
+    "text": "We listed Relay Classic at https://classic.example.org/ as the same product as Relay at https://northstar.example.com/relay."
+  },
+  "classic": {
+    "url": "https://classic.example.org/",
+    "readAt": "2026-03-17T09:00:00Z",
+    "text": "Northstar Software offers Relay Classic, a lead routing product. Official page: https://classic.example.org/."
+  },
+  "listingCorrection": {
+    "url": "https://northstar.example.com/relay/announcements/catalog",
+    "readAt": "2026-03-19T09:00:00Z",
+    "text": "Correction: Relay Classic at https://classic.example.org/ is a separate routing product. Our March 18 listing incorrectly linked it to Relay at https://northstar.example.com/relay."
+  },
+  "price49": {
+    "url": "https://northstar.example.com/relay/pricing",
+    "readAt": "2026-03-01T09:00:00Z",
+    "text": "Relay pricing\nUS Starter — USD 49 per seat per month, billed annually.\nUS Starter — USD 65 per seat per month, billed monthly with no annual commitment.\nEU Starter — EUR 55 per seat per month, billed annually.\nEnterprise pricing is available on request only.\nUS Pro — USD 99 per seat per month, billed annually through March 20, 2026, inclusive."
+  },
+  "price49Repeat": {
+    "url": "https://northstar.example.com/relay/pricing",
+    "readAt": "2026-03-02T09:00:00Z",
+    "text": "Relay pricing\nUS Starter — USD 49 per seat per month, billed annually."
+  },
+  "priceUnavailableFirst": {
+    "url": "https://northstar.example.com/relay/pricing",
+    "readAt": "2026-03-03T09:00:00Z",
+    "outcome": "unreachable"
+  },
+  "price59": {
+    "url": "https://northstar.example.com/relay/pricing",
+    "readAt": "2026-03-04T09:00:00Z",
+    "text": "Relay pricing\nUS Starter — USD 59 per seat per month, billed annually.\nEU Starter — EUR 55 per seat per month, billed annually."
+  },
+  "price59Repeat": {
+    "url": "https://northstar.example.com/relay/pricing",
+    "readAt": "2026-03-05T09:00:00Z",
+    "text": "Relay pricing\nUS Starter — USD 59 per seat per month, billed annually."
+  },
+  "priceUnavailableSecond": {
+    "url": "https://northstar.example.com/relay/pricing",
+    "readAt": "2026-03-06T09:00:00Z",
+    "outcome": "unreachable"
+  },
+  "priceLate": {
+    "url": "https://northstar.example.com/relay/pricing",
+    "readAt": "2026-03-02T08:00:00Z",
+    "text": "Relay pricing\nUS Starter — USD 49 per seat per month, billed annually."
+  },
+  "priceFuture": {
+    "url": "https://northstar.example.com/relay/announcements/new-pricing",
+    "readAt": "2026-03-07T09:00:00Z",
+    "text": "Starting March 15, 2026, our USD 59 annual-billing rate is replaced: US Starter will cost USD 69 per seat per month, billed annually."
+  },
+  "priceMissing": {
+    "url": "https://northstar.example.com/relay/pricing",
+    "readAt": "2026-03-08T09:00:00Z",
+    "text": "Relay pricing\nSee the plan features listed below."
+  },
+  "priceConflict": {
+    "url": "https://northstar.example.com/relay/terms",
+    "readAt": "2026-03-16T09:00:00Z",
+    "text": "Effective March 15, 2026: US Starter — USD 79 per seat per month, billed annually."
+  },
+  "priceCorrection": {
+    "url": "https://northstar.example.com/relay/terms",
+    "readAt": "2026-03-18T10:00:00Z",
+    "text": "Correction for US Starter: the USD 79 per seat per month figure in these terms was an error. From March 15, 2026, the correct USD 69 per seat per month rate applies to annual billing, as announced on March 7."
+  },
+  "features": {
+    "url": "https://northstar.example.com/relay/docs/exports",
+    "readAt": "2026-03-01T10:00:00Z",
+    "text": "Relay can export CSV files. Automatic PDF export is not available on Starter. Pro includes automatic PDF export."
+  },
+  "integration": {
+    "url": "https://northstar.example.com/relay/docs/hubspot",
+    "readAt": "2026-03-01T10:01:00Z",
+    "text": "Relay helps you stay in sync with HubSpot CRM.\nRelay Starter can send one contact to HubSpot CRM when a user clicks Send. This manual action does not create a company."
+  },
+  "security": {
+    "url": "https://northstar.example.com/relay/security",
+    "readAt": "2026-03-01T10:02:00Z",
+    "text": "Relay customers on the EU deployment store application data in Ireland."
+  },
+  "implementation": {
+    "url": "https://northstar.example.com/relay/docs/setup",
+    "readAt": "2026-03-01T10:03:00Z",
+    "text": "To begin setting up Relay, you need an account with administrator permissions."
+  },
+  "support": {
+    "url": "https://northstar.example.com/relay/support",
+    "readAt": "2026-03-01T12:00:00Z",
+    "text": "Relay Starter includes chat support. Chat is open Monday to Friday, 09:00–17:00 UTC."
+  },
+  "snitcher": {
+    "url": "https://snitcher.example.com/",
+    "readAt": "2026-03-09T09:00:00Z",
+    "text": "Snitcher sells the Snitcher visitor identification product to sales teams. Official page: https://snitcher.example.com/."
+  },
+  "leadfeeder": {
+    "url": "https://leadfeeder.example.com/",
+    "readAt": "2026-03-09T09:01:00Z",
+    "text": "Leadfeeder sells its Leadfeeder visitor identification product to sales teams. Official page: https://leadfeeder.example.com/."
+  },
+  "leadforensics": {
+    "url": "https://leadforensics.example.com/",
+    "readAt": "2026-03-11T10:00:00Z",
+    "text": "Lead Forensics sells its Lead Forensics visitor identification product to sales teams. Official page: https://leadforensics.example.com/."
+  },
+  "adacta": {
+    "url": "https://snitcher.example.com/customers/adacta",
+    "readAt": "2026-03-10T09:00:00Z",
+    "text": "Adacta evaluated Leadfeeder and Lead Forensics and selected Snitcher. Adacta cited account visibility and its HubSpot workflow as reasons for choosing Snitcher."
+  },
+  "adactaMirror": {
+    "url": "https://adacta.example.org/news/tool-evaluation",
+    "readAt": "2026-03-11T09:00:00Z",
+    "text": "Reprinted from the Snitcher customer story: Adacta evaluated Leadfeeder and Lead Forensics and selected Snitcher. Adacta cited account visibility and its HubSpot workflow as reasons for choosing Snitcher."
+  },
+  "waylay": {
+    "url": "https://snitcher.example.com/customers/waylay",
+    "readAt": "2026-03-10T09:01:00Z",
+    "text": "In February 2026, Waylay switched from Leadfeeder to Snitcher. Waylay wanted more visibility into visits by known leads. Waylay reported twice as many identified visitors after its switch."
+  },
+  "waylayMirror": {
+    "url": "https://waylay.example.org/news/visitor-tracking",
+    "readAt": "2026-03-11T09:01:00Z",
+    "text": "Reprinted from the Snitcher customer story: In February 2026, Waylay switched from Leadfeeder to Snitcher. Waylay wanted more visibility into visits by known leads. Waylay reported twice as many identified visitors after its switch."
+  },
+  "logo": {
+    "url": "https://snitcher.example.com/customers",
+    "readAt": "2026-03-10T09:02:00Z",
+    "text": "Logos: Adacta, Waylay, Windward."
+  }
+}
