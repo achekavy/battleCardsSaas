@@ -40,7 +40,7 @@
 
 | Задача (PRD) | Статус | Зависит от | Технический дизайн | Реализация |
 |---|---|---|---|---|
-| [Профиль одного продукта](market-knowledge/product-profile.md) | Черновик, 23.12.2026 | — | Opus 5.5 max | Opus 5.5 high |
+| [Профиль одного продукта](market-knowledge/product-profile.md) | PRD и [технический дизайн](../design/product-profile.md) согласованы 24.12.2026 | — | Opus 5.5 max | Opus 5.5 high |
 | [Батлкарты из двух профилей](market-knowledge/battlecards-from-profiles.md) | Черновик, 23.12.2026 | [Профиль одного продукта](market-knowledge/product-profile.md) | Opus 5.5 max | Opus 5.5 high |
 | [Первые батлкарты по домену](market-knowledge/domain-preview.md) | Черновик, 23.12.2026 | [Батлкарты из двух профилей](market-knowledge/battlecards-from-profiles.md) | Opus 5.5 max, включая эксперимент со скоростью | Opus 5.5 high |
 | [Ночная проверка и автоматический выпуск](market-knowledge/nightly-refresh.md) | Черновик, 23.12.2026 | [Батлкарты из двух профилей](market-knowledge/battlecards-from-profiles.md) и [первые батлкарты по домену](market-knowledge/domain-preview.md) для проверки разового запроса | Opus 5.5 max | Opus 5.5 high |
