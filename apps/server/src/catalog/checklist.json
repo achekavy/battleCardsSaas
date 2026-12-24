@@ -1,0 +1,105 @@
+{
+  "1": {
+    "product.vendor": ["", "text", "Who supplies this product?"],
+    "product.name": ["", "text", "What is its current official name?"],
+    "product.former_name": ["", "text", "Which earlier names are documented, and when?"],
+    "product.domain": ["", "text", "Which official sites and paths identify this product?"],
+    "product.module": ["module", "text", "Which modules are separate offers and what do they do?"],
+    "product.status": ["", "text", "Is this offer active or closed, and since when?"],
+    "product.successor": ["", "text", "If closed, what successor is officially named?"],
+    "product.market": ["", "text", "In which markets and regions is it sold?"],
+    "product.buyer": ["", "text", "Who buys it and who uses it?"],
+    "product.job": ["", "text", "What job does the buyer need done?"],
+    "product.positioning": ["", "text", "How does the vendor position the offer?"],
+    "vendor.size": ["meter", "quantity text", "How large is the vendor, by which measure?"],
+    "vendor.size_date": ["meter", "date", "When was that size measured?"],
+    "product.detail": ["capability", "text availability quantity date", "What else matters about this offer?"]
+  },
+  "2": {
+    "plan.name": ["plan", "text", "Which plans and editions are sold?"],
+    "plan.eligibility": ["plan", "text", "Who qualifies and where?"],
+    "plan.price": ["plan", "money closed_price", "What rate and currency apply per unit and period, or is a quote required?"],
+    "plan.price_basis": ["plan", "text", "Is the rate fixed, tiered or a starting price?"],
+    "plan.unit": ["plan meter", "text", "What is the billable unit and how is it counted?"],
+    "plan.billing": ["plan", "text", "How often is payment collected?"],
+    "plan.commitment": ["plan", "quantity text", "What is the contract term?"],
+    "plan.limit": ["plan meter", "quantity text", "How much is included per period?"],
+    "plan.reset": ["plan meter", "text", "When does the allowance reset and does it roll over?"],
+    "plan.overage": ["plan meter", "money text availability", "What happens or is charged above the limit?"],
+    "plan.fee": ["plan capability", "money closed_price text", "Which extra or one-time fees apply?"],
+    "plan.discount": ["plan", "text quantity money", "Which discount applies and under what conditions?"],
+    "plan.minimum": ["plan", "money quantity text", "What minimum spend, volume or seat count is required?"],
+    "plan.trial": ["", "availability quantity text", "Is there a trial and what are its duration and limits?"],
+    "plan.free": ["", "availability", "Is there a continuing free plan and on what terms?"],
+    "plan.renewal": ["plan", "text", "How does renewal work?"],
+    "plan.cancellation": ["plan", "text", "How and by when can the buyer cancel?"],
+    "plan.detail": ["capability", "money quantity text availability date", "What additional commercial condition matters?"]
+  },
+  "3": {
+    "feature.action": ["capability action", "availability", "Which action is available, conditional or explicitly excluded on each plan?"],
+    "feature.method": ["capability action", "text", "How is the action performed?"],
+    "feature.limit": ["capability meter", "quantity text", "What limit applies to this capability?"],
+    "feature.requirement": ["capability", "text", "What prerequisites or add-ons are required?"],
+    "feature.fee": ["capability", "money closed_price text", "What does the add-on cost?"],
+    "feature.stage": ["capability", "text", "Is it generally available, in beta or only announced?"],
+    "feature.detail": ["capability", "availability text quantity date", "What additional constraint affects usage?"]
+  },
+  "4": {
+    "integration.connection": ["system", "availability", "Which systems can be connected?"],
+    "integration.action": ["system object action", "availability", "What object can be read, sent, created or updated, in which direction and on which plan?"],
+    "integration.mode": ["system object action", "text", "Is the action manual, automatic or both?"],
+    "integration.method": ["system", "text", "Is it native, an add-on, a connector or custom API work?"],
+    "integration.fee": ["system", "money closed_price text", "Which plan or extra payment is required?"],
+    "integration.detail": ["system capability", "availability text quantity date", "What other integration constraint matters?"]
+  },
+  "5": {
+    "security.document": ["document", "text", "What document or assurance is published?"],
+    "security.issuer": ["document", "text", "Who issued it?"],
+    "security.scope": ["document", "text", "Which entity, product and controls does it cover?"],
+    "security.validity": ["document", "date text", "What dates or audit period apply?"],
+    "security.hosting": ["", "text", "Where can the data be stored?"],
+    "security.processing": ["", "text", "How, where and by whom is data processed?"],
+    "security.restriction": ["", "text availability", "What restrictions or exceptions apply?"],
+    "security.detail": ["capability", "availability text quantity date", "What other control matters?"]
+  },
+  "6": {
+    "implementation.requirement": ["", "text", "What is required to start?"],
+    "implementation.owner": ["action", "text", "Who performs setup at each stage?"],
+    "implementation.migration": ["", "text availability", "Who migrates what data and how?"],
+    "implementation.duration": ["action", "quantity text", "How long does this stage take?"],
+    "implementation.assistance": ["", "availability text", "Which vendor services are included?"],
+    "implementation.fee": ["action", "money closed_price text", "What is charged for this service?"],
+    "implementation.detail": ["capability", "availability text quantity date", "What else affects rollout?"]
+  },
+  "7": {
+    "support.channel": ["channel", "availability", "Which channels are available on each plan?"],
+    "support.hours": ["channel", "text", "What hours, time zone and days apply?"],
+    "support.language": ["", "text", "Which support languages are offered?"],
+    "support.staffing": ["", "text", "Is support shared or is a manager dedicated?"],
+    "support.response_time": ["channel", "quantity text", "What response time is advertised for this plan?"],
+    "support.sla": ["channel", "quantity text availability", "What response time is contractually guaranteed and for which severity?"],
+    "support.detail": ["capability", "availability text quantity date", "What other service condition matters?"]
+  },
+  "8": {
+    "customer.uses": ["", "event", "Who is documented as using the product?"],
+    "customer.evaluated": ["", "event", "Who only evaluated which options?"],
+    "customer.chose": ["", "event", "Who chose it over which candidates?"],
+    "customer.switched": ["", "event", "Who migrated from which product to which other one?"],
+    "customer.left": ["", "event", "Who stopped using it?"],
+    "case.reason": ["document", "text", "Why did this customer decide?"],
+    "case.outcome": ["document", "text quantity", "What outcome was reported for this customer?"],
+    "case.period": ["document", "date text", "Which period does the customer result cover?"],
+    "review.context": ["document", "text", "Who reviewed it, in what context and when?"],
+    "review.opinion": ["document", "text", "What was the reviewer's experience?"],
+    "rating.score": ["document", "quantity text", "What rating and scale are reported?"],
+    "rating.sample": ["document", "quantity", "How many reviews are in the sample?"],
+    "rating.date": ["document", "date", "As of what date?"],
+    "reputation.detail": ["capability", "text quantity date", "What other evidence affects reputation?"]
+  },
+  "9": {
+    "source.fragment": ["", "source", "Which public URL and passage support this answer?"],
+    "source.origin": ["", "source", "Who authored it, in which material, and when was it published if known?"],
+    "source.applicability": ["", "source", "What scope and validity dates are stated?"],
+    "source.check": ["", "source", "Who checked it, in which run and when?"]
+  }
+}

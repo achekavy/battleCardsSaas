@@ -1,0 +1,75 @@
+{
+  "module": {"platform":["Platform"],"developer-api":["Developer API"]},
+  "capability": {
+    "visitor-identification":["Visitor identification","Website visitor identification"],
+    "crm-sync":["CRM sync","CRM synchronization"],
+    "automation":["Automation","Automations"],
+    "data-export":["Data export"],
+    "sso":["Single sign-on","SSO"],
+    "audit-log":["Audit log","Audit trail"],
+    "gamification":["Gamification"],
+    "loyalty":["Loyalty"],
+    "onboarding":["Onboarding"]
+  },
+  "system": {
+    "hubspot":["HubSpot","HubSpot CRM"],
+    "salesforce":["Salesforce"],
+    "slack":["Slack"],
+    "ga4":["Google Analytics 4","GA4"],
+    "zapier":["Zapier"]
+  },
+  "object": {
+    "company":["Company","Companies"],
+    "contact":["Contact","Contacts"],
+    "lead":["Lead","Leads"],
+    "deal":["Deal","Deals"],
+    "visit":["Visit","Visits"]
+  },
+  "action": {
+    "identify":["Identify"],
+    "send-to":["Send to","Push to"],
+    "read-from":["Read from","Fetch from"],
+    "create-in":["Create in","Add a new record in"],
+    "update-in":["Update in"],
+    "import-from":["Import from"],
+    "export":["Export"],
+    "sync":["Sync","Synchronize","Synchronise"],
+    "install":["Install","Installation"],
+    "configure":["Configure","Configuration"],
+    "migrate":["Migrate","Migration"],
+    "go-live":["Go live","Production launch"]
+  },
+  "mode": {"manual":["Manual","Manually","On click"],"automatic":["Automatic","Automatically"]},
+  "method": {
+    "native":["Native","Built-in"],
+    "add-on":["Add-on","Add on"],
+    "connector":["Third-party connector","Via intermediary"],
+    "api":["API","Custom API work"]
+  },
+  "meter": {
+    "seat":["Seat","Seats"],
+    "user":["User","Users"],
+    "account":["Account","Accounts"],
+    "identified-company":["Identified company","Identified companies"],
+    "unique-visitor":["Unique visitor","Unique visitors"],
+    "api-call":["API call","API calls"],
+    "credit":["Credit","Credits"],
+    "employee":["Employee","Employees"],
+    "review":["Review","Reviews"],
+    "minute":["Minute","Minutes","min"],
+    "hour":["Hour","Hours","hr"],
+    "day":["Day","Days"],
+    "business-day":["Business day","Business days"],
+    "month":["Month","Months"],
+    "percent":["Percent","%"]
+  },
+  "document": {
+    "soc-2-type-ii":["SOC 2 Type II","SOC 2 Type 2"],
+    "iso-27001":["ISO 27001","ISO/IEC 27001"],
+    "dpa":["Data processing agreement","DPA"],
+    "sla":["Service level agreement","SLA"]
+  },
+  "channel": {"chat":["Chat","Live chat"],"email":["Email","E-mail"],"phone":["Phone","Telephone"],"ticket":["Ticket","Support ticket"]},
+  "region": {"us":["United States","US","USA"],"eu":["European Union","EU"],"uk":["United Kingdom","UK"],"eea":["European Economic Area","EEA"]},
+  "customerType": {"new-customer":["New customer","New customers"],"existing-customer":["Existing customer","Existing customers"],"nonprofit":["Nonprofit","Non-profit"]}
+}
