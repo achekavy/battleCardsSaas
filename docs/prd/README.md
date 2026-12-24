@@ -45,7 +45,7 @@
 | [Первые батлкарты по домену](market-knowledge/domain-preview.md) | Черновик, 23.12.2026 | [Батлкарты из двух профилей](market-knowledge/battlecards-from-profiles.md) | Opus 5.5 max, включая эксперимент со скоростью | Opus 5.5 high |
 | [Ночная проверка и автоматический выпуск](market-knowledge/nightly-refresh.md) | Черновик, 23.12.2026 | [Батлкарты из двух профилей](market-knowledge/battlecards-from-profiles.md) и [первые батлкарты по домену](market-knowledge/domain-preview.md) для проверки разового запроса | Opus 5.5 max | Opus 5.5 high |
 
-Архитектура эпика и договорённости между частями — [docs/design/market-knowledge-architecture.md](../design/market-knowledge-architecture.md), черновик от 24.12.2026: ждёт решений владельца Р1–Р3. Для review каждого task — Opus 5.5 high. Для допуска реальных команд к приватным материалам нужен «Сервер и аккаунты» из [бэклога](../backlog.md).
+Архитектура эпика и договорённости между частями — [docs/design/market-knowledge-architecture.md](../design/market-knowledge-architecture.md), согласована 24.12.2026, решения владельца — [0007](../decisions/0007-market-knowledge-architecture.md). Для review каждого task — Opus 5.5 high. Для допуска реальных команд к приватным материалам нужен «Сервер и аккаунты» из [бэклога](../backlog.md).
 
 ## Старые номера PRD
 
