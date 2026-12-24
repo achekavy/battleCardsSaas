@@ -1,6 +1,6 @@
 # Технический дизайн «Батлкарты из двух профилей»
 
-> **Черновик от 24.12.2026.** [PRD](../prd/market-knowledge/battlecards-from-profiles.md) и дизайн ждут согласования целиком. Владелец принял пять решений ниже. Реализация зависит от [профиля продукта](product-profile.md), его код ещё не готов.
+> **Утверждён 24.12.2026.** [PRD](../prd/market-knowledge/battlecards-from-profiles.md) и дизайн согласованы владельцем. Реализация зависит от [профиля продукта](product-profile.md), его код ещё не готов.
 >
 > [Обзор эпика](../prd/market-knowledge/00-overview.md) · [Архитектура](market-knowledge-architecture.md) · [Решения 0006](../decisions/0006-market-knowledge.md) и [0007](../decisions/0007-market-knowledge-architecture.md) · [Стандарт](../battlecard-standard.md) · [Критерии](../market-knowledge-criteria.md)
 >

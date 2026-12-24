@@ -1,6 +1,6 @@
 # Технический дизайн «Ночная проверка и автоматический выпуск»
 
-> **Черновик от 24.12.2026.** [PRD](../prd/market-knowledge/nightly-refresh.md) — тоже черновик. Решения Р1–Р5 владелец принял 24.12.2026 — [решение 0008](../decisions/0008-nightly-refresh.md). Уточнения режима `recheck` по Р1 и Р2 внесены в [дизайн профиля](product-profile.md). Платная проверка реальных ночей не запланирована: владелец решит сам. Реализация зависит от [профиля](product-profile.md), [пары](battlecards-from-profiles.md) и [домена](domain-preview.md). Кода этих PRD пока нет.
+> **Утверждён 24.12.2026.** [PRD](../prd/market-knowledge/nightly-refresh.md) и дизайн согласованы владельцем. Решения Р1–Р5 зафиксированы 24.12.2026 — [решение 0008](../decisions/0008-nightly-refresh.md). Уточнения режима `recheck` по Р1 и Р2 внесены в [дизайн профиля](product-profile.md). Платная проверка реальных ночей не запланирована: владелец решит сам. Реализация зависит от [профиля](product-profile.md), [пары](battlecards-from-profiles.md) и [домена](domain-preview.md). Кода этих PRD пока нет.
 >
 > [Обзор эпика](../prd/market-knowledge/00-overview.md) · [Архитектура](market-knowledge-architecture.md) · [Решения 0006](../decisions/0006-market-knowledge.md) и [0007](../decisions/0007-market-knowledge-architecture.md) · [Критерии базы](../market-knowledge-criteria.md) · [Стандарт](../battlecard-standard.md) · [Эксперимент 0008](../experiments/0008-nightly-watch.md)
 >
