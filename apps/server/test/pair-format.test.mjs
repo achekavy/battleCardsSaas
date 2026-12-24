@@ -55,7 +55,7 @@ const cases = [
     key: "leadfeeder",
     cards: control.map((card, index) => (index === 0 ? { ...card, sources: [{ ...card.sources[0], checkedAt: "2026-02-30" }] } : card)),
     js: "/0/sources/0/checkedAt must match format \"date\"",
-    py: "$[0].sources[0].checkedAt",
+    py: "$[0].sources[0].checkedAt: '2026-02-30' is not a 'date'",
   },
   {
     name: "extra field",
@@ -80,23 +80,86 @@ const cases = [
     key: "leadfeeder",
     cards: control.map((card, index) => (index === 0 ? { ...card, say: Array.from({ length: 31 }, (_, n) => `word${n}`).join(" ") } : card)),
     js: "/0/say must match pattern",
-    py: "$[0].say",
+    py: ["$[0].say: 'word0 word1", "word30' does not match"],
   },
   {
     name: "two questions in ask",
     key: "leadfeeder",
     cards: control.map((card, index) => (index === 0 ? { ...card, ask: "Which plan did they quote? And when?" } : card)),
     js: "/0/ask must match pattern",
-    py: "$[0].ask",
+    py: "$[0].ask: 'Which plan did they quote? And when?' does not match",
+  },
+  // Other examples from "Проверка кодом", item 4.
+  {
+    name: "feature on another topic",
+    key: "leadfeeder",
+    cards: control.map((card, index) => (index === 1 ? { ...card, feature: "free-plan" } : card)),
+    js: "/1 must NOT be valid",
+    py: ["$[1]: {", "should not be valid under {'required': ['feature']}"],
+  },
+  {
+    name: "four lead replies",
+    key: "leadfeeder",
+    cards: control.map((card, index) => (index === 0 ? { ...card, leadSays: card.leadSays.slice(0, 4) } : card)),
+    js: "/0/leadSays must NOT have fewer than 5 items",
+    py: ["$[0].leadSays: [", "is too short"],
+  },
+  {
+    name: "four points",
+    key: "leadfeeder",
+    cards: control.map((card, index) => (index === 0 ? { ...card, points: [...card.points, "One more", "And another"].slice(0, 4) } : card)),
+    js: "/0/points must NOT have more than 3 items",
+    py: ["$[0].points: [", "is too long"],
+  },
+  {
+    name: "title without quotes",
+    key: "leadfeeder",
+    cards: control.map((card, index) => (index === 0 ? { ...card, title: card.title.slice(1, -1) } : card)),
+    js: "/0/title must match pattern",
+    py: ["$[0].title: \"We're looking at Leadfeeder too\" does not match"],
+  },
+  // Python's \s also matches U+001C-U+001F and U+0085, JavaScript's does not:
+  // without the extra rule these two passed here and failed in validate.py.
+  {
+    name: "31 words joined by U+001C",
+    key: "leadfeeder",
+    cards: control.map((card, index) => (index === 0 ? { ...card, say: Array.from({ length: 31 }, (_, n) => `word${n}`).join("\u001c") } : card)),
+    js: "/0/say has a control character",
+    py: ["$[0].say: 'word0\\x1cword1", "does not match"],
+  },
+  {
+    name: "blank point made of U+0085",
+    key: "leadfeeder",
+    cards: control.map((card, index) => (index === 0 ? { ...card, points: ["\u0085", card.points[1]] } : card)),
+    js: "/0/points/0 has a control character",
+    py: "$[0].points[0]: '\\x85' does not match '\\\\S'",
   },
 ];
+
+// Ajv follows ECMA-262 regexes, Python's re is looser in these spots. The server
+// keeps the stricter result while validate.py accepts the same file.
+const serverStricter = [
+  { name: "ID with trailing newline", cards: control.map((card, index) => (index === 1 ? { ...card, id: `${card.id}\n` } : card)), js: "/1/id must match pattern" },
+  { name: "ask with trailing newline", cards: control.map((card, index) => (index === 0 ? { ...card, ask: `${card.ask}\n` } : card)), js: "/0/ask must match pattern" },
+  { name: "carriage return in title", cards: control.map((card, index) => (index === 0 ? { ...card, title: "\"Both\rsides\"" } : card)), js: "/0/title must match pattern" },
+  { name: "point made of U+FEFF", cards: control.map((card, index) => (index === 0 ? { ...card, points: ["﻿", card.points[1]] } : card)), js: "/0/points/0 must match pattern" },
+];
+
+// The validator compares the file stem with the ID prefix, so each case gets its own folder.
+async function validatorRun(directory, name, key, cards) {
+  const folder = join(directory, name.replace(/[^a-z0-9]+/gi, "-"));
+  await mkdir(folder);
+  const file = join(folder, `${key}.json`);
+  await writeFile(file, JSON.stringify(cards));
+  return runValidator(file);
+}
 
 test("the control set and every negative case agree with validate.py", async (t) => {
   const directory = await realpath(await mkdtemp(join(tmpdir(), "pair-format-")));
   t.after(() => rm(directory, { recursive: true, force: true }));
   assert.ok(relative(root, directory).startsWith(".."), "temporary files must stay outside the repository");
 
-  for (const [index, entry] of cases.entries()) {
+  for (const entry of cases) {
     const result = checkCardFormat(entry.key, entry.cards);
     if (entry.js === null) {
       assert.deepEqual(result, { empty: false, formatErrors: [] }, entry.name);
@@ -107,15 +170,25 @@ test("the control set and every negative case agree with validate.py", async (t)
       assert.ok(result.formatErrors.some((error) => error.startsWith(entry.js)), `${entry.name}: ${JSON.stringify(result.formatErrors)}`);
     }
 
-    // The validator compares the file stem with the ID prefix, so each case gets its own folder.
-    const file = join(directory, String(index), `${entry.key}.json`);
-    await mkdir(join(directory, String(index)));
-    await writeFile(file, JSON.stringify(entry.cards));
-    const python = await runValidator(file);
+    const python = await validatorRun(directory, entry.name, entry.key, entry.cards);
     const accepted = entry.js === null;
     assert.equal(python.code, accepted ? 0 : 1, `${entry.name}: exit code\n${python.stdout}`);
-    assert.ok(python.stdout.includes(entry.py), `${entry.name}: expected "${entry.py}" in\n${python.stdout}`);
+    for (const reason of [entry.py].flat()) {
+      assert.ok(python.stdout.includes(reason), `${entry.name}: expected "${reason}" in\n${python.stdout}`);
+    }
     assert.equal(result.formatErrors.length === 0 && !result.empty, accepted, `${entry.name}: both must agree`);
+  }
+});
+
+test("where regexes differ, the server stays stricter than validate.py", async (t) => {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), "pair-format-")));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+
+  for (const entry of serverStricter) {
+    const result = checkCardFormat("leadfeeder", entry.cards);
+    assert.ok(result.formatErrors.some((error) => error.startsWith(entry.js)), `${entry.name}: ${JSON.stringify(result.formatErrors)}`);
+    const python = await validatorRun(directory, entry.name, "leadfeeder", entry.cards);
+    assert.equal(python.code, 0, `${entry.name}: validate.py rejects it now, move the case to the shared list\n${python.stdout}`);
   }
 });
 

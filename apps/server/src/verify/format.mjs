@@ -11,6 +11,20 @@ const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false }
 addFormats(ajv);
 const validateCards = ajv.compile(JSON.parse(readFileSync(schemaUrl, "utf8")));
 
+// Python's \s also matches U+001C-U+001F and U+0085, JavaScript's does not.
+// With them the same schema pattern can pass here and fail in validate.py
+// (31 words joined by U+001C, a blank point), so the server rejects them.
+// Other regex differences only make Ajv stricter: trailing "\n" before "$",
+// "\r" for ".", and U+FEFF as whitespace.
+const pythonOnlySpace = /[\u001c-\u001f\u0085]/u;
+
+function* strings(value, path) {
+  if (typeof value === "string") yield [path, value];
+  else if (value !== null && typeof value === "object") {
+    for (const [key, item] of Object.entries(value)) yield* strings(item, `${path}/${key}`);
+  }
+}
+
 function schemaIssue(error) {
   const property = error.params.missingProperty ?? error.params.additionalProperty;
   const path = `${error.instancePath}${property === undefined ? "" : `/${property}`}` || "/";
@@ -36,6 +50,9 @@ export function checkCardFormat(competitorKey, cards) {
     card.sources.forEach((source, position) => {
       if (source.kind !== "public") formatErrors.push(`/${index}/sources/${position}/kind must be public`);
     });
+    for (const [path, text] of strings(card, `/${index}`)) {
+      if (pythonOnlySpace.test(text)) formatErrors.push(`${path} has a control character that validate.py reads as whitespace`);
+    }
   });
   if (cards.filter((card) => card.topic === "summary").length > 1) formatErrors.push("/ has more than one summary card");
   return { empty: false, formatErrors };
