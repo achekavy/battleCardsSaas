@@ -14,6 +14,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["materialKey", "locator", "verdict"],
+        "$ref": "material-draft.schema.json#/$defs/locatorFitsMaterial",
         "properties": {
           "materialKey": { "$ref": "material-draft.schema.json#/$defs/materialKey" },
           "locator": { "$ref": "material-draft.schema.json#/$defs/locator" },

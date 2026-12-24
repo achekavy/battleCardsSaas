@@ -57,10 +57,61 @@ function duplicateIssue(items, keyOf, path, field) {
 
 const address = (item) => `${item.materialKey}\u0000${item.locator}`;
 
+// Returns an issue when a value is not in the allowed set.
+const memberIssue = (allowed, value, path, message) => (allowed(value) ? null : { path, message });
+
+// A "@start-end" suffix is a half-open range of one claim, so it cannot be empty.
+function spanIssues(items, path) {
+  return (items ?? []).flatMap((item, index) => {
+    const located = item.locator === undefined
+      ? (item.locators ?? []).map((locator, n) => [locator, `${path}/${index}/locators/${n}`])
+      : [[item.locator, `${path}/${index}/locator`]];
+    return located.map(([locator, at]) => {
+      const span = /@(\d+)-(\d+)$/.exec(locator);
+      return span && Number(span[1]) >= Number(span[2]) ? { path: at, message: "must be a non-empty range" } : null;
+    });
+  });
+}
+
+// Cards of a pair carry its competitor key as their id prefix.
+const ownCard = (competitorKey) => (id) => id.startsWith(`${competitorKey}.`);
+
+// A pair request reads or rebuilds only the shared brief and this pair.
+function pairMaterial(competitorKey) {
+  return (key) => key === "brief" || key === `doc:${competitorKey}` || ownCard(competitorKey)(key);
+}
+
+// Links, calculations and questions refer only to parts of the same draft.
+function draftReferenceIssues(draft) {
+  const materials = new Set([
+    ...(draft.brief ? ["brief"] : []),
+    ...(draft.document ? [`doc:${draft.competitorKey}`] : []),
+    ...(draft.cards ?? []).map((card) => card.id),
+  ]);
+  const calculations = new Set(draft.calculations.map((calculation) => calculation.key));
+  const questions = new Set(draft.questions.map((question) => question.key));
+  return [
+    ...(draft.cards ?? []).map((card, index) =>
+      memberIssue(ownCard(draft.competitorKey), card.id, `/cards/${index}/id`, "must start with the competitor key")),
+    ...draft.theses.flatMap((thesis, index) => [
+      memberIssue((key) => materials.has(key), thesis.materialKey, `/theses/${index}/materialKey`, "must name a material of this draft"),
+      thesis.calculationKey === undefined ? null : memberIssue((key) => calculations.has(key), thesis.calculationKey,
+        `/theses/${index}/calculationKey`, "must name a calculation of this draft"),
+    ]),
+    ...draft.topicGaps.flatMap((gap, index) => gap.questionKeys.map((key, n) =>
+      memberIssue((value) => questions.has(value), key, `/topicGaps/${index}/questionKeys/${n}`, "must name a question of this draft"))),
+  ];
+}
+
 const extraChecks = {
   ComparisonRequest: (message) => [
     duplicateIssue(message.current?.cards, (card) => card.id, "/current/cards", "id"),
     duplicateIssue(message.targets, (target) => target.materialKey, "/targets", "materialKey"),
+    ...(message.current?.cards ?? []).map((card, index) => memberIssue(ownCard(message.competitor.key), card.id,
+      `/current/cards/${index}/id`, "must start with the competitor key")),
+    ...(message.targets ?? []).map((target, index) => memberIssue(pairMaterial(message.competitor.key), target.materialKey,
+      `/targets/${index}/materialKey`, "must name the brief or a material of this pair")),
+    ...spanIssues(message.targets, "/targets"),
   ],
   MaterialDraft: (message) => [
     duplicateIssue(message.brief?.sections, (section) => section.n, "/brief/sections", "n"),
@@ -71,14 +122,25 @@ const extraChecks = {
     ...message.calculations.map((calculation, index) =>
       duplicateIssue(calculation.inputs, (input) => input.name, `/calculations/${index}/inputs`, "name")),
     duplicateIssue(message.questions, (question) => question.key, "/questions", "key"),
+    ...draftReferenceIssues(message),
+    ...spanIssues(message.theses, "/theses"),
   ],
-  VerificationResult: (message) => [duplicateIssue(message.theses, address, "/theses", "locator")],
+  VerificationResult: (message) => [
+    duplicateIssue(message.theses, address, "/theses", "locator"),
+    ...spanIssues(message.theses, "/theses"),
+  ],
   Release: (message) => [
     duplicateIssue(message.competitors, (competitor) => competitor.key, "/competitors", "key"),
     ...message.competitors.map((competitor, index) =>
       duplicateIssue(competitor.cards, (card) => card.id, `/competitors/${index}/cards`, "id")),
+    ...message.competitors.flatMap((competitor, index) => competitor.cards.map((card, n) => memberIssue(ownCard(competitor.key),
+      card.id, `/competitors/${index}/cards/${n}/id`, "must start with the competitor key"))),
   ],
-  RebuildJob: (message) => [duplicateIssue(message.targets, (target) => target.materialKey, "/targets", "materialKey")],
+  RebuildJob: (message) => [
+    duplicateIssue(message.targets, (target) => target.materialKey, "/targets", "materialKey"),
+    ...spanIssues(message.targets, "/targets"),
+    ...spanIssues(message.unsafe, "/unsafe"),
+  ],
 };
 
 // Validates without coercion, defaults or field removal: the same object is

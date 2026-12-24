@@ -101,7 +101,7 @@ const pairDraft = {
     { materialKey: "doc:rival", locator: "s5", claimVersionIds: ["cv-a-price"], calculationKey: "seller-annual" },
     { materialKey: "rival.integrations.hubspot", locator: "points[0]@0-27", claimVersionIds: ["cv-a-crm"] },
     { materialKey: "rival.integrations.hubspot", locator: "points[0]@29-52", claimVersionIds: ["cv-a-crm-scale"] },
-    { materialKey: "rival.feature.known-visitor", locator: "s8", claimVersionIds: [], eventIds: ["event-waylay"] },
+    { materialKey: "rival.feature.known-visitor", locator: "points[1]", claimVersionIds: [], eventIds: ["event-waylay"] },
     { materialKey: "doc:rival", locator: "s1", claimVersionIds: [], assumption: "Main job inferred from both profiles" },
   ],
   calculations: [{
@@ -194,6 +194,7 @@ test("valid pair messages pass unchanged", () => {
     [validateMaterialDraft, pairDraft],
     [validateMaterialDraft, emptyPairDraft],
     [validateMaterialDraft, { ...clone(briefDraft), state: "not_ready", notReadyReason: "No usable seller evidence yet." }],
+    [validateMaterialDraft, { draftId: "draft-brief-empty", workspaceId: "ws-1", theses: [], calculations: [], topicGaps: [], questions: [], basis: { sellerAsOf: "2026-12-24" }, state: "not_ready", notReadyReason: "No usable seller evidence yet." }],
     [validateVerificationResult, verification],
     [validateVerificationResult, { draftId: "d", pass: false, formatErrors: ["/cards/0/say must have at most 30 words"], theses: [{ materialKey: "rival.price.volume", locator: "ask", verdict: "unsupported", note: "Implies savings without a calculation." }] }],
     [validateRelease, release],
@@ -418,8 +419,84 @@ test("requests and jobs reject ambiguous competitors and empty groups", () => {
   rejectsAt(validateRebuildJob, emptyLocators, "/targets/0/locators");
 
   const repeatedTarget = clone(rebuildJobs.targets);
-  repeatedTarget.targets[1].materialKey = "brief";
+  repeatedTarget.targets[1] = { materialKey: "brief", locators: ["s3"] };
   rejectsAt(validateRebuildJob, repeatedTarget, "/targets/1/materialKey");
 
   rejectsAt(validateRebuildJob, { ...clone(rebuildJobs.targets), changeIds: [] }, "/changeIds");
+});
+
+test("addresses fit their material and claim ranges are not empty", () => {
+  const cardWithSection = clone(pairDraft);
+  cardWithSection.theses[3].locator = "s8";
+  rejectsAt(validateMaterialDraft, cardWithSection, "/theses/3/locator");
+
+  const documentWithCardField = clone(pairDraft);
+  documentWithCardField.theses[0].locator = "say";
+  rejectsAt(validateMaterialDraft, documentWithCardField, "/theses/0/locator");
+
+  const pointOutOfRange = clone(pairDraft);
+  pointOutOfRange.theses[1].locator = "points[3]";
+  rejectsAt(validateMaterialDraft, pointOutOfRange, "/theses/1/locator");
+
+  const emptyRange = clone(pairDraft);
+  emptyRange.theses[1].locator = "points[0]@27-27";
+  rejectsAt(validateMaterialDraft, emptyRange, "/theses/1/locator");
+
+  const reversedRange = clone(partialRequest);
+  reversedRange.targets[0].locators[1] = "s2@41-0";
+  rejectsAt(validateComparisonRequest, reversedRange, "/targets/0/locators/1");
+
+  const targetWithCardField = clone(partialRequest);
+  targetWithCardField.targets[0].locators[0] = "ask";
+  rejectsAt(validateComparisonRequest, targetWithCardField, "/targets/0/locators/0");
+
+  const unsafeWithSection = clone(rebuildJobs.targets);
+  unsafeWithSection.unsafe[0].locator = "s2";
+  rejectsAt(validateRebuildJob, unsafeWithSection, "/unsafe/0/locator");
+
+  const verdictWithSection = clone(verification);
+  verdictWithSection.theses[1].locator = "s5";
+  rejectsAt(validateVerificationResult, verdictWithSection, "/theses/1/locator");
+});
+
+test("messages refer only to their own pair and draft", () => {
+  const sellerFactInPair = clone(pairDraft);
+  sellerFactInPair.theses[0].materialKey = "brief";
+  rejectsAt(validateMaterialDraft, sellerFactInPair, "/theses/0/materialKey");
+
+  const otherPairDocument = clone(pairDraft);
+  otherPairDocument.theses[0].materialKey = "doc:other";
+  rejectsAt(validateMaterialDraft, otherPairDocument, "/theses/0/materialKey");
+
+  const cardOutsideDraft = clone(pairDraft);
+  cardOutsideDraft.theses[1].materialKey = "rival.price.volume";
+  rejectsAt(validateMaterialDraft, cardOutsideDraft, "/theses/1/materialKey");
+
+  const documentLinkInBrief = clone(briefDraft);
+  documentLinkInBrief.theses[0].materialKey = "doc:rival";
+  rejectsAt(validateMaterialDraft, documentLinkInBrief, "/theses/0/materialKey");
+
+  const otherCompetitorCard = clone(pairDraft);
+  otherCompetitorCard.cards[1].id = "other.feature.known-visitor";
+  rejectsAt(validateMaterialDraft, otherCompetitorCard, "/cards/1/id");
+
+  const missingCalculation = clone(pairDraft);
+  missingCalculation.theses[0].calculationKey = "seller-monthly";
+  rejectsAt(validateMaterialDraft, missingCalculation, "/theses/0/calculationKey");
+
+  const missingQuestion = clone(pairDraft);
+  missingQuestion.topicGaps[0].questionKeys = ["q-2"];
+  rejectsAt(validateMaterialDraft, missingQuestion, "/topicGaps/0/questionKeys/0");
+
+  const otherPairTarget = clone(partialRequest);
+  otherPairTarget.targets[1].materialKey = "other.integrations.hubspot";
+  rejectsAt(validateComparisonRequest, otherPairTarget, "/targets/1/materialKey");
+
+  const otherPairCurrent = clone(partialRequest);
+  otherPairCurrent.current.cards[0].id = "other.integrations.hubspot";
+  rejectsAt(validateComparisonRequest, otherPairCurrent, "/current/cards/0/id");
+
+  const releaseOtherCard = clone(release);
+  releaseOtherCard.competitors[0].cards[0].id = "other.integrations.hubspot";
+  rejectsAt(validateRelease, releaseOtherCard, "/competitors/0/cards/0/id");
 });
