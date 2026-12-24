@@ -105,7 +105,9 @@
         "text": { "$ref": "common.schema.json#/$defs/text" },
         "kind": { "anyOf": [{ "$ref": "common.schema.json#/$defs/gapKind" }, { "const": "unchecked" }] },
         "checked": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/text" } }
-      }
+      },
+      "if": { "properties": { "kind": { "const": "unchecked" } } },
+      "then": { "properties": { "checked": { "type": "array", "maxItems": 0 } } }
     },
     "event": {
       "type": "object",

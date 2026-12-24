@@ -19,10 +19,9 @@
     "gaps": { "type": "array", "items": { "$ref": "#/$defs/gap" } },
     "mentions": { "type": "array", "items": { "$ref": "#/$defs/productMention" } }
   },
-  "oneOf": [
-    { "required": ["productId"] },
-    { "required": ["identity"] }
-  ],
+  "$comment": "An identify run can report attempts without a resolved target. Check the target against the actual task mode during intake.",
+  "if": { "required": ["identity"] },
+  "then": { "properties": { "productId": false } },
   "$defs": {
     "textList": {
       "type": "array",

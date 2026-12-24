@@ -88,14 +88,37 @@ test("research tasks use mode-specific inputs and keep the budgets unchanged", (
   rejectsAt(validateResearchTask, { ...research, budget: { ...baseTask.budget, deadline: "2026-03-01T10:00:00+01:00" } }, "/budget/deadline");
 });
 
-test("a finding batch accepts empty lists and exactly one product target", () => {
+test("research scopes are nonempty when present and may be combined", () => {
+  const research = { ...baseTask, mode: "research", productId: "p1", sections: [2], questionIds: ["q1"] };
+  assert.strictEqual(validateResearchTask(research), research);
+  rejectsAt(validateResearchTask, { ...research, sections: [] }, "/sections");
+  rejectsAt(validateResearchTask, { ...research, questionIds: [] }, "/questionIds");
+});
+
+test("a finding batch accepts empty lists and rejects conflicting product targets", () => {
   assert.strictEqual(validateFindingBatch(batch), batch);
   const { productId, ...identifyBatch } = batch;
   assert.deepEqual(validateFindingBatch({ ...identifyBatch, identity }).identity, identity);
-  assert.throws(() => validateFindingBatch(identifyBatch), /FindingBatch/);
-  assert.throws(() => validateFindingBatch({ ...batch, identity }), /FindingBatch/);
+  rejectsAt(validateFindingBatch, { ...batch, identity }, "/productId");
   rejectsAt(validateFindingBatch, { ...batch, pages: undefined }, "/pages");
   rejectsAt(validateFindingBatch, { ...batch, claims: [claim, { ...claim, vendorWording: "Changed" }] }, "/claims/1/key");
+});
+
+test("an unsuccessful identification can report attempts before a product is known", () => {
+  const { productId, ...identifyBatch } = batch;
+  const failed = {
+    ...identifyBatch,
+    attempts: [{
+      key: "a1",
+      url: "https://example.com/",
+      scope: ["1"],
+      startedAt: time,
+      finishedAt: "2026-03-01T09:00:03Z",
+      outcome: "unreachable",
+      error: "timeout",
+    }],
+  };
+  assert.strictEqual(validateFindingBatch(failed), failed);
 });
 
 test("claims have a closed structure and all six value types", () => {
@@ -116,6 +139,8 @@ test("claims have a closed structure and all six value types", () => {
   rejectsAt(validateFindingBatch, {
     ...batch, claims: [{ ...claim, evidenceKeys: [] }],
   }, "/claims/0/evidenceKeys");
+  const { evidenceKeys, ...claimWithoutEvidence } = claim;
+  rejectsAt(validateFindingBatch, { ...batch, claims: [claimWithoutEvidence] }, "/claims/0/evidenceKeys");
   rejectsAt(validateFindingBatch, {
     ...batch, claims: [{ ...claim, conditions: "Paid plan" }],
   }, "/claims/0/conditions");
@@ -148,6 +173,9 @@ test("known output and question fields stay closed", () => {
   const snapshot = { productId: "p1", name: "Product", formerNames: [], vendor: { id: "v1", name: "Example" }, domains: [], asOf: "2026-03-01", sections, events: [] };
   assert.strictEqual(validateProfileSnapshot(snapshot), snapshot);
   rejectsAt(validateProfileSnapshot, { ...snapshot, sections: [...sections.slice(0, 8), sections[0]] }, "/sections/8/n");
+  const withCheckedGap = structuredClone(snapshot);
+  withCheckedGap.sections[0].gaps[0].checked.push("https://example.com/");
+  rejectsAt(validateProfileSnapshot, withCheckedGap, "/sections/0/gaps/0/checked");
 });
 
 test("public usage records cannot include workspace data", () => {
@@ -160,4 +188,13 @@ test("public usage records cannot include workspace data", () => {
   const workspaceUsage = { ...usage, purpose: "build", workspaceId: "w1" };
   assert.strictEqual(validateUsageRecord(workspaceUsage), workspaceUsage);
   rejectsAt(validateUsageRecord, { ...usage, costUsd: "0.001" }, "/costUsd");
+});
+
+test("public change triage cannot include a workspace ID", () => {
+  const triage = {
+    at: time, purpose: "triage", model: "test-model", inputTokens: 4, outputTokens: 2,
+    cacheReadTokens: 0, cacheWriteTokens: 0, searches: 0, fetches: 0, batch: false, costUsd: 0.001,
+  };
+  assert.strictEqual(validateUsageRecord(triage), triage);
+  rejectsAt(validateUsageRecord, { ...triage, workspaceId: "w1" }, "/workspaceId");
 });

@@ -24,6 +24,6 @@
     "productId": { "$ref": "common.schema.json#/$defs/id" },
     "workspaceId": { "$ref": "common.schema.json#/$defs/id" }
   },
-  "if": { "properties": { "purpose": { "enum": ["identify", "research", "question", "recheck", "discover"] } } },
+  "if": { "properties": { "purpose": { "enum": ["identify", "research", "question", "recheck", "discover", "triage"] } } },
   "then": { "properties": { "workspaceId": false } }
 }
