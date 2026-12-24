@@ -58,7 +58,7 @@ function statusIssue(status) {
     }
   }
   const { firstCardMs, threeCompetitorsMs } = status.timings;
-  if (threeCompetitorsMs !== undefined && (firstCardMs === undefined || threeCompetitorsMs < firstCardMs)) {
+  if (firstCardMs !== undefined && threeCompetitorsMs !== undefined && threeCompetitorsMs < firstCardMs) {
     return { path: "/timings/threeCompetitorsMs", message: "must not precede firstCardMs" };
   }
   return null;
