@@ -5,7 +5,11 @@ export async function withWorkspace(pool, workspaceId, callback) {
     throw new TypeError("A trusted workspace ID is required");
   }
   return withTransaction(pool, async (client) => {
-    await client.query("SELECT pg_catalog.set_config('app.workspace_id', $1, true)", [workspaceId]);
+    const { rowCount } = await client.query(`
+      SELECT pg_catalog.set_config('app.workspace_id', $1, true)
+      WHERE session_user = 'ws_worker' AND current_user = 'ws_worker'
+    `, [workspaceId]);
+    if (rowCount !== 1) throw new Error("Workspace transactions require the ws_worker login role");
     return callback(client);
   });
 }

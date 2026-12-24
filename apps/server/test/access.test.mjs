@@ -47,7 +47,8 @@ test("PostgreSQL isolates workspaces and database roles", async (t) => {
     const applied = await migrate(owner);
     assert.equal(applied[0], "001-access.sql");
     assert.deepEqual(await migrate(owner), []);
-    const { rows } = await owner.query("SELECT name FROM ops.schema_migration ORDER BY version");
+    const { rows } = await owner.query("SELECT version, name FROM ops.schema_migration ORDER BY version");
+    assert.deepEqual(rows[0], { version: 1, name: "001-access.sql" });
     assert.deepEqual(rows.map(({ name }) => name), applied);
   });
 
@@ -78,6 +79,12 @@ test("PostgreSQL isolates workspaces and database roles", async (t) => {
       );
     });
   }
+
+  await t.test("workspace callbacks require the workspace login role", async () => {
+    await assert.rejects(withWorkspace(owner, "W_A", () => {
+      assert.fail("workspace callback must not run on the migration connection");
+    }), { message: "Workspace transactions require the ws_worker login role" });
+  });
 
   await t.test("catalog confirms ownership, forced policies, and scoped grants", async () => {
     const { rows: [role] } = await owner.query("SELECT current_user AS name");
@@ -187,13 +194,15 @@ test("PostgreSQL isolates workspaces and database roles", async (t) => {
     await assert.rejects(withWorkspace(worker, "W_A", (client) => client.query(
       "UPDATE ws.workspace SET workspace_id = 'X', id = 'X'",
     )), denied);
-    const { rows } = await owner.query("SELECT workspace_id, value FROM ws.access_test_marker");
-    assert.deepEqual(new Map(rows.map(({ workspace_id, value }) => [workspace_id, value])),
-      new Map([...workspaces.keys()].map((id) => [id, marker(id)])));
+    const { rows: roots } = await owner.query("SELECT id, workspace_id, kind FROM ws.workspace ORDER BY id");
+    const expectedIds = [...workspaces.keys()].sort();
+    assert.deepEqual(roots, expectedIds.map((id) => ({ id, workspace_id: id, kind: workspaces.get(id) })));
+    const { rows: markers } = await owner.query("SELECT workspace_id, local_id, value FROM ws.access_test_marker ORDER BY workspace_id");
+    assert.deepEqual(markers, expectedIds.map((id) => ({ workspace_id: id, local_id: "shared", value: marker(id) })));
   });
 
   await t.test("reuse after commit and rollback does not leak context", async () => {
-    const connectionState = "SELECT pg_backend_pid() AS pid, ws.current_workspace_id() AS workspace";
+    const connectionState = "SELECT pg_backend_pid() AS pid, nullif(current_setting('app.workspace_id', true), '') AS workspace";
     const { rows: [initial] } = await worker.query(connectionState);
     assert.equal(initial.workspace, null);
 
