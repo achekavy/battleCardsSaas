@@ -35,6 +35,7 @@ export async function enqueueJob(pool, task, { reason, now = new Date(), runAfte
   if (!reasons.has(reason)) throw new TypeError("Unknown research reason");
   if (task.mode === "discover") throw new Error("Discover is not available");
   const key = workKey(task);
+  const at = instant(now);
   return withTransaction(pool, async (client) => {
     const locks = [`request:${task.taskId}`, `work:${key}`].sort();
     for (const lock of locks) {
@@ -46,6 +47,11 @@ export async function enqueueJob(pool, task, { reason, now = new Date(), runAfte
     );
     if (existing) return existing;
 
+    await client.query(
+      `UPDATE ops.job SET status = 'failed', finished_at = $2, error = 'deadline_exceeded'
+       WHERE work_key = $1 AND status = 'queued' AND deadline <= $2`,
+      [key, at],
+    );
     const { rows: [active] } = await client.query(
       "SELECT id FROM ops.job WHERE work_key = $1 AND status IN ('queued', 'running') FOR UPDATE",
       [key],
@@ -68,7 +74,7 @@ export async function enqueueJob(pool, task, { reason, now = new Date(), runAfte
          request_ids, work_key, reason, created_at
        ) VALUES ($1, 'research', $2, $3, $4, $5, $6, ARRAY[$1]::text[], $7, $8, $9) RETURNING *`,
       [task.taskId, task, task.priority, instant(runAfter), task.budget.deadline,
-        JSON.stringify([key, task.taskId]), key, reason, instant(now)],
+        JSON.stringify([key, task.taskId]), key, reason, at],
     );
     return job;
   });
@@ -86,10 +92,16 @@ export async function claimJob(pool, { now = new Date(), leaseMs = defaultLeaseM
   const at = instant(now);
   return withTransaction(pool, async (client) => {
     await client.query(
-      `UPDATE ops.job SET status = 'failed', finished_at = $1, error = 'deadline_exceeded'
-       WHERE status = 'queued' AND deadline <= $1 AND ($2::text IS NULL OR id = $2)`,
+      `WITH expired AS (
+        SELECT id FROM ops.job
+        WHERE status = 'queued' AND deadline <= $1 AND ($2::text IS NULL OR id = $2)
+        FOR UPDATE SKIP LOCKED
+      )
+      UPDATE ops.job AS j SET status = 'failed', finished_at = $1, error = 'deadline_exceeded'
+      FROM expired WHERE j.id = expired.id`,
       [at, jobId],
     );
+    // Expired running jobs can still be reclaimed to recover a committed receipt.
     const { rows: [job] } = await client.query(
       `WITH candidate AS (
         SELECT id FROM ops.job

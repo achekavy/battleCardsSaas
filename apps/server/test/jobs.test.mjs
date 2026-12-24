@@ -73,6 +73,55 @@ test("public jobs and runs keep leases, requests and receipts independent", asyn
     await finishJob(ops, retried, { status: "done", now: time(5) });
   });
 
+  await t.test("a fresh request does not join an expired queued job", async () => {
+    await enqueueJob(ops, research("expired-original", "p-expired", {
+      budget: { maxSearches: 4, maxFetches: 8, deadline: time(1) },
+    }), create);
+    await enqueueJob(ops, research("fresh-request", "p-expired"), { ...create, now: time(1) });
+
+    const { rows } = await ops.query(
+      "SELECT id, status, request_ids, error FROM ops.job WHERE id = ANY($1) ORDER BY id",
+      [["expired-original", "fresh-request"]],
+    );
+    assert.deepEqual(rows, [
+      { id: "expired-original", status: "failed", request_ids: ["expired-original"], error: "deadline_exceeded" },
+      { id: "fresh-request", status: "queued", request_ids: ["fresh-request"], error: null },
+    ]);
+    const fresh = await claimJob(ops, { now: time(1) });
+    assert.equal(fresh.id, "fresh-request");
+    await finishJob(ops, fresh, { status: "done", now: time(1) });
+  });
+
+  await t.test("a locked expired row does not hold up ready work", async () => {
+    await enqueueJob(ops, research("locked-expired", "p-locked", {
+      budget: { maxSearches: 4, maxFetches: 8, deadline: time(1) },
+    }), create);
+    await enqueueJob(ops, research("ready-while-locked", "p-ready"), create);
+
+    const lock = await ops.connect();
+    const worker = await ops.connect();
+    // Use the second session so lock_timeout applies to the worker's transaction.
+    const workerPool = { connect: async () => ({ query: worker.query.bind(worker), release() {} }) };
+    try {
+      await worker.query("SET lock_timeout = '1s'");
+      await lock.query("BEGIN");
+      await lock.query("SELECT id FROM ops.job WHERE id = 'locked-expired' FOR UPDATE");
+      const claim = await claimJob(workerPool, { now: time(1) });
+      assert.equal(claim.id, "ready-while-locked");
+      await finishJob(ops, claim, { status: "done", now: time(1) });
+    } finally {
+      try {
+        await lock.query("ROLLBACK");
+        await worker.query("RESET lock_timeout");
+      } finally {
+        worker.release();
+        lock.release();
+      }
+    }
+    assert.equal(await claimJob(ops, { now: time(1) }), null);
+    assert.equal((await getJob(ops, "locked-expired")).status, "failed");
+  });
+
   await t.test("an expired worker cannot finish a replacement claim and its receipt is available", async () => {
     const { id } = await enqueueJob(ops, research("receipt", "p6"), create);
     const first = await claimJob(ops, { jobId: id, now: time(1), leaseMs: 1_000 });
@@ -120,5 +169,53 @@ test("public jobs and runs keep leases, requests and receipts independent", asyn
       /workspaceId/,
     );
     await assert.rejects(pools.kb_writer.query("SELECT * FROM ops.job"), { code: "42501" });
+  });
+
+  await t.test("late receipt recovery and job expiry preserve run and usage history", async () => {
+    const task = research("late-receipt", "p-late", {
+      budget: { maxSearches: 1, maxFetches: 1, deadline: time(2) },
+    });
+    await enqueueJob(ops, task, create);
+    const first = await claimJob(ops, { jobId: "late-receipt", now: time(1) });
+    const ids = ["run-late", "batch-late"].values();
+    await beginRun(ops, first, {
+      collector: "checklist@1", now: time(1), generateId: () => ids.next().value,
+    });
+
+    const recoveredClaim = await claimJob(ops, { jobId: "late-receipt", now: time(2) });
+    assert.equal(recoveredClaim.attempts, 2);
+    assert.equal(await beginRun(ops, recoveredClaim, { collector: "checklist@1", now: time(2) }), null);
+    const result = { accepted: true };
+    const { run, receipt } = await findAcceptedRun(ops, "late-receipt", async (batchId, runId) => {
+      assert.equal(batchId, "batch-late");
+      assert.equal(runId, "run-late");
+      return result;
+    });
+    assert.equal(await finishRun(ops, run.id, { status: "done", now: time(2) }), true);
+    assert.equal(await finishJob(ops, recoveredClaim, { status: "done", result: receipt, now: time(2) }), true);
+    assert.deepEqual((await getJob(ops, "late-receipt")).result, result);
+
+    const usage = {
+      at: time(1), purpose: "research", model: "fixture", inputTokens: 20, outputTokens: 10,
+      cacheReadTokens: 0, cacheWriteTokens: 0, searches: 0, fetches: 1, batch: false, costUsd: 0.01,
+      runId: "run-late", jobId: "late-receipt", productId: "p-late",
+    };
+    await ops.query(
+      `INSERT INTO ops.usage (attempt_id, run_id, job_id, at, purpose, product_id, record)
+       VALUES ('usage-late', $1, $2, $3, $4, $5, $6)`,
+      [usage.runId, usage.jobId, usage.at, usage.purpose, usage.productId, usage],
+    );
+    await pools.migration.query(
+      `DELETE FROM ops.job WHERE id = 'late-receipt'
+       AND finished_at <= $1::timestamptz - interval '90 days'`,
+      ["2026-05-30T12:02:00Z"],
+    );
+    assert.equal(await getJob(ops, "late-receipt"), null);
+    const { rows } = await ops.query(
+      "SELECT id, batch_id, task->>'taskId' AS task_id FROM ops.collector_run WHERE id = 'run-late'",
+    );
+    assert.deepEqual(rows, [{ id: "run-late", batch_id: "batch-late", task_id: "late-receipt" }]);
+    const { rows: [storedUsage] } = await ops.query("SELECT record FROM ops.usage WHERE attempt_id = 'usage-late'");
+    assert.deepEqual(storedUsage.record, usage);
   });
 });

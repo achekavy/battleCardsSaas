@@ -28,7 +28,8 @@ CREATE INDEX expired_research_leases ON ops.job (lease_until) WHERE status = 'ru
 
 CREATE TABLE ops.collector_run (
     id text PRIMARY KEY,
-    job_id text NOT NULL REFERENCES ops.job(id),
+    -- The original job ID remains in task after the queue row expires.
+    job_id text REFERENCES ops.job(id) ON DELETE SET NULL,
     claim_number integer NOT NULL CHECK (claim_number > 0),
     batch_id text NOT NULL UNIQUE,
     collector text NOT NULL,
@@ -46,7 +47,7 @@ CREATE TABLE ops.collector_run (
 CREATE TABLE ops.usage (
     attempt_id text PRIMARY KEY,
     run_id text REFERENCES ops.collector_run(id),
-    job_id text REFERENCES ops.job(id),
+    job_id text REFERENCES ops.job(id) ON DELETE SET NULL,
     at timestamptz NOT NULL,
     purpose text NOT NULL,
     product_id text,
