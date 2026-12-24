@@ -1,0 +1,226 @@
+{
+  "asOf": "2026-12-23",
+  "snapshots": {
+    "alpha": {
+      "facts": [
+        "a.job",
+        "a.buyer",
+        "a.starter.price",
+        "a.starter.limit",
+        "a.scale9.price",
+        "a.scale9.limit",
+        "a.scale12.price",
+        "a.scale12.limit",
+        "a.scale.basis",
+        "a.scale.term",
+        "a.credits",
+        "a.count",
+        "a.trial",
+        "a.free",
+        "a.cancel",
+        "a.custom",
+        "a.crm.starter",
+        "a.crm.scale",
+        "a.known",
+        "a.reveal",
+        "a.spotter",
+        "a.linkedin",
+        "a.iso",
+        "a.hosting",
+        "a.gtm",
+        "a.onboarding",
+        "a.email",
+        "a.chat",
+        "a.priority",
+        "a.csm",
+        "a.waylay.reason",
+        "a.waylay.outcome",
+        "a.adacta.reason"
+      ],
+      "conflicts": [],
+      "gaps": [
+        "a.chat.time"
+      ],
+      "events": [
+        "a.waylay",
+        "a.adacta"
+      ],
+      "notEvidenceOfSwitch": [
+        "a.logos"
+      ]
+    },
+    "bravo": {
+      "facts": [
+        "b.job",
+        "b.buyer",
+        "b.free",
+        "b.lite.limit",
+        "b.lite.history",
+        "b.lite.reports",
+        "b.activate.annual",
+        "b.activate.monthly",
+        "b.activate.limit",
+        "b.activate.basis",
+        "b.activate.term",
+        "b.count",
+        "b.credits",
+        "b.trial",
+        "b.notice",
+        "b.discover.sync",
+        "b.automations",
+        "b.hubspot.create",
+        "b.known",
+        "b.contacts",
+        "b.campaigns",
+        "b.personalization",
+        "b.iso27001",
+        "b.iso27701",
+        "b.hosting",
+        "b.processing",
+        "b.gtm",
+        "b.shared",
+        "b.dedicated"
+      ],
+      "conflicts": [
+        [
+          "b.chat.1h",
+          "b.chat.4h"
+        ]
+      ],
+      "gaps": [],
+      "events": [
+        "a.waylay",
+        "a.adacta"
+      ]
+    },
+    "charlie": {
+      "facts": [
+        "c.job",
+        "c.price",
+        "c.term",
+        "c.known",
+        "c.contacts",
+        "c.manager",
+        "c.phone",
+        "c.iso",
+        "c.hubspot"
+      ],
+      "conflicts": [],
+      "gaps": [
+        "c.prices"
+      ],
+      "events": [
+        "a.adacta"
+      ]
+    },
+    "delta": {
+      "facts": [
+        "d.job"
+      ],
+      "conflicts": [],
+      "gaps": [],
+      "events": []
+    }
+  },
+  "briefs": {
+    "W_A": {
+      "seller": "alpha",
+      "sharedBy": [
+        "alpha-bravo",
+        "alpha-charlie"
+      ]
+    },
+    "W_B": {
+      "seller": "bravo",
+      "sharedBy": [
+        "bravo-alpha"
+      ]
+    }
+  },
+  "pricing": {
+    "usage": "1000 identified-company/month",
+    "alpha": {
+      "plan": "Scale",
+      "billing": "annual",
+      "formula": "rate * 12",
+      "rate": 249,
+      "annual": 2988,
+      "currency": "USD",
+      "rejectedTier": {
+        "rate": 199,
+        "limit": 9000
+      }
+    },
+    "bravo": {
+      "plan": "Activate",
+      "billing": "annual",
+      "formula": "rate * 12",
+      "rate": 369,
+      "annual": 4428,
+      "currency": "EUR",
+      "basis": "from"
+    },
+    "bravoMonthly": {
+      "plan": "Activate",
+      "billing": "monthly",
+      "rate": 527,
+      "annual": 6324
+    },
+    "difference": null,
+    "limitations": [
+      "currency_mismatch",
+      "starting_price"
+    ],
+    "boundaries": {
+      "8999": 199,
+      "9000": 199,
+      "9001": 249
+    },
+    "credits": {
+      "alpha": {
+        "perYear": 1200
+      },
+      "bravo": {
+        "perMonth": 200,
+        "perYear": 2400
+      },
+      "comparable": false
+    }
+  },
+  "events": {
+    "a.waylay": {
+      "kind": "switched",
+      "from": "Leadfeeder",
+      "to": "Snitcher",
+      "inAlphaBravo": "win",
+      "inBravoAlpha": "loss"
+    },
+    "a.adacta": {
+      "kind": "chose",
+      "chosen": "Snitcher",
+      "considered": [
+        "Leadfeeder",
+        "Lead Forensics"
+      ],
+      "inAlphaBravo": "Adacta considered Leadfeeder among other options and chose Snitcher",
+      "inAlphaCharlie": "Adacta considered Lead Forensics among other options and chose Snitcher",
+      "neverWord": "switched"
+    }
+  },
+  "states": {
+    "alpha-bravo": "ready",
+    "alpha-charlie": "partial",
+    "bravo-alpha": "ready",
+    "alpha-delta": "not_ready"
+  },
+  "calls": {
+    "newBriefTwoPairs": 6,
+    "addCompetitorWithBrief": 2,
+    "repeatWithoutChange": 0,
+    "threePairsTwoWorkspaces": 10
+  },
+  "disputedNeverUsed": [
+    "b.chat.1h",
+    "b.chat.4h"
+  ]
+}

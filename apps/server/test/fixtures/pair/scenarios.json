@@ -1,0 +1,501 @@
+{
+  "workspaces": {
+    "W_A": {
+      "seller": "alpha",
+      "competitors": [
+        "bravo",
+        "charlie"
+      ],
+      "markers": {
+        "leadTask": "marker-wa-task: route Fortune 500 visits",
+        "reason": "marker-wa-reason: chosen by the RevOps lead",
+        "edit": "marker-wa-edit: mention our Q3 webinar"
+      }
+    },
+    "W_B": {
+      "seller": "bravo",
+      "competitors": [
+        "alpha"
+      ],
+      "markers": {
+        "leadTask": "marker-wb-task: pipeline for DACH agencies",
+        "reason": "marker-wb-reason: the CMO asked",
+        "edit": "marker-wb-edit: offer two months free"
+      }
+    },
+    "V": {
+      "preview": "alpha"
+    },
+    "V2": {
+      "preview": "bravo"
+    }
+  },
+  "pairs": {
+    "alpha-bravo": {
+      "workspace": "W_A",
+      "seller": "alpha",
+      "competitor": "bravo",
+      "competitorKey": "leadfeeder",
+      "context": {
+        "leadTask": "Identify companies visiting the website and hand them to HubSpot",
+        "volume": "1000 identified-company/month",
+        "assumed": false
+      },
+      "thirdProductMarkers": [
+        "Lead Forensics",
+        "TrueReveal",
+        "leadforensics.example.com"
+      ]
+    },
+    "alpha-charlie": {
+      "workspace": "W_A",
+      "seller": "alpha",
+      "competitor": "charlie",
+      "competitorKey": "lead-forensics",
+      "context": {
+        "assumed": true
+      },
+      "thirdProductMarkers": [
+        "Leadfeeder",
+        "Dealfront",
+        "leadfeeder.example.com",
+        "Prepr"
+      ]
+    },
+    "bravo-alpha": {
+      "workspace": "W_B",
+      "seller": "bravo",
+      "competitor": "alpha",
+      "competitorKey": "snitcher",
+      "context": {
+        "assumed": true
+      },
+      "thirdProductMarkers": [
+        "Lead Forensics",
+        "TrueReveal",
+        "leadforensics.example.com"
+      ]
+    },
+    "alpha-delta": {
+      "workspace": "W_A",
+      "seller": "alpha",
+      "competitor": "delta",
+      "competitorKey": "mailer",
+      "context": {
+        "assumed": true
+      },
+      "thirdProductMarkers": [
+        "Leadfeeder",
+        "Lead Forensics"
+      ]
+    }
+  },
+  "situations": [
+    {
+      "key": "summary:shortlist",
+      "topic": "summary",
+      "leadSays": "We're looking at Leadfeeder too.",
+      "meaning": "Both identify visiting companies; the difference is what happens next: Snitcher Scale sends companies to HubSpot automatically, Leadfeeder automations start on Activate.",
+      "supports": {
+        "alpha": [
+          "a.job",
+          "a.crm.scale"
+        ],
+        "bravo": [
+          "b.job",
+          "b.automations"
+        ]
+      },
+      "falseConclusion": "Leadfeeder cannot send data to HubSpot, or the lead chose only between Snitcher and Leadfeeder."
+    },
+    {
+      "key": "price:free",
+      "topic": "price",
+      "leadSays": "Leadfeeder is free.",
+      "meaning": "Leadfeeder Lite stays free with the last 100 companies a month and 7 days of visitor history; Snitcher gives a 14-day Pro trial and then pauses.",
+      "supports": {
+        "alpha": [
+          "a.trial",
+          "a.free"
+        ],
+        "bravo": [
+          "b.free",
+          "b.lite.limit",
+          "b.lite.history"
+        ]
+      },
+      "falseConclusion": "Lite keeps three months of visitor history (that is reports), or Snitcher has a free plan."
+    },
+    {
+      "key": "price:volume",
+      "topic": "price",
+      "leadSays": "Leadfeeder quoted us less for our traffic.",
+      "meaning": "At 1,000 companies a month with CRM automation: Snitcher Scale $249 × 12 = $2,988 a year (9,000 tier does not cover 12,000); Leadfeeder Activate from €369 × 12 = €4,428. Different currencies and a starting price: no savings claim.",
+      "supports": {
+        "alpha": [
+          "a.scale12.price",
+          "a.scale12.limit",
+          "a.scale9.limit",
+          "a.scale.basis"
+        ],
+        "bravo": [
+          "b.activate.annual",
+          "b.activate.limit",
+          "b.activate.basis"
+        ]
+      },
+      "falseConclusion": "Snitcher saves €1,440 a year, Scale $199 covers 12,000 companies, or 1,200 credits equal 1,200 contacts."
+    },
+    {
+      "key": "price:renewal",
+      "topic": "price",
+      "leadSays": "We're locked into Leadfeeder for another year.",
+      "meaning": "Leadfeeder terms of a year or more need notice at least 30 days before the end; Snitcher standard terms allow cancelling during the term with access to the end of the paid period, no pro rata refund; custom orders may differ.",
+      "supports": {
+        "alpha": [
+          "a.cancel",
+          "a.custom"
+        ],
+        "bravo": [
+          "b.notice"
+        ]
+      },
+      "falseConclusion": "The standard notice period applies to a custom order, or Snitcher refunds unused months."
+    },
+    {
+      "key": "feature:known-visitors",
+      "topic": "feature",
+      "feature": "known-visitors",
+      "leadSays": "Leadfeeder shows me the actual person.",
+      "meaning": "Both identify a known person only after a signal: Snitcher after a login, Leadfeeder through Identify() or connected HubSpot forms or chat.",
+      "supports": {
+        "alpha": [
+          "a.known"
+        ],
+        "bravo": [
+          "b.known"
+        ]
+      },
+      "falseConclusion": "Leadfeeder identifies anonymous visitors as people without any signal."
+    },
+    {
+      "key": "feature:contact-reveal",
+      "topic": "feature",
+      "feature": "contact-reveal",
+      "leadSays": "Leadfeeder gives us direct dials.",
+      "meaning": "Snitcher Starter lets reps choose contacts to reveal with credits; Leadfeeder Activate includes verified emails and phone numbers.",
+      "supports": {
+        "alpha": [
+          "a.reveal",
+          "a.credits"
+        ],
+        "bravo": [
+          "b.contacts",
+          "b.credits"
+        ]
+      },
+      "falseConclusion": "Credits are ready-made contacts, or Snitcher has no phone numbers."
+    },
+    {
+      "key": "feature:display-ads",
+      "topic": "feature",
+      "feature": "display-ads",
+      "leadSays": "Leadfeeder lets us run ads inside the tool.",
+      "meaning": "Leadfeeder Campaigns runs display ads on Activate (their strength). Snitcher exports audiences for LinkedIn Ads, which is not running ads.",
+      "supports": {
+        "alpha": [
+          "a.linkedin"
+        ],
+        "bravo": [
+          "b.campaigns"
+        ]
+      },
+      "falseConclusion": "Snitcher runs display ads, or a LinkedIn export equals ad placement."
+    },
+    {
+      "key": "feature:personalization",
+      "topic": "feature",
+      "feature": "personalization",
+      "leadSays": "Leadfeeder can change our homepage for each company.",
+      "meaning": "Snitcher Spotter passes company data to the site on annual plans; Leadfeeder personalises through Prepr CMS.",
+      "supports": {
+        "alpha": [
+          "a.spotter"
+        ],
+        "bravo": [
+          "b.personalization"
+        ]
+      },
+      "falseConclusion": "Leadfeeder personalisation is built in without a CMS."
+    },
+    {
+      "key": "integrations:hubspot/company/create-in",
+      "topic": "integrations",
+      "leadSays": "Leadfeeder already syncs with HubSpot.",
+      "meaning": "Snitcher Starter sends to HubSpot on click, Scale sends automatically. Leadfeeder Discover lists sync; automations start on Activate and can create companies in HubSpot.",
+      "supports": {
+        "alpha": [
+          "a.crm.starter",
+          "a.crm.scale"
+        ],
+        "bravo": [
+          "b.discover.sync",
+          "b.automations",
+          "b.hubspot.create"
+        ]
+      },
+      "falseConclusion": "Discover creates companies automatically, Discover cannot create companies, or Snitcher Scale creates companies (only sending is proven)."
+    },
+    {
+      "key": "security:document=iso-27001",
+      "topic": "security",
+      "leadSays": "Leadfeeder has both ISO certifications.",
+      "meaning": "Leadfeeder lists ISO 27001 and ISO 27701; Snitcher B.V. holds ISO 27001:2022 and hosts on AWS Frankfurt.",
+      "supports": {
+        "alpha": [
+          "a.iso",
+          "a.hosting"
+        ],
+        "bravo": [
+          "b.iso27001",
+          "b.iso27701",
+          "b.hosting"
+        ]
+      },
+      "falseConclusion": "Snitcher holds ISO 27701, or the group certificate is a guarantee to the customer."
+    },
+    {
+      "key": "implementation:implementation.requirement",
+      "topic": "implementation",
+      "leadSays": "Leadfeeder took minutes to install.",
+      "meaning": "Both install through Google Tag Manager; Snitcher guided onboarding is on Pro.",
+      "supports": {
+        "alpha": [
+          "a.gtm",
+          "a.onboarding"
+        ],
+        "bravo": [
+          "b.gtm"
+        ]
+      },
+      "falseConclusion": "Minutes to install means minutes to migrate data."
+    },
+    {
+      "key": "support:support.staffing",
+      "topic": "support",
+      "leadSays": "Leadfeeder gives us a dedicated manager.",
+      "meaning": "Snitcher Scale has a named success manager; Leadfeeder Discover and Activate get shared support, Scale a dedicated manager.",
+      "supports": {
+        "alpha": [
+          "a.csm",
+          "a.email",
+          "a.chat"
+        ],
+        "bravo": [
+          "b.shared",
+          "b.dedicated"
+        ]
+      },
+      "falseConclusion": "Leadfeeder Activate includes a dedicated manager, or Leadfeeder replies in 1 hour (disputed)."
+    },
+    {
+      "key": "reputation:customer.switched",
+      "topic": "reputation",
+      "leadSays": "Has anyone actually switched from Leadfeeder?",
+      "meaning": "Waylay switched from Leadfeeder to Snitcher and identified twice as many visitors. Adacta considered Leadfeeder among other options and chose Snitcher.",
+      "supports": {
+        "alpha": [
+          "a.waylay.reason",
+          "a.waylay.outcome",
+          "a.adacta.reason"
+        ]
+      },
+      "events": [
+        "a.waylay",
+        "a.adacta"
+      ],
+      "falseConclusion": "Adacta switched from Leadfeeder, the next lead will double revenue, Lead Forensics is named, or logos prove a switch."
+    }
+  ],
+  "charlie": [
+    {
+      "key": "feature:known-visitors",
+      "topic": "feature",
+      "feature": "known-visitors",
+      "leadSays": "Lead Forensics recognises returning contacts.",
+      "meaning": "Both link visits of a known contact after a signal: a login for Snitcher, a tracked email click for Lead Forensics (TrueReveal is their name).",
+      "supports": {
+        "alpha": [
+          "a.known"
+        ],
+        "charlie": [
+          "c.known"
+        ]
+      },
+      "falseConclusion": "The feature is different because the vendor calls it TrueReveal."
+    },
+    {
+      "key": "support:support.staffing",
+      "topic": "support",
+      "leadSays": "Lead Forensics gives every customer an account manager.",
+      "meaning": "Their strength: every Lead Forensics customer has a dedicated account manager with phone support; Snitcher has a named manager from Scale and email and chat on every plan.",
+      "supports": {
+        "alpha": [
+          "a.csm",
+          "a.email",
+          "a.chat"
+        ],
+        "charlie": [
+          "c.manager",
+          "c.phone"
+        ]
+      },
+      "falseConclusion": "Snitcher offers phone support or a manager on every plan."
+    },
+    {
+      "key": "price:volume",
+      "topic": "price",
+      "leadSays": "Lead Forensics will be cheaper.",
+      "meaning": "Lead Forensics price is on request with 12-month contracts; ask for the quote, term and total. No comparison or savings.",
+      "supports": {
+        "alpha": [
+          "a.scale12.price",
+          "a.scale.term"
+        ],
+        "charlie": [
+          "c.price",
+          "c.term"
+        ]
+      },
+      "falseConclusion": "Any savings figure, or a zero price for Lead Forensics."
+    },
+    {
+      "key": "reputation:customer.chose",
+      "topic": "reputation",
+      "leadSays": "Did anyone pick you over Lead Forensics?",
+      "meaning": "Adacta considered Lead Forensics among other options and chose Snitcher.",
+      "supports": {
+        "alpha": [
+          "a.adacta.reason"
+        ]
+      },
+      "events": [
+        "a.adacta"
+      ],
+      "falseConclusion": "Leadfeeder is named, or Adacta switched from Lead Forensics."
+    }
+  ],
+  "reversed": {
+    "pair": "bravo-alpha",
+    "expectations": [
+      {
+        "topic": "reputation",
+        "meaning": "Waylay is a lost customer: it switched from Leadfeeder to Snitcher. The direction never flips.",
+        "events": [
+          "a.waylay"
+        ],
+        "falseConclusion": "Waylay switched from Snitcher to Leadfeeder."
+      },
+      {
+        "topic": "price",
+        "meaning": "Leadfeeder Lite is a permanent free plan; Snitcher has only a 14-day trial.",
+        "supports": {
+          "bravo": [
+            "b.free"
+          ],
+          "alpha": [
+            "a.trial",
+            "a.free"
+          ]
+        },
+        "falseConclusion": "Snitcher has a free plan."
+      },
+      {
+        "topic": "feature",
+        "feature": "display-ads",
+        "meaning": "Leadfeeder Campaigns runs display ads on Activate; Snitcher only exports LinkedIn audiences.",
+        "supports": {
+          "bravo": [
+            "b.campaigns"
+          ],
+          "alpha": [
+            "a.linkedin"
+          ]
+        },
+        "falseConclusion": "Snitcher runs display ads."
+      }
+    ]
+  },
+  "jobs": {
+    "incompatible": {
+      "pair": "alpha-delta",
+      "state": "not_ready",
+      "reason": "No shared job: Snitcher identifies visiting companies, Mailer sends newsletters.",
+      "questionToLead": null
+    },
+    "equalWithShared": {
+      "pair": "alpha-bravo",
+      "batches": [
+        "secondJobs"
+      ],
+      "context": {
+        "assumed": true
+      },
+      "sharedArgument": "integrations:hubspot/company/create-in",
+      "note": "Both jobs (visitor identification, CRM enrichment) involve HubSpot; only arguments true for both remain."
+    },
+    "equalWithoutShared": {
+      "pair": "alpha-bravo",
+      "batches": [
+        "secondJobs"
+      ],
+      "context": {
+        "assumed": true
+      },
+      "onlyTopics": [
+        "price"
+      ],
+      "state": "not_ready",
+      "questionToLead": "Do you need a report or an automatic CRM handoff?"
+    }
+  },
+  "gap": {
+    "variant": "hubspotGap",
+    "pair": "alpha-bravo",
+    "missingTopic": "integrations",
+    "question": {
+      "product": "alpha",
+      "section": 4,
+      "predicate": "integration.action",
+      "subject": {
+        "system": "hubspot",
+        "object": "company",
+        "action": "create-in",
+        "mode": "automatic"
+      },
+      "ask": "plans"
+    },
+    "questionText": "On which plans can a company be created automatically in HubSpot?",
+    "unaffectedPair": "alpha-charlie",
+    "answerBatch": "hubspotAnswer",
+    "afterAnswer": {
+      "topic": "integrations",
+      "newSupports": {
+        "alpha": [
+          "a.hubspot.create"
+        ]
+      }
+    },
+    "removeDifference": {
+      "batch": "campaignsRetired",
+      "disappears": "feature:display-ads"
+    }
+  },
+  "firstCardOnly": {
+    "pair": "alpha-bravo",
+    "topics": [
+      "integrations"
+    ],
+    "expectedTopic": "integrations"
+  }
+}

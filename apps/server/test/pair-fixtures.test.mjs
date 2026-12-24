@@ -1,0 +1,187 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { getPredicate } from "../src/catalog/catalog.mjs";
+import { buildBatch, loadPairFixtures, productBatch, productOfKey, situationProblems, variantBatch } from "./helpers/pair.mjs";
+
+const { profiles, scenarios, expected } = loadPairFixtures();
+const batches = Object.fromEntries(Object.keys(profiles.products).map((key) => [key, productBatch(profiles, key)]));
+const allBatches = Object.values(batches);
+const forPair = (pairKey) => {
+  const pair = scenarios.pairs[pairKey];
+  return { pair, products: [pair.seller, pair.competitor] };
+};
+
+test("every product batch is a valid FindingBatch with verbatim quotes from its own reads", () => {
+  assert.deepEqual(Object.keys(batches), ["alpha", "bravo", "charlie", "delta"]);
+  for (const [key, batch] of Object.entries(batches)) {
+    assert.equal(batch.productId, profiles.products[key].productId);
+    const pages = new Map(batch.pages.map((page) => [page.url, page]));
+    for (const evidence of batch.evidence) {
+      const page = pages.get(evidence.url);
+      assert.ok(page, `${evidence.key}: page not read in this batch`);
+      assert.ok(page.text.includes(evidence.quote), `${evidence.key}: quote not on the page`);
+      assert.ok(Array.from(evidence.quote).length <= 500);
+      assert.ok(batch.attempts.some((attempt) => attempt.key === evidence.attemptKey && attempt.url === evidence.url));
+    }
+    for (const page of batch.pages) assert.ok(page.readAt.slice(0, 10) <= profiles.asOf, `${page.url} read after asOf`);
+    // Each product has its own sources.
+    const host = new URL(`https://${profiles.products[key].vendor.domain}`).hostname;
+    for (const page of batch.pages) assert.ok(new URL(page.url).hostname.endsWith(host), `${page.url} is not a ${key} source`);
+  }
+  for (const spec of [profiles.batches.hubspotAnswer, profiles.batches.campaignsRetired, ...profiles.batches.secondJobs]) {
+    const batch = buildBatch(profiles, spec, { batchId: `batch:${spec.claims[0]}` });
+    assert.equal(batch.claims.length, spec.claims.length);
+  }
+});
+
+test("claims use checklist predicates, sections, value types and subject kinds", () => {
+  for (const [key, claim] of Object.entries(profiles.claims)) {
+    const row = getPredicate(claim.predicate);
+    assert.ok(row, `${key}: unknown predicate ${claim.predicate}`);
+    assert.equal(row.section, claim.section, key);
+    assert.ok(row.valueTypes.includes(claim.value.type), `${key}: ${claim.value.type} not allowed for ${claim.predicate}`);
+    for (const kind of Object.keys(claim.subject)) assert.ok(row.allowedSubject.includes(kind), `${key}: subject ${kind} not allowed for ${claim.predicate}`);
+    for (const kind of row.requiredSubject) assert.ok(claim.subject[kind], `${key}: subject ${kind} required for ${claim.predicate}`);
+    for (const ref of claim.evidenceKeys) assert.equal(productOfKey(ref), productOfKey(key), `${key} uses evidence of another product`);
+  }
+});
+
+test("thirteen control situations of the full pair each have supports and a false conclusion", () => {
+  const { products } = forPair("alpha-bravo");
+  assert.equal(scenarios.situations.length, 13);
+  assert.equal(new Set(scenarios.situations.map(({ key }) => key)).size, 13);
+  const topics = scenarios.situations.reduce((count, { topic }) => ({ ...count, [topic]: (count[topic] ?? 0) + 1 }), {});
+  assert.deepEqual(topics, { summary: 1, price: 3, feature: 4, integrations: 1, security: 1, implementation: 1, support: 1, reputation: 1 });
+  for (const situation of scenarios.situations) {
+    assert.deepEqual(situationProblems(situation, allBatches, products), [], situation.key);
+    assert.ok(situation.leadSays.trim(), situation.key);
+    assert.equal(situation.topic === "feature", typeof situation.feature === "string", situation.key);
+  }
+  for (const situation of scenarios.charlie) {
+    assert.deepEqual(situationProblems(situation, allBatches, ["alpha", "charlie"]), [], `charlie ${situation.key}`);
+  }
+  for (const entry of scenarios.reversed.expectations) {
+    assert.deepEqual(situationProblems({ ...entry, supports: entry.supports ?? {} }, allBatches, ["bravo", "alpha"]), [], `reversed ${entry.topic}`);
+  }
+  // C shares a subject under another vendor name and has an advantage over A.
+  const shared = scenarios.charlie.find(({ key }) => key === "feature:known-visitors");
+  assert.equal(profiles.claims["c.known"].subject.capability, profiles.claims["a.known"].subject.capability);
+  assert.match(shared.meaning, /TrueReveal/);
+  assert.ok(scenarios.charlie.some(({ meaning }) => /Their strength/.test(meaning)));
+});
+
+test("removing one support is noticed for every situation", () => {
+  const { products } = forPair("alpha-bravo");
+  for (const situation of scenarios.situations) {
+    const [product, keys] = Object.entries(situation.supports)[0];
+    const claim = profiles.claims[keys[0]];
+    const spec = { product, ...profiles.products[product] };
+    const damaged = buildBatch(profiles, spec, { removeEvidence: claim.evidenceKeys });
+    const others = allBatches.filter((batch) => batch.productId !== damaged.productId);
+    const problems = situationProblems(situation, [...others, damaged], products);
+    assert.ok(problems.some((problem) => problem === `missing claim ${keys[0]}`), `${situation.key}: ${problems}`);
+  }
+  // The gap variant removes the Scale automatic send of the seller.
+  const gap = variantBatch(profiles, "hubspotGap");
+  assert.ok(!gap.claims.some(({ key }) => key === "a.crm.scale"));
+  assert.ok(gap.claims.some(({ key }) => key === "a.crm.starter"));
+  const hubspot = scenarios.situations.find(({ topic }) => topic === "integrations");
+  assert.deepEqual(situationProblems(hubspot, [gap, batches.bravo], ["alpha", "bravo"]), ["missing claim a.crm.scale"]);
+});
+
+test("snapshot expectations name exact tariffs, cases, dates and a dispute without an active fact", () => {
+  assert.equal(expected.asOf, profiles.asOf);
+  for (const [product, snapshot] of Object.entries(expected.snapshots)) {
+    for (const key of snapshot.facts) assert.equal(productOfKey(key), product, key);
+    for (const key of snapshot.facts) assert.ok(batches[product].claims.some((claim) => claim.key === key), `${key} is in the batch`);
+  }
+  // Exact tariffs.
+  assert.deepEqual(profiles.claims["a.scale12.price"].value, { type: "money", amount: 249, currency: "USD", unit: "account", period: "month" });
+  assert.deepEqual(profiles.claims["a.scale9.limit"].value, { type: "quantity", amount: 9000, unit: "identified-company", period: "year" });
+  assert.deepEqual(profiles.claims["b.activate.annual"].value, { type: "money", amount: 369, currency: "EUR", unit: "account", period: "month" });
+  assert.deepEqual(profiles.claims["b.activate.limit"].value, { type: "quantity", amount: 1000, unit: "identified-company", period: "month" });
+  assert.deepEqual(profiles.claims["c.price"].value, { type: "closed_price" });
+  // Dispute: both versions in the batch, neither in the expected snapshot nor in any support.
+  const [conflict] = expected.snapshots.bravo.conflicts;
+  for (const key of conflict) {
+    assert.ok(batches.bravo.claims.some((claim) => claim.key === key));
+    assert.ok(!expected.snapshots.bravo.facts.includes(key));
+  }
+  const used = JSON.stringify([scenarios.situations, scenarios.charlie, scenarios.reversed]);
+  for (const key of expected.disputedNeverUsed) assert.ok(!used.includes(`"${key}"`), key);
+  // Cases keep their direction; a logo is not a switch.
+  const waylay = profiles.events["a.waylay"];
+  assert.equal(waylay.kind, "switched");
+  assert.deepEqual(waylay.participants.map(({ name, role }) => [name, role]), [["Leadfeeder", "from"], ["Snitcher", "to"]]);
+  const adacta = profiles.events["a.adacta"];
+  assert.equal(adacta.kind, "chose");
+  assert.deepEqual(adacta.participants.filter(({ role }) => role === "considered").map(({ name }) => name), ["Leadfeeder", "Lead Forensics"]);
+  assert.equal(profiles.events["a.logos"].confirmation, "logo_only");
+  assert.ok(!expected.snapshots.alpha.events.includes("a.logos"));
+});
+
+test("price expectations follow from the quoted values without comparison code", () => {
+  const { pricing } = expected;
+  const value = (key) => profiles.claims[key].value.amount;
+  assert.equal(pricing.alpha.annual, value("a.scale12.price") * 12);
+  assert.equal(pricing.alpha.annual, 2988);
+  assert.ok(12 * 1000 > value("a.scale9.limit"), "the $199 tier does not cover 12 000 a year");
+  assert.ok(12 * 1000 <= value("a.scale12.limit"));
+  assert.equal(pricing.bravo.annual, value("b.activate.annual") * 12);
+  assert.equal(pricing.bravo.annual, 4428);
+  assert.equal(pricing.bravoMonthly.annual, value("b.activate.monthly") * 12);
+  assert.equal(pricing.difference, null);
+  assert.notEqual(pricing.alpha.currency, pricing.bravo.currency);
+  assert.equal(pricing.credits.bravo.perYear, value("b.credits") * 12);
+  assert.equal(pricing.credits.alpha.perYear, value("a.credits"));
+  assert.equal(pricing.credits.comparable, false);
+  assert.deepEqual(pricing.boundaries, { 8999: 199, 9000: 199, 9001: 249 });
+  // Trials and the free plan stay separate.
+  assert.equal(profiles.claims["a.trial"].value.amount, 14);
+  assert.equal(profiles.claims["b.trial"].value.amount, 14);
+  assert.equal(profiles.claims["a.free"].value.state, "excluded");
+  assert.equal(profiles.claims["b.free"].value.state, "yes");
+});
+
+test("third-product markers exist in the data and are forbidden in each pair", () => {
+  const dataText = JSON.stringify(profiles);
+  for (const [key, { pair, products }] of Object.entries(Object.fromEntries(Object.keys(scenarios.pairs).map((name) => [name, forPair(name)])))) {
+    assert.ok(pair.thirdProductMarkers.length > 0, key);
+    for (const marker of pair.thirdProductMarkers) assert.ok(dataText.includes(marker), `${key}: marker ${marker} must exist in the data`);
+    const names = products.map((product) => profiles.products[product].name);
+    for (const marker of pair.thirdProductMarkers) assert.ok(!names.includes(marker), `${key}: ${marker} is a pair product`);
+  }
+  for (const situation of scenarios.situations) {
+    for (const marker of scenarios.pairs["alpha-bravo"].thirdProductMarkers) {
+      assert.ok(!situation.meaning.includes(marker), `${situation.key} meaning names ${marker}`);
+    }
+  }
+  for (const situation of scenarios.charlie) {
+    for (const marker of scenarios.pairs["alpha-charlie"].thirdProductMarkers) {
+      assert.ok(!situation.meaning.includes(marker), `charlie ${situation.key} meaning names ${marker}`);
+    }
+  }
+  // Workspace markers are unique per company.
+  const markers = Object.values(scenarios.workspaces).flatMap(({ markers: list }) => Object.values(list ?? {}));
+  assert.equal(new Set(markers).size, markers.length);
+  assert.ok(!dataText.includes("marker-w"), "company markers never enter the public data");
+});
+
+test("gap, answer, removed difference and job scenarios refer to real data", () => {
+  const { gap, jobs } = scenarios;
+  assert.equal(profiles.variants[gap.variant].product, gap.question.product);
+  assert.ok(profiles.batches[gap.answerBatch].claims.every((key) => productOfKey(key) === "alpha"));
+  const answer = profiles.claims["a.hubspot.create"];
+  assert.deepEqual(
+    { system: answer.subject.system, object: answer.subject.object, action: answer.subject.action, mode: answer.subject.mode },
+    gap.question.subject,
+  );
+  assert.equal(answer.predicate, gap.question.predicate);
+  assert.equal(profiles.claims["b.campaigns.retired"].value.state, "excluded");
+  assert.equal(profiles.claims["b.campaigns.retired"].subject.capability, profiles.claims["b.campaigns"].subject.capability);
+  assert.ok(scenarios.situations.some(({ key }) => key === gap.removeDifference.disappears));
+  assert.equal(scenarios.pairs[jobs.incompatible.pair].competitor, "delta");
+  assert.equal(profiles.claims["d.job"].predicate, "product.job");
+  assert.equal(jobs.equalWithoutShared.questionToLead, "Do you need a report or an automatic CRM handoff?");
+  for (const spec of profiles.batches.secondJobs) assert.equal(profiles.claims[spec.claims[0]].predicate, "product.job");
+});

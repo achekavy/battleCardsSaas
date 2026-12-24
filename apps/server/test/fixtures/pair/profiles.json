@@ -1,0 +1,2398 @@
+{
+  "asOf": "2026-12-23",
+  "note": "Synthetic control profiles for the pair PRD. Names follow the control scenario; domains, pages and quotes are invented. Not primary sources.",
+  "pages": {
+    "a.about": {
+      "url": "https://snitcher.example.com/",
+      "readAt": "2026-12-21T09:00:00Z",
+      "text": "Snitcher identifies the companies that visit your website so B2B sales teams can follow up while interest is high. Snitcher is built by Snitcher B.V. in Amsterdam."
+    },
+    "a.pricing": {
+      "url": "https://snitcher.example.com/pricing",
+      "readAt": "2026-12-21T09:05:00Z",
+      "text": "Starter costs $49 per month billed annually for up to 1,200 identified companies per year. Scale costs $199 per month billed annually for up to 9,000 identified companies per year. Scale costs $249 per month billed annually for up to 12,000 identified companies per year. Prices are fixed for each tier. Annual plans run for 12 months. Every plan includes 1,200 credits per year for email, phone and AI actions. A company is counted once per calendar month."
+    },
+    "a.trial": {
+      "url": "https://snitcher.example.com/pricing/trial",
+      "readAt": "2026-12-21T09:10:00Z",
+      "text": "Every new workspace starts a 14-day trial of Pro. When the trial ends without a subscription, the workspace is paused."
+    },
+    "a.terms": {
+      "url": "https://snitcher.example.com/legal/terms",
+      "readAt": "2026-12-20T10:00:00Z",
+      "text": "You can cancel during the term and keep access until the end of the paid period. Fees are not refunded pro rata. Custom order forms may set their own notice periods."
+    },
+    "a.crm": {
+      "url": "https://snitcher.example.com/docs/hubspot",
+      "readAt": "2026-12-21T09:20:00Z",
+      "text": "On Starter, reps send a company to HubSpot with one click. On Scale, identified companies are sent to HubSpot automatically."
+    },
+    "a.features": {
+      "url": "https://snitcher.example.com/features",
+      "readAt": "2026-12-21T09:30:00Z",
+      "text": "Snitcher links earlier visits of the same visitor after a login identifies them. On Starter, reps choose which contacts to reveal with credits. Spotter passes company data to your website as the page loads and is included with annual plans. Snitcher exports company audiences for LinkedIn Ads. On Starter the LinkedIn export is manual."
+    },
+    "a.security": {
+      "url": "https://snitcher.example.com/security",
+      "readAt": "2026-12-19T08:00:00Z",
+      "text": "Snitcher B.V. is certified to ISO 27001:2022. Visitor data is encrypted in transit and at rest and is hosted on AWS in Frankfurt."
+    },
+    "a.install": {
+      "url": "https://snitcher.example.com/docs/install",
+      "readAt": "2026-12-21T09:40:00Z",
+      "text": "Install the Snitcher tracking script with Google Tag Manager. Guided onboarding is included on Pro."
+    },
+    "a.support": {
+      "url": "https://snitcher.example.com/support",
+      "readAt": "2026-12-21T09:50:00Z",
+      "text": "Email and live chat support are available on every plan. Pro adds priority support. Scale customers get a named customer success manager."
+    },
+    "a.waylay": {
+      "url": "https://snitcher.example.com/customers/waylay",
+      "readAt": "2026-12-18T12:00:00Z",
+      "text": "Waylay switched from Leadfeeder to Snitcher because they were missing activity from known leads. After the switch, Waylay identified twice as many visitors. Waylay valued visit detail and the HubSpot, GA4 and Slack connections."
+    },
+    "a.adacta": {
+      "url": "https://snitcher.example.com/customers/adacta",
+      "readAt": "2026-12-18T12:10:00Z",
+      "text": "Adacta evaluated Leadfeeder and Lead Forensics and selected Snitcher. Adacta cited account visibility and its HubSpot workflow as reasons for choosing Snitcher."
+    },
+    "a.logos": {
+      "url": "https://snitcher.example.com/customers",
+      "readAt": "2026-12-18T12:20:00Z",
+      "text": "Teams at Acme Corp, Globex and Initech use Snitcher."
+    },
+    "b.about": {
+      "url": "https://leadfeeder.example.com/",
+      "readAt": "2026-12-22T08:00:00Z",
+      "text": "Leadfeeder shows which companies visit your website so B2B sales and marketing teams can act on them. Leadfeeder was previously sold as Dealfront."
+    },
+    "b.pricing": {
+      "url": "https://leadfeeder.example.com/pricing",
+      "readAt": "2026-12-22T08:05:00Z",
+      "text": "Lite is free forever and shows the last 100 companies per month in Web Visitors with 7 days of visitor history. Lite reports cover the last three months. Activate starts from €369 per month billed annually for 1,000 identified companies per month. Activate costs €527 per month billed monthly for 1,000 identified companies per month. Activate includes 200 credits per month for contact data. Discover includes CRM sync. CRM automations start on Activate. Every paid plan starts with a 14-day free trial. A company is counted once per month."
+    },
+    "b.terms": {
+      "url": "https://leadfeeder.example.com/legal/terms",
+      "readAt": "2026-12-20T11:00:00Z",
+      "text": "Subscriptions with a term of one year or more renew automatically unless either party gives notice at least 30 days before the end of the term."
+    },
+    "b.hubspot": {
+      "url": "https://leadfeeder.example.com/integrations/hubspot",
+      "readAt": "2026-12-22T08:20:00Z",
+      "text": "Leadfeeder automations can create companies, deals or tasks in HubSpot."
+    },
+    "b.features": {
+      "url": "https://leadfeeder.example.com/features",
+      "readAt": "2026-12-22T08:30:00Z",
+      "text": "Leadfeeder identifies known visitors with Identify() and connected HubSpot forms or chat. Activate includes verified emails and phone numbers. Leadfeeder Campaigns runs display ads directly from Leadfeeder on Activate. Leadfeeder offers real-time website personalization through Prepr CMS."
+    },
+    "b.security": {
+      "url": "https://leadfeeder.example.com/security",
+      "readAt": "2026-12-19T09:00:00Z",
+      "text": "Leadfeeder is certified to ISO 27001 and ISO 27701. Data is hosted in the EU/EEA and may be processed in other regions by subprocessors."
+    },
+    "b.install": {
+      "url": "https://leadfeeder.example.com/help/install",
+      "readAt": "2026-12-22T08:40:00Z",
+      "text": "Install the Leadfeeder tracker in minutes with Google Tag Manager."
+    },
+    "b.support": {
+      "url": "https://leadfeeder.example.com/support",
+      "readAt": "2026-12-22T08:50:00Z",
+      "text": "Discover and Activate customers get shared support from customer success managers. Scale customers get a dedicated customer success manager. Live chat replies within 1 hour."
+    },
+    "b.helpdesk": {
+      "url": "https://help.leadfeeder.example.com/chat",
+      "readAt": "2026-12-22T08:55:00Z",
+      "text": "Live chat replies within 4 hours."
+    },
+    "c.about": {
+      "url": "https://leadforensics.example.com/",
+      "readAt": "2026-12-22T10:00:00Z",
+      "text": "Lead Forensics reveals the businesses visiting your website so B2B sales teams can contact them. The TrueReveal engine names each visiting business."
+    },
+    "c.pricing": {
+      "url": "https://leadforensics.example.com/pricing",
+      "readAt": "2026-12-22T10:05:00Z",
+      "text": "Lead Forensics pricing is available on request. Contracts run for 12 months."
+    },
+    "c.features": {
+      "url": "https://leadforensics.example.com/features",
+      "readAt": "2026-12-22T10:10:00Z",
+      "text": "TrueReveal links repeat visits of a known contact after they click a tracked email. Every plan shows the contact details of key decision makers."
+    },
+    "c.support": {
+      "url": "https://leadforensics.example.com/support",
+      "readAt": "2026-12-22T10:15:00Z",
+      "text": "Every Lead Forensics customer gets a dedicated account manager with phone support."
+    },
+    "c.security": {
+      "url": "https://leadforensics.example.com/security",
+      "readAt": "2026-12-22T10:20:00Z",
+      "text": "Lead Forensics is certified to ISO 27001."
+    },
+    "c.hubspot": {
+      "url": "https://leadforensics.example.com/integrations/hubspot",
+      "readAt": "2026-12-22T10:25:00Z",
+      "text": "Lead Forensics sends visitor data to HubSpot through its CRM integration."
+    },
+    "d.about": {
+      "url": "https://mailer.example.com/",
+      "readAt": "2026-12-22T11:00:00Z",
+      "text": "Mailer sends email newsletters to subscriber lists for small online shops."
+    },
+    "a.hubspotCreate": {
+      "url": "https://snitcher.example.com/docs/hubspot-automation",
+      "readAt": "2026-12-26T09:00:00Z",
+      "text": "On Scale, Snitcher creates new companies in HubSpot automatically when an identified company is not in HubSpot yet."
+    },
+    "b.campaignsRetired": {
+      "url": "https://leadfeeder.example.com/changelog/campaigns",
+      "readAt": "2026-12-28T09:00:00Z",
+      "text": "Leadfeeder Campaigns is not available. Display ads can no longer be run from Leadfeeder."
+    },
+    "a.secondJob": {
+      "url": "https://snitcher.example.com/use-cases/enrichment",
+      "readAt": "2026-12-21T10:00:00Z",
+      "text": "Snitcher also enriches CRM records with firmographic data for revenue operations teams."
+    },
+    "b.secondJob": {
+      "url": "https://leadfeeder.example.com/use-cases/enrichment",
+      "readAt": "2026-12-22T09:00:00Z",
+      "text": "Leadfeeder also enriches CRM records with company data for revenue operations teams."
+    }
+  },
+  "evidence": {
+    "a.job": {
+      "page": "a.about",
+      "quote": "Snitcher identifies the companies that visit your website so B2B sales teams can follow up while interest is high.",
+      "authorType": "vendor",
+      "materialType": "about"
+    },
+    "a.vendor": {
+      "page": "a.about",
+      "quote": "Snitcher is built by Snitcher B.V. in Amsterdam.",
+      "authorType": "vendor",
+      "materialType": "about"
+    },
+    "a.starter.price": {
+      "page": "a.pricing",
+      "quote": "Starter costs $49 per month billed annually for up to 1,200 identified companies per year.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "a.scale9.price": {
+      "page": "a.pricing",
+      "quote": "Scale costs $199 per month billed annually for up to 9,000 identified companies per year.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "a.scale12.price": {
+      "page": "a.pricing",
+      "quote": "Scale costs $249 per month billed annually for up to 12,000 identified companies per year.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "a.basis": {
+      "page": "a.pricing",
+      "quote": "Prices are fixed for each tier.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "a.term": {
+      "page": "a.pricing",
+      "quote": "Annual plans run for 12 months.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "a.credits": {
+      "page": "a.pricing",
+      "quote": "Every plan includes 1,200 credits per year for email, phone and AI actions.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "a.count": {
+      "page": "a.pricing",
+      "quote": "A company is counted once per calendar month.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "a.trial": {
+      "page": "a.trial",
+      "quote": "Every new workspace starts a 14-day trial of Pro. When the trial ends without a subscription, the workspace is paused.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "a.cancel": {
+      "page": "a.terms",
+      "quote": "You can cancel during the term and keep access until the end of the paid period. Fees are not refunded pro rata.",
+      "authorType": "vendor",
+      "materialType": "terms"
+    },
+    "a.custom": {
+      "page": "a.terms",
+      "quote": "Custom order forms may set their own notice periods.",
+      "authorType": "vendor",
+      "materialType": "terms"
+    },
+    "a.crm.starter": {
+      "page": "a.crm",
+      "quote": "On Starter, reps send a company to HubSpot with one click.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "a.crm.scale": {
+      "page": "a.crm",
+      "quote": "On Scale, identified companies are sent to HubSpot automatically.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "a.known": {
+      "page": "a.features",
+      "quote": "Snitcher links earlier visits of the same visitor after a login identifies them.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "a.reveal": {
+      "page": "a.features",
+      "quote": "On Starter, reps choose which contacts to reveal with credits.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "a.spotter": {
+      "page": "a.features",
+      "quote": "Spotter passes company data to your website as the page loads and is included with annual plans.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "a.linkedin": {
+      "page": "a.features",
+      "quote": "Snitcher exports company audiences for LinkedIn Ads. On Starter the LinkedIn export is manual.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "a.iso": {
+      "page": "a.security",
+      "quote": "Snitcher B.V. is certified to ISO 27001:2022.",
+      "authorType": "vendor",
+      "materialType": "security"
+    },
+    "a.hosting": {
+      "page": "a.security",
+      "quote": "Visitor data is encrypted in transit and at rest and is hosted on AWS in Frankfurt.",
+      "authorType": "vendor",
+      "materialType": "security"
+    },
+    "a.gtm": {
+      "page": "a.install",
+      "quote": "Install the Snitcher tracking script with Google Tag Manager.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "a.onboarding": {
+      "page": "a.install",
+      "quote": "Guided onboarding is included on Pro.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "a.channels": {
+      "page": "a.support",
+      "quote": "Email and live chat support are available on every plan.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "a.priority": {
+      "page": "a.support",
+      "quote": "Pro adds priority support.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "a.csm": {
+      "page": "a.support",
+      "quote": "Scale customers get a named customer success manager.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "a.waylay.switch": {
+      "page": "a.waylay",
+      "quote": "Waylay switched from Leadfeeder to Snitcher because they were missing activity from known leads.",
+      "authorType": "vendor",
+      "materialType": "case_study"
+    },
+    "a.waylay.outcome": {
+      "page": "a.waylay",
+      "quote": "After the switch, Waylay identified twice as many visitors.",
+      "authorType": "vendor",
+      "materialType": "case_study"
+    },
+    "a.adacta": {
+      "page": "a.adacta",
+      "quote": "Adacta evaluated Leadfeeder and Lead Forensics and selected Snitcher.",
+      "authorType": "vendor",
+      "materialType": "case_study"
+    },
+    "a.adacta.reason": {
+      "page": "a.adacta",
+      "quote": "Adacta cited account visibility and its HubSpot workflow as reasons for choosing Snitcher.",
+      "authorType": "vendor",
+      "materialType": "case_study"
+    },
+    "a.logos": {
+      "page": "a.logos",
+      "quote": "Teams at Acme Corp, Globex and Initech use Snitcher.",
+      "authorType": "vendor",
+      "materialType": "about"
+    },
+    "b.job": {
+      "page": "b.about",
+      "quote": "Leadfeeder shows which companies visit your website so B2B sales and marketing teams can act on them.",
+      "authorType": "vendor",
+      "materialType": "about"
+    },
+    "b.former": {
+      "page": "b.about",
+      "quote": "Leadfeeder was previously sold as Dealfront.",
+      "authorType": "vendor",
+      "materialType": "about"
+    },
+    "b.lite": {
+      "page": "b.pricing",
+      "quote": "Lite is free forever and shows the last 100 companies per month in Web Visitors with 7 days of visitor history.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "b.lite.reports": {
+      "page": "b.pricing",
+      "quote": "Lite reports cover the last three months.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "b.activate.annual": {
+      "page": "b.pricing",
+      "quote": "Activate starts from €369 per month billed annually for 1,000 identified companies per month.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "b.activate.monthly": {
+      "page": "b.pricing",
+      "quote": "Activate costs €527 per month billed monthly for 1,000 identified companies per month.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "b.credits": {
+      "page": "b.pricing",
+      "quote": "Activate includes 200 credits per month for contact data.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "b.discover.sync": {
+      "page": "b.pricing",
+      "quote": "Discover includes CRM sync.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "b.automations": {
+      "page": "b.pricing",
+      "quote": "CRM automations start on Activate.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "b.trial": {
+      "page": "b.pricing",
+      "quote": "Every paid plan starts with a 14-day free trial.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "b.count": {
+      "page": "b.pricing",
+      "quote": "A company is counted once per month.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "b.notice": {
+      "page": "b.terms",
+      "quote": "Subscriptions with a term of one year or more renew automatically unless either party gives notice at least 30 days before the end of the term.",
+      "authorType": "vendor",
+      "materialType": "terms"
+    },
+    "b.hubspot.create": {
+      "page": "b.hubspot",
+      "quote": "Leadfeeder automations can create companies, deals or tasks in HubSpot.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "b.known": {
+      "page": "b.features",
+      "quote": "Leadfeeder identifies known visitors with Identify() and connected HubSpot forms or chat.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "b.contacts": {
+      "page": "b.features",
+      "quote": "Activate includes verified emails and phone numbers.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "b.campaigns": {
+      "page": "b.features",
+      "quote": "Leadfeeder Campaigns runs display ads directly from Leadfeeder on Activate.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "b.personalization": {
+      "page": "b.features",
+      "quote": "Leadfeeder offers real-time website personalization through Prepr CMS.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "b.iso": {
+      "page": "b.security",
+      "quote": "Leadfeeder is certified to ISO 27001 and ISO 27701.",
+      "authorType": "vendor",
+      "materialType": "security"
+    },
+    "b.hosting": {
+      "page": "b.security",
+      "quote": "Data is hosted in the EU/EEA and may be processed in other regions by subprocessors.",
+      "authorType": "vendor",
+      "materialType": "security"
+    },
+    "b.gtm": {
+      "page": "b.install",
+      "quote": "Install the Leadfeeder tracker in minutes with Google Tag Manager.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "b.shared": {
+      "page": "b.support",
+      "quote": "Discover and Activate customers get shared support from customer success managers.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "b.dedicated": {
+      "page": "b.support",
+      "quote": "Scale customers get a dedicated customer success manager.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "b.chat.1h": {
+      "page": "b.support",
+      "quote": "Live chat replies within 1 hour.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "b.chat.4h": {
+      "page": "b.helpdesk",
+      "quote": "Live chat replies within 4 hours.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "c.job": {
+      "page": "c.about",
+      "quote": "Lead Forensics reveals the businesses visiting your website so B2B sales teams can contact them.",
+      "authorType": "vendor",
+      "materialType": "about"
+    },
+    "c.engine": {
+      "page": "c.about",
+      "quote": "The TrueReveal engine names each visiting business.",
+      "authorType": "vendor",
+      "materialType": "about"
+    },
+    "c.price": {
+      "page": "c.pricing",
+      "quote": "Lead Forensics pricing is available on request.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "c.term": {
+      "page": "c.pricing",
+      "quote": "Contracts run for 12 months.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "c.known": {
+      "page": "c.features",
+      "quote": "TrueReveal links repeat visits of a known contact after they click a tracked email.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "c.contacts": {
+      "page": "c.features",
+      "quote": "Every plan shows the contact details of key decision makers.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "c.manager": {
+      "page": "c.support",
+      "quote": "Every Lead Forensics customer gets a dedicated account manager with phone support.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "c.iso": {
+      "page": "c.security",
+      "quote": "Lead Forensics is certified to ISO 27001.",
+      "authorType": "vendor",
+      "materialType": "security"
+    },
+    "c.hubspot": {
+      "page": "c.hubspot",
+      "quote": "Lead Forensics sends visitor data to HubSpot through its CRM integration.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "d.job": {
+      "page": "d.about",
+      "quote": "Mailer sends email newsletters to subscriber lists for small online shops.",
+      "authorType": "vendor",
+      "materialType": "about"
+    },
+    "a.hubspot.create": {
+      "page": "a.hubspotCreate",
+      "quote": "On Scale, Snitcher creates new companies in HubSpot automatically when an identified company is not in HubSpot yet.",
+      "authorType": "vendor",
+      "materialType": "docs"
+    },
+    "b.campaigns.retired": {
+      "page": "b.campaignsRetired",
+      "quote": "Leadfeeder Campaigns is not available. Display ads can no longer be run from Leadfeeder.",
+      "authorType": "vendor",
+      "materialType": "changelog"
+    },
+    "a.job2": {
+      "page": "a.secondJob",
+      "quote": "Snitcher also enriches CRM records with firmographic data for revenue operations teams.",
+      "authorType": "vendor",
+      "materialType": "about"
+    },
+    "b.job2": {
+      "page": "b.secondJob",
+      "quote": "Leadfeeder also enriches CRM records with company data for revenue operations teams.",
+      "authorType": "vendor",
+      "materialType": "about"
+    }
+  },
+  "claims": {
+    "a.job": {
+      "section": 1,
+      "predicate": "product.job",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Identify companies visiting the website for B2B sales follow-up"
+      },
+      "vendorWording": "identifies the companies that visit your website",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.job"
+      ]
+    },
+    "a.buyer": {
+      "section": 1,
+      "predicate": "product.buyer",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "B2B sales teams"
+      },
+      "vendorWording": "B2B sales teams",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.job"
+      ]
+    },
+    "a.starter.price": {
+      "section": 2,
+      "predicate": "plan.price",
+      "subject": {
+        "plan": "Starter",
+        "meter": "identified-company"
+      },
+      "conditions": {
+        "billing": "annual",
+        "currency": "USD",
+        "volume": "[0,1200]"
+      },
+      "value": {
+        "type": "money",
+        "amount": 49,
+        "currency": "USD",
+        "unit": "account",
+        "period": "month"
+      },
+      "vendorWording": "Starter costs $49 per month billed annually",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.starter.price"
+      ]
+    },
+    "a.starter.limit": {
+      "section": 2,
+      "predicate": "plan.limit",
+      "subject": {
+        "plan": "Starter",
+        "meter": "identified-company"
+      },
+      "conditions": {
+        "volume": "[0,1200]"
+      },
+      "value": {
+        "type": "quantity",
+        "amount": 1200,
+        "unit": "identified-company",
+        "period": "year"
+      },
+      "vendorWording": "up to 1,200 identified companies per year",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.starter.price"
+      ]
+    },
+    "a.scale9.price": {
+      "section": 2,
+      "predicate": "plan.price",
+      "subject": {
+        "plan": "Scale",
+        "meter": "identified-company"
+      },
+      "conditions": {
+        "billing": "annual",
+        "currency": "USD",
+        "volume": "[0,9000]"
+      },
+      "value": {
+        "type": "money",
+        "amount": 199,
+        "currency": "USD",
+        "unit": "account",
+        "period": "month"
+      },
+      "vendorWording": "Scale costs $199 per month billed annually",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.scale9.price"
+      ]
+    },
+    "a.scale9.limit": {
+      "section": 2,
+      "predicate": "plan.limit",
+      "subject": {
+        "plan": "Scale",
+        "meter": "identified-company"
+      },
+      "conditions": {
+        "volume": "[0,9000]"
+      },
+      "value": {
+        "type": "quantity",
+        "amount": 9000,
+        "unit": "identified-company",
+        "period": "year"
+      },
+      "vendorWording": "up to 9,000 identified companies per year",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.scale9.price"
+      ]
+    },
+    "a.scale12.price": {
+      "section": 2,
+      "predicate": "plan.price",
+      "subject": {
+        "plan": "Scale",
+        "meter": "identified-company"
+      },
+      "conditions": {
+        "billing": "annual",
+        "currency": "USD",
+        "volume": "(9000,12000]"
+      },
+      "value": {
+        "type": "money",
+        "amount": 249,
+        "currency": "USD",
+        "unit": "account",
+        "period": "month"
+      },
+      "vendorWording": "Scale costs $249 per month billed annually",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.scale12.price"
+      ]
+    },
+    "a.scale12.limit": {
+      "section": 2,
+      "predicate": "plan.limit",
+      "subject": {
+        "plan": "Scale",
+        "meter": "identified-company"
+      },
+      "conditions": {
+        "volume": "(9000,12000]"
+      },
+      "value": {
+        "type": "quantity",
+        "amount": 12000,
+        "unit": "identified-company",
+        "period": "year"
+      },
+      "vendorWording": "up to 12,000 identified companies per year",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.scale12.price"
+      ]
+    },
+    "a.scale.basis": {
+      "section": 2,
+      "predicate": "plan.price_basis",
+      "subject": {
+        "plan": "Scale"
+      },
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Fixed price per tier"
+      },
+      "vendorWording": "Prices are fixed for each tier",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.basis"
+      ]
+    },
+    "a.scale.term": {
+      "section": 2,
+      "predicate": "plan.commitment",
+      "subject": {
+        "plan": "Scale"
+      },
+      "conditions": {},
+      "value": {
+        "type": "quantity",
+        "amount": 12,
+        "unit": "month"
+      },
+      "vendorWording": "Annual plans run for 12 months",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.term"
+      ]
+    },
+    "a.credits": {
+      "section": 2,
+      "predicate": "plan.limit",
+      "subject": {
+        "plan": "Scale",
+        "meter": "credit"
+      },
+      "conditions": {},
+      "value": {
+        "type": "quantity",
+        "amount": 1200,
+        "unit": "credit",
+        "period": "year"
+      },
+      "vendorWording": "1,200 credits per year for email, phone and AI actions",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.credits"
+      ]
+    },
+    "a.count": {
+      "section": 2,
+      "predicate": "plan.unit",
+      "subject": {
+        "plan": "Scale",
+        "meter": "identified-company"
+      },
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "A company is counted once per calendar month"
+      },
+      "vendorWording": "counted once per calendar month",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.count"
+      ]
+    },
+    "a.trial": {
+      "section": 2,
+      "predicate": "plan.trial",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "quantity",
+        "amount": 14,
+        "unit": "day"
+      },
+      "vendorWording": "14-day trial of Pro; workspace paused without a subscription",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.trial"
+      ]
+    },
+    "a.free": {
+      "section": 2,
+      "predicate": "plan.free",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "excluded"
+      },
+      "vendorWording": "workspace is paused after the trial",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.trial"
+      ]
+    },
+    "a.cancel": {
+      "section": 2,
+      "predicate": "plan.cancellation",
+      "subject": {
+        "plan": "Scale"
+      },
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Cancel during the term; access until the end of the paid period; no pro rata refund"
+      },
+      "vendorWording": "cancel during the term and keep access",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.cancel"
+      ]
+    },
+    "a.custom": {
+      "section": 2,
+      "predicate": "plan.renewal",
+      "subject": {
+        "plan": "Scale"
+      },
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Custom order forms may set their own notice periods"
+      },
+      "vendorWording": "Custom order forms may set their own notice periods",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.custom"
+      ]
+    },
+    "a.crm.starter": {
+      "section": 4,
+      "predicate": "integration.action",
+      "subject": {
+        "system": "hubspot",
+        "object": "company",
+        "action": "send-to",
+        "mode": "manual",
+        "plan": "Starter"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "yes"
+      },
+      "vendorWording": "reps send a company to HubSpot with one click",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.crm.starter"
+      ]
+    },
+    "a.crm.scale": {
+      "section": 4,
+      "predicate": "integration.action",
+      "subject": {
+        "system": "hubspot",
+        "object": "company",
+        "action": "send-to",
+        "mode": "automatic",
+        "plan": "Scale"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "yes"
+      },
+      "vendorWording": "identified companies are sent to HubSpot automatically",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.crm.scale"
+      ]
+    },
+    "a.known": {
+      "section": 3,
+      "predicate": "feature.action",
+      "subject": {
+        "capability": "known-visitors",
+        "action": "identify"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "conditional",
+        "condition": "after a login identifies the visitor"
+      },
+      "vendorWording": "links earlier visits of the same visitor after a login",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.known"
+      ]
+    },
+    "a.reveal": {
+      "section": 3,
+      "predicate": "feature.detail",
+      "subject": {
+        "capability": "contact-reveal",
+        "plan": "Starter"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "conditional",
+        "condition": "rep chooses contacts and spends credits"
+      },
+      "vendorWording": "reps choose which contacts to reveal with credits",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.reveal"
+      ]
+    },
+    "a.spotter": {
+      "section": 3,
+      "predicate": "feature.detail",
+      "subject": {
+        "capability": "personalization"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "conditional",
+        "condition": "annual plans"
+      },
+      "vendorWording": "Spotter passes company data to your website",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.spotter"
+      ]
+    },
+    "a.linkedin": {
+      "section": 3,
+      "predicate": "feature.action",
+      "subject": {
+        "capability": "display-ads",
+        "action": "export"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "conditional",
+        "condition": "LinkedIn Ads audience export; manual on Starter"
+      },
+      "vendorWording": "exports company audiences for LinkedIn Ads",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.linkedin"
+      ]
+    },
+    "a.iso": {
+      "section": 5,
+      "predicate": "security.document",
+      "subject": {
+        "document": "iso-27001"
+      },
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "ISO 27001:2022, Snitcher B.V."
+      },
+      "vendorWording": "certified to ISO 27001:2022",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.iso"
+      ]
+    },
+    "a.hosting": {
+      "section": 5,
+      "predicate": "security.hosting",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "AWS Frankfurt; encrypted in transit and at rest"
+      },
+      "vendorWording": "hosted on AWS in Frankfurt",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.hosting"
+      ]
+    },
+    "a.gtm": {
+      "section": 6,
+      "predicate": "implementation.requirement",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Tracking script installable with Google Tag Manager"
+      },
+      "vendorWording": "Install the Snitcher tracking script with Google Tag Manager",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.gtm"
+      ]
+    },
+    "a.onboarding": {
+      "section": 6,
+      "predicate": "implementation.assistance",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "conditional",
+        "condition": "Pro"
+      },
+      "vendorWording": "Guided onboarding is included on Pro",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.onboarding"
+      ]
+    },
+    "a.email": {
+      "section": 7,
+      "predicate": "support.channel",
+      "subject": {
+        "channel": "email"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "yes"
+      },
+      "vendorWording": "Email support on every plan",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.channels"
+      ]
+    },
+    "a.chat": {
+      "section": 7,
+      "predicate": "support.channel",
+      "subject": {
+        "channel": "chat"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "yes"
+      },
+      "vendorWording": "live chat support on every plan",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.channels"
+      ]
+    },
+    "a.priority": {
+      "section": 7,
+      "predicate": "support.staffing",
+      "subject": {
+        "plan": "Pro"
+      },
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Priority support on Pro"
+      },
+      "vendorWording": "Pro adds priority support",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.priority"
+      ]
+    },
+    "a.csm": {
+      "section": 7,
+      "predicate": "support.staffing",
+      "subject": {
+        "plan": "Scale"
+      },
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Named customer success manager on Scale"
+      },
+      "vendorWording": "named customer success manager",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.csm"
+      ]
+    },
+    "a.waylay.reason": {
+      "section": 8,
+      "predicate": "case.reason",
+      "subject": {
+        "document": "waylay-case-study"
+      },
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Missing activity from known leads"
+      },
+      "vendorWording": "missing activity from known leads",
+      "kind": "customer_experience",
+      "evidenceKeys": [
+        "a.waylay.switch"
+      ]
+    },
+    "a.waylay.outcome": {
+      "section": 8,
+      "predicate": "case.outcome",
+      "subject": {
+        "document": "waylay-case-study"
+      },
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Identified twice as many visitors after the switch"
+      },
+      "vendorWording": "identified twice as many visitors",
+      "kind": "customer_experience",
+      "evidenceKeys": [
+        "a.waylay.outcome"
+      ]
+    },
+    "a.adacta.reason": {
+      "section": 8,
+      "predicate": "case.reason",
+      "subject": {
+        "document": "adacta-case-study"
+      },
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Account visibility and HubSpot workflow"
+      },
+      "vendorWording": "account visibility and its HubSpot workflow",
+      "kind": "customer_experience",
+      "evidenceKeys": [
+        "a.adacta.reason"
+      ]
+    },
+    "b.job": {
+      "section": 1,
+      "predicate": "product.job",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Show companies visiting the website for B2B sales and marketing follow-up"
+      },
+      "vendorWording": "shows which companies visit your website",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.job"
+      ]
+    },
+    "b.buyer": {
+      "section": 1,
+      "predicate": "product.buyer",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "B2B sales and marketing teams"
+      },
+      "vendorWording": "B2B sales and marketing teams",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.job"
+      ]
+    },
+    "b.free": {
+      "section": 2,
+      "predicate": "plan.free",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "yes"
+      },
+      "vendorWording": "Lite is free forever",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.lite"
+      ]
+    },
+    "b.lite.limit": {
+      "section": 2,
+      "predicate": "plan.limit",
+      "subject": {
+        "plan": "Lite",
+        "meter": "identified-company"
+      },
+      "conditions": {},
+      "value": {
+        "type": "quantity",
+        "amount": 100,
+        "unit": "identified-company",
+        "period": "month"
+      },
+      "vendorWording": "last 100 companies per month in Web Visitors",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.lite"
+      ]
+    },
+    "b.lite.history": {
+      "section": 2,
+      "predicate": "plan.detail",
+      "subject": {
+        "plan": "Lite",
+        "capability": "visitor-identification"
+      },
+      "conditions": {},
+      "value": {
+        "type": "quantity",
+        "amount": 7,
+        "unit": "day"
+      },
+      "vendorWording": "7 days of visitor history",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.lite"
+      ]
+    },
+    "b.lite.reports": {
+      "section": 2,
+      "predicate": "plan.detail",
+      "subject": {
+        "plan": "Lite",
+        "capability": "data-export"
+      },
+      "conditions": {},
+      "value": {
+        "type": "quantity",
+        "amount": 3,
+        "unit": "month"
+      },
+      "vendorWording": "Lite reports cover the last three months",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.lite.reports"
+      ]
+    },
+    "b.activate.annual": {
+      "section": 2,
+      "predicate": "plan.price",
+      "subject": {
+        "plan": "Activate"
+      },
+      "conditions": {
+        "billing": "annual",
+        "currency": "EUR"
+      },
+      "value": {
+        "type": "money",
+        "amount": 369,
+        "currency": "EUR",
+        "unit": "account",
+        "period": "month"
+      },
+      "vendorWording": "Activate starts from €369 per month billed annually",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.activate.annual"
+      ]
+    },
+    "b.activate.monthly": {
+      "section": 2,
+      "predicate": "plan.price",
+      "subject": {
+        "plan": "Activate"
+      },
+      "conditions": {
+        "billing": "monthly",
+        "currency": "EUR"
+      },
+      "value": {
+        "type": "money",
+        "amount": 527,
+        "currency": "EUR",
+        "unit": "account",
+        "period": "month"
+      },
+      "vendorWording": "Activate costs €527 per month billed monthly",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.activate.monthly"
+      ]
+    },
+    "b.activate.limit": {
+      "section": 2,
+      "predicate": "plan.limit",
+      "subject": {
+        "plan": "Activate",
+        "meter": "identified-company"
+      },
+      "conditions": {},
+      "value": {
+        "type": "quantity",
+        "amount": 1000,
+        "unit": "identified-company",
+        "period": "month"
+      },
+      "vendorWording": "1,000 identified companies per month",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.activate.annual"
+      ]
+    },
+    "b.activate.basis": {
+      "section": 2,
+      "predicate": "plan.price_basis",
+      "subject": {
+        "plan": "Activate"
+      },
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Starting from"
+      },
+      "vendorWording": "starts from",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.activate.annual"
+      ]
+    },
+    "b.activate.term": {
+      "section": 2,
+      "predicate": "plan.commitment",
+      "subject": {
+        "plan": "Activate"
+      },
+      "conditions": {},
+      "value": {
+        "type": "quantity",
+        "amount": 12,
+        "unit": "month"
+      },
+      "vendorWording": "term of one year or more",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.notice"
+      ]
+    },
+    "b.count": {
+      "section": 2,
+      "predicate": "plan.unit",
+      "subject": {
+        "plan": "Activate",
+        "meter": "identified-company"
+      },
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "A company is counted once per month"
+      },
+      "vendorWording": "counted once per month",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.count"
+      ]
+    },
+    "b.credits": {
+      "section": 2,
+      "predicate": "plan.limit",
+      "subject": {
+        "plan": "Activate",
+        "meter": "credit"
+      },
+      "conditions": {},
+      "value": {
+        "type": "quantity",
+        "amount": 200,
+        "unit": "credit",
+        "period": "month"
+      },
+      "vendorWording": "200 credits per month for contact data",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.credits"
+      ]
+    },
+    "b.trial": {
+      "section": 2,
+      "predicate": "plan.trial",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "quantity",
+        "amount": 14,
+        "unit": "day"
+      },
+      "vendorWording": "14-day free trial",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.trial"
+      ]
+    },
+    "b.notice": {
+      "section": 2,
+      "predicate": "plan.renewal",
+      "subject": {
+        "plan": "Activate"
+      },
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Renews automatically unless notice at least 30 days before term end, for terms of one year or more"
+      },
+      "vendorWording": "notice at least 30 days before the end of the term",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.notice"
+      ]
+    },
+    "b.discover.sync": {
+      "section": 4,
+      "predicate": "integration.detail",
+      "subject": {
+        "system": "hubspot",
+        "capability": "crm-sync",
+        "plan": "Discover"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "yes"
+      },
+      "vendorWording": "Discover includes CRM sync",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.discover.sync"
+      ]
+    },
+    "b.automations": {
+      "section": 4,
+      "predicate": "integration.detail",
+      "subject": {
+        "system": "hubspot",
+        "capability": "automation",
+        "plan": "Activate"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "conditional",
+        "condition": "Activate and higher"
+      },
+      "vendorWording": "CRM automations start on Activate",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.automations"
+      ]
+    },
+    "b.hubspot.create": {
+      "section": 4,
+      "predicate": "integration.action",
+      "subject": {
+        "system": "hubspot",
+        "object": "company",
+        "action": "create-in",
+        "mode": "automatic",
+        "method": "native"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "conditional",
+        "condition": "through automations"
+      },
+      "vendorWording": "automations can create companies, deals or tasks in HubSpot",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.hubspot.create"
+      ]
+    },
+    "b.known": {
+      "section": 3,
+      "predicate": "feature.action",
+      "subject": {
+        "capability": "known-visitors",
+        "action": "identify"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "conditional",
+        "condition": "Identify() or connected HubSpot forms or chat"
+      },
+      "vendorWording": "identifies known visitors with Identify()",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.known"
+      ]
+    },
+    "b.contacts": {
+      "section": 3,
+      "predicate": "feature.detail",
+      "subject": {
+        "capability": "contact-reveal",
+        "plan": "Activate"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "yes"
+      },
+      "vendorWording": "verified emails and phone numbers on Activate",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.contacts"
+      ]
+    },
+    "b.campaigns": {
+      "section": 3,
+      "predicate": "feature.detail",
+      "subject": {
+        "capability": "display-ads",
+        "plan": "Activate"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "yes"
+      },
+      "vendorWording": "Campaigns runs display ads directly from Leadfeeder",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.campaigns"
+      ]
+    },
+    "b.personalization": {
+      "section": 3,
+      "predicate": "feature.detail",
+      "subject": {
+        "capability": "personalization",
+        "method": "connector"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "conditional",
+        "condition": "through Prepr CMS"
+      },
+      "vendorWording": "real-time website personalization through Prepr CMS",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.personalization"
+      ]
+    },
+    "b.iso27001": {
+      "section": 5,
+      "predicate": "security.document",
+      "subject": {
+        "document": "iso-27001"
+      },
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "ISO 27001"
+      },
+      "vendorWording": "certified to ISO 27001",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.iso"
+      ]
+    },
+    "b.iso27701": {
+      "section": 5,
+      "predicate": "security.document",
+      "subject": {
+        "document": "iso-27701"
+      },
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "ISO 27701"
+      },
+      "vendorWording": "and ISO 27701",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.iso"
+      ]
+    },
+    "b.hosting": {
+      "section": 5,
+      "predicate": "security.hosting",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "EU/EEA hosting"
+      },
+      "vendorWording": "hosted in the EU/EEA",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.hosting"
+      ]
+    },
+    "b.processing": {
+      "section": 5,
+      "predicate": "security.processing",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "May be processed in other regions by subprocessors"
+      },
+      "vendorWording": "may be processed in other regions",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.hosting"
+      ]
+    },
+    "b.gtm": {
+      "section": 6,
+      "predicate": "implementation.requirement",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Tracker installable with Google Tag Manager"
+      },
+      "vendorWording": "Install the Leadfeeder tracker in minutes with Google Tag Manager",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.gtm"
+      ]
+    },
+    "b.shared": {
+      "section": 7,
+      "predicate": "support.staffing",
+      "subject": {
+        "plan": "Activate"
+      },
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Shared support from customer success managers on Discover and Activate"
+      },
+      "vendorWording": "shared support from customer success managers",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.shared"
+      ]
+    },
+    "b.dedicated": {
+      "section": 7,
+      "predicate": "support.staffing",
+      "subject": {
+        "plan": "Scale"
+      },
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Dedicated customer success manager on Scale"
+      },
+      "vendorWording": "dedicated customer success manager",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.dedicated"
+      ]
+    },
+    "b.chat.1h": {
+      "section": 7,
+      "predicate": "support.response_time",
+      "subject": {
+        "channel": "chat"
+      },
+      "conditions": {},
+      "value": {
+        "type": "quantity",
+        "amount": 1,
+        "unit": "hour"
+      },
+      "vendorWording": "Live chat replies within 1 hour",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.chat.1h"
+      ]
+    },
+    "b.chat.4h": {
+      "section": 7,
+      "predicate": "support.response_time",
+      "subject": {
+        "channel": "chat"
+      },
+      "conditions": {},
+      "value": {
+        "type": "quantity",
+        "amount": 4,
+        "unit": "hour"
+      },
+      "vendorWording": "Live chat replies within 4 hours",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.chat.4h"
+      ]
+    },
+    "c.job": {
+      "section": 1,
+      "predicate": "product.job",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Reveal businesses visiting the website for B2B sales contact"
+      },
+      "vendorWording": "reveals the businesses visiting your website",
+      "kind": "rule",
+      "evidenceKeys": [
+        "c.job"
+      ]
+    },
+    "c.price": {
+      "section": 2,
+      "predicate": "plan.price",
+      "subject": {
+        "plan": "Standard"
+      },
+      "conditions": {},
+      "value": {
+        "type": "closed_price"
+      },
+      "vendorWording": "pricing is available on request",
+      "kind": "rule",
+      "evidenceKeys": [
+        "c.price"
+      ]
+    },
+    "c.term": {
+      "section": 2,
+      "predicate": "plan.commitment",
+      "subject": {
+        "plan": "Standard"
+      },
+      "conditions": {},
+      "value": {
+        "type": "quantity",
+        "amount": 12,
+        "unit": "month"
+      },
+      "vendorWording": "Contracts run for 12 months",
+      "kind": "rule",
+      "evidenceKeys": [
+        "c.term"
+      ]
+    },
+    "c.known": {
+      "section": 3,
+      "predicate": "feature.action",
+      "subject": {
+        "capability": "known-visitors",
+        "action": "identify"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "conditional",
+        "condition": "after a tracked email click"
+      },
+      "vendorWording": "TrueReveal links repeat visits of a known contact",
+      "kind": "rule",
+      "evidenceKeys": [
+        "c.known"
+      ]
+    },
+    "c.contacts": {
+      "section": 3,
+      "predicate": "feature.detail",
+      "subject": {
+        "capability": "contact-reveal"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "yes"
+      },
+      "vendorWording": "contact details of key decision makers on every plan",
+      "kind": "rule",
+      "evidenceKeys": [
+        "c.contacts"
+      ]
+    },
+    "c.manager": {
+      "section": 7,
+      "predicate": "support.staffing",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Dedicated account manager with phone support for every customer"
+      },
+      "vendorWording": "dedicated account manager with phone support",
+      "kind": "rule",
+      "evidenceKeys": [
+        "c.manager"
+      ]
+    },
+    "c.phone": {
+      "section": 7,
+      "predicate": "support.channel",
+      "subject": {
+        "channel": "phone"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "yes"
+      },
+      "vendorWording": "phone support",
+      "kind": "rule",
+      "evidenceKeys": [
+        "c.manager"
+      ]
+    },
+    "c.iso": {
+      "section": 5,
+      "predicate": "security.document",
+      "subject": {
+        "document": "iso-27001"
+      },
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "ISO 27001"
+      },
+      "vendorWording": "certified to ISO 27001",
+      "kind": "rule",
+      "evidenceKeys": [
+        "c.iso"
+      ]
+    },
+    "c.hubspot": {
+      "section": 4,
+      "predicate": "integration.connection",
+      "subject": {
+        "system": "hubspot"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "yes"
+      },
+      "vendorWording": "sends visitor data to HubSpot",
+      "kind": "rule",
+      "evidenceKeys": [
+        "c.hubspot"
+      ]
+    },
+    "d.job": {
+      "section": 1,
+      "predicate": "product.job",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Send email newsletters to subscribers"
+      },
+      "vendorWording": "sends email newsletters",
+      "kind": "rule",
+      "evidenceKeys": [
+        "d.job"
+      ]
+    },
+    "a.hubspot.create": {
+      "section": 4,
+      "predicate": "integration.action",
+      "subject": {
+        "system": "hubspot",
+        "object": "company",
+        "action": "create-in",
+        "mode": "automatic",
+        "plan": "Scale"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "yes"
+      },
+      "vendorWording": "creates new companies in HubSpot automatically",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.hubspot.create"
+      ]
+    },
+    "b.campaigns.retired": {
+      "section": 3,
+      "predicate": "feature.detail",
+      "subject": {
+        "capability": "display-ads",
+        "plan": "Activate"
+      },
+      "conditions": {},
+      "value": {
+        "type": "availability",
+        "state": "excluded"
+      },
+      "vendorWording": "Campaigns is not available",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.campaigns.retired"
+      ]
+    },
+    "a.job2": {
+      "section": 1,
+      "predicate": "product.job",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Enrich CRM records with firmographic data"
+      },
+      "vendorWording": "enriches CRM records",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.job2"
+      ]
+    },
+    "b.job2": {
+      "section": 1,
+      "predicate": "product.job",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Enrich CRM records with company data"
+      },
+      "vendorWording": "enriches CRM records",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.job2"
+      ]
+    }
+  },
+  "events": {
+    "a.waylay": {
+      "customer": {
+        "name": "Waylay"
+      },
+      "kind": "switched",
+      "participants": [
+        {
+          "name": "Leadfeeder",
+          "role": "from"
+        },
+        {
+          "name": "Snitcher",
+          "role": "to"
+        }
+      ],
+      "reason": "Missing activity from known leads",
+      "outcome": "Identified twice as many visitors",
+      "confirmation": "vendor_case",
+      "evidenceKeys": [
+        "a.waylay.switch",
+        "a.waylay.outcome"
+      ]
+    },
+    "a.adacta": {
+      "customer": {
+        "name": "Adacta"
+      },
+      "kind": "chose",
+      "participants": [
+        {
+          "name": "Leadfeeder",
+          "role": "considered"
+        },
+        {
+          "name": "Lead Forensics",
+          "role": "considered"
+        },
+        {
+          "name": "Snitcher",
+          "role": "chosen"
+        }
+      ],
+      "reason": "Account visibility and HubSpot workflow",
+      "confirmation": "vendor_case",
+      "evidenceKeys": [
+        "a.adacta",
+        "a.adacta.reason"
+      ]
+    },
+    "a.logos": {
+      "customer": {
+        "name": "Acme Corp"
+      },
+      "kind": "uses",
+      "participants": [
+        {
+          "name": "Snitcher",
+          "role": "used"
+        }
+      ],
+      "confirmation": "logo_only",
+      "evidenceKeys": [
+        "a.logos"
+      ]
+    }
+  },
+  "gaps": {
+    "a.chat.time": {
+      "section": 7,
+      "predicate": "support.response_time",
+      "subject": {
+        "channel": "chat"
+      },
+      "kind": "not_found",
+      "text": "Chat listed on every plan; response time not published",
+      "checked": [
+        "https://snitcher.example.com/support"
+      ]
+    },
+    "c.prices": {
+      "section": 2,
+      "predicate": "plan.price",
+      "subject": {
+        "plan": "Standard"
+      },
+      "kind": "not_found",
+      "text": "Price is available on request only",
+      "checked": [
+        "https://leadforensics.example.com/pricing"
+      ]
+    }
+  },
+  "products": {
+    "alpha": {
+      "productId": "prod-snitcher",
+      "name": "Snitcher",
+      "formerNames": [],
+      "vendor": {
+        "name": "Snitcher B.V.",
+        "domain": "snitcher.example.com"
+      },
+      "buyer": "B2B sales teams",
+      "job": "Identify companies visiting the website",
+      "pages": [
+        "a.about",
+        "a.pricing",
+        "a.trial",
+        "a.terms",
+        "a.crm",
+        "a.features",
+        "a.security",
+        "a.install",
+        "a.support",
+        "a.waylay",
+        "a.adacta",
+        "a.logos"
+      ],
+      "evidence": [
+        "a.job",
+        "a.vendor",
+        "a.starter.price",
+        "a.scale9.price",
+        "a.scale12.price",
+        "a.basis",
+        "a.term",
+        "a.credits",
+        "a.count",
+        "a.trial",
+        "a.cancel",
+        "a.custom",
+        "a.crm.starter",
+        "a.crm.scale",
+        "a.known",
+        "a.reveal",
+        "a.spotter",
+        "a.linkedin",
+        "a.iso",
+        "a.hosting",
+        "a.gtm",
+        "a.onboarding",
+        "a.channels",
+        "a.priority",
+        "a.csm",
+        "a.waylay.switch",
+        "a.waylay.outcome",
+        "a.adacta",
+        "a.adacta.reason",
+        "a.logos"
+      ],
+      "claims": [
+        "a.job",
+        "a.buyer",
+        "a.starter.price",
+        "a.starter.limit",
+        "a.scale9.price",
+        "a.scale9.limit",
+        "a.scale12.price",
+        "a.scale12.limit",
+        "a.scale.basis",
+        "a.scale.term",
+        "a.credits",
+        "a.count",
+        "a.trial",
+        "a.free",
+        "a.cancel",
+        "a.custom",
+        "a.crm.starter",
+        "a.crm.scale",
+        "a.known",
+        "a.reveal",
+        "a.spotter",
+        "a.linkedin",
+        "a.iso",
+        "a.hosting",
+        "a.gtm",
+        "a.onboarding",
+        "a.email",
+        "a.chat",
+        "a.priority",
+        "a.csm",
+        "a.waylay.reason",
+        "a.waylay.outcome",
+        "a.adacta.reason"
+      ],
+      "events": [
+        "a.waylay",
+        "a.adacta",
+        "a.logos"
+      ],
+      "gaps": [
+        "a.chat.time"
+      ]
+    },
+    "bravo": {
+      "productId": "prod-leadfeeder",
+      "name": "Leadfeeder",
+      "formerNames": [
+        "Dealfront"
+      ],
+      "vendor": {
+        "name": "Leadfeeder",
+        "domain": "leadfeeder.example.com"
+      },
+      "buyer": "B2B sales and marketing teams",
+      "job": "Show companies visiting the website",
+      "pages": [
+        "b.about",
+        "b.pricing",
+        "b.terms",
+        "b.hubspot",
+        "b.features",
+        "b.security",
+        "b.install",
+        "b.support",
+        "b.helpdesk"
+      ],
+      "evidence": [
+        "b.job",
+        "b.former",
+        "b.lite",
+        "b.lite.reports",
+        "b.activate.annual",
+        "b.activate.monthly",
+        "b.credits",
+        "b.discover.sync",
+        "b.automations",
+        "b.trial",
+        "b.count",
+        "b.notice",
+        "b.hubspot.create",
+        "b.known",
+        "b.contacts",
+        "b.campaigns",
+        "b.personalization",
+        "b.iso",
+        "b.hosting",
+        "b.gtm",
+        "b.shared",
+        "b.dedicated",
+        "b.chat.1h",
+        "b.chat.4h"
+      ],
+      "claims": [
+        "b.job",
+        "b.buyer",
+        "b.free",
+        "b.lite.limit",
+        "b.lite.history",
+        "b.lite.reports",
+        "b.activate.annual",
+        "b.activate.monthly",
+        "b.activate.limit",
+        "b.activate.basis",
+        "b.activate.term",
+        "b.count",
+        "b.credits",
+        "b.trial",
+        "b.notice",
+        "b.discover.sync",
+        "b.automations",
+        "b.hubspot.create",
+        "b.known",
+        "b.contacts",
+        "b.campaigns",
+        "b.personalization",
+        "b.iso27001",
+        "b.iso27701",
+        "b.hosting",
+        "b.processing",
+        "b.gtm",
+        "b.shared",
+        "b.dedicated",
+        "b.chat.1h",
+        "b.chat.4h"
+      ],
+      "events": [],
+      "gaps": []
+    },
+    "charlie": {
+      "productId": "prod-leadforensics",
+      "name": "Lead Forensics",
+      "formerNames": [],
+      "vendor": {
+        "name": "Lead Forensics",
+        "domain": "leadforensics.example.com"
+      },
+      "buyer": "B2B sales teams",
+      "job": "Reveal businesses visiting the website",
+      "pages": [
+        "c.about",
+        "c.pricing",
+        "c.features",
+        "c.support",
+        "c.security",
+        "c.hubspot"
+      ],
+      "evidence": [
+        "c.job",
+        "c.engine",
+        "c.price",
+        "c.term",
+        "c.known",
+        "c.contacts",
+        "c.manager",
+        "c.iso",
+        "c.hubspot"
+      ],
+      "claims": [
+        "c.job",
+        "c.price",
+        "c.term",
+        "c.known",
+        "c.contacts",
+        "c.manager",
+        "c.phone",
+        "c.iso",
+        "c.hubspot"
+      ],
+      "events": [],
+      "gaps": [
+        "c.prices"
+      ]
+    },
+    "delta": {
+      "productId": "prod-mailer",
+      "name": "Mailer",
+      "formerNames": [],
+      "vendor": {
+        "name": "Mailer",
+        "domain": "mailer.example.com"
+      },
+      "buyer": "Small online shops",
+      "job": "Send email newsletters",
+      "pages": [
+        "d.about"
+      ],
+      "evidence": [
+        "d.job"
+      ],
+      "claims": [
+        "d.job"
+      ],
+      "events": [],
+      "gaps": []
+    }
+  },
+  "batches": {
+    "hubspotAnswer": {
+      "product": "alpha",
+      "pages": [
+        "a.hubspotCreate"
+      ],
+      "evidence": [
+        "a.hubspot.create"
+      ],
+      "claims": [
+        "a.hubspot.create"
+      ],
+      "events": [],
+      "gaps": []
+    },
+    "campaignsRetired": {
+      "product": "bravo",
+      "pages": [
+        "b.campaignsRetired"
+      ],
+      "evidence": [
+        "b.campaigns.retired"
+      ],
+      "claims": [
+        "b.campaigns.retired"
+      ],
+      "events": [],
+      "gaps": []
+    },
+    "secondJobs": [
+      {
+        "product": "alpha",
+        "pages": [
+          "a.secondJob"
+        ],
+        "evidence": [
+          "a.job2"
+        ],
+        "claims": [
+          "a.job2"
+        ],
+        "events": [],
+        "gaps": []
+      },
+      {
+        "product": "bravo",
+        "pages": [
+          "b.secondJob"
+        ],
+        "evidence": [
+          "b.job2"
+        ],
+        "claims": [
+          "b.job2"
+        ],
+        "events": [],
+        "gaps": []
+      }
+    ]
+  },
+  "variants": {
+    "hubspotGap": {
+      "product": "alpha",
+      "removeClaims": [
+        "a.crm.scale"
+      ],
+      "removeEvidence": [
+        "a.crm.scale"
+      ]
+    }
+  }
+}
