@@ -1,0 +1,21 @@
+{
+  "comment": "Synthetic Siteverify responses for preview-bot. Shapes follow developers.cloudflare.com/turnstile/get-started/server-side-validation (checked 2026-12-24). Times are relative to now = 2026-12-24T10:00:00Z.",
+  "now": "2026-12-24T10:00:00Z",
+  "hostname": "battlecards.example",
+  "responses": {
+    "success": { "status": 200, "body": { "success": true, "challenge_ts": "2026-12-24T09:58:00.000Z", "hostname": "battlecards.example", "error-codes": [], "action": "domain_preview", "cdata": "", "metadata": { "ephemeral_id": "x:abc" } } },
+    "wrongHostname": { "status": 200, "body": { "success": true, "challenge_ts": "2026-12-24T09:58:00.000Z", "hostname": "evil.example", "error-codes": [], "action": "domain_preview" } },
+    "wrongAction": { "status": 200, "body": { "success": true, "challenge_ts": "2026-12-24T09:58:00.000Z", "hostname": "battlecards.example", "error-codes": [], "action": "login" } },
+    "missingAction": { "status": 200, "body": { "success": true, "challenge_ts": "2026-12-24T09:58:00.000Z", "hostname": "example.com", "error-codes": [] } },
+    "expired": { "status": 200, "body": { "success": true, "challenge_ts": "2026-12-24T09:55:00.000Z", "hostname": "battlecards.example", "error-codes": [], "action": "domain_preview" } },
+    "duplicate": { "status": 200, "body": { "success": false, "error-codes": ["timeout-or-duplicate"] } },
+    "invalidResponse": { "status": 200, "body": { "success": false, "error-codes": ["invalid-input-response"] } },
+    "invalidSecret": { "status": 200, "body": { "success": false, "error-codes": ["invalid-input-secret"] } },
+    "internalError": { "status": 200, "body": { "success": false, "error-codes": ["internal-error"] } },
+    "stringSuccess": { "status": 200, "body": { "success": "true", "challenge_ts": "2026-12-24T09:58:00.000Z", "hostname": "battlecards.example", "action": "domain_preview" } },
+    "successWithoutTime": { "status": 200, "body": { "success": true, "hostname": "battlecards.example", "error-codes": [], "action": "domain_preview" } },
+    "failureWithoutCodes": { "status": 200, "body": { "success": false } },
+    "serverError": { "status": 500, "body": { "success": true, "challenge_ts": "2026-12-24T09:58:00.000Z", "hostname": "battlecards.example", "action": "domain_preview" } },
+    "notJson": { "status": 200, "text": "<html>gateway</html>" }
+  }
+}
