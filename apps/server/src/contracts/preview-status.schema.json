@@ -64,7 +64,7 @@
     "reasons": {
       "type": "array",
       "items": {
-        "$ref": "common.schema.json#/$defs/text"
+        "$ref": "#/$defs/reason"
       }
     },
     "timings": {
@@ -84,6 +84,20 @@
     }
   },
   "allOf": [
+    {
+      "if": {
+        "type": "object",
+        "properties": {
+          "state": { "enum": ["deferred", "partial", "failed"] }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "reasons": { "type": "array", "minItems": 1 }
+        }
+      }
+    },
     {
       "if": {
         "properties": {
@@ -214,6 +228,10 @@
     }
   ],
   "$defs": {
+    "reason": {
+      "type": "string",
+      "pattern": "\\S"
+    },
     "url": {
       "type": "string",
       "format": "uri",
@@ -309,7 +327,7 @@
           ]
         },
         "reason": {
-          "$ref": "common.schema.json#/$defs/text"
+          "$ref": "#/$defs/reason"
         },
         "cards": {
           "type": "array",

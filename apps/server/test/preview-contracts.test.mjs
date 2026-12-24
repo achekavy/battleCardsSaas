@@ -10,6 +10,7 @@ import {
 
 const previewId = "6f1c2a7e-4b1d-4c55-9a1e-2f0d3c4b5a69";
 const product = { name: "Snitcher", url: "https://www.snitcher.com/" };
+const partialReason = "The review found no public terms for automation.";
 
 function card(slug, topic = "summary", extra = {}) {
   return {
@@ -63,6 +64,10 @@ function status(state, extra = {}) {
 
 const ready3 = ["leadfeeder", "rb2b", "warmly"].map((key) => competitor(key, "ready"));
 
+function partial(competitors, extra = {}) {
+  return status("partial", { product, competitors, reasons: [partialReason], ...extra });
+}
+
 function rejectsAt(validate, value, path) {
   assert.throws(() => validate(value), (error) => {
     assert.equal(error.name, "ContractError");
@@ -74,16 +79,14 @@ function rejectsAt(validate, value, path) {
   });
 }
 
-test("all eight states validate with empty arrays", () => {
+test("all eight states validate with the required arrays", () => {
   const valid = [
     status("identifying"),
     status("deferred", { reasons: ["New domains over today's limit are researched after 02:00 UTC."] }),
     status("needs_choice", { choice: [product, { name: "Snitcher API", url: "https://www.snitcher.com/api" }] }),
     status("searching", { product }),
     status("building", { product, competitors: [competitor("leadfeeder")] }),
-    status("partial", {
-      product,
-      competitors: [competitor("leadfeeder", "ready"), competitor("rb2b", "not_ready")],
+    partial([competitor("leadfeeder", "ready"), competitor("rb2b", "not_ready")], {
       reasons: ["Only two confirmed alternatives were found."],
       timings: { firstCardMs: 41_000 },
     }),
@@ -92,6 +95,28 @@ test("all eight states validate with empty arrays", () => {
     status("failed", { product, competitors: [competitor("leadfeeder", "not_ready")], reasons: ["No proven comparison."] }),
   ];
   for (const message of valid) assert.equal(validatePreviewStatus(message), message);
+});
+
+test("deferred, partial and failed explain why the result is unavailable or incomplete", () => {
+  rejectsAt(validatePreviewStatus, status("deferred"), "/reasons");
+  rejectsAt(validatePreviewStatus, partial([ready3[0]], { reasons: [] }), "/reasons");
+  rejectsAt(validatePreviewStatus, status("failed"), "/reasons");
+  rejectsAt(validatePreviewStatus, status("failed", { reasons: [" \t"] }), "/reasons/0");
+});
+
+test("a completed checklist can leave a partial result and withdrawn cards keep their recorded timings", () => {
+  const incomplete = partial(ready3, {
+    timings: { firstCardMs: 40_000, threeCompetitorsMs: 95_000, completeMs: 600_000 },
+  });
+  assert.equal(validatePreviewStatus(incomplete), incomplete);
+
+  const withdrawn = status("failed", {
+    product,
+    competitors: [competitor("leadfeeder", "not_ready")],
+    reasons: ["The evidence for the comparison no longer applies."],
+    timings: { firstCardMs: 40_000 },
+  });
+  assert.equal(validatePreviewStatus(withdrawn), withdrawn);
 });
 
 test("status requires every array and the timings object even when empty", () => {
@@ -115,26 +140,35 @@ test("choice belongs only to needs_choice and product appears only after identif
 
 test("cards appear only for ready products in partial or done", () => {
   rejectsAt(validatePreviewStatus, status("building", { product, competitors: [competitor("leadfeeder", "ready")] }), "/competitors/0/state");
-  rejectsAt(validatePreviewStatus, status("failed", { product, competitors: [competitor("leadfeeder", "ready")] }), "/competitors/0/state");
-  rejectsAt(validatePreviewStatus, status("partial", { product, competitors: [competitor("leadfeeder")] }), "/competitors");
+  rejectsAt(
+    validatePreviewStatus,
+    status("failed", { product, competitors: [ready3[0]], reasons: ["No proven comparison."] }),
+    "/competitors/0/state",
+  );
+  rejectsAt(validatePreviewStatus, partial([competitor("leadfeeder")]), "/competitors");
   rejectsAt(validatePreviewStatus, status("done", { product, competitors: ready3.slice(0, 2) }), "/competitors");
   rejectsAt(
     validatePreviewStatus,
-    status("partial", { product, competitors: [competitor("leadfeeder", "ready", { cards: [] })] }),
+    partial([competitor("leadfeeder", "ready", { cards: [] })]),
     "/competitors/0/cards",
   );
   rejectsAt(
     validatePreviewStatus,
-    status("partial", { product, competitors: [competitor("leadfeeder", "ready"), competitor("rb2b", "researching", { cards: [card("rb2b")] })] }),
+    partial([ready3[0], competitor("rb2b", "researching", { cards: [card("rb2b")] })]),
     "/competitors/1/cards",
   );
-  rejectsAt(validatePreviewStatus, status("partial", { product, competitors: [competitor("leadfeeder", "ready"), competitor("rb2b", "not_ready", { reason: undefined })].map((item) => JSON.parse(JSON.stringify(item))) }), "/competitors/1/reason");
+  const unavailable = competitor("rb2b", "not_ready");
+  delete unavailable.reason;
+  rejectsAt(validatePreviewStatus, partial([ready3[0], unavailable]), "/competitors/1/reason");
+  rejectsAt(validatePreviewStatus, partial([ready3[0], { ...unavailable, reason: "  " }]), "/competitors/1/reason");
 });
 
-test("hypotheses, build and status quo never carry cards or a URL", () => {
+test("unconfirmed products have no cards and objections have no cards or URL", () => {
   const hypothesis = competitor("leadfeeder", "ready", { hypothesis: true });
-  rejectsAt(validatePreviewStatus, status("partial", { product, competitors: [competitor("rb2b", "ready"), hypothesis] }), "/competitors/1/state");
-  rejectsAt(validatePreviewStatus, status("done", { product, competitors: [...ready3.slice(0, 2), hypothesis] }), "/competitors");
+  const unconfirmed = competitor("example", "researching", { hypothesis: true });
+  assert.ok(validatePreviewStatus(partial([ready3[0], unconfirmed])));
+  rejectsAt(validatePreviewStatus, partial([ready3[1], hypothesis]), "/competitors/1/state");
+  rejectsAt(validatePreviewStatus, status("done", { product, competitors: [...ready3.slice(1), hypothesis] }), "/competitors");
 
   const build = {
     key: "build",
@@ -151,13 +185,13 @@ test("hypotheses, build and status quo never carry cards or a URL", () => {
   rejectsAt(validatePreviewStatus, status("searching", { product, competitors: [{ ...build, kind: "status_quo", state: "researching" }] }), "/competitors/0/state");
   rejectsAt(
     validatePreviewStatus,
-    status("partial", { product, competitors: [competitor("rb2b", "ready"), { ...build, state: "ready", cards: [card("build")] }] }),
+    partial([ready3[1], { ...build, state: "ready", cards: [card("build")] }]),
     "/competitors/1/state",
   );
 });
 
 test("cards follow the generator Card schema with public sources only", () => {
-  const withCard = (value) => status("partial", { product, competitors: [competitor("leadfeeder", "ready", { cards: [value] })] });
+  const withCard = (value) => partial([competitor("leadfeeder", "ready", { cards: [value] })]);
   assert.ok(validatePreviewStatus(withCard(card("leadfeeder", "feature", { feature: "crm-sync" }))));
   rejectsAt(validatePreviewStatus, withCard(card("leadfeeder", "pricing")), "/competitors/0/cards/0/topic");
   rejectsAt(validatePreviewStatus, withCard(card("leadfeeder", "feature")), "/competitors/0/cards/0/feature");
@@ -172,7 +206,7 @@ test("cards follow the generator Card schema with public sources only", () => {
 });
 
 test("status rejects workspace IDs and service fields at any depth", () => {
-  const base = status("partial", { product, competitors: [competitor("leadfeeder", "ready")] });
+  const base = partial([ready3[0]]);
   rejectsAt(validatePreviewStatus, { ...base, workspaceId: "w1" }, "/workspaceId");
   rejectsAt(validatePreviewStatus, { ...base, product: { ...product, productId: "p1" } }, "/product/productId");
   rejectsAt(validatePreviewStatus, { ...base, competitors: [{ ...base.competitors[0], workspaceId: "w1" }] }, "/competitors/0/workspaceId");
@@ -186,18 +220,19 @@ test("status rejects workspace IDs and service fields at any depth", () => {
   rejectsAt(validatePreviewStatus, { ...base, timings: { firstCardMs: 1, startedAt: "2026-12-24T10:00:00Z" } }, "/timings/startedAt");
 });
 
-test("timings are non-negative integer milliseconds in order", () => {
+test("timings are optional non-negative integer milliseconds", () => {
   rejectsAt(validatePreviewStatus, status("identifying", { timings: { firstCardMs: -1 } }), "/timings/firstCardMs");
   rejectsAt(validatePreviewStatus, status("identifying", { timings: { completeMs: 1.5 } }), "/timings/completeMs");
   rejectsAt(validatePreviewStatus, status("identifying", { timings: { completeMs: "10" } }), "/timings/completeMs");
   rejectsAt(validatePreviewStatus, status("done", { product, competitors: ready3, timings: { firstCardMs: 50, threeCompetitorsMs: 40 } }), "/timings/threeCompetitorsMs");
-  rejectsAt(validatePreviewStatus, status("done", { product, competitors: ready3, timings: { threeCompetitorsMs: 40 } }), "/timings/threeCompetitorsMs");
+  const message = status("done", { product, competitors: ready3, timings: { threeCompetitorsMs: 40 } });
+  assert.equal(validatePreviewStatus(message), message);
 });
 
 test("status keeps competitor keys and card IDs unique and at most four products", () => {
   rejectsAt(validatePreviewStatus, status("done", { product, competitors: [...ready3, competitor("rb2b")] }), "/competitors/3/key");
   const sameCard = competitor("rb2b", "ready", { cards: [card("leadfeeder")] });
-  rejectsAt(validatePreviewStatus, status("partial", { product, competitors: [competitor("leadfeeder", "ready"), sameCard] }), "/competitors/1/cards/0/id");
+  rejectsAt(validatePreviewStatus, partial([ready3[0], sameCard]), "/competitors/1/cards/0/id");
   const five = ["a", "b", "c", "d", "e"].map((key) => competitor(key));
   rejectsAt(validatePreviewStatus, status("building", { product, competitors: five }), "/competitors");
   assert.ok(validatePreviewStatus(status("building", { product, competitors: five.slice(0, 4) })));
@@ -233,7 +268,7 @@ test("created response carries a UUID and a canonical 32-byte base64url token", 
   rejectsAt(validatePreviewCreated, { previewId, accessToken, workspaceId: "w1" }, "/workspaceId");
 });
 
-test("choice is one public http(s) URL", () => {
+test("choice is one absolute HTTP(S) URL", () => {
   assert.ok(validatePreviewChoice({ url: "https://www.snitcher.com/api" }));
   rejectsAt(validatePreviewChoice, { url: "javascript:alert(1)" }, "/url");
   rejectsAt(validatePreviewChoice, { url: "snitcher.com" }, "/url");
