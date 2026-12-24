@@ -1,6 +1,6 @@
 # Эпик «База знаний об игроках рынка»
 
-> Черновик от 23.12.2026. [Решения владельца](../../decisions/0006-market-knowledge.md) · [Критерии базы](../../market-knowledge-criteria.md) · [Стандарт батлкарты](../../battlecard-standard.md) · [Контекст продукта](../../product-context.md) · [Реестр PRD](../README.md)
+> Черновик от 23.12.2026. [Решения владельца](../../decisions/0006-market-knowledge.md) · [Критерии базы](../../market-knowledge-criteria.md) · [Стандарт батлкарты](../../battlecard-standard.md) · [Контекст продукта](../../product-context.md) · [Реестр PRD](../README.md) · [Архитектура эпика](../../design/market-knowledge-architecture.md)
 
 Обзор задаёт общие требования и приёмку. Каждый PRD читают вместе с ним. Реализация начнётся после согласования PRD, архитектуры эпика и технического дизайна соответствующей задачи.
 
