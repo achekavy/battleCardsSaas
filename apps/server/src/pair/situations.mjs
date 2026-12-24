@@ -13,6 +13,9 @@ export const PRICE_KINDS = ["free", "trial", "volume", "renewal", "commitment", 
 const REQUIREMENT_TERMS = ["document", "channel", "capability", "module", "system", "object", "action"];
 
 const slugPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+// Dictionary predicate such as "support.staffing" or "event.switched".
+const predicatePattern = /^[a-z]+(\.[a-z][a-z0-9_]*)+$/;
+const cardIdPattern = /^[a-z0-9]+(-[a-z0-9]+)*\.[a-z]+\.[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export class SituationError extends Error {
   constructor(code, message) {
@@ -79,9 +82,8 @@ export function situationKey(situation) {
     const system = term(subject, "system", true);
     const action = term(subject, "action", true);
     const object = term(subject, "object", false);
-    const names = [system, `${system}-${action}`];
-    if (object) names.push(`${system}-${object}-${action}`);
-    return { key: `integrations:${system}/${object ?? "-"}/${action}`, topic, names };
+    // Short name: the system, refined by the action, then by a numeric suffix.
+    return { key: `integrations:${system}/${object ?? "-"}/${action}`, topic, names: [system, `${system}-${action}`] };
   }
 
   const found = REQUIREMENT_TERMS.find((kind) => term(subject, kind, false) !== undefined);
@@ -89,10 +91,10 @@ export function situationKey(situation) {
     const value = subject[found];
     return { key: `${topic}:${found}=${value}`, topic, names: [value] };
   }
-  const name = slug(String(predicate ?? "").split(".").at(-1));
-  if (!predicate || !slugPattern.test(name)) {
+  if (typeof predicate !== "string" || !predicatePattern.test(predicate)) {
     throw new SituationError("missing_subject", `Topic ${topic} needs a dictionary term or a predicate`);
   }
+  const name = slug(predicate.split(".").at(-1));
   return { key: `${topic}:${predicate}`, topic, names: [name] };
 }
 
@@ -109,7 +111,10 @@ export function assignSituationIds({ competitorKey: key, situations, history = [
   const byKey = new Map();
   const taken = new Set();
   for (const binding of history) {
-    if (typeof binding?.id !== "string" || !binding.id.startsWith(`${key}.`)) {
+    if (typeof binding?.id !== "string" || !cardIdPattern.test(binding.id) || typeof binding.key !== "string") {
+      throw new SituationError("bad_history", "History binding is malformed");
+    }
+    if (!binding.id.startsWith(`${key}.`)) {
       throw new SituationError("foreign_history", "History belongs to another pair");
     }
     if (byKey.has(binding.key) && byKey.get(binding.key) !== binding.id) {
@@ -118,7 +123,7 @@ export function assignSituationIds({ competitorKey: key, situations, history = [
     if (taken.has(binding.id) && byKey.get(binding.key) !== binding.id) {
       throw new SituationError("ambiguous_history", "One ID is bound to two situations");
     }
-    if (idTopic(binding.id) !== String(binding.key).split(":")[0]) {
+    if (idTopic(binding.id) !== binding.key.split(":")[0]) {
       throw new SituationError("ambiguous_history", "ID topic does not match its situation");
     }
     byKey.set(binding.key, binding.id);

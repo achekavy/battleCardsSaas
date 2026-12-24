@@ -15,8 +15,8 @@ const fullSet = [
   { topic: "feature", subject: { capability: "personalization" } },
   { topic: "integrations", subject: { system: "hubspot", object: "company", action: "create-in", mode: "automatic", plan: "activate" } },
   { topic: "security", subject: { document: "iso-27001" } },
-  { topic: "implementation", subject: { action: "install" }, predicate: "implementation.step" },
-  { topic: "support", predicate: "support.dedicated_manager" },
+  { topic: "implementation", subject: { action: "install" }, predicate: "implementation.owner" },
+  { topic: "support", predicate: "support.staffing" },
   { topic: "reputation", predicate: "event.switched" },
 ];
 
@@ -50,7 +50,7 @@ test("the full control set gets thirteen distinct valid IDs", () => {
     "leadfeeder.integrations.hubspot",
     "leadfeeder.security.iso-27001",
     "leadfeeder.implementation.install",
-    "leadfeeder.support.dedicated-manager",
+    "leadfeeder.support.staffing",
     "leadfeeder.reputation.switched",
   ]);
   assert.deepEqual(result.filter(({ feature }) => feature).map(({ feature }) => feature),
@@ -73,10 +73,10 @@ test("plan names, amounts, modes and methods do not change the situation", () =>
   const automatic = situationKey({ topic: "integrations", subject: { system: "hubspot", object: "company", action: "create-in", mode: "automatic", method: "api", plan: "scale" } });
   assert.equal(manual.key, automatic.key);
 
-  const history = assignSituationIds({ competitorKey: "rival", situations: [{ topic: "price", priceKind: "volume", subject: { plan: "scale" } }] });
+  const history = assignSituationIds({ competitorKey: "rival", situations: [{ topic: "price", priceKind: "volume", subject: { plan: "scale" }, value: { amount: 99, currency: "EUR" } }] });
   const renamed = assignSituationIds({
     competitorKey: "rival",
-    situations: [{ topic: "price", priceKind: "volume", subject: { plan: "growth-2027" } }],
+    situations: [{ topic: "price", priceKind: "volume", subject: { plan: "growth-2027" }, value: { amount: 149, currency: "EUR" } }],
     history: history.map(({ key, id }) => ({ key, id })),
   });
   assert.equal(renamed[0].id, history[0].id);
@@ -96,7 +96,7 @@ test("input order does not change new IDs", () => {
   assert.deepEqual(shuffled, forward);
 });
 
-test("different actions in one system get separate IDs, refined by action then object", () => {
+test("different actions in one system get separate IDs, refined by action", () => {
   const result = ids(assignSituationIds({
     competitorKey: "rival",
     situations: [
@@ -113,17 +113,20 @@ test("different actions in one system get separate IDs, refined by action then o
 });
 
 test("two similar keys stay apart and fall back to a numeric suffix", () => {
+  // Design: the short name is the system, refined by the action, then by a numeric suffix.
   const history = [
     { key: "integrations:hubspot/company/create-in", id: "rival.integrations.hubspot" },
     { key: "integrations:hubspot/contact/create-in", id: "rival.integrations.hubspot-create-in" },
-    { key: "integrations:hubspot/lead/create-in", id: "rival.integrations.hubspot-lead-create-in" },
   ];
-  const [lead] = assignSituationIds({
+  const deal = { topic: "integrations", subject: { system: "hubspot", object: "deal", action: "create-in" } };
+  const [second] = assignSituationIds({ competitorKey: "rival", situations: [deal], history });
+  assert.equal(second.id, "rival.integrations.hubspot-create-in-2");
+  const [third] = assignSituationIds({
     competitorKey: "rival",
-    situations: [{ topic: "integrations", subject: { system: "hubspot", object: "deal", action: "create-in" } }],
-    history: [...history, { key: "integrations:hubspot/deal/x", id: "rival.integrations.hubspot-deal-create-in" }],
+    situations: [deal],
+    history: [...history, { key: "integrations:hubspot/lead/create-in", id: "rival.integrations.hubspot-create-in-2" }],
   });
-  assert.equal(lead.id, "rival.integrations.hubspot-deal-create-in-2");
+  assert.equal(third.id, "rival.integrations.hubspot-create-in-3");
 
   const features = assignSituationIds({
     competitorKey: "rival",
@@ -191,6 +194,9 @@ test("two summaries, repeated situations and broken history are rejected", () =>
     situations: [{ topic: "summary" }],
     history: [{ key: "price:free", id: "rival.summary.shortlist" }],
   }), { code: "ambiguous_history" });
+  for (const binding of [{ key: "summary:shortlist", id: "rival.summary" }, { key: "summary:shortlist", id: "rival.summary.Short list" }, { id: "rival.summary.shortlist" }]) {
+    assert.throws(() => assignSituationIds({ competitorKey: "rival", situations: [{ topic: "summary" }], history: [binding] }), { code: "bad_history" });
+  }
 });
 
 test("situations need dictionary terms, not free text", () => {
@@ -200,4 +206,7 @@ test("situations need dictionary terms, not free text", () => {
   assert.throws(() => situationKey({ topic: "pricing" }), { code: "bad_topic" });
   assert.throws(() => situationKey({ topic: "integrations", subject: { system: "hubspot" } }), { code: "missing_subject" });
   assert.throws(() => situationKey({ topic: "support" }), { code: "missing_subject" });
+  assert.throws(() => situationKey({ topic: "support", predicate: "We answer within one hour" }), { code: "missing_subject" });
+  assert.throws(() => situationKey({ topic: "security", predicate: "security.Hosting in EU" }), { code: "missing_subject" });
+  assert.equal(situationKey({ topic: "security", predicate: "security.hosting" }).names[0], "hosting");
 });
