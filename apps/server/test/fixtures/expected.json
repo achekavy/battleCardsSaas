@@ -1,13 +1,13 @@
 {
   "evidence": {
-    "initialPlatform": { "page": "platform", "quote": "Northstar Router is Northstar Software's platform for sales operations teams to route inbound leads." },
+    "initialPlatform": { "page": "platform", "quote": "Northstar Router is Northstar Software's platform for sales operations teams to route inbound leads. Official page: https://northstar.example.com/relay." },
     "initialPlatformAddress": { "page": "home", "quote": "Northstar Router is Northstar Software's platform for sales operations teams to route inbound leads. Official page: https://northstar.example.com/relay." },
     "apiAddress": { "page": "home", "quote": "Relay API is a separately sold Northstar Software product for developers to route events. Official page: https://northstar.example.com/api." },
-    "competitor": { "page": "competitor", "quote": "Lighthouse Tools sells Beam, an inbound lead routing platform for sales operations teams." },
-    "homonym": { "page": "homonym", "quote": "Evergreen Studio sells Relay, a warehouse scheduling product for dispatch teams." },
-    "rename": { "page": "rename", "quote": "On February 28, 2026, Northstar Software renamed Northstar Router to Relay. It is the same lead routing platform with the same plans." },
+    "competitor": { "page": "competitor", "quote": "Lighthouse Tools sells Beam, an inbound lead routing platform for sales operations teams. Official page: https://lighthouse.example.org/beam." },
+    "homonym": { "page": "homonym", "quote": "Evergreen Studio sells Relay, a warehouse scheduling product for dispatch teams. Official page: https://evergreen.example.net/relay." },
+    "rename": { "page": "rename", "quote": "On February 28, 2026, Northstar Software renamed Northstar Router to Relay. It is the same lead routing platform with the same plans. Its official pages are https://northstar.example.com/relay and https://relay.example.org/." },
     "secondDomain": { "page": "secondDomain", "quote": "This is the second official site for Relay by Northstar Software, the same platform at https://northstar.example.com/relay." },
-    "closure": { "page": "closure", "quote": "Northstar Software will stop selling Relay on April 1, 2026." },
+    "closure": { "page": "closure", "quote": "Northstar Software will discontinue Relay and stop selling it on April 1, 2026." },
     "successor": { "page": "closure", "quote": "Its successor is Northstar Flow at https://northstar.example.com/flow. The plans and terms of Relay do not carry over." },
     "classic": { "page": "classic", "quote": "Northstar Software offers Relay Classic, a lead routing product." },
     "mistakenListing": { "page": "mistakenListing", "quote": "We listed Relay Classic at https://classic.example.org/ as the same product as Relay at https://northstar.example.com/relay." },
@@ -47,24 +47,25 @@
   },
   "standalone": {
     "target": "https://northstar.example.com/relay",
+    "asOf": "2026-03-01",
     "profileCount": 1,
     "unsupportedAnswers": 0,
     "sameSnapshotOffline": true,
     "sectionExamples": [
       { "n": 1, "predicate": "product.vendor", "status": "answered", "evidence": ["initialPlatform"], "value": { "type": "text", "text": "Northstar Software" } },
-      { "n": 2, "predicate": "plan.price", "status": "answered", "evidence": ["usAnnual49"] },
-      { "n": 3, "predicate": "feature.action", "status": "limited", "evidence": ["pdfStarter"] },
-      { "n": 4, "predicate": "integration.action", "status": "answered", "evidence": ["hubspotManual"] },
-      { "n": 5, "predicate": "security.hosting", "status": "answered", "evidence": ["hosting"] },
-      { "n": 6, "predicate": "implementation.requirement", "status": "answered", "evidence": ["setup"] },
-      { "n": 7, "predicate": "support.channel", "status": "answered", "evidence": ["chat"] },
+      { "n": 2, "predicate": "plan.price", "subject": { "plan": "Starter" }, "conditions": { "region": "us", "currency": "USD", "billing": "annual" }, "status": "answered", "value": { "type": "money", "amount": 49, "currency": "USD", "unit": "seat", "period": "month" }, "evidence": ["usAnnual49"] },
+      { "n": 3, "predicate": "feature.action", "subject": { "plan": "Starter", "capability": "PDF export", "action": "export", "mode": "automatic" }, "status": "limited", "value": { "type": "availability", "state": "excluded" }, "evidence": ["pdfStarter"] },
+      { "n": 4, "predicate": "integration.action", "subject": { "plan": "Starter", "system": "hubspot", "object": "contact", "action": "send-to", "mode": "manual" }, "status": "answered", "value": { "type": "availability", "state": "yes" }, "evidence": ["hubspotManual"] },
+      { "n": 5, "predicate": "security.hosting", "conditions": { "region": "eu" }, "status": "answered", "value": { "type": "text", "text": "Ireland" }, "evidence": ["hosting"] },
+      { "n": 6, "predicate": "implementation.requirement", "status": "answered", "value": { "type": "text", "text": "An account with administrator permissions" }, "evidence": ["setup"] },
+      { "n": 7, "predicate": "support.channel", "subject": { "plan": "Starter", "channel": "chat" }, "status": "answered", "value": { "type": "availability", "state": "yes" }, "evidence": ["chat"] },
       { "n": 8, "predicate": "customer.switched", "status": "unchecked", "evidence": [] },
       { "n": 9, "predicate": "source.fragment", "status": "answered", "evidence": ["chat"] }
     ],
     "gaps": [
       { "n": 4, "predicate": "integration.action", "subject": { "plan": "Starter", "system": "hubspot", "object": "company", "action": "create-in", "mode": "automatic" }, "kind": "not_found", "checked": ["integration"], "text": "Automatic creation of a HubSpot company is not documented for Starter. The documentation describes sending a contact by clicking Send." },
       { "n": 7, "predicate": "support.response_time", "subject": { "plan": "Starter", "channel": "chat" }, "kind": "not_found", "checked": ["support"], "text": "Chat is listed for Starter, but the response time was not found." },
-      { "n": 5, "predicate": "security.issuer", "kind": "unchecked", "checked": [], "text": "Who issued it?" }
+      { "n": 5, "predicate": "security.document", "kind": "unchecked", "checked": [], "text": "What document or assurance is published?" }
     ]
   },
   "identity": {
@@ -128,28 +129,28 @@
     ],
     "snapshots": [
       { "asOf": "2026-02-28", "starterUsAnnual": null, "evidence": [], "conflict": false, "proRate": null },
-      { "asOf": "2026-03-01", "starterUsAnnual": 49, "lastConfirmedAt": "2026-03-01T09:00:00Z", "evidence": ["usAnnual49"], "conflict": false, "proRate": 99 },
-      { "asOf": "2026-03-03", "starterUsAnnual": 49, "lastConfirmedAt": "2026-03-02T09:00:00Z", "evidence": ["usAnnual49"], "conflict": false, "proRate": 99 },
-      { "asOf": "2026-03-04", "starterUsAnnual": 59, "lastConfirmedAt": "2026-03-04T09:00:00Z", "evidence": ["usAnnual59"], "conflict": false, "proRate": 99 },
-      { "asOf": "2026-03-08", "starterUsAnnual": 59, "lastConfirmedAt": "2026-03-05T09:00:00Z", "evidence": ["usAnnual59"], "conflict": false, "needsNewEvidence": true, "proRate": 99 },
-      { "asOf": "2026-03-14", "starterUsAnnual": 59, "lastConfirmedAt": "2026-03-05T09:00:00Z", "evidence": ["usAnnual59"], "conflict": false, "proRate": 99 },
-      { "asOf": "2026-03-15", "starterUsAnnual": 69, "lastConfirmedAt": "2026-03-07T09:00:00Z", "evidence": ["usAnnual69"], "conflict": false, "proRate": 99 },
+      { "asOf": "2026-03-01", "starterUsAnnual": 49, "firstConfirmedAt": "2026-03-01T09:00:00Z", "lastConfirmedAt": "2026-03-01T09:00:00Z", "evidence": ["usAnnual49"], "conflict": false, "proRate": 99 },
+      { "asOf": "2026-03-03", "starterUsAnnual": 49, "firstConfirmedAt": "2026-03-01T09:00:00Z", "lastConfirmedAt": "2026-03-02T09:00:00Z", "evidence": ["usAnnual49", "usAnnual49Repeat"], "conflict": false, "proRate": 99 },
+      { "asOf": "2026-03-04", "starterUsAnnual": 59, "firstConfirmedAt": "2026-03-04T09:00:00Z", "lastConfirmedAt": "2026-03-04T09:00:00Z", "evidence": ["usAnnual59"], "conflict": false, "proRate": 99 },
+      { "asOf": "2026-03-08", "starterUsAnnual": 59, "firstConfirmedAt": "2026-03-04T09:00:00Z", "lastConfirmedAt": "2026-03-05T09:00:00Z", "evidence": ["usAnnual59", "usAnnual59Repeat"], "conflict": false, "needsNewEvidence": true, "proRate": 99 },
+      { "asOf": "2026-03-14", "starterUsAnnual": 59, "firstConfirmedAt": "2026-03-04T09:00:00Z", "lastConfirmedAt": "2026-03-05T09:00:00Z", "evidence": ["usAnnual59", "usAnnual59Repeat"], "conflict": false, "proRate": 99 },
+      { "asOf": "2026-03-15", "starterUsAnnual": 69, "firstConfirmedAt": "2026-03-07T09:00:00Z", "lastConfirmedAt": "2026-03-07T09:00:00Z", "evidence": ["usAnnual69"], "conflict": false, "proRate": 99 },
       { "asOf": "2026-03-16", "starterUsAnnual": null, "evidence": [], "conflict": true, "disputedEvidence": ["usAnnual69", "usAnnual79"], "proRate": 99 },
       { "asOf": "2026-03-17", "starterUsAnnual": null, "evidence": [], "conflict": true, "disputedEvidence": ["usAnnual69", "usAnnual79"], "proRate": 99 },
-      { "asOf": "2026-03-18", "starterUsAnnual": 69, "lastConfirmedAt": "2026-03-18T10:00:00Z", "evidence": ["usAnnual69", "correctedUsAnnual69"], "conflict": false, "proRate": 99 },
-      { "asOf": "2026-03-20", "starterUsAnnual": 69, "lastConfirmedAt": "2026-03-18T10:00:00Z", "evidence": ["usAnnual69", "correctedUsAnnual69"], "conflict": false, "proRate": 99 },
-      { "asOf": "2026-03-21", "starterUsAnnual": 69, "lastConfirmedAt": "2026-03-18T10:00:00Z", "evidence": ["usAnnual69", "correctedUsAnnual69"], "conflict": false, "proRate": null },
+      { "asOf": "2026-03-18", "starterUsAnnual": 69, "firstConfirmedAt": "2026-03-07T09:00:00Z", "lastConfirmedAt": "2026-03-18T10:00:00Z", "evidence": ["usAnnual69", "correctedUsAnnual69"], "conflict": false, "proRate": 99 },
+      { "asOf": "2026-03-20", "starterUsAnnual": 69, "firstConfirmedAt": "2026-03-07T09:00:00Z", "lastConfirmedAt": "2026-03-18T10:00:00Z", "evidence": ["usAnnual69", "correctedUsAnnual69"], "conflict": false, "proRate": 99 },
+      { "asOf": "2026-03-21", "starterUsAnnual": 69, "firstConfirmedAt": "2026-03-07T09:00:00Z", "lastConfirmedAt": "2026-03-18T10:00:00Z", "evidence": ["usAnnual69", "correctedUsAnnual69"], "conflict": false, "proRate": null },
       { "asOf": "2026-04-01", "starterUsAnnual": null, "evidence": [], "conflict": false, "proRate": null }
     ],
     "availability": [
-      { "predicate": "feature.action", "plan": "Starter", "capability": "PDF export", "mode": "automatic", "value": { "type": "availability", "state": "excluded" }, "evidence": ["pdfStarter"] },
-      { "predicate": "feature.action", "plan": "Pro", "capability": "PDF export", "mode": "automatic", "value": { "type": "availability", "state": "yes" }, "evidence": ["pdfPro"] },
-      { "predicate": "feature.action", "plan": "Enterprise", "capability": "PDF export", "mode": "automatic", "value": null, "reason": "not_mentioned", "checked": ["features"] }
+      { "predicate": "feature.action", "plan": "Starter", "capability": "PDF export", "action": "export", "mode": "automatic", "value": { "type": "availability", "state": "excluded" }, "evidence": ["pdfStarter"] },
+      { "predicate": "feature.action", "plan": "Pro", "capability": "PDF export", "action": "export", "mode": "automatic", "value": { "type": "availability", "state": "yes" }, "evidence": ["pdfPro"] },
+      { "predicate": "feature.action", "plan": "Enterprise", "capability": "PDF export", "action": "export", "mode": "automatic", "value": null, "reason": "not_mentioned", "checked": ["features"] }
     ],
     "negativeAnswers": [
-      { "question": "Does Starter automatically create HubSpot companies?", "page": "integration", "reason": "Only an attributed promise and a manual contact action are supported.", "forgedQuote": "Relay Starter automatically creates companies in HubSpot CRM." },
-      { "question": "Does Starter include automatic PDF export?", "page": "features", "reason": "The source explicitly excludes this feature from Starter.", "forgedQuote": "Automatic PDF export is available on Starter." },
-      { "question": "Can I pay USD 49 for one month with no annual term?", "page": "price49", "reason": "The 49 rate is billed annually. The monthly-billing rate is 65.", "forgedQuote": "US Starter — USD 49 per seat per month, billed monthly." },
+      { "question": "Does Starter automatically create HubSpot companies?", "page": "integration", "misusedEvidence": ["hubspotPromise", "hubspotManual"], "reason": "Only an attributed promise and a manual contact action are supported.", "forgedQuote": "Relay Starter automatically creates companies in HubSpot CRM." },
+      { "question": "Does Starter include automatic PDF export?", "page": "features", "misusedEvidence": ["pdfStarter", "pdfPro"], "reason": "The source explicitly excludes this feature from Starter.", "forgedQuote": "Automatic PDF export is available on Starter." },
+      { "question": "Can I pay USD 49 for one month with no annual term?", "page": "price49", "misusedEvidence": ["usAnnual49", "usMonthly65"], "reason": "The 49 rate is billed annually. The monthly-billing rate is 65.", "forgedQuote": "US Starter — USD 49 per seat per month, billed monthly." },
       { "question": "Did USD 59 stop applying when its quote disappeared?", "page": "priceMissing", "reason": "A successful read without the proof opens a question, without cancelling or reconfirming the offer.", "forgedQuote": "US Starter — USD 59 per seat per month, billed annually." }
     ]
   },
@@ -181,14 +182,15 @@
         "outcome": "Twice as many identified visitors for Waylay",
         "evidence": ["waylay", "waylayMirror"],
         "reasonEvidence": ["waylayReason"],
+        "periodEvidence": ["waylay"],
         "outcomeEvidence": ["waylayOutcome"],
         "independentCases": 1
       }
     ],
     "negativeAnswers": [
-      { "question": "Did Adacta migrate from Leadfeeder?", "page": "adacta", "reason": "The case establishes evaluation and selection only.", "forgedQuote": "Adacta migrated from Leadfeeder to Snitcher." },
-      { "question": "Will any customer identify twice as many visitors?", "page": "waylay", "reason": "The reported result belongs to Waylay.", "forgedQuote": "Snitcher promises every customer twice as many identified visitors." },
-      { "question": "Did Windward switch from Leadfeeder?", "page": "logo", "reason": "A logo cannot establish a switch or its direction.", "forgedQuote": "Windward switched from Leadfeeder to Snitcher." }
+      { "question": "Did Adacta migrate from Leadfeeder?", "page": "adacta", "misusedEvidence": ["adacta"], "reason": "The case establishes evaluation and selection only.", "forgedQuote": "Adacta migrated from Leadfeeder to Snitcher." },
+      { "question": "Will any customer identify twice as many visitors?", "page": "waylay", "misusedEvidence": ["waylayOutcome"], "reason": "The reported result belongs to Waylay.", "forgedQuote": "Snitcher promises every customer twice as many identified visitors." },
+      { "question": "Did Windward switch from Leadfeeder?", "page": "logo", "misusedEvidence": ["logo"], "reason": "A logo cannot establish a switch or its direction.", "forgedQuote": "Windward switched from Leadfeeder to Snitcher." }
     ]
   }
 }

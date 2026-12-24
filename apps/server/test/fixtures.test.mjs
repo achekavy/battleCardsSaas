@@ -54,15 +54,23 @@ test("all positive evidence is quoted verbatim from the named read", () => {
 });
 
 test("a single product has fixture expectations in all nine sections", () => {
-  const { target, profileCount, sectionExamples, gaps, unsupportedAnswers } = expected.standalone;
+  const { target, asOf, profileCount, sectionExamples, gaps, unsupportedAnswers, sameSnapshotOffline } = expected.standalone;
   assert.equal(target, pages.platform.url);
   assert.equal(profileCount, 1);
   assert.equal(unsupportedAnswers, 0);
+  assert.equal(sameSnapshotOffline, true);
   assert.deepEqual(sectionExamples.map(({ n }) => n), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
   assert.ok(sectionExamples.some(({ status }) => status === "answered"));
   assert.ok(sectionExamples.some(({ status }) => status === "limited"));
   assert.ok(sectionExamples.some(({ status }) => status === "unchecked"));
   assert.ok(gaps.some(({ kind }) => kind === "not_found"));
+  for (const { n, status, evidence, value } of sectionExamples) {
+    assert.ok(evidence.every((key) => pages[expected.evidence[key].page].readAt.slice(0, 10) <= asOf));
+    if (status === "unchecked") assert.deepEqual(evidence, []);
+    else assert.ok(evidence.length > 0);
+    if (n <= 7 && status !== "unchecked") assert.ok(value, `Section ${n}: missing expected value`);
+  }
+  assert.equal(sectionExamples[8].value, undefined, "Source checks do not produce facts");
   for (const gap of gaps) {
     if (gap.kind === "unchecked") assert.deepEqual(gap.checked, []);
     else assert.ok(gap.checked.length > 0 && gap.checked.every((page) => pages[page]?.text));
@@ -77,6 +85,11 @@ test("identity controls cover shared domains, former names, redirects and correc
   assert.notEqual(products.platform.vendor, products.homonym.vendor);
   assert.deepEqual(products.platform.formerNames, ["Northstar Router"]);
   assert.deepEqual(nameHistory.map(({ name }) => name), [null, "Northstar Router", "Relay"]);
+  for (const { officialUrls, evidence } of Object.values(products)) {
+    for (const url of officialUrls) {
+      assert.ok(evidence.some((key) => expected.evidence[key].quote.includes(url)), `Unsupported official URL: ${url}`);
+    }
+  }
   const redirect = lookup.find(({ redirectPage }) => redirectPage);
   assert.equal(pages[redirect.redirectPage].finalUrl, pages.platform.url);
   assert.equal(redirect.product, null);
@@ -122,8 +135,18 @@ test("date controls cover adoption, disputes, expiry and lost evidence", () => {
   assert.equal(snapshots.get("2026-03-21").proRate, null);
   assert.equal(snapshots.get("2026-03-08").needsNewEvidence, true);
   assert.equal(snapshots.get("2026-03-08").lastConfirmedAt, "2026-03-05T09:00:00Z");
-  for (const { asOf, evidence } of snapshots.values()) {
-    assert.ok(evidence.every((key) => pages[expected.evidence[key].page].readAt.slice(0, 10) <= asOf));
+  for (const { asOf, starterUsAnnual, evidence, disputedEvidence = [], firstConfirmedAt, lastConfirmedAt } of snapshots.values()) {
+    const reads = evidence.map((key) => pages[expected.evidence[key].page].readAt).sort();
+    for (const key of [...evidence, ...disputedEvidence]) {
+      assert.ok(pages[expected.evidence[key].page].readAt.slice(0, 10) <= asOf, `${asOf}: future evidence ${key}`);
+    }
+    if (starterUsAnnual === null) {
+      assert.deepEqual(evidence, [], asOf);
+    } else {
+      assert.ok(reads.length > 0, asOf);
+      assert.equal(firstConfirmedAt, reads[0], `${asOf}: missing first confirmation`);
+      assert.equal(lastConfirmedAt, reads.at(-1), `${asOf}: missing latest confirmation`);
+    }
   }
   assert.deepEqual(expected.dated.otherRates.map(({ value }) => value.type), ["money", "money", "closed_price", "money"]);
   assert.deepEqual(expected.dated.availability.map(({ value }) => value?.state ?? null), ["excluded", "yes", null]);
@@ -151,6 +174,19 @@ test("customer cases preserve the distinction between choosing and switching", (
   for (const event of events) {
     assert.equal(event.evidence.length, 2);
     assert.equal(event.independentCases, 1);
+    const [primary, mirror] = event.evidence.map((key) => expected.evidence[key]);
+    assert.notEqual(pages[primary.page].url, pages[mirror.page].url);
+    assert.match(pages[mirror.page].text, /^Reprinted from the Snitcher customer story:/);
+    assert.equal(mirror.quote, primary.quote);
+    for (const field of ["reason", "period", "outcome"]) {
+      const references = event[`${field}Evidence`] ?? [];
+      if (event[field] === null) assert.deepEqual(references, []);
+      else assert.ok(references.length > 0, `${event.customer}: missing ${field} evidence`);
+      for (const key of references) {
+        assert.equal(expected.evidence[key].page, primary.page);
+        assert.ok(expected.evidence[key].quote.includes(event.customer));
+      }
+    }
   }
 });
 
@@ -158,9 +194,12 @@ test("negative controls have source text without the forged claims", () => {
   const negatives = [...expected.dated.negativeAnswers, ...expected.customers.negativeAnswers];
   assert.ok(expected.dated.negativeAnswers.length > 0);
   assert.ok(expected.customers.negativeAnswers.length > 0);
-  for (const { question, page, forgedQuote, reason } of negatives) {
+  for (const { question, page, forgedQuote, reason, misusedEvidence = [] } of negatives) {
     assert.ok(pages[page]?.text, question);
     assert.ok(reason.trim() && forgedQuote.trim(), question);
     assert.ok(!pages[page].text.includes(forgedQuote), question);
+    for (const key of misusedEvidence) {
+      assert.equal(expected.evidence[key].page, page, question);
+    }
   }
 });
