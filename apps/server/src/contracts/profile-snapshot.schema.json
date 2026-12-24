@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.battlecards.example/profile-snapshot.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["productId", "name", "formerNames", "vendor", "domains", "asOf", "sections", "events"],
+  "properties": {
+    "productId": { "$ref": "common.schema.json#/$defs/id" },
+    "name": { "$ref": "common.schema.json#/$defs/text" },
+    "formerNames": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/text" } },
+    "vendor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/id" },
+        "name": { "$ref": "common.schema.json#/$defs/text" }
+      }
+    },
+    "domains": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/text" } },
+    "asOf": { "$ref": "common.schema.json#/$defs/date" },
+    "sections": { "type": "array", "minItems": 9, "maxItems": 9, "items": { "$ref": "#/$defs/sectionResult" } },
+    "events": { "type": "array", "items": { "$ref": "#/$defs/event" } }
+  },
+  "$defs": {
+    "sectionResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["n", "status", "facts", "gaps", "conflicts"],
+      "properties": {
+        "n": { "$ref": "common.schema.json#/$defs/section" },
+        "status": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["answered", "limited", "gaps", "conflicts", "unchecked"],
+          "properties": {
+            "answered": { "$ref": "common.schema.json#/$defs/count" },
+            "limited": { "$ref": "common.schema.json#/$defs/count" },
+            "gaps": { "$ref": "common.schema.json#/$defs/count" },
+            "conflicts": { "$ref": "common.schema.json#/$defs/count" },
+            "unchecked": { "$ref": "common.schema.json#/$defs/count" }
+          }
+        },
+        "facts": { "type": "array", "items": { "$ref": "#/$defs/fact" } },
+        "gaps": { "type": "array", "items": { "$ref": "#/$defs/gap" } },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["claimId", "versionIds"],
+            "properties": {
+              "claimId": { "$ref": "common.schema.json#/$defs/id" },
+              "versionIds": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/id" } }
+            }
+          }
+        }
+      }
+    },
+    "fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claimId", "versionId", "predicate", "subject", "conditions", "value",
+        "vendorWording", "kind", "firstConfirmedAt", "lastConfirmedAt", "evidence"
+      ],
+      "properties": {
+        "claimId": { "$ref": "common.schema.json#/$defs/id" },
+        "versionId": { "$ref": "common.schema.json#/$defs/id" },
+        "predicate": { "$ref": "common.schema.json#/$defs/text" },
+        "subject": { "$ref": "common.schema.json#/$defs/subject" },
+        "conditions": { "$ref": "common.schema.json#/$defs/conditions" },
+        "value": { "$ref": "common.schema.json#/$defs/value" },
+        "vendorWording": { "$ref": "common.schema.json#/$defs/text" },
+        "kind": { "$ref": "common.schema.json#/$defs/claimKind" },
+        "effectiveFrom": { "$ref": "common.schema.json#/$defs/date" },
+        "effectiveTo": { "$ref": "common.schema.json#/$defs/date" },
+        "firstConfirmedAt": { "$ref": "common.schema.json#/$defs/time" },
+        "lastConfirmedAt": { "$ref": "common.schema.json#/$defs/time" },
+        "changeDetectedAt": { "$ref": "common.schema.json#/$defs/time" },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["evidenceId", "url", "quote", "authorType", "materialType"],
+            "properties": {
+              "evidenceId": { "$ref": "common.schema.json#/$defs/id" },
+              "url": { "$ref": "common.schema.json#/$defs/text" },
+              "quote": { "$ref": "common.schema.json#/$defs/quote" },
+              "authorType": { "$ref": "common.schema.json#/$defs/authorType" },
+              "materialType": { "$ref": "common.schema.json#/$defs/materialType" }
+            }
+          }
+        }
+      }
+    },
+    "gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["questionId", "text", "kind", "checked"],
+      "properties": {
+        "questionId": { "$ref": "common.schema.json#/$defs/id" },
+        "text": { "$ref": "common.schema.json#/$defs/text" },
+        "kind": { "anyOf": [{ "$ref": "common.schema.json#/$defs/gapKind" }, { "const": "unchecked" }] },
+        "checked": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/text" } }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["eventId", "kind", "customer", "confirmation", "evidenceIds", "participants"],
+      "properties": {
+        "eventId": { "$ref": "common.schema.json#/$defs/id" },
+        "kind": { "$ref": "common.schema.json#/$defs/eventKind" },
+        "customer": { "$ref": "common.schema.json#/$defs/text" },
+        "confirmation": { "$ref": "common.schema.json#/$defs/confirmation" },
+        "evidenceIds": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/id" } },
+        "participants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "role"],
+            "properties": {
+              "productId": { "$ref": "common.schema.json#/$defs/id" },
+              "name": { "$ref": "common.schema.json#/$defs/text" },
+              "role": { "$ref": "common.schema.json#/$defs/eventRole" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

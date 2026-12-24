@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.battlecards.example/common.schema.json",
+  "$defs": {
+    "id": { "$ref": "#/$defs/text" },
+    "text": { "type": "string", "minLength": 1 },
+    "time": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "date": { "type": "string", "format": "date" },
+    "section": { "type": "integer", "minimum": 1, "maximum": 9 },
+    "count": { "type": "integer", "minimum": 0 },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "plan": { "$ref": "#/$defs/text" },
+        "module": { "$ref": "#/$defs/text" },
+        "capability": { "$ref": "#/$defs/text" },
+        "system": { "$ref": "#/$defs/text" },
+        "object": { "$ref": "#/$defs/text" },
+        "action": { "$ref": "#/$defs/text" },
+        "mode": { "$ref": "#/$defs/text" },
+        "method": { "$ref": "#/$defs/text" },
+        "meter": { "$ref": "#/$defs/text" },
+        "document": { "$ref": "#/$defs/text" },
+        "channel": { "$ref": "#/$defs/text" }
+      }
+    },
+    "conditions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "region": { "$ref": "#/$defs/text" },
+        "customerType": { "$ref": "#/$defs/text" },
+        "billing": { "type": "string", "enum": ["monthly", "annual"] },
+        "currency": { "$ref": "#/$defs/currency" },
+        "volume": { "$ref": "#/$defs/text" }
+      }
+    },
+    "value": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "amount", "currency", "unit", "period"],
+          "properties": {
+            "type": { "const": "money" },
+            "amount": { "type": "number" },
+            "currency": { "$ref": "#/$defs/currency" },
+            "unit": { "$ref": "#/$defs/text" },
+            "period": { "type": "string", "enum": ["month", "year", "one_time"] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "amount", "unit"],
+          "properties": {
+            "type": { "const": "quantity" },
+            "amount": { "type": "number" },
+            "unit": { "$ref": "#/$defs/text" },
+            "period": { "type": "string", "enum": ["day", "month", "year"] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "state"],
+          "properties": {
+            "type": { "const": "availability" },
+            "state": { "type": "string", "enum": ["yes", "conditional", "excluded"] },
+            "condition": { "$ref": "#/$defs/text" }
+          },
+          "if": { "properties": { "state": { "const": "conditional" } } },
+          "then": { "required": ["condition"] }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": {
+            "type": { "const": "closed_price" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "date"],
+          "properties": {
+            "type": { "const": "date" },
+            "date": { "$ref": "#/$defs/date" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "text"],
+          "properties": {
+            "type": { "const": "text" },
+            "text": { "$ref": "#/$defs/text" }
+          }
+        }
+      ]
+    },
+    "authorType": {
+      "type": "string",
+      "enum": ["vendor", "customer", "analyst", "reviewer", "media", "other"]
+    },
+    "materialType": {
+      "type": "string",
+      "enum": ["pricing", "terms", "docs", "changelog", "case_study", "review", "comparison", "security", "about", "news", "directory", "other"]
+    },
+    "claimKind": { "type": "string", "enum": ["rule", "vendor_claim", "customer_experience", "opinion"] },
+    "eventKind": { "type": "string", "enum": ["evaluated", "chose", "switched", "uses", "left"] },
+    "eventRole": { "type": "string", "enum": ["considered", "chosen", "from", "to", "used"] },
+    "confirmation": {
+      "type": "string",
+      "enum": ["vendor_case", "customer_statement", "independent", "logo_only", "review"]
+    },
+    "gapKind": { "type": "string", "enum": ["not_found", "conflict", "not_applicable", "unclear"] },
+    "quote": { "type": "string", "minLength": 1, "maxLength": 500, "pattern": "\\S" }
+  }
+}

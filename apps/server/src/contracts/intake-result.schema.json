@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.battlecards.example/intake-result.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["batchId", "accepted", "rejected", "changes"],
+  "properties": {
+    "batchId": { "$ref": "common.schema.json#/$defs/id" },
+    "accepted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["evidence", "observations", "events", "gaps"],
+      "properties": {
+        "evidence": { "$ref": "common.schema.json#/$defs/count" },
+        "observations": { "$ref": "common.schema.json#/$defs/count" },
+        "events": { "$ref": "common.schema.json#/$defs/count" },
+        "gaps": { "$ref": "common.schema.json#/$defs/count" }
+      }
+    },
+    "rejected": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "reason"],
+        "properties": {
+          "key": { "$ref": "common.schema.json#/$defs/id" },
+          "reason": { "$ref": "common.schema.json#/$defs/text" }
+        }
+      }
+    },
+    "changes": { "type": "array", "items": { "$ref": "fact-changed.schema.json" } }
+  }
+}

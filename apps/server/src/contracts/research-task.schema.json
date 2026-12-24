@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.battlecards.example/research-task.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["taskId", "mode", "budget", "priority"],
+  "properties": {
+    "taskId": { "$ref": "common.schema.json#/$defs/id" },
+    "mode": { "enum": ["identify", "research", "question", "recheck", "discover"] },
+    "productId": { "$ref": "common.schema.json#/$defs/id" },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url"],
+      "properties": { "url": { "$ref": "common.schema.json#/$defs/text" } }
+    },
+    "sections": {
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/section" }
+    },
+    "questionIds": {
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/id" }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sourceId", "url"],
+        "properties": {
+          "sourceId": { "$ref": "common.schema.json#/$defs/id" },
+          "url": { "$ref": "common.schema.json#/$defs/text" }
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxSearches", "maxFetches", "deadline"],
+      "properties": {
+        "maxSearches": { "$ref": "common.schema.json#/$defs/count" },
+        "maxFetches": { "$ref": "common.schema.json#/$defs/count" },
+        "deadline": { "$ref": "common.schema.json#/$defs/time" }
+      }
+    },
+    "priority": { "enum": ["interactive", "background"] }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "mode": { "const": "identify" } } },
+      "then": { "required": ["target"], "properties": { "productId": false } },
+      "else": { "required": ["productId"], "properties": { "target": false } }
+    },
+    {
+      "if": { "properties": { "mode": { "const": "research" } } },
+      "then": {
+        "anyOf": [
+          { "required": ["sections"], "properties": { "sections": { "type": "array", "minItems": 1 } } },
+          { "required": ["questionIds"], "properties": { "questionIds": { "type": "array", "minItems": 1 } } }
+        ]
+      }
+    },
+    {
+      "if": { "properties": { "mode": { "const": "question" } } },
+      "then": {
+        "required": ["questionIds"],
+        "properties": { "questionIds": { "type": "array", "minItems": 1 } }
+      }
+    },
+    {
+      "if": { "properties": { "mode": { "const": "recheck" } } },
+      "then": { "required": ["sources"] },
+      "else": { "properties": { "sources": false } }
+    },
+    {
+      "if": { "properties": { "mode": { "enum": ["research", "discover"] } } },
+      "else": { "properties": { "sections": false } }
+    },
+    {
+      "if": { "properties": { "mode": { "enum": ["research", "question"] } } },
+      "else": { "properties": { "questionIds": false } }
+    }
+  ]
+}

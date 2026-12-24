@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.battlecards.example/usage-record.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "at", "purpose", "model", "inputTokens", "outputTokens", "cacheReadTokens",
+    "cacheWriteTokens", "searches", "fetches", "batch", "costUsd"
+  ],
+  "properties": {
+    "at": { "$ref": "common.schema.json#/$defs/time" },
+    "purpose": { "enum": ["identify", "research", "question", "recheck", "discover", "triage", "build", "verify", "edit"] },
+    "model": { "$ref": "common.schema.json#/$defs/text" },
+    "inputTokens": { "$ref": "common.schema.json#/$defs/count" },
+    "outputTokens": { "$ref": "common.schema.json#/$defs/count" },
+    "cacheReadTokens": { "$ref": "common.schema.json#/$defs/count" },
+    "cacheWriteTokens": { "$ref": "common.schema.json#/$defs/count" },
+    "searches": { "$ref": "common.schema.json#/$defs/count" },
+    "fetches": { "$ref": "common.schema.json#/$defs/count" },
+    "batch": { "type": "boolean" },
+    "costUsd": { "type": "number", "minimum": 0 },
+    "runId": { "$ref": "common.schema.json#/$defs/id" },
+    "jobId": { "$ref": "common.schema.json#/$defs/id" },
+    "productId": { "$ref": "common.schema.json#/$defs/id" },
+    "workspaceId": { "$ref": "common.schema.json#/$defs/id" }
+  },
+  "if": { "properties": { "purpose": { "enum": ["identify", "research", "question", "recheck", "discover"] } } },
+  "then": { "properties": { "workspaceId": false } }
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.battlecards.example/fact-changed.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["changeId", "kind", "productId", "detectedAt"],
+  "properties": {
+    "changeId": { "$ref": "common.schema.json#/$defs/id" },
+    "kind": {
+      "enum": [
+        "new", "changed", "became_effective", "expired", "refuted",
+        "conflict_opened", "conflict_resolved", "question_answered", "identity_changed"
+      ]
+    },
+    "productId": { "$ref": "common.schema.json#/$defs/id" },
+    "claimId": { "$ref": "common.schema.json#/$defs/id" },
+    "previousVersionId": { "$ref": "common.schema.json#/$defs/id" },
+    "currentVersionId": { "$ref": "common.schema.json#/$defs/id" },
+    "section": { "$ref": "common.schema.json#/$defs/section" },
+    "predicate": { "$ref": "common.schema.json#/$defs/text" },
+    "subjectTerms": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/id" } },
+    "detectedAt": { "$ref": "common.schema.json#/$defs/time" },
+    "effectiveFrom": { "$ref": "common.schema.json#/$defs/date" }
+  },
+  "if": { "properties": { "kind": { "const": "identity_changed" } } },
+  "then": { "properties": { "claimId": false } }
+}

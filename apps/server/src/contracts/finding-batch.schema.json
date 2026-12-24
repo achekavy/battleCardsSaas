@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.battlecards.example/finding-batch.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["batchId", "taskId", "runId", "collector", "pages", "attempts", "evidence", "claims", "events", "gaps", "mentions"],
+  "properties": {
+    "batchId": { "$ref": "common.schema.json#/$defs/id" },
+    "taskId": { "$ref": "common.schema.json#/$defs/id" },
+    "runId": { "$ref": "common.schema.json#/$defs/id" },
+    "collector": { "$ref": "common.schema.json#/$defs/text" },
+    "productId": { "$ref": "common.schema.json#/$defs/id" },
+    "identity": { "$ref": "#/$defs/identity" },
+    "pages": { "type": "array", "items": { "$ref": "#/$defs/page" } },
+    "attempts": { "type": "array", "items": { "$ref": "#/$defs/checkAttempt" } },
+    "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } },
+    "claims": { "type": "array", "items": { "$ref": "#/$defs/claimObservation" } },
+    "events": { "type": "array", "items": { "$ref": "#/$defs/customerEvent" } },
+    "gaps": { "type": "array", "items": { "$ref": "#/$defs/gap" } },
+    "mentions": { "type": "array", "items": { "$ref": "#/$defs/productMention" } }
+  },
+  "oneOf": [
+    { "required": ["productId"] },
+    { "required": ["identity"] }
+  ],
+  "$defs": {
+    "textList": {
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/text" }
+    },
+    "evidenceKeys": {
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/id" }
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vendor", "verdict", "products", "evidenceKeys"],
+      "properties": {
+        "vendor": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "domain"],
+          "properties": {
+            "name": { "$ref": "common.schema.json#/$defs/text" },
+            "domain": { "$ref": "common.schema.json#/$defs/text" }
+          }
+        },
+        "verdict": { "type": "string", "enum": ["one_product", "several_products", "not_a_product", "unreachable"] },
+        "products": { "type": "array", "items": { "$ref": "#/$defs/identityProduct" } },
+        "evidenceKeys": { "$ref": "#/$defs/evidenceKeys" }
+      }
+    },
+    "identityProduct": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "formerNames", "urls", "buyer", "job", "isMain"],
+      "properties": {
+        "name": { "$ref": "common.schema.json#/$defs/text" },
+        "formerNames": { "$ref": "#/$defs/textList" },
+        "urls": { "$ref": "#/$defs/textList" },
+        "buyer": { "type": "string" },
+        "job": { "type": "string" },
+        "isMain": { "type": "boolean" }
+      }
+    },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "readAt", "text"],
+      "properties": {
+        "url": { "$ref": "common.schema.json#/$defs/text" },
+        "readAt": { "$ref": "common.schema.json#/$defs/time" },
+        "text": { "type": "string" }
+      }
+    },
+    "checkAttempt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "scope", "startedAt", "finishedAt", "outcome"],
+      "properties": {
+        "key": { "$ref": "common.schema.json#/$defs/id" },
+        "url": { "$ref": "common.schema.json#/$defs/text" },
+        "questionId": { "$ref": "common.schema.json#/$defs/id" },
+        "scope": { "$ref": "#/$defs/textList" },
+        "startedAt": { "$ref": "common.schema.json#/$defs/time" },
+        "finishedAt": { "$ref": "common.schema.json#/$defs/time" },
+        "outcome": { "type": "string", "enum": ["read", "unreachable", "empty", "blocked", "partial"] },
+        "readSummary": { "$ref": "common.schema.json#/$defs/text" },
+        "error": { "$ref": "common.schema.json#/$defs/text" }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "url", "quote", "authorType", "materialType", "attemptKey"],
+      "properties": {
+        "key": { "$ref": "common.schema.json#/$defs/id" },
+        "url": { "$ref": "common.schema.json#/$defs/text" },
+        "locator": { "$ref": "common.schema.json#/$defs/text" },
+        "quote": { "$ref": "common.schema.json#/$defs/quote" },
+        "authorType": { "$ref": "common.schema.json#/$defs/authorType" },
+        "materialType": { "$ref": "common.schema.json#/$defs/materialType" },
+        "publishedAt": { "$ref": "common.schema.json#/$defs/date" },
+        "attemptKey": { "$ref": "common.schema.json#/$defs/id" }
+      }
+    },
+    "claimObservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "section", "predicate", "subject", "conditions", "value", "vendorWording", "kind", "evidenceKeys"],
+      "properties": {
+        "key": { "$ref": "common.schema.json#/$defs/id" },
+        "claimId": { "$ref": "common.schema.json#/$defs/id" },
+        "section": { "$ref": "common.schema.json#/$defs/section" },
+        "predicate": { "$ref": "common.schema.json#/$defs/text" },
+        "subject": { "$ref": "common.schema.json#/$defs/subject" },
+        "conditions": { "$ref": "common.schema.json#/$defs/conditions" },
+        "value": { "$ref": "common.schema.json#/$defs/value" },
+        "vendorWording": { "$ref": "common.schema.json#/$defs/text" },
+        "kind": { "$ref": "common.schema.json#/$defs/claimKind" },
+        "effectiveFrom": { "$ref": "common.schema.json#/$defs/date" },
+        "effectiveTo": { "$ref": "common.schema.json#/$defs/date" },
+        "evidenceKeys": { "type": "array", "$ref": "#/$defs/evidenceKeys", "minItems": 1 },
+        "limitations": { "$ref": "common.schema.json#/$defs/text" }
+      }
+    },
+    "customerEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "customer", "kind", "participants", "confirmation", "evidenceKeys"],
+      "properties": {
+        "key": { "$ref": "common.schema.json#/$defs/id" },
+        "customer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name"],
+          "properties": {
+            "name": { "$ref": "common.schema.json#/$defs/text" },
+            "domain": { "$ref": "common.schema.json#/$defs/text" }
+          }
+        },
+        "kind": { "$ref": "common.schema.json#/$defs/eventKind" },
+        "participants": { "type": "array", "items": { "$ref": "#/$defs/participant" } },
+        "reason": { "$ref": "common.schema.json#/$defs/text" },
+        "outcome": { "$ref": "common.schema.json#/$defs/text" },
+        "period": { "$ref": "common.schema.json#/$defs/text" },
+        "confirmation": { "$ref": "common.schema.json#/$defs/confirmation" },
+        "evidenceKeys": { "$ref": "#/$defs/evidenceKeys" }
+      }
+    },
+    "participant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "role"],
+      "properties": {
+        "name": { "$ref": "common.schema.json#/$defs/text" },
+        "domain": { "$ref": "common.schema.json#/$defs/text" },
+        "role": { "$ref": "common.schema.json#/$defs/eventRole" }
+      }
+    },
+    "gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "section", "kind", "text", "checked"],
+      "properties": {
+        "key": { "$ref": "common.schema.json#/$defs/id" },
+        "section": { "$ref": "common.schema.json#/$defs/section" },
+        "predicate": { "$ref": "common.schema.json#/$defs/text" },
+        "subject": { "$ref": "common.schema.json#/$defs/subject" },
+        "conditions": { "$ref": "common.schema.json#/$defs/conditions" },
+        "kind": { "$ref": "common.schema.json#/$defs/gapKind" },
+        "text": { "$ref": "common.schema.json#/$defs/text" },
+        "checked": { "$ref": "#/$defs/textList" },
+        "evidenceKeys": { "$ref": "#/$defs/evidenceKeys" }
+      }
+    },
+    "productMention": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "name", "context", "evidenceKeys"],
+      "properties": {
+        "key": { "$ref": "common.schema.json#/$defs/id" },
+        "name": { "$ref": "common.schema.json#/$defs/text" },
+        "domain": { "$ref": "common.schema.json#/$defs/text" },
+        "context": { "$ref": "common.schema.json#/$defs/text" },
+        "evidenceKeys": { "$ref": "#/$defs/evidenceKeys" }
+      }
+    }
+  }
+}

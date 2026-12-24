@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.battlecards.example/research-question.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["key", "productId", "section", "predicate", "subject", "ask"],
+  "properties": {
+    "key": { "$ref": "common.schema.json#/$defs/id" },
+    "productId": { "$ref": "common.schema.json#/$defs/id" },
+    "section": { "$ref": "common.schema.json#/$defs/section" },
+    "predicate": { "$ref": "common.schema.json#/$defs/text" },
+    "subject": { "$ref": "common.schema.json#/$defs/subject" },
+    "conditions": { "$ref": "common.schema.json#/$defs/conditions" },
+    "ask": { "enum": ["availability", "plans", "value", "conditions"] }
+  }
+}
