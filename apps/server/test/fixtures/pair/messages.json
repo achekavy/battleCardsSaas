@@ -1,0 +1,241 @@
+{
+  "note": "Synthetic Messages responses for the pair adapter. No real provider output.",
+  "tariff": {
+    "effectiveOn": "2026-12-01",
+    "inputUsdPerMillion": 3,
+    "outputUsdPerMillion": 15,
+    "cacheReadUsdPerMillion": 0.3,
+    "cacheWriteUsdPerMillion": 3.75,
+    "searchUsdPerThousand": 10
+  },
+  "settings": {
+    "model": "claude-test-model",
+    "maxTokens": 4000,
+    "timeoutMs": 5000
+  },
+  "usage": {
+    "input_tokens": 12000,
+    "output_tokens": 3000,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  },
+  "expectedCostUsd": 0.081,
+  "allowed": {
+    "supportKeys": [
+      "k1",
+      "k2",
+      "k3",
+      "k4"
+    ],
+    "calculationKeys": [
+      "c1"
+    ],
+    "assumptionKeys": [
+      "a1"
+    ],
+    "conditionKeys": [
+      "q1"
+    ],
+    "rowKeys": [
+      "product",
+      "plan-volume",
+      "hubspot"
+    ],
+    "scenarioKeys": [
+      "j1"
+    ],
+    "situations": [
+      {
+        "key": "integrations:hubspot/company/create-in",
+        "topic": "integrations"
+      },
+      {
+        "key": "feature:known-visitors",
+        "topic": "feature",
+        "feature": "known-visitors"
+      }
+    ],
+    "addresses": [
+      {
+        "materialKey": "rival.integrations.hubspot",
+        "locator": "say"
+      }
+    ]
+  },
+  "inputs": {
+    "brief": {
+      "stage": "brief",
+      "seller": {
+        "name": "Alpha"
+      },
+      "supports": [
+        {
+          "key": "k1",
+          "side": "seller",
+          "predicate": "plan.price",
+          "quote": "Scale costs $249 per month billed annually."
+        }
+      ]
+    },
+    "pair": {
+      "stage": "pair",
+      "seller": {
+        "name": "Alpha"
+      },
+      "competitor": {
+        "name": "Rival"
+      },
+      "supports": [
+        {
+          "key": "k4",
+          "side": "competitor",
+          "predicate": "integration.action",
+          "quote": "Automations can create companies in HubSpot."
+        }
+      ]
+    },
+    "verify": {
+      "stage": "verify",
+      "text": [
+        {
+          "materialKey": "rival.integrations.hubspot",
+          "locator": "say",
+          "text": "Our Scale plan sends companies to HubSpot automatically."
+        }
+      ]
+    }
+  },
+  "responses": {
+    "brief": {
+      "rows": [
+        {
+          "section": 2,
+          "key": "plan-volume",
+          "side": "seller",
+          "parts": [
+            {
+              "text": "Scale costs $249 a month",
+              "supportKeys": [
+                "k1"
+              ],
+              "calculationKey": "",
+              "assumption": ""
+            }
+          ]
+        }
+      ],
+      "gaps": []
+    },
+    "pair": {
+      "scenarios": [
+        {
+          "key": "j1",
+          "supportKeys": [
+            "k1",
+            "k4"
+          ]
+        }
+      ],
+      "rows": [
+        {
+          "section": 6,
+          "key": "hubspot",
+          "side": "competitor",
+          "parts": [
+            {
+              "text": "Creates companies through automations",
+              "supportKeys": [
+                "k4"
+              ],
+              "calculationKey": "",
+              "assumption": ""
+            }
+          ]
+        }
+      ],
+      "cards": [
+        {
+          "situationKey": "integrations:hubspot/company/create-in",
+          "topic": "integrations",
+          "feature": "",
+          "rowKeys": [
+            "hubspot"
+          ],
+          "title": "\"Rival creates HubSpot companies for us.\"",
+          "leadSays": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e"
+          ],
+          "say": [
+            {
+              "text": "Our Scale plan sends companies to HubSpot automatically",
+              "supportKeys": [
+                "k3"
+              ],
+              "calculationKey": "",
+              "assumption": ""
+            }
+          ],
+          "points": [
+            {
+              "parts": [
+                {
+                  "text": "Starter: send on click",
+                  "supportKeys": [
+                    "k2"
+                  ],
+                  "calculationKey": "",
+                  "assumption": ""
+                }
+              ]
+            },
+            {
+              "parts": [
+                {
+                  "text": "Rival: automations create companies",
+                  "supportKeys": [
+                    "k4"
+                  ],
+                  "calculationKey": "",
+                  "assumption": ""
+                }
+              ]
+            }
+          ],
+          "ask": [
+            {
+              "text": "Which plan did they quote?",
+              "supportKeys": [],
+              "calculationKey": "",
+              "assumption": ""
+            }
+          ]
+        }
+      ],
+      "gaps": []
+    },
+    "verify": {
+      "reviews": [
+        {
+          "materialKey": "rival.integrations.hubspot",
+          "locator": "say",
+          "fragments": [
+            {
+              "text": "sends companies to HubSpot automatically",
+              "supportKeys": [
+                "k3"
+              ],
+              "calculationKey": "",
+              "verdict": "supported"
+            }
+          ],
+          "usable": true,
+          "problem": ""
+        }
+      ]
+    }
+  }
+}

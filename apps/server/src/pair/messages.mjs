@@ -1,0 +1,189 @@
+import { randomUUID } from "node:crypto";
+import { validateUsageRecord } from "../contracts/validate.mjs";
+import { buildUsageRecord, costUsd, validateTariff } from "../ops/usage.mjs";
+import { getInstruction } from "./instructions.mjs";
+import { getModelSchema, validateModelResponse } from "./model-schemas.mjs";
+
+// One Messages call of a pair stage: no tools, no web, no retries, one
+// structured answer or an explicit failure, and a UsageRecord for every
+// response that actually came back.
+
+const PURPOSE = { brief: "build", pair: "build", verify: "verify" };
+
+// Fields that must never reach the model, at any depth of the input.
+const FORBIDDEN_KEYS = new Set([
+  "workspaceId", "workspace_id", "workspace", "jobId", "runId", "draftId", "apiKey", "authorization",
+  "author", "note", "notes", "edit", "edits", "log", "logs", "prompt", "reasoning",
+]);
+
+export class PairCallError extends Error {
+  constructor(code, details = {}) {
+    super(code);
+    this.name = "PairCallError";
+    this.code = code;
+    Object.assign(this, details);
+  }
+}
+
+function forbiddenPath(value, path = "") {
+  if (Array.isArray(value)) {
+    for (const [index, item] of value.entries()) {
+      const found = forbiddenPath(item, `${path}/${index}`);
+      if (found) return found;
+    }
+  } else if (value !== null && typeof value === "object") {
+    for (const [key, item] of Object.entries(value)) {
+      if (FORBIDDEN_KEYS.has(key)) return `${path}/${key}`;
+      const found = forbiddenPath(item, `${path}/${key}`);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+// A shared spending limit for one operation, including parallel calls.
+// Every call reserves its worst case before sending; an unknown outcome keeps
+// the reservation and blocks further paid calls until reconciled.
+export function createBudget(limitUsd) {
+  if (!Number.isFinite(limitUsd) || limitUsd < 0) throw new TypeError("Budget limit must be a nonnegative amount in USD");
+  let spent = 0;
+  let reserved = 0;
+  const open = new Map();
+  const unknownCalls = new Map();
+  let sequence = 0;
+  return {
+    get state() {
+      return { limitUsd, spentUsd: spent, reservedUsd: reserved, unknownCalls: unknownCalls.size, remainingUsd: limitUsd - spent - reserved };
+    },
+    reserve(amount) {
+      if (unknownCalls.size > 0) throw new PairCallError("usage_unknown");
+      if (!Number.isFinite(amount) || amount < 0) throw new TypeError("Invalid reservation");
+      if (spent + reserved + amount > limitUsd) throw new PairCallError("budget_exceeded", { needUsd: amount, remainingUsd: limitUsd - spent - reserved });
+      const id = ++sequence;
+      reserved += amount;
+      open.set(id, amount);
+      return id;
+    },
+    settle(id, actual) {
+      const amount = open.get(id);
+      if (amount === undefined) throw new TypeError("Unknown reservation");
+      open.delete(id);
+      reserved -= amount;
+      spent += actual;
+    },
+    // The request may have been billed: keep the worst case as spent.
+    unknown(id) {
+      const amount = open.get(id);
+      if (amount === undefined) throw new TypeError("Unknown reservation");
+      open.delete(id);
+      reserved -= amount;
+      spent += amount;
+      unknownCalls.set(id, amount);
+    },
+    // After checking the provider's usage, an operator records what was really spent.
+    reconcile(id, actualUsd) {
+      const amount = unknownCalls.get(id);
+      if (amount === undefined) throw new TypeError("Nothing to reconcile");
+      if (!Number.isFinite(actualUsd) || actualUsd < 0) throw new TypeError("Invalid amount");
+      unknownCalls.delete(id);
+      spent += actualUsd - amount;
+    },
+  };
+}
+
+// Tokens never exceed UTF-8 bytes, so bytes give an upper bound for input.
+function worstCaseUsd({ system, content, maxTokens, tariff }) {
+  const inputTokens = Buffer.byteLength(system, "utf8") + Buffer.byteLength(content, "utf8");
+  return costUsd({ inputTokens, outputTokens: maxTokens, cacheReadTokens: 0, cacheWriteTokens: inputTokens }, tariff, 0);
+}
+
+function lastText(message) {
+  const blocks = Array.isArray(message.content) ? message.content : [];
+  if (blocks.some((block) => block.type !== "text")) return { toolUse: true };
+  const texts = blocks.filter((block) => block.type === "text");
+  return { text: texts.at(-1)?.text };
+}
+
+export async function callPairStage({
+  client, stage, input, allowed, settings, budget, jobId, workspaceId, productId,
+  now = () => new Date(), createCallId = randomUUID, signal,
+  onUsage = async () => {}, onUnknownUsage = async () => {},
+}) {
+  const purpose = PURPOSE[stage];
+  if (!purpose) throw new TypeError(`Unknown pair stage: ${stage}`);
+  // Paid execution needs explicit settings: a model, an output limit, a time limit and a tariff.
+  if (!settings || typeof settings.model !== "string" || !settings.model.trim() ||
+      !Number.isSafeInteger(settings.maxTokens) || settings.maxTokens < 1 ||
+      !Number.isSafeInteger(settings.timeoutMs) || settings.timeoutMs < 1 || !settings.tariff) {
+    throw new PairCallError("not_configured");
+  }
+  validateTariff(settings.tariff);
+  if (settings.tariff.effectiveOn > new Date(now()).toISOString().slice(0, 10)) throw new PairCallError("not_configured");
+  if (typeof client?.messages?.create !== "function") throw new PairCallError("not_configured");
+  if (!budget) throw new PairCallError("not_configured");
+  for (const id of [jobId, workspaceId, productId]) {
+    if (typeof id !== "string" || !id.trim()) throw new TypeError("Job, workspace and product IDs are required");
+  }
+  if (input === null || typeof input !== "object" || Array.isArray(input)) throw new TypeError("Stage input must be an object");
+  const leak = forbiddenPath(input);
+  if (leak) throw new PairCallError("forbidden_input", { path: leak });
+
+  const system = getInstruction(stage);
+  const content = JSON.stringify(input);
+  const request = {
+    model: settings.model,
+    max_tokens: settings.maxTokens,
+    system,
+    messages: [{ role: "user", content }],
+    output_config: { format: { type: "json_schema", schema: getModelSchema(stage) } },
+  };
+
+  const reservation = budget.reserve(worstCaseUsd({ system, content, maxTokens: settings.maxTokens, tariff: settings.tariff }));
+  const callId = createCallId();
+  const timeout = AbortSignal.timeout(settings.timeoutMs);
+  const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
+
+  let message;
+  try {
+    message = await client.messages.create(request, { signal: combined, maxRetries: 0 });
+  } catch {
+    budget.unknown(reservation);
+    const error = timeout.aborted ? "deadline_exceeded" : signal?.aborted ? "request_aborted" : "transport_error";
+    await onUnknownUsage({ callId, at: new Date(now()).toISOString(), error, purpose, jobId, workspaceId });
+    throw new PairCallError(error, { callId, reservation });
+  }
+
+  let record;
+  try {
+    record = buildUsageRecord({ response: message, at: now(), purpose, model: settings.model, jobId, productId, tariff: settings.tariff });
+    record = validateUsageRecord({ ...record, workspaceId });
+    if (record.searches !== 0 || record.fetches !== 0) throw new Error("tools were used");
+  } catch {
+    budget.unknown(reservation);
+    await onUnknownUsage({ callId, at: new Date(now()).toISOString(), error: "usage_unavailable", purpose, jobId, workspaceId });
+    throw new PairCallError("usage_unavailable", { callId, reservation });
+  }
+  budget.settle(reservation, record.costUsd);
+  await onUsage({ callId, record });
+
+  if (message.stop_reason === "refusal" || message.stop_reason === "max_tokens") {
+    throw new PairCallError(message.stop_reason, { callId, record });
+  }
+  const { text, toolUse } = lastText(message);
+  if (toolUse) throw new PairCallError("tool_use", { callId, record });
+  if (message.stop_reason !== "end_turn") throw new PairCallError("unexpected_stop_reason", { callId, record });
+  if (typeof text !== "string") throw new PairCallError("invalid_json", { callId, record });
+
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new PairCallError("invalid_json", { callId, record });
+  }
+  try {
+    validateModelResponse(stage, value, allowed);
+  } catch (error) {
+    throw new PairCallError("schema_error", { callId, record, path: error.path });
+  }
+  return { value, record, callId };
+}
