@@ -20,6 +20,17 @@ export function parseVolume(text) {
 const limitation = (code, detail = {}) => ({ ok: false, limitation: { code, ...detail } });
 const sameTier = (a, b) => (a.conditions?.volume ?? null) === (b.conditions?.volume ?? null);
 const forPlan = (facts, predicate, plan) => facts.filter((fact) => fact.predicate === predicate && fact.subject?.plan === plan);
+// A flat amount is charged per customer account; "per seat" or "per user" needs a count we do not have.
+const isFlat = (value) => value?.unit === "account";
+// A plan-wide condition applies to every tier and billing; a scoped one only to its own.
+const appliesTo = (fact, price, billing) =>
+  (!fact.conditions?.volume || sameTier(fact, price)) && (!fact.conditions?.billing || fact.conditions.billing === billing);
+// The meter definition (what is counted, repeats) and its reset are premises of any metered figure.
+const meterTerms = (facts, plan, meter) => [
+  ...forPlan(facts, "plan.unit", plan).filter((fact) => fact.subject?.meter === meter),
+  ...forPlan(facts, "plan.reset", plan).filter((fact) => fact.subject?.meter === meter),
+];
+const hasUnitDefinition = (facts, plan, meter) => forPlan(facts, "plan.unit", plan).some((fact) => fact.subject?.meter === meter);
 
 function annualLoad(usage) {
   return usage.perMonth ? usage.perMonth.map(decimal).reduce(add, ZERO) : decimal(usage.annual);
@@ -75,14 +86,20 @@ export function planSideCost({ plan, facts, usage, billing, requiredFees = [] })
     [price] = perUnit;
     if (price.value.period !== "month") return limitation("rate_period", { plan });
     const monthly = decimal(usage.perMonth[0]);
-    const minimums = forPlan(facts, "plan.minimum", plan).filter((fact) => fact.value?.type === "money" && sameTier(fact, price));
+    // An included allowance or a cap in the billed unit changes the formula: not modelled here.
+    const allowances = forPlan(facts, "plan.limit", plan)
+      .filter((fact) => (fact.subject?.meter === usage.unit || fact.value?.unit === usage.unit) && appliesTo(fact, price, billing));
+    if (allowances.length > 0) return limitation("limit_terms", { plan });
+    const minimums = forPlan(facts, "plan.minimum", plan).filter((fact) => appliesTo(fact, price, billing));
     if (minimums.length > 1) return limitation("ambiguous_minimum", { plan });
     const spend = mul(decimal(price.value.amount), monthly);
     inputs.push({ name: "rate", claimVersionId: price.versionId, value: price.value.amount });
     inputs.push({ name: "usage", contextField: "volume", value: usage.perMonth[0] });
     if (minimums.length === 1) {
       const [minimum] = minimums;
-      if (minimum.value.period !== "month" || minimum.value.currency !== price.value.currency) return limitation("minimum_terms", { plan });
+      if (minimum.value?.type !== "money" || !isFlat(minimum.value) || minimum.value.period !== "month" || minimum.value.currency !== price.value.currency) {
+        return limitation("minimum_terms", { plan });
+      }
       kind = "per_unit_minimum";
       inputs.unshift({ name: "minimum", claimVersionId: minimum.versionId, value: minimum.value.amount });
       dependencies.push(minimum.versionId);
@@ -96,6 +113,7 @@ export function planSideCost({ plan, facts, usage, billing, requiredFees = [] })
     // Flat tiers: every tier needs a proven allowance in the buyer's unit.
     const tiers = [];
     for (const fact of prices) {
+      if (!isFlat(fact.value)) return limitation("unit_mismatch", { plan, unit: fact.value.unit });
       const limits = forPlan(facts, "plan.limit", plan)
         .filter((limit) => limit.value?.type === "quantity" && limit.subject?.meter === usage.unit && limit.value.unit === usage.unit && sameTier(limit, fact));
       if (limits.length !== 1) return limitation(limits.length === 0 ? "missing_limit" : "ambiguous_tier", { plan });
@@ -108,10 +126,13 @@ export function planSideCost({ plan, facts, usage, billing, requiredFees = [] })
     if (covering.length > 1 && compare(decimal(covering[0].limit.value.amount), decimal(covering[1].limit.value.amount)) === 0) {
       return limitation("ambiguous_tier", { plan });
     }
+    // Monthly and yearly allowances cannot be ordered by their amounts.
+    if (new Set(covering.map((tier) => tier.limit.value.period)).size > 1) return limitation("ambiguous_tier", { plan });
+    // Every tier decides which one applies ("Scale at $199 does not cover"), so all are premises.
+    for (const tier of tiers) dependencies.push(tier.price.versionId, tier.limit.versionId);
     if (covering.length > 0) {
       const [tier] = covering;
       price = tier.price;
-      dependencies.push(tier.limit.versionId);
       inputs.push({ name: "rate", claimVersionId: price.versionId, value: price.value.amount });
       if (price.value.period === "month") {
         kind = "monthly_flat";
@@ -143,10 +164,12 @@ export function planSideCost({ plan, facts, usage, billing, requiredFees = [] })
         { name: "included", claimVersionId: tier.limit.versionId, value: tier.limit.value.amount },
         { name: "overage", claimVersionId: overage.versionId, value: overage.value.amount },
       );
-      dependencies.push(tier.limit.versionId, overage.versionId);
+      dependencies.push(overage.versionId);
       assumptions.push("same_volume_each_month");
       if (overage.value.currency !== price.value.currency) return limitation("currency_mismatch", { plan });
     }
+    // A minimum spend, volume or seat count is not part of these formulas.
+    if (forPlan(facts, "plan.minimum", plan).some((fact) => appliesTo(fact, price, billing))) return limitation("minimum_terms", { plan });
   }
 
   const currency = price.value.currency;
@@ -154,10 +177,14 @@ export function planSideCost({ plan, facts, usage, billing, requiredFees = [] })
   for (const versionId of requiredFees) {
     const fee = facts.find((fact) => fact.versionId === versionId);
     if (!fee || fee.predicate !== "plan.fee") return limitation("missing_fee", { plan });
+    if ((fee.subject?.plan && fee.subject.plan !== plan) || !appliesTo(fee, price, billing)) return limitation("fee_terms", { plan });
     if (fee.value?.type === "closed_price") return limitation("closed_fee", { plan });
-    if (fee.value?.type !== "money" || fee.value.currency !== currency) return limitation(fee.value?.type === "money" ? "currency_mismatch" : "missing_fee", { plan });
+    if (fee.value?.type !== "money") return limitation("missing_fee", { plan });
+    if (!isFlat(fee.value)) return limitation("fee_terms", { plan });
+    if (fee.value.currency !== currency) return limitation("currency_mismatch", { plan });
     if (!["month", "year", "one_time"].includes(fee.value.period)) return limitation("fee_period", { plan });
     const monthly = fee.value.period === "month";
+    if (fee.value.period === "one_time" && !assumptions.includes("one_time_fees_in_first_year")) assumptions.push("one_time_fees_in_first_year");
     fees.push({ monthly });
     inputs.push({ name: `fee${fees.length}`, claimVersionId: fee.versionId, value: fee.value.amount });
     total = add(total, monthly ? mul(decimal(fee.value.amount), TWELVE) : decimal(fee.value.amount));
@@ -165,9 +192,14 @@ export function planSideCost({ plan, facts, usage, billing, requiredFees = [] })
   }
 
   if (decimalPlaces(total) > 2) return limitation("unknown_rounding", { plan });
+  if (!hasUnitDefinition(facts, plan, usage.unit)) return limitation("unit_definition_missing", { plan, meter: usage.unit });
+  for (const fact of meterTerms(facts, plan, usage.unit)) dependencies.push(fact.versionId);
 
   const basis = priceBasis(facts, plan);
   const commitment = commitmentMonths(facts, plan);
+  // No discount template yet: an applicable discount is a premise and blocks a difference.
+  const discounts = forPlan(facts, "plan.discount", plan).filter((fact) => appliesTo(fact, price, billing));
+  for (const fact of discounts) dependencies.push(fact.versionId);
   for (const fact of [basis.fact, commitment.fact, ...forPlan(facts, "plan.billing", plan)]) {
     if (fact) dependencies.push(fact.versionId);
   }
@@ -187,10 +219,12 @@ export function planSideCost({ plan, facts, usage, billing, requiredFees = [] })
     assumptions,
     basis: basis.basis,
     commitmentMonths: commitment.months,
+    discounted: discounts.length > 0,
+    usage: { unit: usage.unit, perMonth: usage.perMonth ?? null, annual: usage.annual ?? null },
   };
 }
 
-// Both sides on the same load. A difference is named only when currency,
+// Both sides on the same load. A difference is named only when load, currency,
 // period, price basis and commitment are proven to be the same.
 export function comparePairCost({ a, b }) {
   const calculations = [];
@@ -201,10 +235,12 @@ export function comparePairCost({ a, b }) {
   }
   if (!a.ok || !b.ok) return { calculations, limitations };
 
+  if (JSON.stringify(a.usage) !== JSON.stringify(b.usage)) limitations.push({ code: "load_mismatch" });
   if (a.calculation.result.currency !== b.calculation.result.currency) limitations.push({ code: "currency_mismatch" });
   for (const [side, result] of [["a", a], ["b", b]]) {
     if (result.basis !== "fixed") limitations.push({ side, code: result.basis === "from" ? "starting_price" : "price_basis_unknown" });
     if (result.commitmentMonths === null) limitations.push({ side, code: "commitment_unknown" });
+    if (result.discounted) limitations.push({ side, code: "discount_unknown" });
   }
   if (a.commitmentMonths && b.commitmentMonths && compare(a.commitmentMonths, b.commitmentMonths) !== 0) {
     limitations.push({ code: "commitment_mismatch" });
@@ -220,4 +256,28 @@ export function comparePairCost({ a, b }) {
     result: { value: toNumber(value), unit: "account", currency: a.calculation.result.currency, period: "year" },
   });
   return { calculations, limitations };
+}
+
+// Included allowance for a year: a yearly figure is cited as is, a monthly one
+// becomes "included * 12" and stays a per-month allowance, not a yearly pool.
+// There is no difference of allowances: units with different actions are not equal.
+export function annualAllowance({ plan, facts, meter }) {
+  const limits = forPlan(facts, "plan.limit", plan)
+    .filter((fact) => fact.subject?.meter === meter && fact.value?.type === "quantity" && fact.value.unit === meter);
+  if (limits.length !== 1) return limitation(limits.length === 0 ? "missing_limit" : "ambiguous_tier", { plan });
+  if (!hasUnitDefinition(facts, plan, meter)) return limitation("unit_definition_missing", { plan, meter });
+  const [limit] = limits;
+  const dependencies = [limit.versionId, ...meterTerms(facts, plan, meter).map((fact) => fact.versionId)];
+  if (limit.value.period === "year") {
+    return { ok: true, calculation: null, value: { value: limit.value.amount, unit: meter, period: "year" }, dependencies, assumptions: [] };
+  }
+  if (limit.value.period !== "month") return limitation("limit_period", { plan });
+  const result = { value: toNumber(mul(decimal(limit.value.amount), TWELVE)), unit: meter, period: "year" };
+  return {
+    ok: true,
+    calculation: { key: "annual-allowance", formula: "included * 12", inputs: [{ name: "included", claimVersionId: limit.versionId, value: limit.value.amount }], result },
+    value: result,
+    dependencies,
+    assumptions: ["monthly_allowance_each_month"],
+  };
 }

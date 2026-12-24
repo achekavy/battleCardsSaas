@@ -157,6 +157,7 @@ export function evaluate(tree, values) {
 //   (p_rate + max(0, p_usage - p_included) * p_overage) * 12
 // plus any number of fee terms: "+ p_feeN * 12" (monthly) or "+ p_feeN" (yearly or one-time).
 // A difference is "(<side a>) - (<side b>)".
+// Separately, a monthly allowance for a year: "included * 12" (a quantity, never part of a difference).
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const name = (value) => ({ name: value });
@@ -164,8 +165,8 @@ const twelve = { number: "12" };
 
 function baseShapes(p) {
   return [
-    { kind: "monthly_flat", tree: { op: "*", left: name(`${p}rate`), right: twelve }, roles: { [`${p}rate`]: { value: "money", period: "month" } } },
-    { kind: "yearly_flat", tree: name(`${p}rate`), roles: { [`${p}rate`]: { value: "money", period: "year" } } },
+    { kind: "monthly_flat", tree: { op: "*", left: name(`${p}rate`), right: twelve }, roles: { [`${p}rate`]: { value: "money", period: "month", flat: true } } },
+    { kind: "yearly_flat", tree: name(`${p}rate`), roles: { [`${p}rate`]: { value: "money", period: "year", flat: true } } },
     {
       kind: "per_unit",
       tree: { op: "*", left: { op: "*", left: name(`${p}rate`), right: name(`${p}usage`) }, right: twelve },
@@ -175,7 +176,7 @@ function baseShapes(p) {
       kind: "per_unit_minimum",
       tree: { op: "*", left: { op: "max", left: name(`${p}minimum`), right: { op: "*", left: name(`${p}rate`), right: name(`${p}usage`) } }, right: twelve },
       roles: {
-        [`${p}minimum`]: { value: "money", period: "month" },
+        [`${p}minimum`]: { value: "money", period: "month", flat: true },
         [`${p}rate`]: { value: "money", period: "month", perUnit: true },
         [`${p}usage`]: { value: "usage" },
       },
@@ -188,7 +189,7 @@ function baseShapes(p) {
         right: twelve,
       },
       roles: {
-        [`${p}rate`]: { value: "money", period: "month" },
+        [`${p}rate`]: { value: "money", period: "month", flat: true },
         [`${p}usage`]: { value: "usage" },
         [`${p}included`]: { value: "quantity", period: "month" },
         [`${p}overage`]: { value: "money", period: "month", perUnit: true },
@@ -221,7 +222,7 @@ function matchSide(tree, p) {
       const roles = { ...base.roles };
       fees.reverse().forEach((fee, index) => {
         if (fee.name !== `${p}fee${index + 1}`) throw new CalculationError("formula_not_allowed");
-        roles[fee.name] = { value: "money", period: fee.monthly ? "month" : "year_or_once" };
+        roles[fee.name] = { value: "money", period: fee.monthly ? "month" : "year_or_once", flat: true };
       });
       return roles;
     }
@@ -234,8 +235,11 @@ function matchSide(tree, p) {
   }
 }
 
+const allowanceTree = { op: "*", left: name("included"), right: twelve };
+
 export function matchFormula(formula) {
   const tree = parseFormula(formula);
+  if (same(tree, allowanceTree)) return { tree, sides: { "": { included: { value: "quantity", period: "month", anyUnit: true } } }, quantity: true };
   const side = matchSide(tree, "");
   if (side) return { tree, sides: { "": side } };
   if (tree.op === "-") {
@@ -253,13 +257,25 @@ export function matchFormula(formula) {
 // read from the other product.
 // usage: { amount: number, unit, period: "month" } of the trusted context.
 export function recalculate(calculation, { facts, usage }) {
-  const { sides } = matchFormula(calculation.formula);
+  const { sides, quantity } = matchFormula(calculation.formula);
   const difference = "a_" in sides;
   if (difference !== !(facts instanceof Map)) throw new CalculationError("side_facts");
   const factsOf = (name) => (difference ? facts[name.slice(0, 1)] : facts);
   const roles = Object.assign({}, ...Object.values(sides));
   const values = new Map();
   const currencies = new Set();
+  const units = new Set();
+  // Every fact of one side belongs to one plan, billing and tier; plan-wide facts carry none.
+  const scopes = new Map();
+  const sameScope = (name, fact) => {
+    const side = difference ? name.slice(0, 2) : "";
+    const scope = scopes.get(side) ?? { plan: new Set(), billing: new Set(), volume: new Set() };
+    scopes.set(side, scope);
+    if (fact.subject?.plan) scope.plan.add(fact.subject.plan);
+    if (fact.conditions?.billing) scope.billing.add(fact.conditions.billing);
+    if (fact.conditions?.volume) scope.volume.add(fact.conditions.volume);
+    if (Object.values(scope).some((set) => set.size > 1)) throw new CalculationError("mixed_terms");
+  };
 
   if (new Set(calculation.inputs.map((input) => input.name)).size !== calculation.inputs.length) {
     throw new CalculationError("duplicate_input");
@@ -279,15 +295,19 @@ export function recalculate(calculation, { facts, usage }) {
       if (!hasClaim) throw new CalculationError("input_source");
       const fact = factsOf(input.name)?.get(input.claimVersionId);
       if (!fact) throw new CalculationError("unknown_basis");
+      sameScope(input.name, fact);
       const value = fact.value;
       if (role.value === "money") {
         if (value?.type !== "money") throw new CalculationError("value_type");
         const periodOk = role.period === "year_or_once" ? ["year", "one_time"].includes(value.period) : value.period === role.period;
         if (!periodOk) throw new CalculationError("period_mismatch");
         if (role.perUnit && value.unit !== usage?.unit) throw new CalculationError("unit_mismatch");
+        if (role.flat && value.unit !== "account") throw new CalculationError("unit_mismatch");
         currencies.add(value.currency);
       } else if (role.value === "quantity") {
-        if (value?.type !== "quantity" || value.period !== role.period || value.unit !== usage?.unit) throw new CalculationError("unit_mismatch");
+        if (value?.type !== "quantity" || value.period !== role.period) throw new CalculationError("unit_mismatch");
+        if (role.anyUnit) units.add(value.unit);
+        else if (value.unit !== usage?.unit) throw new CalculationError("unit_mismatch");
       }
       source = value.amount;
     }
@@ -297,15 +317,17 @@ export function recalculate(calculation, { facts, usage }) {
   for (const required of Object.keys(roles)) if (!values.has(required)) throw new CalculationError("unknown_input");
 
   // One currency per side; a difference also needs the same currency on both sides.
-  if (currencies.size !== 1) throw new CalculationError("currency_mismatch");
+  // An allowance has no currency and keeps the unit of its source.
+  if (currencies.size !== (quantity ? 0 : 1) || units.size !== (quantity ? 1 : 0)) throw new CalculationError("currency_mismatch");
   const [currency] = currencies;
+  const unit = quantity ? [...units][0] : "account";
 
   const result = evaluate(parseFormula(calculation.formula), values);
   if (decimalPlaces(result) > 2) throw new CalculationError("unknown_rounding");
   const expected = calculation.result;
-  if (expected.unit !== "account" || expected.period !== "year" || expected.currency !== currency) {
+  if (expected.unit !== unit || expected.period !== "year" || expected.currency !== currency) {
     throw new CalculationError("result_dimension");
   }
   if (compare(decimal(expected.value), result) !== 0) throw new CalculationError("result_value");
-  return { value: result, currency };
+  return quantity ? { value: result, unit } : { value: result, currency };
 }

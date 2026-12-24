@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { comparePairCost, parseVolume, planSideCost } from "../src/pair/pricing.mjs";
+import { annualAllowance, comparePairCost, parseVolume, planSideCost } from "../src/pair/pricing.mjs";
 import { CalculationError, decimal, div, parseFormula, recalculate } from "../src/verify/calculation.mjs";
 
 // Synthetic facts in ProfileSnapshot shape. Numbers follow the control table of
@@ -11,26 +11,33 @@ const fact = (predicate, subject, conditions, value) => ({ versionId: `v${++sequ
 const money = (amount, currency, period, unit = "account") => ({ type: "money", amount, currency, unit, period });
 const quantity = (amount, unit, period) => ({ type: "quantity", amount, unit, ...(period ? { period } : {}) });
 const text = (value) => ({ type: "text", text: value });
+const unitOf = (plan, meter) => fact("plan.unit", { plan, meter }, {}, text(`Each ${meter} counted once per month`));
 
-const tier9 = "9000 identified-company/year";
-const tier12 = "12000 identified-company/year";
+// Tier scales in the canonical form of the profile (conditions.volume needs subject.meter).
+const tier9 = "[0,9000]";
+const tier12 = "(9000,12000]";
 const seller = [
-  fact("plan.price", { plan: "Scale" }, { billing: "annual", currency: "USD", volume: tier9 }, money(199, "USD", "month")),
+  fact("plan.price", { plan: "Scale", meter: "identified-company" }, { billing: "annual", currency: "USD", volume: tier9 }, money(199, "USD", "month")),
   fact("plan.limit", { plan: "Scale", meter: "identified-company" }, { volume: tier9 }, quantity(9000, "identified-company", "year")),
-  fact("plan.price", { plan: "Scale" }, { billing: "annual", currency: "USD", volume: tier12 }, money(249, "USD", "month")),
+  fact("plan.price", { plan: "Scale", meter: "identified-company" }, { billing: "annual", currency: "USD", volume: tier12 }, money(249, "USD", "month")),
   fact("plan.limit", { plan: "Scale", meter: "identified-company" }, { volume: tier12 }, quantity(12000, "identified-company", "year")),
   fact("plan.price_basis", { plan: "Scale" }, {}, text("Fixed price per tier")),
   fact("plan.commitment", { plan: "Scale" }, {}, quantity(12, "month")),
   fact("plan.limit", { plan: "Starter", meter: "credit" }, {}, quantity(1200, "credit", "year")),
   fact("plan.price", { plan: "Starter" }, { billing: "annual", currency: "USD" }, money(49, "USD", "month")),
+  unitOf("Scale", "identified-company"),
+  unitOf("Starter", "credit"),
 ];
 const competitor = [
   fact("plan.price", { plan: "Activate" }, { billing: "annual", currency: "EUR" }, money(369, "EUR", "month")),
   fact("plan.price", { plan: "Activate" }, { billing: "monthly", currency: "EUR" }, money(527, "EUR", "month")),
   fact("plan.limit", { plan: "Activate", meter: "identified-company" }, {}, quantity(1000, "identified-company", "month")),
   fact("plan.price_basis", { plan: "Activate" }, {}, text("Starting from")),
-  fact("plan.commitment", { plan: "Activate" }, {}, quantity(1, "year")),
+  fact("plan.commitment", { plan: "Activate" }, {}, quantity(12, "month")),
   fact("plan.price", { plan: "Enterprise" }, { billing: "annual" }, { type: "closed_price" }),
+  unitOf("Activate", "identified-company"),
+  fact("plan.limit", { plan: "Activate", meter: "credit" }, {}, quantity(200, "credit", "month")),
+  unitOf("Activate", "credit"),
 ];
 const factMap = (...lists) => new Map(lists.flat().map((entry) => [entry.versionId, entry]));
 const months = (...values) => ({ unit: "identified-company", perMonth: values, uniform: false });
@@ -59,7 +66,9 @@ test("control table: 1 000 companies a month on both sides", () => {
   assert.equal(a.calculation.formula, "rate * 12");
   assert.equal(a.calculation.inputs[0].value, 249);
   assert.ok(a.dependencies.includes(seller[3].versionId), "the chosen tier allowance is a dependency");
-  assert.ok(!a.dependencies.includes(seller[1].versionId), "the rejected tier is not");
+  // "Scale at $199 with 9 000 does not cover" is a premise too: if that tier grows, the choice changes.
+  assert.ok(a.dependencies.includes(seller[0].versionId) && a.dependencies.includes(seller[1].versionId), "the rejected tier is a premise");
+  assert.ok(a.dependencies.includes(seller[8].versionId), "the meter definition is a premise");
 
   const b = planSideCost({ plan: "Activate", facts: competitor, usage, billing: "annual" });
   assert.deepEqual(verified(b, factMap(competitor), monthlyUsage(1000)), { value: 4428, unit: "account", currency: "EUR", period: "year" });
@@ -111,23 +120,25 @@ test("fractional per-unit rate, monthly minimum and a required module", () => {
   const module = fact("plan.fee", { plan: "Pay", module: "developer-api" }, {}, money(50, "USD", "month"));
   const setup = fact("plan.fee", { plan: "Pay", capability: "onboarding" }, {}, money(500, "USD", "one_time"));
   const closedModule = fact("plan.fee", { plan: "Pay", module: "platform" }, {}, { type: "closed_price" });
-  const facts = [rate, minimum, module, setup, closedModule];
+  const unit = unitOf("Pay", "credit");
+  const facts = [rate, minimum, module, setup, closedModule, unit];
   const usage = uniform(2400, "credit");
   const map = factMap(facts);
 
-  const noMinimum = planSideCost({ plan: "Pay", facts: [rate], usage, billing: "annual" });
+  const noMinimum = planSideCost({ plan: "Pay", facts: [rate, unit], usage, billing: "annual" });
   assert.equal(verified(noMinimum, map, monthlyUsage(2400, "credit")).value, 1440);
   assert.equal(noMinimum.calculation.formula, "rate * usage * 12");
 
-  const withMinimum = planSideCost({ plan: "Pay", facts: [rate, minimum], usage, billing: "annual" });
+  const withMinimum = planSideCost({ plan: "Pay", facts: [rate, minimum, unit], usage, billing: "annual" });
   assert.equal(verified(withMinimum, map, monthlyUsage(2400, "credit")).value, 1800, "0.05 × 2 400 = 120 is below the $150 minimum");
 
-  const aboveMinimum = planSideCost({ plan: "Pay", facts: [rate, minimum], usage: uniform(4000, "credit"), billing: "annual" });
+  const aboveMinimum = planSideCost({ plan: "Pay", facts: [rate, minimum, unit], usage: uniform(4000, "credit"), billing: "annual" });
   assert.equal(verified(aboveMinimum, map, monthlyUsage(4000, "credit")).value, 2400);
 
   const required = planSideCost({ plan: "Pay", facts, usage, billing: "annual", requiredFees: [module.versionId, setup.versionId] });
   assert.equal(required.calculation.formula, "max(minimum, rate * usage) * 12 + fee1 * 12 + fee2");
   assert.equal(verified(required, map, monthlyUsage(2400, "credit")).value, 1800 + 600 + 500);
+  assert.deepEqual(required.assumptions, ["same_volume_each_month", "one_time_fees_in_first_year"], "a one-time fee is in the first year only");
 
   assert.equal(planSideCost({ plan: "Pay", facts, usage, billing: "annual", requiredFees: [closedModule.versionId] }).limitation.code, "closed_fee");
   assert.equal(planSideCost({ plan: "Pay", facts, usage, billing: "annual", requiredFees: ["v-missing"] }).limitation.code, "missing_fee");
@@ -138,11 +149,11 @@ test("overage is charged only on proven monthly terms", () => {
   const base = fact("plan.price", { plan: "Grow" }, { billing: "annual", currency: "USD" }, money(100, "USD", "month"));
   const included = fact("plan.limit", { plan: "Grow", meter: "identified-company" }, {}, quantity(500, "identified-company", "month"));
   const extra = fact("plan.overage", { plan: "Grow", meter: "identified-company" }, {}, money(0.2, "USD", "month", "identified-company"));
-  const facts = [base, included, extra];
+  const facts = [base, included, extra, unitOf("Grow", "identified-company")];
   const result = planSideCost({ plan: "Grow", facts, usage: uniform(1000), billing: "annual" });
   assert.equal(result.calculation.formula, "(rate + max(0, usage - included) * overage) * 12");
   assert.equal(verified(result, factMap(facts), monthlyUsage(1000)).value, (100 + 500 * 0.2) * 12);
-  assert.equal(planSideCost({ plan: "Grow", facts: [base, included], usage: uniform(1000), billing: "annual" }).limitation.code, "no_tier_covers");
+  assert.equal(planSideCost({ plan: "Grow", facts: [base, included, facts[3]], usage: uniform(1000), billing: "annual" }).limitation.code, "no_tier_covers");
 });
 
 test("unknown rounding blocks a number", () => {
@@ -153,19 +164,21 @@ test("unknown rounding blocks a number", () => {
 });
 
 // Two synthetic offers with the same currency, load, horizon and commitment.
-function sameTerms({ bCurrency = "USD", bCommitment = 12, aFee } = {}) {
+function sameTerms({ bCurrency = "USD", bCommitment = 12, aFee, bLimit = 1000 } = {}) {
   const a = [
     fact("plan.price", { plan: "Team" }, { billing: "annual", currency: "USD" }, money(249, "USD", "month")),
     fact("plan.limit", { plan: "Team", meter: "identified-company" }, {}, quantity(1000, "identified-company", "month")),
     fact("plan.price_basis", { plan: "Team" }, {}, text("Fixed")),
     fact("plan.commitment", { plan: "Team" }, {}, quantity(12, "month")),
     ...(aFee ? [fact("plan.fee", { plan: "Team", module: "platform" }, {}, money(aFee, "USD", "month"))] : []),
+    unitOf("Team", "identified-company"),
   ];
   const b = [
     fact("plan.price", { plan: "Pro" }, { billing: "annual", currency: bCurrency }, money(299, bCurrency, "month")),
-    fact("plan.limit", { plan: "Pro", meter: "identified-company" }, {}, quantity(1000, "identified-company", "month")),
+    fact("plan.limit", { plan: "Pro", meter: "identified-company" }, {}, quantity(bLimit, "identified-company", "month")),
     fact("plan.price_basis", { plan: "Pro" }, {}, text("Flat rate")),
     fact("plan.commitment", { plan: "Pro" }, {}, quantity(bCommitment, "month")),
+    unitOf("Pro", "identified-company"),
   ];
   return { a, b };
 }
@@ -212,6 +225,16 @@ test("changing only a fee, currency, threshold or term stops the old conclusion"
   assert.ok(!over.calculations.some(({ key }) => key === "annual-difference"));
   assert.deepEqual(over.limitations.map(({ code }) => code).sort(), ["no_tier_covers", "no_tier_covers"]);
 
+  // Only B's threshold drops below the load: no difference either.
+  assert.deepEqual(compareTerms(sameTerms({ bLimit: 999 })).limitations.map(({ code }) => code), ["no_tier_covers"]);
+
+  // An applicable discount on B is not applied by any template: no difference.
+  const discounted = sameTerms();
+  discounted.b.push(fact("plan.discount", { plan: "Pro" }, { billing: "annual" }, text("20% off for nonprofits")));
+  const withDiscount = compareTerms(discounted);
+  assert.deepEqual(withDiscount.limitations.map(({ code }) => code), ["discount_unknown"]);
+  assert.ok(planSideCost({ plan: "Pro", facts: discounted.b, usage: uniform(1000), billing: "annual" }).dependencies.includes(discounted.b.at(-1).versionId));
+
   // A different contract term: no difference.
   assert.deepEqual(compareTerms(sameTerms({ bCommitment: 1 })).limitations.map(({ code }) => code), ["commitment_mismatch"]);
   // An unknown term: no difference either.
@@ -252,4 +275,134 @@ test("recalculation rejects substituted inputs, formulas and results", () => {
   rejects(tampered((c) => { c.inputs.push({ name: "bonus", claimVersionId: seller[2].versionId, value: 249 }); }), "unknown_input");
   assert.throws(() => parseFormula("rate ** 12"), { code: "bad_formula" });
   assert.throws(() => parseFormula("max(rate)"), { code: "bad_formula" });
+});
+
+test("flat amounts are per account; minimums, allowances and fees must belong to the offer", () => {
+  const price = fact("plan.price", { plan: "Team" }, { billing: "annual", currency: "USD" }, money(100, "USD", "month"));
+  const limit = fact("plan.limit", { plan: "Team", meter: "identified-company" }, {}, quantity(1000, "identified-company", "month"));
+  const unit = unitOf("Team", "identified-company");
+  const cost = (extra, requiredFees = []) => planSideCost({ plan: "Team", facts: [price, limit, unit, ...extra], usage: uniform(500), billing: "annual", requiredFees });
+  const code = (extra, requiredFees) => cost(extra, requiredFees).limitation?.code;
+
+  assert.equal(cost([]).calculation.result.value, 1200);
+  // $30 per seat is not $30 per account: the seat count is unknown.
+  const perSeat = fact("plan.price", { plan: "Seats" }, { billing: "annual", currency: "USD" }, money(30, "USD", "month", "seat"));
+  const seatLimit = fact("plan.limit", { plan: "Seats", meter: "identified-company" }, {}, quantity(1000, "identified-company", "month"));
+  assert.equal(planSideCost({ plan: "Seats", facts: [perSeat, seatLimit, unitOf("Seats", "identified-company")], usage: uniform(500), billing: "annual" }).limitation.code, "unit_mismatch");
+
+  // A minimum of any kind is not ignored.
+  assert.equal(code([fact("plan.minimum", { plan: "Team" }, {}, quantity(5, "seat"))]), "minimum_terms");
+  assert.equal(code([fact("plan.minimum", { plan: "Team" }, {}, money(300, "USD", "month"))]), "minimum_terms");
+  assert.equal(code([fact("plan.minimum", { plan: "Team" }, { billing: "monthly" }, money(300, "USD", "month"))]), undefined, "a minimum of another billing does not apply");
+
+  // A required fee must be of this plan and billing and per account.
+  const fee = (subject, conditions, value) => fact("plan.fee", { plan: "Team", capability: "onboarding", ...subject }, conditions, value);
+  const other = fee({ plan: "Enterprise" }, {}, money(900, "USD", "one_time"));
+  const monthlyOnly = fee({}, { billing: "monthly" }, money(20, "USD", "month"));
+  const perSeatFee = fee({}, {}, money(5, "USD", "month", "seat"));
+  const euroFee = fee({}, {}, money(5, "EUR", "month"));
+  for (const [entry, expected] of [[other, "fee_terms"], [monthlyOnly, "fee_terms"], [perSeatFee, "fee_terms"], [euroFee, "currency_mismatch"]]) {
+    assert.equal(code([entry], [entry.versionId]), expected);
+  }
+
+  // A per-unit rate with an included allowance or cap in the same unit is not plain rate × usage.
+  const rate = fact("plan.price", { plan: "Pay" }, { billing: "annual", currency: "USD" }, money(0.05, "USD", "month", "credit"));
+  const payUnit = unitOf("Pay", "credit");
+  const pay = (extra) => planSideCost({ plan: "Pay", facts: [rate, payUnit, ...extra], usage: uniform(2400, "credit"), billing: "annual" }).limitation?.code;
+  assert.equal(pay([fact("plan.limit", { plan: "Pay", meter: "credit" }, {}, quantity(2000, "credit", "month"))]), "limit_terms");
+  assert.equal(pay([fact("plan.minimum", { plan: "Pay" }, {}, quantity(5000, "credit", "month"))]), "minimum_terms");
+  assert.equal(pay([fact("plan.minimum", { plan: "Pay" }, {}, text("Minimum annual commitment of $5,000"))]), "minimum_terms");
+
+  // Without a definition of what is counted there is no metered figure.
+  assert.equal(planSideCost({ plan: "Team", facts: [price, limit], usage: uniform(500), billing: "annual" }).limitation.code, "unit_definition_missing");
+  assert.equal(planSideCost({ plan: "Pay", facts: [rate], usage: uniform(2400, "credit"), billing: "annual" }).limitation.code, "unit_definition_missing");
+});
+
+test("tiers with monthly and yearly allowances are not ordered by amount", () => {
+  const tiers = [
+    fact("plan.price", { plan: "T", meter: "identified-company" }, { billing: "annual", volume: "1000" }, money(300, "USD", "month")),
+    fact("plan.limit", { plan: "T", meter: "identified-company" }, { volume: "1000" }, quantity(1000, "identified-company", "month")),
+    fact("plan.price", { plan: "T", meter: "identified-company" }, { billing: "annual", volume: "10000" }, money(250, "USD", "month")),
+    fact("plan.limit", { plan: "T", meter: "identified-company" }, { volume: "10000" }, quantity(10000, "identified-company", "year")),
+    unitOf("T", "identified-company"),
+  ];
+  assert.equal(planSideCost({ plan: "T", facts: tiers, usage: uniform(800), billing: "annual" }).limitation.code, "ambiguous_tier");
+});
+
+test("a difference needs the same load on both sides", () => {
+  const terms = sameTerms();
+  const pair = comparePairCost({
+    a: planSideCost({ plan: "Team", facts: terms.a, usage: uniform(900), billing: "annual" }),
+    b: planSideCost({ plan: "Pro", facts: terms.b, usage: uniform(1000), billing: "annual" }),
+  });
+  assert.deepEqual(pair.limitations.map(({ code }) => code), ["load_mismatch"]);
+  assert.ok(!pair.calculations.some(({ key }) => key === "annual-difference"));
+});
+
+test("control table: 1 200 credits a year against 200 × 12 = 2 400, never compared", () => {
+  const starter = annualAllowance({ plan: "Starter", facts: seller, meter: "credit" });
+  assert.equal(starter.calculation, null, "a yearly figure is cited from its source");
+  assert.deepEqual(starter.value, { value: 1200, unit: "credit", period: "year" });
+  assert.ok(starter.dependencies.includes(seller[6].versionId));
+
+  const activate = annualAllowance({ plan: "Activate", facts: competitor, meter: "credit" });
+  assert.equal(activate.calculation.formula, "included * 12");
+  assert.deepEqual(recalculate(activate.calculation, { facts: factMap(competitor) }), { value: decimal(2400), unit: "credit" });
+  assert.deepEqual(activate.assumptions, ["monthly_allowance_each_month"], "2 400 is not a yearly pool");
+  assert.equal(annualAllowance({ plan: "Activate", facts: competitor, meter: "identified-company" }).calculation.result.value, 12000);
+  assert.equal(annualAllowance({ plan: "Scale", facts: seller, meter: "identified-company" }).limitation.code, "ambiguous_tier");
+
+  // There is no difference of allowances, and money is never read as an allowance.
+  const map = factMap(competitor);
+  assert.throws(() => recalculate({ ...activate.calculation, formula: "(a_included * 12) - (b_included * 12)" }, { facts: { a: map, b: map } }), { code: "formula_not_allowed" });
+  const asMoney = structuredClone(activate.calculation);
+  asMoney.inputs[0] = { name: "included", claimVersionId: competitor[0].versionId, value: 369 };
+  assert.throws(() => recalculate(asMoney, { facts: map }), { code: "unit_mismatch" });
+  assert.throws(() => recalculate({ ...activate.calculation, result: { value: 2400, unit: "identified-company", period: "year" } }, { facts: map }), { code: "result_dimension" });
+});
+
+test("recalculation reads every input of a side from one plan, billing and tier, flat amounts per account", () => {
+  const usage = monthlyUsage(1000);
+  const grow = [
+    fact("plan.price", { plan: "Grow" }, { billing: "annual" }, money(100, "USD", "month")),
+    fact("plan.limit", { plan: "Other", meter: "identified-company" }, {}, quantity(900, "identified-company", "month")),
+    fact("plan.overage", { plan: "Grow", meter: "identified-company" }, {}, money(0.2, "USD", "month", "identified-company")),
+    fact("plan.price", { plan: "Grow" }, { billing: "monthly" }, money(100, "USD", "month")),
+    fact("plan.price", { plan: "Seats" }, { billing: "annual" }, money(30, "USD", "month", "seat")),
+  ];
+  const map = factMap(grow);
+  const overage = (rateId, includedId) => ({
+    key: "annual",
+    formula: "(rate + max(0, usage - included) * overage) * 12",
+    inputs: [
+      { name: "rate", claimVersionId: rateId, value: 100 },
+      { name: "usage", contextField: "volume", value: 1000 },
+      { name: "included", claimVersionId: includedId, value: 900 },
+      { name: "overage", claimVersionId: grow[2].versionId, value: 0.2 },
+    ],
+    result: { value: 1440, unit: "account", currency: "USD", period: "year" },
+  });
+  assert.throws(() => recalculate(overage(grow[0].versionId, grow[1].versionId), { facts: map, usage }), { code: "mixed_terms" });
+  // Tier scale of Scale: the $199 rate and the 12 000 allowance are different tiers.
+  const mixedTier = {
+    key: "annual",
+    formula: "(rate + max(0, usage - included) * overage) * 12",
+    inputs: [
+      { name: "rate", claimVersionId: seller[0].versionId, value: 199 },
+      { name: "usage", contextField: "volume", value: 1000 },
+      { name: "included", claimVersionId: seller[3].versionId, value: 12000 },
+      { name: "overage", claimVersionId: "v-none", value: 1 },
+    ],
+    result: { value: 2388, unit: "account", currency: "USD", period: "year" },
+  };
+  assert.throws(() => recalculate(mixedTier, { facts: factMap(seller), usage }), { code: "mixed_terms" });
+  const fee = {
+    key: "annual",
+    formula: "rate * 12 + fee1 * 12",
+    inputs: [{ name: "rate", claimVersionId: grow[0].versionId, value: 100 }, { name: "fee1", claimVersionId: grow[3].versionId, value: 100 }],
+    result: { value: 2400, unit: "account", currency: "USD", period: "year" },
+  };
+  assert.throws(() => recalculate(fee, { facts: map, usage }), { code: "mixed_terms" }, "annual and monthly billing in one total");
+  const seat = { key: "annual", formula: "rate * 12", inputs: [{ name: "rate", claimVersionId: grow[4].versionId, value: 30 }], result: { value: 360, unit: "account", currency: "USD", period: "year" } };
+  assert.throws(() => recalculate(seat, { facts: map }), { code: "unit_mismatch" });
 });
