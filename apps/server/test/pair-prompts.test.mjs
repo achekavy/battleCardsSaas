@@ -65,8 +65,8 @@ const pairResponse = {
 
 const verifyResponse = {
   reviews: [
-    { materialKey: "rival.integrations.hubspot", locator: "say", fragments: [{ text: "sends companies to HubSpot automatically", supportKeys: ["k3"], verdict: "supported" }], usable: true, problem: "" },
-    { materialKey: "doc:rival", locator: "s5", fragments: [{ text: "you will save", supportKeys: [], verdict: "unsupported" }], usable: false, problem: "Implies savings without a calculation." },
+    { materialKey: "rival.integrations.hubspot", locator: "say", fragments: [{ text: "sends companies to HubSpot automatically", supportKeys: ["k3"], calculationKey: "", verdict: "supported" }], usable: true, problem: "" },
+    { materialKey: "doc:rival", locator: "s5", fragments: [{ text: "$2,988 a year", supportKeys: ["k1"], calculationKey: "c1", verdict: "supported" }, { text: "you will save", supportKeys: [], calculationKey: "", verdict: "unsupported" }], usable: false, problem: "Implies savings without a calculation." },
   ],
 };
 
@@ -114,6 +114,13 @@ test("each stage gets its server rules and the needed editorial parts", () => {
   assert.match(verify, /неразмеченные утверждения/);
   assert.match(verify, /скрытые предпосылки вопросов/);
   assert.match(verify, /ровно одна запись на каждый переданный адрес/);
+
+  // A third product is hidden only as a participant: integration systems stay
+  // nameable, and a plain plan price is not mistaken for a calculation.
+  assert.match(pair, /Системы интеграций[^.]*называй/);
+  assert.match(verify, /Система интеграции[^.]*не делает фрагмент чужим/);
+  assert.match(pair, /Значение из опоры[^.]*приводи как в опоре/);
+  assert.match(verify, /ключ пересчитанного результата/);
 });
 
 test("model schemas compile and use only supported strict constructs", () => {
@@ -202,6 +209,14 @@ test("the model cannot assign IDs, rows or keys of its own", () => {
   const ownQuestion = clone(pairResponse);
   ownQuestion.gaps[1].conditionKeys = ["On which plans is SSO available?"];
   rejectsAt("pair", ownQuestion, "/gaps/1/conditionKeys/0");
+
+  const ownFeature = clone(pairResponse);
+  ownFeature.gaps[0].feature = "sso";
+  rejectsAt("pair", ownFeature, "/gaps/0/feature");
+
+  const verifyCalculation = clone(verifyResponse);
+  verifyCalculation.reviews[1].fragments[0].calculationKey = "249*12";
+  rejectsAt("verify", verifyCalculation, "/reviews/1/fragments/0/calculationKey");
 
   const wrongTopic = clone(pairResponse);
   wrongTopic.cards[0].topic = "feature";

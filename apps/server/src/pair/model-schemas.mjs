@@ -71,7 +71,7 @@ const schemas = {
       items: object({
         materialKey: string,
         locator: string,
-        fragments: { type: "array", items: object({ text: string, supportKeys: strings, verdict: { type: "string", enum: VERDICTS } }) },
+        fragments: { type: "array", items: object({ text: string, supportKeys: strings, calculationKey: string, verdict: { type: "string", enum: VERDICTS } }) },
         usable: { type: "boolean" },
         problem: string,
       }),
@@ -118,6 +118,9 @@ export function validateModelResponse(stage, value, allowed = {}) {
   const rowKeys = offered("rowKeys");
   const scenarios = offered("scenarioKeys");
   const situations = new Map((allowed.situations ?? []).map((situation) => [situation.key, situation]));
+  // A feature key comes from the server, like every other key: the model may
+  // name only a feature of an offered situation, even in a gap.
+  const features = new Set([...situations.values()].map((situation) => situation.feature).filter(Boolean));
   const addresses = new Set((allowed.addresses ?? []).map(({ materialKey, locator }) => `${materialKey}\u0000${locator}`));
 
   const known = (set, key, path) => {
@@ -147,6 +150,7 @@ export function validateModelResponse(stage, value, allowed = {}) {
       review.fragments.forEach((fragment, position) => {
         if (!fragment.text.trim()) throw new ModelResponseError(`${at}/fragments/${position}/text`, "must not be empty");
         checkKeys(supports, fragment.supportKeys, `${at}/fragments/${position}/supportKeys`);
+        if (fragment.calculationKey !== "") known(calculations, fragment.calculationKey, `${at}/fragments/${position}/calculationKey`);
       });
     });
     unique(value.reviews, (review) => `${review.materialKey}\u0000${review.locator}`, "/reviews");
@@ -164,6 +168,7 @@ export function validateModelResponse(stage, value, allowed = {}) {
     if (stage === "pair" && (gap.feature !== "") !== (gap.topic === "feature")) {
       throw new ModelResponseError(`/gaps/${index}/feature`, "must be set only for the feature topic");
     }
+    if (stage === "pair" && gap.feature !== "") known(features, gap.feature, `/gaps/${index}/feature`);
   });
   if (stage === "brief") return value;
 
