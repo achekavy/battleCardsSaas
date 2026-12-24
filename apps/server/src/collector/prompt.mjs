@@ -82,7 +82,7 @@ function publicClaims(claims, sourceUrls) {
       subject: pickStrings(claim.subject, subjectFields),
       conditions: pickStrings(claim.conditions, conditionFields),
       value,
-      ...pickStrings(claim, ["effectiveFrom", "effectiveTo"]),
+      ...pickStrings(claim, ["vendorWording", "kind", "limitations", "effectiveFrom", "effectiveTo"]),
       evidence,
     }];
   });
