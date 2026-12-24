@@ -6,6 +6,27 @@ const termKeyPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const decimalPattern = /^\d+(?:\.\d+)?$/u;
 const intervalPattern = /^([[(])([^,]*),([^,]*)([\])])$/u;
 
+// ISO 4217 Lists One and Three (2026-09-17 and 2026-01-01), including funds from List Two.
+// Keep historical codes for dated evidence. XTS and XXX denote testing and no currency.
+// https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+const currencyCodes = new Set(`
+  ADP AED AFA AFN ALK ALL AMD ANG AOA AOK AON AOR ARA ARP ARS ARY ATS AUD AWG AYM AZM
+  AZN BAD BAM BBD BDT BEC BEF BEL BGJ BGK BGL BGN BHD BIF BMD BND BOB BOP BOV BRB BRC
+  BRE BRL BRN BRR BSD BTN BUK BWP BYB BYN BYR BZD CAD CDF CHC CHE CHF CHW CLF CLP CNY
+  COP COU CRC CSD CSJ CSK CUC CUP CVE CYP CZK DDM DEM DJF DKK DOP DZD ECS ECV EEK EGP
+  ERN ESA ESB ESP ETB EUR FIM FJD FKP FRF GBP GEK GEL GHC GHP GHS GIP GMD GNE GNF GNS
+  GQE GRD GTQ GWE GWP GYD HKD HNL HRD HRK HTG HUF IDR IEP ILP ILR ILS INR IQD IRR ISJ
+  ISK ITL JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAJ LAK LBP LKR LRD LSL LSM
+  LTL LTT LUC LUF LUL LVL LVR LYD MAD MDL MGA MGF MKD MLF MMK MNT MOP MRO MRU MTL MTP
+  MUR MVQ MVR MWK MXN MXP MXV MYR MZE MZM MZN NAD NGN NIC NIO NLG NOK NPR NZD OMR PAB
+  PEH PEI PEN PES PGK PHP PKR PLN PLZ PTE PYG QAR RHD ROK ROL RON RSD RUB RUR RWF SAR
+  SBD SCR SDD SDG SDP SEK SGD SHP SIT SKK SLE SLL SOS SRD SRG SSP STD STN SUR SVC SYP
+  SZL THB TJR TJS TMM TMT TND TOP TPE TRL TRY TTD TWD TZS UAH UAK UGS UGW UGX USD USN
+  USS UYI UYN UYP UYU UYW UZS VEB VED VEF VES VNC VND VUV WST XAD XAF XAG XAU XBA XBB
+  XBC XBD XCD XCG XDR XEU XFO XFU XOF XPD XPF XPT XRE XSU XUA YDD YER YUD YUM YUN ZAL
+  ZAR ZMK ZMW ZRN ZRZ ZWC ZWD ZWG ZWL ZWN ZWR
+`.trim().split(/\s+/u));
+
 function failure(reason, field, value) {
   return { ok: false, reason, field, ...(value === undefined ? {} : { value }) };
 }
@@ -65,8 +86,10 @@ export function normalizeVolume(volume) {
 }
 
 function normalizeCurrency(value) {
-  const code = normalizeTermName(value).toUpperCase();
-  return /^[A-Z]{3}$/u.test(code) ? code : undefined;
+  const name = normalizeTermName(value);
+  if (!/^[a-z]{3}$/u.test(name)) return undefined;
+  const code = name.toUpperCase();
+  return currencyCodes.has(code) ? code : undefined;
 }
 
 function termFrom(kind, input, resolveTerm) {
@@ -141,6 +164,9 @@ export function normalizeScope(productId, predicate, { subject = {}, conditions 
   if (normalizedSubject.ok === false) return normalizedSubject;
   const normalizedConditions = normalizeConditions(conditions, resolvers);
   if (normalizedConditions.ok === false) return normalizedConditions;
+  if (normalizedConditions.volume && !normalizedSubject.meter) {
+    return failure("missing_volume_meter", "subject.meter");
+  }
   return scopeResult(productId, predicate, normalizedSubject, normalizedConditions);
 }
 
@@ -165,6 +191,9 @@ export function normalizeClaim(productId, observation, resolvers = {}) {
   }
 
   const normalizedValue = { ...value };
+  if (predicate === "plan.limit" && value.type === "quantity" && value.period === undefined) {
+    return failure("missing_period", "value.period");
+  }
   if (value.type === "money" || value.type === "quantity") {
     if (!Number.isFinite(value.amount)) return failure("invalid_amount", "value.amount", value.amount);
     const unit = termFrom("meter", value.unit, resolvers.resolveTerm);
@@ -184,10 +213,6 @@ export function normalizeClaim(productId, observation, resolvers = {}) {
   if (value.type === "availability" && value.state === "conditional" && !value.condition?.trim()) {
     return failure("missing_condition", "value.condition");
   }
-  if (conditions.volume && !subject.meter) {
-    return failure("missing_volume_meter", "subject.meter");
-  }
-
   return {
     ...scopeResult(productId, predicate, subject, conditions),
     value: normalizedValue,

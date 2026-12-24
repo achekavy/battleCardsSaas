@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import checklist from "../src/catalog/checklist.json" with { type: "json" };
 import terms from "../src/catalog/terms.json" with { type: "json" };
-import { getPredicate, listQuestions, lookupTerm, normalizeTermName, seedTerms } from "../src/catalog/catalog.mjs";
+import { getPredicate, listQuestions, lookupTerm, seedTerms } from "../src/catalog/catalog.mjs";
 import { identityKey, normalizeClaim, normalizeScope, normalizeVolume } from "../src/catalog/normalize.mjs";
 
 const design = readFileSync(new URL("../../../docs/design/product-profile.md", import.meta.url), "utf8");
@@ -56,17 +56,19 @@ test("checklist and initial terms match the approved JSON blocks exactly", () =>
 });
 
 test("dictionary keys, labels and aliases resolve unambiguously within each kind", () => {
+  const approvedTerms = designBlock("Начальный словарь");
   assert.equal(seedTerms.length, 69);
   assert.equal(new Set(seedTerms.map(({ kind }) => kind)).size, 12);
-  const normalizedNames = new Map();
-  for (const { kind, key, label, aliases } of seedTerms) {
-    assert.match(key, /^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
-    assert.ok(label.trim());
-    for (const name of [key, label, ...aliases]) {
-      const dedup = `${kind}:${normalizeTermName(name)}`;
-      assert.equal(normalizedNames.get(dedup) ?? key, key);
-      normalizedNames.set(dedup, key);
-      assert.equal(lookupTerm(kind, name), key);
+  for (const [kind, entries] of Object.entries(approvedTerms)) {
+    for (const [key, [label, ...aliases]] of Object.entries(entries)) {
+      assert.match(key, /^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
+      assert.ok(label.trim());
+      assert.deepEqual(seedTerms.find((term) => term.kind === kind && term.key === key), {
+        kind, key, label, aliases,
+      });
+      for (const name of [key, label, ...aliases]) {
+        assert.equal(lookupTerm(kind, name), key, `${kind}: ${name}`);
+      }
     }
   }
   assert.equal(lookupTerm("system", "  ＨubSpot\u00a0 CRM  "), "hubspot");
@@ -78,6 +80,9 @@ test("dictionary keys, labels and aliases resolve unambiguously within each kind
 test("integration identity separates manual contact sends from automatic company creation", () => {
   const observation = claim();
   const manual = normalizeClaim("product-a", observation);
+  // SHA-256 of the canonical tuple with subject keys in alphabetical order and empty conditions.
+  const manualKey = "ed32c0fb146de7e8b5d33a2dfd7d9bb2dc9ba818d92d1c91ac5f13490fb5489c";
+  assert.equal(manual.identityKey, manualKey);
   assert.deepEqual(manual.subject, {
     system: "hubspot", method: "native", object: "contact", action: "send-to", mode: "manual",
   });
@@ -105,8 +110,9 @@ test("integration identity separates manual contact sends from automatic company
   }));
   assert.equal(restyled.identityKey, manual.identityKey);
   assert.notEqual(normalizeClaim("product-b", observation).identityKey, manual.identityKey);
+  assert.notEqual(identityKey("product-a", "integration.mode", manual.subject, {}), manualKey);
   assert.equal(identityKey("product-a", "integration.action", { ...manual.subject, plan: undefined }, {}),
-    manual.identityKey);
+    manualKey);
 });
 
 test("monthly rate, billing period, plan, currency and regional scope stay independent", () => {
@@ -153,6 +159,56 @@ test("exact volume ranges retain explicit endpoint semantics without floating-po
   ]) {
     assert.equal(normalizeVolume(raw), expected, raw);
   }
+});
+
+test("a volume condition needs a meter in both questions and claims", () => {
+  const missingMeter = { ok: false, reason: "missing_volume_meter", field: "subject.meter" };
+  const question = { subject: {}, conditions: { volume: "[1,100]" } };
+  assert.deepEqual(normalizeScope("product-a", "plan.price", question), missingMeter);
+  assert.deepEqual(normalizeClaim("product-a", claim({
+    section: 2, predicate: "plan.trial", ...question,
+  })), missingMeter);
+
+  const scopedQuestion = normalizeScope("product-a", "plan.price", {
+    ...question, subject: { meter: "Seats" },
+  });
+  assert.equal(scopedQuestion.ok, true);
+  assert.deepEqual(scopedQuestion.subject, { meter: "seat" });
+  assert.deepEqual(scopedQuestion.conditions, { volume: "[1,100]" });
+});
+
+test("money and scope accept ISO 4217 codes and reject unassigned codes", () => {
+  const normalize = (currency) => normalizeClaim("product-a", claim({
+    section: 2, predicate: "plan.minimum", subject: { plan: "Starter" },
+    value: { type: "money", amount: 20, currency, unit: "Seat", period: "month" },
+  }), { resolvePlan: () => "plan:starter" });
+  assert.deepEqual(normalize("ZZZ"), {
+    ok: false, reason: "invalid_currency", field: "value.currency", value: "ZZZ",
+  });
+  assert.deepEqual(normalizeScope("product-a", "plan.price", { conditions: { currency: "ZZZ" } }), {
+    ok: false, reason: "invalid_condition", field: "conditions.currency", value: "ZZZ",
+  });
+  assert.equal(normalize("xcg").conditions.currency, "XCG");
+  assert.equal(normalize("dem").conditions.currency, "DEM");
+});
+
+test("a per-period plan allowance needs a period and a rollout duration does not", () => {
+  const value = { type: "quantity", amount: 100, unit: "API calls" };
+  const allowance = claim({
+    section: 2, predicate: "plan.limit", subject: { plan: "Starter", meter: "API calls" }, value,
+  });
+  const resolvePlan = () => "plan:starter";
+  assert.deepEqual(normalizeClaim("product-a", allowance, { resolvePlan }), {
+    ok: false, reason: "missing_period", field: "value.period",
+  });
+  const monthly = normalizeClaim("product-a", { ...allowance, value: { ...value, period: "month" } }, { resolvePlan });
+  assert.deepEqual(monthly.value, { type: "quantity", amount: 100, unit: "api-call", period: "month" });
+
+  const duration = normalizeClaim("product-a", claim({
+    section: 6, predicate: "implementation.duration", subject: { action: "Install" },
+    value: { type: "quantity", amount: 3, unit: "Business days" },
+  }));
+  assert.deepEqual(duration.value, { type: "quantity", amount: 3, unit: "business-day" });
 });
 
 test("unknown words can be resolved explicitly or left open, and questions allow incomplete subjects", () => {
