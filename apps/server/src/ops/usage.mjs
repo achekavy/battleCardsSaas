@@ -71,7 +71,7 @@ export function remainingToolBudget(budget, used) {
 }
 
 export function buildUsageRecord({
-  response, at, purpose, model = response?.model, runId, jobId, productId, toolCalls, tariff,
+  response, at, purpose, model, runId, jobId, productId, toolCalls, tariff,
 }) {
   const { counts, billableSearches } = responseCounts(response, toolCalls);
   const timestamp = new Date(at).toISOString();
@@ -80,7 +80,7 @@ export function buildUsageRecord({
     throw new RangeError("Tariff is not yet effective");
   }
   return validateUsageRecord({
-    at: timestamp, purpose, model, ...counts, batch: false, costUsd: cost,
+    at: timestamp, purpose, model: response.model ?? model, ...counts, batch: false, costUsd: cost,
     ...(runId === undefined ? {} : { runId }),
     ...(jobId === undefined ? {} : { jobId }),
     ...(productId === undefined ? {} : { productId }),
@@ -112,12 +112,18 @@ export async function saveUsage(pool, attemptId, record) {
   return withTransaction(pool, async (client) => {
     let jobId = record.jobId;
     if (record.runId !== undefined) {
+      // Lock in the same order as a job deletion with ON DELETE SET NULL.
+      await client.query(
+        `SELECT id FROM ops.job
+         WHERE id = (SELECT job_id FROM ops.collector_run WHERE id = $1) FOR KEY SHARE`,
+        [record.runId],
+      );
       const { rows: [run] } = await client.query(
         "SELECT job_id, task FROM ops.collector_run WHERE id = $1 FOR UPDATE",
         [record.runId],
       );
       if (
-        !run || (record.jobId !== undefined && run.job_id !== record.jobId) ||
+        !run || (record.jobId !== undefined && run.task.taskId !== record.jobId) ||
         run.task.productId !== record.productId || run.task.mode !== record.purpose
       ) {
         throw new Error("Usage record does not match its collector run");
@@ -151,16 +157,18 @@ export async function summarizeUsage(pool, { runId = null, jobId = null, product
   const { rows: [summary] } = await pool.query(
     `WITH recorded AS (
        SELECT count(*) AS calls,
-              coalesce(sum((record ->> 'searches')::numeric), 0) AS searches,
-              coalesce(sum((record ->> 'fetches')::numeric), 0) AS fetches,
-              coalesce(sum((record ->> 'costUsd')::numeric), 0) AS usd
-       FROM ops.usage
-       WHERE ($1::text IS NULL OR run_id = $1) AND ($2::text IS NULL OR job_id = $2)
-         AND ($3::text IS NULL OR product_id = $3) AND ($4::text IS NULL OR purpose = $4)
+              coalesce(sum((u.record ->> 'searches')::numeric), 0) AS searches,
+              coalesce(sum((u.record ->> 'fetches')::numeric), 0) AS fetches,
+              coalesce(sum((u.record ->> 'costUsd')::numeric), 0) AS usd
+       FROM ops.usage u
+       LEFT JOIN ops.collector_run r ON r.id = u.run_id
+       WHERE ($1::text IS NULL OR u.run_id = $1)
+         AND ($2::text IS NULL OR coalesce(u.job_id, u.record ->> 'jobId', r.task ->> 'taskId') = $2)
+         AND ($3::text IS NULL OR u.product_id = $3) AND ($4::text IS NULL OR u.purpose = $4)
      ), unknown AS (
        SELECT coalesce(sum(cardinality(unknown_usage_attempts)), 0) AS calls
        FROM ops.collector_run
-       WHERE ($1::text IS NULL OR id = $1) AND ($2::text IS NULL OR job_id = $2)
+       WHERE ($1::text IS NULL OR id = $1) AND ($2::text IS NULL OR (task ->> 'taskId') = $2)
          AND ($3::text IS NULL OR (task ->> 'productId') = $3)
          AND ($4::text IS NULL OR (task ->> 'mode') = $4)
      )
