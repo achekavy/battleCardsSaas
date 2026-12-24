@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.battlecards.example/verification-result.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["draftId", "pass", "formatErrors", "theses"],
+  "properties": {
+    "draftId": { "$ref": "common.schema.json#/$defs/id" },
+    "pass": { "type": "boolean" },
+    "formatErrors": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/text" } },
+    "theses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["materialKey", "locator", "verdict"],
+        "properties": {
+          "materialKey": { "$ref": "material-draft.schema.json#/$defs/materialKey" },
+          "locator": { "$ref": "material-draft.schema.json#/$defs/locator" },
+          "verdict": { "enum": ["supported", "unsupported", "stale", "disputed", "foreign"] },
+          "note": { "$ref": "common.schema.json#/$defs/text" }
+        }
+      }
+    }
+  },
+  "if": { "properties": { "pass": { "const": true } } },
+  "then": {
+    "properties": {
+      "formatErrors": { "type": "array", "maxItems": 0 },
+      "theses": { "type": "array", "items": { "type": "object", "properties": { "verdict": { "const": "supported" } } } }
+    }
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.battlecards.example/comparison-request.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["workspaceId", "sellerProductId", "competitor", "context", "scope", "asOf"],
+  "properties": {
+    "workspaceId": { "$ref": "common.schema.json#/$defs/id" },
+    "sellerProductId": { "$ref": "common.schema.json#/$defs/id" },
+    "competitor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "kind"],
+      "properties": {
+        "key": { "$ref": "material-draft.schema.json#/$defs/competitorKey" },
+        "kind": { "enum": ["product", "build", "status_quo"] },
+        "productId": { "$ref": "common.schema.json#/$defs/id" },
+        "objectionContext": { "$ref": "common.schema.json#/$defs/text" }
+      },
+      "if": { "properties": { "kind": { "const": "product" } } },
+      "then": { "required": ["productId"] },
+      "else": { "properties": { "productId": false } }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assumed"],
+      "properties": {
+        "leadTask": { "$ref": "common.schema.json#/$defs/text" },
+        "segment": { "$ref": "common.schema.json#/$defs/text" },
+        "market": { "$ref": "common.schema.json#/$defs/text" },
+        "volume": { "$ref": "common.schema.json#/$defs/text" },
+        "plans": { "type": "array", "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/id" } },
+        "assumed": { "type": "boolean" }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["brief", "document", "topics"],
+      "properties": {
+        "brief": { "type": "boolean" },
+        "document": { "type": "boolean" },
+        "topics": { "type": "array", "uniqueItems": true, "items": { "$ref": "material-draft.schema.json#/$defs/topic" } },
+        "firstCardOnly": { "type": "boolean" }
+      }
+    },
+    "current": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cards"],
+      "properties": {
+        "briefVersionId": { "$ref": "common.schema.json#/$defs/id" },
+        "documentVersionId": { "$ref": "common.schema.json#/$defs/id" },
+        "cards": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "versionId"],
+            "properties": {
+              "id": { "$ref": "material-draft.schema.json#/$defs/cardId" },
+              "versionId": { "$ref": "common.schema.json#/$defs/id" }
+            }
+          }
+        }
+      }
+    },
+    "targets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["materialKey"],
+        "properties": {
+          "materialKey": { "$ref": "material-draft.schema.json#/$defs/materialKey" },
+          "locators": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "$ref": "material-draft.schema.json#/$defs/locator" }
+          }
+        }
+      }
+    },
+    "asOf": { "$ref": "common.schema.json#/$defs/date" }
+  }
+}

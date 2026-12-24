@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.battlecards.example/release.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["workspaceId", "n", "createdAt", "reason", "changeIds", "competitors"],
+  "properties": {
+    "workspaceId": { "$ref": "common.schema.json#/$defs/id" },
+    "n": { "type": "integer", "minimum": 1 },
+    "createdAt": { "$ref": "common.schema.json#/$defs/time" },
+    "reason": { "enum": ["initial", "fact_change", "gap_closed", "edit", "withdrawal", "retry"] },
+    "changeIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/id" } },
+    "brief": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["versionId"],
+      "properties": { "versionId": { "$ref": "common.schema.json#/$defs/id" } }
+    },
+    "competitors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "name", "cards", "state"],
+        "properties": {
+          "key": { "$ref": "material-draft.schema.json#/$defs/competitorKey" },
+          "name": { "$ref": "common.schema.json#/$defs/text" },
+          "productId": { "$ref": "common.schema.json#/$defs/id" },
+          "documentVersionId": { "$ref": "common.schema.json#/$defs/id" },
+          "cards": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "versionId"],
+              "properties": {
+                "id": { "$ref": "material-draft.schema.json#/$defs/cardId" },
+                "versionId": { "$ref": "common.schema.json#/$defs/id" }
+              }
+            }
+          },
+          "state": { "$ref": "material-draft.schema.json#/$defs/state" },
+          "reason": { "$ref": "common.schema.json#/$defs/text" }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "state": { "const": "not_ready" } } },
+            "then": { "required": ["reason"], "properties": { "cards": { "type": "array", "maxItems": 0 } } },
+            "else": { "properties": { "cards": { "type": "array", "minItems": 1 } } }
+          }
+        ]
+      }
+    }
+  },
+  "if": { "properties": { "reason": { "const": "fact_change" } } },
+  "then": { "properties": { "changeIds": { "type": "array", "minItems": 1 } } }
+}

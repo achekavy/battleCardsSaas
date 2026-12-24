@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.battlecards.example/rebuild-job.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["workspaceId", "changeIds", "targets", "reconsider", "unsafe"],
+  "properties": {
+    "workspaceId": { "$ref": "common.schema.json#/$defs/id" },
+    "changeIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "common.schema.json#/$defs/id" } },
+    "targets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["materialKey", "locators"],
+        "properties": {
+          "materialKey": { "$ref": "material-draft.schema.json#/$defs/materialKey" },
+          "locators": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "$ref": "material-draft.schema.json#/$defs/locator" }
+          }
+        }
+      }
+    },
+    "reconsider": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["competitorKey", "topic"],
+        "properties": {
+          "competitorKey": { "$ref": "material-draft.schema.json#/$defs/competitorKey" },
+          "topic": { "$ref": "material-draft.schema.json#/$defs/topic" },
+          "feature": { "$ref": "material-draft.schema.json#/$defs/feature" }
+        },
+        "if": { "properties": { "topic": { "not": { "const": "feature" } } } },
+        "then": { "properties": { "feature": false } }
+      }
+    },
+    "unsafe": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["materialKey", "locator"],
+        "properties": {
+          "materialKey": { "$ref": "material-draft.schema.json#/$defs/materialKey" },
+          "locator": { "$ref": "material-draft.schema.json#/$defs/locator" }
+        }
+      }
+    }
+  }
+}
