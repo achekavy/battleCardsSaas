@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.battlecards.example/preview-request.schema.json",
+  "title": "PreviewRequest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["domain", "antiBotToken"],
+  "properties": {
+    "domain": { "type": "string", "minLength": 1, "maxLength": 2048, "pattern": "^[^\\s\\u0000-\\u001f\\u007f]+$" },
+    "antiBotToken": { "type": "string", "minLength": 1, "maxLength": 2048, "pattern": "^[^\\s\\u0000-\\u001f\\u007f]+$" }
+  }
+}

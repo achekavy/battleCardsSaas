@@ -1,0 +1,430 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.battlecards.example/preview-status.schema.json",
+  "title": "PreviewStatus",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "previewId",
+    "state",
+    "competitors",
+    "reserve",
+    "reasons",
+    "timings"
+  ],
+  "properties": {
+    "previewId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "state": {
+      "enum": [
+        "identifying",
+        "needs_choice",
+        "searching",
+        "building",
+        "partial",
+        "done",
+        "failed",
+        "deferred"
+      ]
+    },
+    "product": {
+      "$ref": "#/$defs/link"
+    },
+    "choice": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/link"
+      }
+    },
+    "competitors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/competitor"
+      },
+      "contains": {
+        "properties": {
+          "kind": {
+            "const": "product"
+          }
+        },
+        "type": "object"
+      },
+      "minContains": 0,
+      "maxContains": 4
+    },
+    "reserve": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/reserve"
+      }
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/text"
+      }
+    },
+    "timings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "firstCardMs": {
+          "$ref": "common.schema.json#/$defs/count"
+        },
+        "threeCompetitorsMs": {
+          "$ref": "common.schema.json#/$defs/count"
+        },
+        "completeMs": {
+          "$ref": "common.schema.json#/$defs/count"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "needs_choice"
+          }
+        },
+        "type": "object"
+      },
+      "then": {
+        "required": [
+          "choice"
+        ],
+        "type": "object"
+      },
+      "else": {
+        "properties": {
+          "choice": false
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "enum": [
+              "identifying",
+              "needs_choice",
+              "deferred"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "product": false
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "enum": [
+              "partial",
+              "done"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "then": {
+        "required": [
+          "product"
+        ],
+        "properties": {
+          "competitors": {
+            "type": "array",
+            "contains": {
+              "$ref": "#/$defs/readyProduct"
+            }
+          }
+        },
+        "type": "object"
+      },
+      "else": {
+        "properties": {
+          "competitors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "not": {
+                    "const": "ready"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "done"
+          }
+        },
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "competitors": {
+            "type": "array",
+            "contains": {
+              "$ref": "#/$defs/readyProduct"
+            },
+            "minContains": 3
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "enum": [
+              "searching",
+              "building"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "then": {
+        "required": [
+          "product"
+        ],
+        "type": "object"
+      }
+    }
+  ],
+  "$defs": {
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://[^/\\s?#]+"
+    },
+    "link": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "url"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "common.schema.json#/$defs/text"
+        },
+        "url": {
+          "$ref": "#/$defs/url"
+        }
+      }
+    },
+    "card": {
+      "$ref": "battlecard.schema.json#/$defs/card",
+      "properties": {
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "public"
+              }
+            }
+          }
+        }
+      },
+      "type": "object"
+    },
+    "readyProduct": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "product"
+        },
+        "state": {
+          "const": "ready"
+        },
+        "hypothesis": {
+          "const": false
+        }
+      }
+    },
+    "competitor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "name",
+        "kind",
+        "why",
+        "hypothesis",
+        "state",
+        "cards"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        "name": {
+          "$ref": "common.schema.json#/$defs/text"
+        },
+        "url": {
+          "$ref": "#/$defs/url"
+        },
+        "kind": {
+          "enum": [
+            "product",
+            "build",
+            "status_quo"
+          ]
+        },
+        "why": {
+          "$ref": "common.schema.json#/$defs/text"
+        },
+        "hypothesis": {
+          "type": "boolean"
+        },
+        "state": {
+          "enum": [
+            "researching",
+            "ready",
+            "not_ready"
+          ]
+        },
+        "reason": {
+          "$ref": "common.schema.json#/$defs/text"
+        },
+        "cards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/card"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "ready"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "cards": {
+                "type": "array",
+                "minItems": 1
+              }
+            },
+            "type": "object"
+          },
+          "else": {
+            "properties": {
+              "cards": {
+                "type": "array",
+                "maxItems": 0
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "not_ready"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "required": [
+              "reason"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "build",
+                  "status_quo"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "url": false,
+              "state": {
+                "const": "not_ready"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "hypothesis": {
+                "const": true
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "not": {
+                  "const": "ready"
+                }
+              }
+            },
+            "type": "object"
+          }
+        }
+      ]
+    },
+    "reserve": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "when"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "common.schema.json#/$defs/text"
+        },
+        "url": {
+          "$ref": "#/$defs/url"
+        },
+        "when": {
+          "$ref": "common.schema.json#/$defs/text"
+        }
+      }
+    }
+  }
+}
