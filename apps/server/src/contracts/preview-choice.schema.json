@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.battlecards.example/preview-choice.schema.json",
+  "title": "PreviewChoice",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "url"
+  ],
+  "properties": {
+    "url": {
+      "$ref": "preview-status.schema.json#/$defs/url",
+      "maxLength": 2048,
+      "type": "string"
+    }
+  }
+}

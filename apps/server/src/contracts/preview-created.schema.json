@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.battlecards.example/preview-created.schema.json",
+  "title": "PreviewCreated",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["previewId", "accessToken"],
+  "properties": {
+    "previewId": { "type": "string", "format": "uuid" },
+    "accessToken": { "type": "string", "pattern": "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$" }
+  }
+}
