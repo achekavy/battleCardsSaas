@@ -40,7 +40,7 @@ CREATE INDEX sales_context_seller_role ON ws.sales_context (seller_product_id);
 CREATE TABLE ws.comparison (
     workspace_id text NOT NULL,
     competitor_id text NOT NULL,
-    -- Allowed fields of ComparisonRequest.context for this pair: plans, volume, assumption.
+    -- ComparisonRequest.context of this pair: plans, volume, assumed and the lead context.
     context jsonb NOT NULL CHECK (jsonb_typeof(context) = 'object'),
     state text CHECK (state IN ('ready', 'partial', 'not_ready')),
     reason text CHECK (reason <> ''),

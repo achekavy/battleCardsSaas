@@ -77,7 +77,7 @@ CREATE TABLE ws.thesis_link (
     material_version_id text NOT NULL,
     material_id text NOT NULL,
     material_key text NOT NULL,
-    locator text NOT NULL CHECK (locator ~ '^(title|say|ask|(leadSays|points)\[(0|[1-9][0-9]*)\]|s[1-8](\.row:[a-z0-9]+([._:-][a-z0-9]+)*)?)(@(0|[1-9][0-9]*)-(0|[1-9][0-9]*))?$'),
+    locator text NOT NULL,
     claim_version_ids text[] NOT NULL DEFAULT '{}',
     claim_ids text[] NOT NULL DEFAULT '{}',
     event_ids text[] NOT NULL DEFAULT '{}',
@@ -96,7 +96,13 @@ CREATE TABLE ws.thesis_link (
     CHECK (array_position(claim_ids, NULL) IS NULL AND array_position(claim_ids, '') IS NULL),
     CHECK (array_position(event_ids, NULL) IS NULL AND array_position(event_ids, '') IS NULL),
     CHECK (array_position(evidence_ids, NULL) IS NULL AND array_position(evidence_ids, '') IS NULL),
-    CHECK (cardinality(claim_version_ids) > 0 OR cardinality(event_ids) > 0 OR calculation_id IS NOT NULL OR assumption IS NOT NULL)
+    CHECK (cardinality(claim_version_ids) > 0 OR cardinality(event_ids) > 0 OR calculation_id IS NOT NULL OR assumption IS NOT NULL),
+    -- The locator kind follows the material, as locatorFitsMaterial in MaterialDraft:
+    -- only card keys contain a dot, the brief and documents have sections.
+    CHECK (CASE WHEN strpos(material_key, '.') > 0
+        THEN locator ~ '^(title|say|ask|leadSays\[[0-9]\]|points\[[0-2]\])(@(0|[1-9][0-9]*)-(0|[1-9][0-9]*))?$'
+        ELSE locator ~ '^s[1-8](\.row:[a-z0-9]+([._:-][a-z0-9]+)*)?(@(0|[1-9][0-9]*)-(0|[1-9][0-9]*))?$'
+    END)
 );
 
 CREATE INDEX thesis_link_current_claims ON ws.thesis_link USING gin (claim_ids) WHERE current;

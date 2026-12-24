@@ -74,6 +74,7 @@ test("pair tables keep every workspace apart", async (t) => {
     const { rows } = await owner.query(`
       SELECT c.relname AS name, c.relrowsecurity AS rls, c.relforcerowsecurity AS forced,
         coalesce(a.attnotnull, false) AS not_null,
+        pg_get_userbyid(c.relowner) NOT IN ('kb_writer', 'ws_worker', 'impact_reader', 'ops_worker') AS owner_is_not_worker,
         (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = c.oid
            AND p.polroles = ARRAY[(SELECT oid FROM pg_roles WHERE rolname = 'ws_worker')]
            AND pg_get_expr(p.polqual, p.polrelid) LIKE '%current_workspace_id()%'
@@ -85,7 +86,7 @@ test("pair tables keep every workspace apart", async (t) => {
       ORDER BY c.relname
     `, [pairTables]);
     assert.equal(rows.length, pairTables.length);
-    for (const row of rows) assert.deepEqual(row, { name: row.name, rls: true, forced: true, not_null: true, policies: 1, all_policies: 1 });
+    for (const row of rows) assert.deepEqual(row, { name: row.name, rls: true, forced: true, not_null: true, owner_is_not_worker: true, policies: 1, all_policies: 1 });
 
     for (const role of ["ws_worker", "kb_writer", "impact_reader", "ops_worker", "public"]) {
       const { rows: privileges } = await owner.query(`
@@ -93,12 +94,16 @@ test("pair tables keep every workspace apart", async (t) => {
           has_table_privilege($1, 'ws.' || t, 'SELECT') AS can_select,
           has_table_privilege($1, 'ws.' || t, 'INSERT') AS can_insert,
           has_table_privilege($1, 'ws.' || t, 'UPDATE') AS can_update,
-          has_table_privilege($1, 'ws.' || t, 'DELETE') AS can_delete
+          has_table_privilege($1, 'ws.' || t, 'DELETE') AS can_delete,
+          -- TRUNCATE skips row security; REFERENCES and TRIGGER are not needed by any role.
+          has_table_privilege($1, 'ws.' || t, 'TRUNCATE')
+            OR has_table_privilege($1, 'ws.' || t, 'REFERENCES')
+            OR has_table_privilege($1, 'ws.' || t, 'TRIGGER') AS can_bypass
         FROM unnest($2::text[]) AS t
       `, [role, pairTables]);
       const allowed = role === "ws_worker";
       for (const row of privileges) {
-        assert.deepEqual(row, { name: row.name, can_select: allowed, can_insert: allowed, can_update: allowed, can_delete: allowed }, `${role} on ${row.name}`);
+        assert.deepEqual(row, { name: row.name, can_select: allowed, can_insert: allowed, can_update: allowed, can_delete: allowed, can_bypass: false }, `${role} on ${row.name}`);
       }
     }
 
@@ -156,13 +161,32 @@ test("pair tables keep every workspace apart", async (t) => {
   });
 
   await t.test("parents cannot be substituted across workspaces, materials or versions", async () => {
-    // Only W_B has a material named 'other'; W_A cannot attach a version to it.
-    await withWorkspace(worker, "W_B", (client) => client.query(
-      "INSERT INTO ws.material (workspace_id, id, kind, key, competitor_id, competitor_key) VALUES ('W_B', 'other', 'card', 'rival.support.dedicated', 'c1', 'rival')",
-    ));
+    // Parents that exist only in W_B. W_A shares the other IDs, so only these
+    // rows show whether a foreign key also compares workspace_id.
+    await withWorkspace(worker, "W_B", async (client) => {
+      await client.query("INSERT INTO ws.competitor (workspace_id, id, key, kind, product_id) VALUES ('W_B', 'cb', 'bravo-only', 'product', 'prod-b')");
+      await client.query("INSERT INTO ws.material (workspace_id, id, kind, key, competitor_id, competitor_key) VALUES ('W_B', 'other', 'card', 'rival.support.dedicated', 'c1', 'rival')");
+      await client.query("INSERT INTO ws.material_version (workspace_id, id, material_id, n, content, basis, status) VALUES ('W_B', 'vb', 'other', 1, '{}', '{}', 'draft')");
+      await client.query("INSERT INTO ws.calculation (workspace_id, id, material_version_id, key, formula, inputs, result) VALUES ('W_B', 'calcb', 'v1', 'b-only', 'rate', '[{}]', '{}')");
+    });
+    const foreignParents = [
+      ["version of a foreign material", "INSERT INTO ws.material_version (workspace_id, id, material_id, n, content, basis, status) VALUES ('W_A', 'v2', 'other', 1, '{}', '{}', 'draft')"],
+      ["comparison of a foreign competitor", "INSERT INTO ws.comparison (workspace_id, competitor_id, context) VALUES ('W_A', 'cb', '{\"assumed\": false}')"],
+      ["document of a foreign competitor", "INSERT INTO ws.material (workspace_id, id, kind, key, competitor_id, competitor_key) VALUES ('W_A', 'docb', 'document', 'bravo-only', 'cb', 'bravo-only')"],
+      ["gap of a foreign competitor", "INSERT INTO ws.topic_gap (workspace_id, id, competitor_id, topic, reason_code, reason) VALUES ('W_A', 'gb', 'cb', 'price', 'missing_data', 'x')"],
+      ["previous edition from a foreign version", "INSERT INTO ws.material_version (workspace_id, id, material_id, n, content, basis, status, prev_version_id) VALUES ('W_A', 'v2', 'card', 7, '{}', '{}', 'draft', 'vb')"],
+      ["current version from a foreign version", "UPDATE ws.material SET current_version_id = 'vb' WHERE id = 'card'"],
+      ["link to a foreign version", "INSERT INTO ws.thesis_link (workspace_id, id, material_version_id, material_id, material_key, locator, assumption) VALUES ('W_A', 'tb', 'vb', 'other', 'rival.support.dedicated', 'ask', 'x')"],
+      ["link to a foreign calculation", "INSERT INTO ws.thesis_link (workspace_id, id, material_version_id, material_id, material_key, locator, calculation_id) VALUES ('W_A', 'tb', 'v1', 'card', 'rival.price.volume', 'ask', 'calcb')"],
+      ["link moved to a foreign version", "UPDATE ws.thesis_link SET material_version_id = 'vb', material_id = 'other', material_key = 'rival.support.dedicated' WHERE id = 't1'"],
+      ["calculation moved to a foreign calculation", "UPDATE ws.thesis_link SET calculation_id = 'calcb' WHERE id = 't1'"],
+      ["gap moved to a foreign competitor", "UPDATE ws.topic_gap SET competitor_id = 'cb' WHERE id = 'g1'"],
+      ["comparison moved to a foreign competitor", "UPDATE ws.comparison SET competitor_id = 'cb' WHERE competitor_id = 'c1'"],
+    ];
+    for (const [name, sql] of foreignParents) {
+      await assert.rejects(withWorkspace(worker, "W_A", (client) => client.query(sql)), foreignKey, name);
+    }
     const attempts = [
-      ["version of a foreign material", "INSERT INTO ws.material_version (workspace_id, id, material_id, n, content, basis, status) VALUES ('W_A', 'v2', 'other', 1, '{}', '{}', 'draft')", foreignKey],
-      ["comparison of a foreign competitor", "INSERT INTO ws.comparison (workspace_id, competitor_id, context) SELECT 'W_A', 'c-missing', '{}'", foreignKey],
       ["previous edition of another material", `INSERT INTO ws.material (workspace_id, id, kind, key, competitor_id, competitor_key) VALUES ('W_A', 'card2', 'card', 'rival.price.free', 'c1', 'rival');
         INSERT INTO ws.material_version (workspace_id, id, material_id, n, content, basis, status, prev_version_id) VALUES ('W_A', 'v3', 'card2', 1, '{}', '{}', 'draft', 'v1')`, foreignKey],
       ["current version of another material", `INSERT INTO ws.material (workspace_id, id, kind, key, competitor_id, competitor_key) VALUES ('W_A', 'card3', 'card', 'rival.price.renewal', 'c1', 'rival');
@@ -176,6 +200,14 @@ test("pair tables keep every workspace apart", async (t) => {
       ["brief with a competitor", "INSERT INTO ws.material (workspace_id, id, kind, key, competitor_id, competitor_key) VALUES ('W_A', 'brief2', 'brief', 'brief', 'c1', 'rival')", checkFailed],
       ["link without any basis", "INSERT INTO ws.thesis_link (workspace_id, id, material_version_id, material_id, material_key, locator) VALUES ('W_A', 't7', 'v1', 'card', 'rival.price.volume', 'ask')", checkFailed],
       ["section 9 locator", "INSERT INTO ws.thesis_link (workspace_id, id, material_version_id, material_id, material_key, locator, assumption) VALUES ('W_A', 't8', 'v1', 'card', 'rival.price.volume', 's9', 'x')", checkFailed],
+      // The locator kind follows the material, as locatorFitsMaterial in MaterialDraft.
+      ["section locator on a card", "INSERT INTO ws.thesis_link (workspace_id, id, material_version_id, material_id, material_key, locator, assumption) VALUES ('W_A', 't8', 'v1', 'card', 'rival.price.volume', 's1', 'x')", checkFailed],
+      ["card locator on a document", `INSERT INTO ws.material_version (workspace_id, id, material_id, n, content, basis, status) VALUES ('W_A', 'vd', 'doc', 1, '{}', '{}', 'draft');
+        INSERT INTO ws.thesis_link (workspace_id, id, material_version_id, material_id, material_key, locator, assumption) VALUES ('W_A', 't8', 'vd', 'doc', 'rival', 'say', 'x')`, checkFailed],
+      ["card locator on the brief", `INSERT INTO ws.material_version (workspace_id, id, material_id, n, content, basis, status) VALUES ('W_A', 'vbr', 'brief', 1, '{}', '{}', 'draft');
+        INSERT INTO ws.thesis_link (workspace_id, id, material_version_id, material_id, material_key, locator, assumption) VALUES ('W_A', 't8', 'vbr', 'brief', 'brief', 'points[0]', 'x')`, checkFailed],
+      ["fourth point", "INSERT INTO ws.thesis_link (workspace_id, id, material_version_id, material_id, material_key, locator, assumption) VALUES ('W_A', 't8', 'v1', 'card', 'rival.price.volume', 'points[3]', 'x')", checkFailed],
+      ["eleventh lead line", "INSERT INTO ws.thesis_link (workspace_id, id, material_version_id, material_id, material_key, locator, assumption) VALUES ('W_A', 't8', 'v1', 'card', 'rival.price.volume', 'leadSays[10]', 'x')", checkFailed],
       ["empty claim version", "INSERT INTO ws.thesis_link (workspace_id, id, material_version_id, material_id, material_key, locator, claim_version_ids) VALUES ('W_A', 't9', 'v1', 'card', 'rival.price.volume', 'ask', '{\"\"}')", checkFailed],
       ["second product row for the same product", "INSERT INTO ws.competitor (workspace_id, id, key, kind, product_id) VALUES ('W_A', 'c2', 'rival-2', 'product', 'prod-b')", duplicate],
       ["product competitor without a product", "INSERT INTO ws.competitor (workspace_id, id, key, kind) VALUES ('W_A', 'c3', 'ghost', 'product')", checkFailed],
@@ -194,6 +226,22 @@ test("pair tables keep every workspace apart", async (t) => {
       assert.equal(repeat.rowCount, 0);
       await client.query("UPDATE ws.topic_gap SET resolved_at = opened_at WHERE id = 'g1'");
       await client.query("INSERT INTO ws.topic_gap (workspace_id, id, competitor_id, topic, reason_code, reason) VALUES ('W_A', 'g2', 'c1', 'integrations', 'missing_data', 'again')");
+    });
+    // Positive control: each material accepts its own locator kind.
+    await withWorkspace(worker, "W_A", async (client) => {
+      await client.query("INSERT INTO ws.material_version (workspace_id, id, material_id, n, content, basis, status) VALUES ('W_A', 'vd', 'doc', 1, '{}', '{}', 'draft'), ('W_A', 'vbr', 'brief', 1, '{}', '{}', 'draft')");
+      for (const [id, version, material, key, locator] of [
+        ["ok1", "vd", "doc", "rival", "s3.row:hubspot.create@0-12"],
+        ["ok2", "vbr", "brief", "brief", "s8"],
+        ["ok3", "v1", "card", "rival.price.volume", "points[2]@4-9"],
+        ["ok4", "v1", "card", "rival.price.volume", "leadSays[9]"],
+        ["ok5", "v1", "card", "rival.price.volume", "title"],
+      ]) {
+        await client.query(
+          "INSERT INTO ws.thesis_link (workspace_id, id, material_version_id, material_id, material_key, locator, assumption) VALUES ('W_A', $1, $2, $3, $4, $5, 'x')",
+          [id, version, material, key, locator],
+        );
+      }
     });
   });
 
