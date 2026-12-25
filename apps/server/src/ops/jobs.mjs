@@ -91,18 +91,20 @@ export async function getJob(pool, taskId) {
   return job ?? null;
 }
 
-export async function claimJob(pool, { now = new Date(), leaseMs = defaultLeaseMs, jobId = null } = {}) {
+// `kinds` keeps research workers on research jobs; private preview work is claimed by its own worker.
+export async function claimJob(pool, { now = new Date(), leaseMs = defaultLeaseMs, jobId = null, kinds = ["research"] } = {}) {
+  if (!Array.isArray(kinds) || kinds.length === 0) throw new TypeError("Job kinds are required");
   const at = instant(now);
   return withTransaction(pool, async (client) => {
     await client.query(
       `WITH expired AS (
         SELECT id FROM ops.job
-        WHERE status = 'queued' AND deadline <= $1 AND ($2::text IS NULL OR id = $2)
+        WHERE status = 'queued' AND deadline <= $1 AND ($2::text IS NULL OR id = $2) AND kind = ANY($3::text[])
         FOR UPDATE SKIP LOCKED
       )
       UPDATE ops.job AS j SET status = 'failed', finished_at = $1, error = 'deadline_exceeded'
       FROM expired WHERE j.id = expired.id`,
-      [at, jobId],
+      [at, jobId, kinds],
     );
     // Expired running jobs can still be reclaimed to recover a committed receipt.
     const { rows: [job] } = await client.query(
@@ -110,13 +112,13 @@ export async function claimJob(pool, { now = new Date(), leaseMs = defaultLeaseM
         SELECT id FROM ops.job
         WHERE ((status = 'queued' AND run_after <= $1 AND deadline > $1)
                OR (status = 'running' AND lease_until <= $1))
-          AND ($3::text IS NULL OR id = $3)
+          AND ($3::text IS NULL OR id = $3) AND kind = ANY($4::text[])
         ORDER BY (priority = 'interactive') DESC, run_after, id
         FOR UPDATE SKIP LOCKED LIMIT 1
       )
       UPDATE ops.job AS j SET status = 'running', attempts = j.attempts + 1, lease_until = $2
       FROM candidate WHERE j.id = candidate.id RETURNING j.*`,
-      [at, futureLease(at, leaseMs), jobId],
+      [at, futureLease(at, leaseMs), jobId, kinds],
     );
     return job ?? null;
   });
