@@ -82,6 +82,9 @@ ALTER TABLE kb.observation
 CREATE INDEX observation_version_time ON kb.observation (version_id, recorded_at);
 CREATE INDEX observation_attempt ON kb.observation (check_attempt_id);
 
+-- The intake role adds observations. Later findings may amend versions, but not their observations.
+REVOKE UPDATE, DELETE ON kb.observation FROM kb_writer;
+
 ALTER TABLE kb.customer_event
     ADD COLUMN recorded_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP;
 
@@ -104,3 +107,5 @@ ALTER TABLE kb.fact_change
     ADD COLUMN subject_terms text[];
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON kb.batch_receipt, kb.evidence_attempt, kb.question_history TO kb_writer;
+-- Batch receipts are intake retry state and stay hidden from workspace code.
+GRANT SELECT ON kb.evidence_attempt, kb.question_history TO ws_worker;

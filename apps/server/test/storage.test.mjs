@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
-import { seedTerms } from "../src/catalog/catalog.mjs";
 import { migrate } from "../src/db/migrate.mjs";
 import { withTransaction } from "../src/db/pool.mjs";
 import { ensureTerm, findTerm, seedCatalogTerms, TermConflictError } from "../src/db/terms.mjs";
@@ -13,6 +13,10 @@ const tables = [
   "product_domain", "product_name", "question", "question_history", "source", "term", "vendor",
 ];
 const denied = { code: "42501" };
+
+const design = readFileSync(new URL("../../../docs/design/product-profile.md", import.meta.url), "utf8");
+const dictionarySection = design.split("\n## Начальный словарь\n")[1];
+const approvedDictionary = JSON.parse(dictionarySection.match(/```json\n([\s\S]*?)\n```/u)[1]);
 
 async function insertExample(writers) {
   await writers.query(`
@@ -84,9 +88,12 @@ test("public knowledge migrations and queries work against PostgreSQL", async (t
     const edges = new Set(foreignKeys.map(({ referring, referenced }) => `${referring}:${referenced}`));
     for (const relationship of [
       "product:vendor", "product_domain:product", "product_name:evidence", "evidence:source",
-      "check_attempt:source", "evidence_attempt:check_attempt", "observation:evidence",
-      "observation:claim_version", "question_history:question", "fact_change:claim_version",
-      "event_participant:product", "event_participant:mention", "event_evidence:check_attempt",
+      "check_attempt:source", "check_attempt:question", "claim:product", "claim_version:claim",
+      "evidence_attempt:evidence", "evidence_attempt:check_attempt", "observation:claim",
+      "observation:evidence", "observation:check_attempt", "observation:claim_version",
+      "question:product", "question_history:question", "fact_change:claim_version",
+      "event_participant:customer_event", "event_participant:product", "event_participant:mention",
+      "event_evidence:customer_event", "event_evidence:evidence", "event_evidence:check_attempt",
     ]) {
       assert.ok(edges.has(relationship), relationship);
     }
@@ -97,10 +104,12 @@ test("public knowledge migrations and queries work against PostgreSQL", async (t
     const { rows: seeded } = await writer.query("SELECT kind, key, label, synonyms, parent_id FROM kb.term");
     assert.equal(seeded.length, 69);
     const seededTerms = new Map(seeded.map((term) => [`${term.kind}:${term.key}`, term]));
-    for (const term of seedTerms) {
-      assert.deepEqual(seededTerms.get(`${term.kind}:${term.key}`), {
-        kind: term.kind, key: term.key, label: term.label, synonyms: [...term.aliases], parent_id: null,
-      });
+    for (const [kind, entries] of Object.entries(approvedDictionary)) {
+      for (const [key, [label, ...synonyms]] of Object.entries(entries)) {
+        assert.deepEqual(seededTerms.get(`${kind}:${key}`), {
+          kind, key, label, synonyms, parent_id: null,
+        });
+      }
     }
     const hubspot = await findTerm(writer, "system", "  ＨｕｂＳｐｏｔ  CRM ");
     assert.equal(hubspot.key, "hubspot");
@@ -113,11 +122,17 @@ test("public knowledge migrations and queries work against PostgreSQL", async (t
     assert.equal(left.id, right.id);
     assert.equal(left.key, "video-conference");
     assert.equal((await findTerm(writer, "channel", "live video channel")).id, left.id);
+    assert.equal(await findTerm(writer, "system", "live video channel"), undefined);
 
     await assert.rejects(
       withTransaction(writer, (tx) => ensureTerm(tx, "channel", "Video—conference")),
       TermConflictError,
     );
+    await assert.rejects(
+      withTransaction(writer, (tx) => ensureTerm(tx, "channel", "Webinar", { synonyms: [" Ｌｉｖｅ video channel "] })),
+      TermConflictError,
+    );
+    assert.equal(await findTerm(writer, "channel", "Webinar"), undefined);
     await withTransaction(writer, (tx) => ensureTerm(tx, "system", "HubSpot", { synonyms: ["Sales CRM"] }));
     await seedCatalogTerms(writer);
     assert.equal((await findTerm(writer, "system", "Sales CRM")).id, hubspot.id);
@@ -126,9 +141,51 @@ test("public knowledge migrations and queries work against PostgreSQL", async (t
     assert.equal(count.n, 70);
   });
 
+  await t.test("blank term labels are refused even with a valid explicit key", async () => {
+    await assert.rejects(
+      withTransaction(writer, (tx) => ensureTerm(tx, "channel", " \u3000 ", { key: "blank-label" })),
+      TermConflictError,
+    );
+    assert.equal(await findTerm(writer, "channel", "blank-label"), undefined);
+  });
+
   await insertExample(writer);
 
+  await t.test("the intake role can append observations and cannot rewrite or delete history", async () => {
+    await assert.rejects(writer.query(`
+      UPDATE kb.observation SET vendor_wording = 'Changed wording' WHERE id = 'observation'
+    `), denied);
+    await assert.rejects(writer.query("DELETE FROM kb.observation WHERE id = 'observation'"), denied);
+    const { rows } = await writer.query(
+      "SELECT vendor_wording FROM kb.observation WHERE id = 'observation'",
+    );
+    assert.deepEqual(rows, [{ vendor_wording: "Starter costs 49 USD." }]);
+  });
+
   await t.test("duplicates and impossible event participants are rejected by SQL", async () => {
+    await assert.rejects(writer.query(`
+      INSERT INTO kb.source (id, url) VALUES ('copy', 'https://example.org/plans')
+    `), { code: "23505" });
+    await assert.rejects(writer.query(`
+      INSERT INTO kb.product_domain (host, path_prefix, product_id, url, evidence_id, valid_from)
+      VALUES ('example.org', '/', 'product', 'https://example.org/', 'evidence', '2026-04-01T00:00:00Z')
+    `), { code: "23505" });
+    await assert.rejects(writer.query(`
+      INSERT INTO kb.claim (id, product_id, section, predicate, subject, conditions, identity_key)
+      VALUES ('copy', 'product', 2, 'plan.price', '{}', '{"region":"us"}', 'claim-key')
+    `), { code: "23505" });
+    await writer.query(`
+      INSERT INTO kb.question (id, product_id, section, text, question_key)
+      VALUES ('question', 'product', 2, 'What is the price?', 'price-question')
+    `);
+    await assert.rejects(writer.query(`
+      INSERT INTO kb.question (id, product_id, section, text, question_key)
+      VALUES ('copy', 'product', 2, 'What is the price?', 'price-question')
+    `), { code: "23505" });
+    await assert.rejects(writer.query(`
+      INSERT INTO kb.customer_event (id, customer, kind, confirmation, dedup_key)
+      VALUES ('copy', 'Example customer', 'chose', 'vendor_case', 'event-key')
+    `), { code: "23505" });
     await assert.rejects(writer.query(`
       INSERT INTO kb.observation
         (id, claim_id, evidence_id, check_attempt_id, observed_at, value, vendor_wording, kind)
@@ -193,10 +250,23 @@ test("public knowledge migrations and queries work against PostgreSQL", async (t
       SELECT s.url, e.quote FROM kb.source s JOIN kb.evidence e ON e.source_id = s.id
     `);
     assert.deepEqual(rows, [{ url: "https://example.org/plans", quote: "Starter costs 49 USD." }]);
+    // The pair dates each source by the last confirmed read of its observations and evidence.
+    const { rows: confirmations } = await workspace.query(`
+      SELECT o.id, a.read_at FROM kb.observation o
+      JOIN kb.evidence_attempt ea ON ea.evidence_id = o.evidence_id
+      JOIN kb.check_attempt a ON a.id = ea.check_attempt_id
+    `);
+    assert.deepEqual(confirmations, [{ id: "observation", read_at: new Date("2026-03-01T12:00:00Z") }]);
+    for (const table of ["mention", "identity_decision", "question_history", "fact_change", "event_evidence"]) {
+      await workspace.query(`SELECT * FROM kb.${table}`);
+    }
     await assert.rejects(workspace.query("SELECT last_text FROM kb.source"), denied);
-    await assert.rejects(workspace.query("SELECT * FROM kb.check_attempt"), denied);
     await assert.rejects(workspace.query("SELECT * FROM kb.batch_receipt"), denied);
     await assert.rejects(workspace.query("UPDATE kb.product SET name = 'Other'"), denied);
+    await assert.rejects(workspace.query(`
+      INSERT INTO kb.question (id, product_id, section, text, question_key)
+      VALUES ('private', 'product', 2, 'Private question', 'private-question')
+    `), denied);
     await assert.rejects(writer.query("SELECT * FROM ws.workspace"), denied);
     await assert.rejects(writer.query("SELECT * FROM ops.job"), denied);
     await assert.rejects(impact.query("SELECT id FROM kb.product"), denied);

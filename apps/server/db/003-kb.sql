@@ -245,6 +245,9 @@ CREATE UNIQUE INDEX open_conflict_claim ON kb.conflict (claim_id) WHERE resolved
 CREATE INDEX fact_change_product_time ON kb.fact_change (product_id, detected_at);
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA kb TO kb_writer;
+-- Workspace code reads public knowledge, including read history for source dates.
+-- Page copies stay with intake: kb.source is granted by column in 004-intake.sql.
 GRANT SELECT ON kb.vendor, kb.product, kb.product_name, kb.product_domain, kb.plan, kb.term,
-    kb.evidence, kb.claim, kb.claim_version, kb.customer_event, kb.event_participant,
-    kb.event_evidence, kb.question, kb.conflict TO ws_worker;
+    kb.mention, kb.identity_decision, kb.question, kb.check_attempt, kb.evidence, kb.claim,
+    kb.claim_version, kb.observation, kb.customer_event, kb.event_participant,
+    kb.event_evidence, kb.conflict, kb.fact_change TO ws_worker;

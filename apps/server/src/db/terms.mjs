@@ -67,6 +67,7 @@ function uniqueSynonyms(synonyms) {
 }
 
 async function putTerm(tx, kind, label, { key, synonyms = [], parentId, createId = randomUUID }) {
+  if (!normalizeTermName(label)) throw new TermConflictError();
   const terms = await termsOfKind(tx, kind);
   const existing = matchName(terms, label);
   if (existing && (key !== undefined && key !== existing.key
