@@ -34,12 +34,13 @@ export function markComplete(outcome, { at, checklist }) {
 
 /**
  * Separate verdicts that may coincide: late (three products not reached within 120 s, comparable runs only),
- * fewer than three products when the last attempt ended, and no card at all.
+ * fewer than three products when the last attempt ended, and no card at all. A run with a choice or a
+ * deferral is not compared with the target: `late` is null, not false.
  */
 export function attemptVerdict(timings, latestRelease) {
   const products = latestRelease ? productsWithCards(latestRelease) : [];
   return {
-    late: timings.comparable && (!timings.threeCompetitors || timings.threeCompetitors.ms > TARGET_MS),
+    late: !timings.comparable ? null : (!timings.threeCompetitors || timings.threeCompetitors.ms > TARGET_MS),
     fewerThanThree: products.length < 3,
     noCard: products.length === 0,
     at120: timings.at120.products.length,

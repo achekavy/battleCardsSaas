@@ -33,19 +33,22 @@ test("a late third product keeps the delay while the attempt ends complete", () 
   assert.equal(timings.threeCompetitors.ms, 135_000);
   assert.deepEqual(attemptVerdict(timings, releases[1]), { late: true, fewerThanThree: false, noCard: false, at120: 2 });
   assert.deepEqual(attemptVerdict(timings, releases[0]), { late: true, fewerThanThree: true, noCard: false, at120: 2 });
+  assert.deepEqual(attemptVerdict(computeTimings({ receivedAt, releases: [] }), null), { late: true, fewerThanThree: true, noCard: true, at120: 0 });
 });
 
 test("withdrawn cards are not added up across releases; three cards of one product or a hypothesis do not count", () => {
   const releases = [
-    release(1, 30_000, [competitor("b", 3), { key: "build", name: "Build it", state: "not_ready", cards: [] }]),
+    release(1, 30_000, [competitor("b", 3), { key: "build", name: "Build it", state: "ready", cards: [{ id: "build.summary.c0", versionId: "v-build" }] }]),
     release(2, 60_000, [competitor("b"), competitor("c")]),
+    // An objection card next to two products is still two products.
+    release(3, 70_000, [competitor("b"), competitor("c"), { key: "status-quo", name: "Spreadsheets", state: "ready", cards: [{ id: "sq.summary.c0", versionId: "v-sq" }] }]),
     // C was withdrawn when D arrived: never three at once.
-    release(3, 80_000, [competitor("b"), competitor("c", 0), competitor("d")]),
-    release(4, 150_000, [competitor("b"), competitor("c"), competitor("d")]),
+    release(4, 80_000, [competitor("b"), competitor("c", 0), competitor("d")]),
+    release(5, 150_000, [competitor("b"), competitor("c"), competitor("d")]),
   ];
   const timings = computeTimings({ receivedAt, releases });
   assert.equal(timings.firstCard.ms, 30_000);
-  assert.equal(timings.threeCompetitors.release, 4);
+  assert.equal(timings.threeCompetitors.release, 5);
   assert.deepEqual(timings.at120.products, ["b", "d"]);
 });
 
@@ -57,7 +60,7 @@ test("a lost notification or a repeated run computes the same moments from the s
   assert.equal(computeTimings({ receivedAt, releases: [releases[0], releases[2]] }).threeCompetitors.ms, 100_000);
   assert.deepEqual(computeTimings({ receivedAt, releases: [] }), {
     receivedAt, firstCard: null, threeCompetitors: null, complete: null, at120: { release: null, products: [] },
-    waits: { choiceMs: 0, deferredMs: 0, open: false }, comparable: true,
+    waits: { choiceMs: 0, deferredMs: 0, open: false, beforeChoiceMs: null, afterChoice: null }, comparable: true,
   });
   assert.deepEqual(statusTimings(computeTimings({ receivedAt, releases: [] })), {});
 });
@@ -69,11 +72,26 @@ test("choice and deferral waits are kept apart and exclude the run from the targ
   // Durations stay measured from the start; the human wait is not subtracted.
   assert.equal(choice.threeCompetitors.ms, 200_000);
   assert.equal(choice.comparable, false);
-  assert.equal(attemptVerdict(choice, releases[0]).late, false);
+  // Not compared with the target at all, so neither on time nor late.
+  assert.equal(attemptVerdict(choice, releases[0]).late, null);
+  assert.equal(choice.waits.beforeChoiceMs, 10_000);
+  assert.deepEqual(choice.waits.afterChoice, { threeCompetitorsMs: 50_000, firstCardMs: 50_000 });
+  const unanswered = computeTimings({ receivedAt, releases: [], waits: [{ kind: "choice", from: after(10_000) }] });
+  assert.equal(unanswered.waits.afterChoice, null);
+  assert.equal(unanswered.waits.open, true);
+  // A second choice request: intervals count from the first request and after the last answer.
+  const twice = [{ kind: "choice", from: after(30_000), to: after(60_000) }, { kind: "choice", from: after(5_000), to: after(20_000) }];
+  const second = computeTimings({ receivedAt, releases, waits: twice });
+  assert.deepEqual([second.waits.choiceMs, second.waits.beforeChoiceMs, second.waits.afterChoice], [45_000, 5_000, { firstCardMs: 140_000, threeCompetitorsMs: 140_000 }]);
+  assert.equal(computeTimings({ receivedAt, releases, waits: [{ kind: "choice", from: after(30_000) }, twice[1]] }).waits.afterChoice, null);
 
   const deferred = computeTimings({ receivedAt, releases, waits: [{ kind: "deferred", from: after(1_000) }] });
-  assert.deepEqual(deferred.waits, { choiceMs: 0, deferredMs: 0, open: true });
+  assert.deepEqual(deferred.waits, { choiceMs: 0, deferredMs: 0, open: true, beforeChoiceMs: null, afterChoice: null });
   assert.equal(deferred.comparable, false);
+  assert.equal(attemptVerdict(deferred, releases[0]).late, null);
+  const night = computeTimings({ receivedAt, releases, waits: [{ kind: "deferred", from: after(1_000), to: after(151_000) }] });
+  assert.equal(night.waits.deferredMs, 150_000);
+  assert.equal(night.threeCompetitors.ms, 200_000);
 });
 
 test("completeMs appears only once a full checklist is processed; a timer never sets it", () => {
@@ -87,6 +105,8 @@ test("completeMs appears only once a full checklist is processed; a timer never 
   assert.equal(checklistComplete({ products: [], pairs: [] }), false);
   assert.equal(checklistComplete({ ...pending, products: [{ ...pending.products[0], section9Checked: false }] }), false);
   assert.equal(checklistComplete({ products: [pending.products[0]], pairs: [{ key: "b", topicsPending: 1, released: true }] }), false);
+  assert.equal(checklistComplete({ products: [{ ...pending.products[0], gapsWithoutAttempt: 1 }], pairs: [] }), false);
+  assert.equal(checklistComplete({ products: [pending.products[0]], pairs: [{ key: "b", topicsPending: 0, released: false, skippedWithReason: false }] }), false);
 
   const done = { products: pending.products.map((product) => ({ ...product, unchecked: 0 })), pairs: [{ key: "b", topicsPending: 0, released: false, skippedWithReason: true }] };
   outcome = markComplete(outcome, { at: after(900_000), checklist: done });

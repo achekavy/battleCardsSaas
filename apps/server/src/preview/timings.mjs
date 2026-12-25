@@ -34,13 +34,28 @@ export function computeTimings({ receivedAt, releases, waits = [], completedAt =
   }
   const closed = waits.filter((wait) => wait.to);
   const waited = (kind) => closed.filter((wait) => wait.kind === kind).reduce((sum, wait) => sum + ms(wait.from, wait.to), 0);
+  // Intervals before the first choice request and after the last answered choice, measured separately.
+  const choices = waits.filter((wait) => wait.kind === "choice");
+  const choiceEnd = choices.length > 0 && choices.every((wait) => wait.to)
+    ? choices.map((wait) => wait.to).reduce((a, b) => (Date.parse(a) >= Date.parse(b) ? a : b))
+    : null;
+  const afterChoice = {};
+  for (const [name, point] of [["firstCardMs", firstCard], ["threeCompetitorsMs", threeCompetitors]]) {
+    if (choiceEnd && point && Date.parse(point.at) >= Date.parse(choiceEnd)) afterChoice[name] = ms(choiceEnd, point.at);
+  }
   return {
     receivedAt,
     firstCard,
     threeCompetitors,
     complete: completedAt ? { at: completedAt, ms: ms(receivedAt, completedAt) } : null,
     at120,
-    waits: { choiceMs: waited("choice"), deferredMs: waited("deferred"), open: waits.some((wait) => !wait.to) },
+    waits: {
+      choiceMs: waited("choice"),
+      deferredMs: waited("deferred"),
+      open: waits.some((wait) => !wait.to),
+      beforeChoiceMs: choices.length > 0 ? Math.min(...choices.map((wait) => ms(receivedAt, wait.from))) : null,
+      afterChoice: choiceEnd ? afterChoice : null,
+    },
     // Only an unambiguous run without deferral is compared with the 120-second target.
     comparable: waits.length === 0,
   };
