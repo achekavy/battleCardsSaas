@@ -58,14 +58,25 @@ test("missing, empty and oversized tokens are rejected without a network call", 
 });
 
 test("wrong host, wrong or missing action, expiry and forged success are rejected", async () => {
-  for (const name of ["wrongHostname", "wrongAction", "missingAction", "expired", "invalidResponse"]) {
+  for (const name of ["wrongHostname", "wrongAction", "missingAction", "expired", "invalidResponse", "missingResponse", "duplicate"]) {
     const result = await verifier(fakeTransport(name).transport)(token);
     assert.deepEqual({ ...result }, { ok: false, reason: "invalid" }, name);
   }
-  for (const name of ["stringSuccess", "successWithoutTime", "failureWithoutCodes", "serverError", "notJson", "invalidSecret", "internalError"]) {
+  // Only the three documented visitor-side codes mean "not verified"; our configuration, Cloudflare
+  // failures and any reply we cannot read are "unavailable".
+  for (const name of [
+    "stringSuccess", "successWithoutTime", "failureWithoutCodes", "serverError", "notJson",
+    "invalidSecret", "missingSecret", "badRequest", "internalError", "emptyCodes", "unknownCode", "mixedCodes",
+  ]) {
     const result = await verifier(fakeTransport(name).transport)(token);
     assert.deepEqual({ ...result }, { ok: false, reason: "unavailable" }, name);
   }
+});
+
+test("the configured landing hostname matches regardless of letter case", async () => {
+  const success = fakeTransport("success").transport;
+  assert.equal((await verifier(success, { hostname: "BattleCards.Example" })(token)).ok, true);
+  assert.equal((await verifier(fakeTransport("wrongHostname").transport, { hostname: "BattleCards.Example" })(token)).ok, false);
 });
 
 test("expiry boundary is exact: one millisecond before passes, at the boundary fails", async () => {

@@ -10,8 +10,9 @@ const dummySecrets = new Set([
   "2x0000000000000000000000000000000AA",
   "3x0000000000000000000000000000000AA",
 ]);
-// Errors caused by our own configuration or by Cloudflare close the entry as unavailable.
-const unavailableCodes = new Set(["missing-input-secret", "invalid-input-secret", "bad-request", "internal-error"]);
+// Documented codes that blame the visitor's token. Every other failure (our configuration, Cloudflare,
+// an empty or unknown code list) is "unavailable": it closes the entry without calling the visitor a bot.
+const visitorCodes = new Set(["missing-input-response", "invalid-input-response", "timeout-or-duplicate"]);
 
 const rejected = (reason) => Object.freeze({ ok: false, reason });
 
@@ -37,6 +38,8 @@ export function createAntiBotVerifier({
   if (typeof secret !== "string" || secret.length === 0) throw new TypeError("Anti-bot secret is required");
   if (dummySecrets.has(secret) && !allowDummySecret) throw new TypeError("Anti-bot test secret is not allowed");
   if (typeof hostname !== "string" || hostname.length === 0) throw new TypeError("Expected hostname is required");
+  // DNS names are case-insensitive; Cloudflare reports the hostname as the browser served it, in lowercase.
+  const expectedHostname = hostname.toLowerCase();
   if (typeof transport !== "function") throw new TypeError("Anti-bot transport is required");
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) throw new TypeError("Invalid anti-bot timeout");
 
@@ -62,13 +65,13 @@ export function createAntiBotVerifier({
     if (!body || typeof body !== "object" || typeof body.success !== "boolean") return rejected("unavailable");
     if (body.success === false) {
       const codes = body["error-codes"];
-      if (!isStringArray(codes)) return rejected("unavailable");
-      return rejected(codes.some((code) => unavailableCodes.has(code)) ? "unavailable" : "invalid");
+      const blamesVisitor = isStringArray(codes) && codes.length > 0 && codes.every((code) => visitorCodes.has(code));
+      return rejected(blamesVisitor ? "invalid" : "unavailable");
     }
 
     const solvedAt = typeof body.challenge_ts === "string" ? Date.parse(body.challenge_ts) : Number.NaN;
     if (!Number.isFinite(solvedAt)) return rejected("unavailable");
-    if (body.hostname !== hostname || body.action !== action) return rejected("invalid");
+    if (body.hostname !== expectedHostname || body.action !== action) return rejected("invalid");
     const current = now();
     const expiresAt = solvedAt + tokenLifetimeMs;
     if (expiresAt <= current) return rejected("invalid");
