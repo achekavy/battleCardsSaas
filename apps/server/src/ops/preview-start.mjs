@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { withTransaction } from "../db/pool.mjs";
 import { lockHosts, lookupUrl } from "../registry/lookup.mjs";
-import { enqueueJob } from "./jobs.mjs";
+import { enqueueJob, getJob } from "./jobs.mjs";
 
 // The daily ceiling of new root research («Дневной потолок и ночь»).
 // The unit is one new identify per normalized host and UTC day; known products, joins of an
@@ -41,7 +41,22 @@ function known(found) {
  */
 export async function startPreviewResearch({ kb, ops }, { url, taskId, budget, priority }, { dailyCeiling, now = new Date(), night = false }) {
   if (!Number.isSafeInteger(dailyCeiling) || dailyCeiling < 0) throw new TypeError("A daily ceiling of new research is required");
-  const before = await lookupUrl(kb, url);
+  // Check out the registry reader before taking the host lock: waiting for a pooled connection while
+  // holding the lock deadlocks with a registry writer that holds the last one and waits for the lock.
+  const reader = await kb.connect();
+  let broken = false;
+  try {
+    return await decide(reader, ops, { url, taskId, budget, priority }, { dailyCeiling, now, night });
+  } catch (error) {
+    broken = true;
+    throw error;
+  } finally {
+    reader.release(broken);
+  }
+}
+
+async function decide(reader, ops, { url, taskId, budget, priority }, { dailyCeiling, now, night }) {
+  const before = await lookupUrl(reader, url);
   if (known(before)) return before;
 
   const host = hostOf(url);
@@ -50,8 +65,11 @@ export async function startPreviewResearch({ kb, ops }, { url, taskId, budget, p
   return withTransaction(ops, async (tx) => {
     // The registry takes the same host lock when it records an identify result.
     await lockHosts(tx, [host]);
-    const after = await lookupUrl(kb, url);
+    const after = await lookupUrl(reader, url);
     if (known(after)) return after;
+    // A repeat of a request that already has its job (also after the UTC day changed) is not a new start.
+    const existing = await getJob(tx, taskId);
+    if (existing) return { state: "identifying", jobId: existing.id, joined: existing.id !== taskId };
 
     // One decision per UTC day at a time, so two hosts cannot both take the last slot.
     await tx.query("SELECT pg_catalog.pg_advisory_xact_lock($1, pg_catalog.hashtext($2))", [dayLockNamespace, utcDay]);

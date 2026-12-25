@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { finishJob, claimJob } from "../src/ops/jobs.mjs";
 import { nextNight, startPreviewResearch } from "../src/ops/preview-start.mjs";
+import { lockHosts } from "../src/registry/lookup.mjs";
 import { startTestPostgres } from "./helpers/postgres.mjs";
 
 const day1 = "2026-12-24";
@@ -13,6 +14,38 @@ test("the next night is the nearest 02:00 UTC strictly after now", () => {
   assert.equal(nextNight(at("02:00:00")).toISOString(), "2026-12-25T02:00:00.000Z");
   assert.equal(nextNight(at("23:30:00")).toISOString(), "2026-12-25T02:00:00.000Z");
   assert.equal(nextNight(at("23:30:00", "2026-12-31")).toISOString(), "2027-01-01T02:00:00.000Z");
+});
+
+test("under the host lock the registry is not read through a connection a waiting writer may hold", async (t) => {
+  // One connection per pool: a registry writer holds the only `kb` connection while it waits for
+  // the host lock. The start must not wait for a pooled connection while it holds that lock.
+  const { pools } = await startTestPostgres(t, { maxConnections: 1 });
+  const { migration: owner, kb_writer: kb, ops_worker: ops } = pools;
+  const host = "busy.example.org";
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 200));
+  const holder = await owner.connect();
+  await holder.query("BEGIN");
+  await lockHosts(holder, [host]);
+  const now = at("10:00:00");
+  const started = startPreviewResearch({ kb, ops }, {
+    url: `https://${host}/`, taskId: "busy-1", budget: budget(now), priority: "interactive",
+  }, { dailyCeiling: 1, now });
+  await pause();
+  const writer = (async () => {
+    const client = await kb.connect();
+    try {
+      await client.query("BEGIN");
+      await lockHosts(client, [host]);
+      await client.query("COMMIT");
+    } finally {
+      client.release();
+    }
+  })();
+  await pause();
+  await holder.query("COMMIT");
+  holder.release();
+  const [result] = await Promise.all([started, writer]);
+  assert.deepEqual(result, { state: "identifying", jobId: "busy-1", joined: false });
 });
 
 test("the daily ceiling admits one new host per slot and defers the rest to the night", async (t) => {
@@ -58,6 +91,25 @@ test("the daily ceiling admits one new host per slot and defers the rest to the 
   await t.test("a known product is processed at once even when the ceiling is spent", async () => {
     assert.deepEqual(await start("known.example.org", at("11:00:00")), { state: "found", productId: "p-known" });
     assert.deepEqual(await counts(), { jobs: 2, slots: 2 });
+  });
+
+  await t.test("a product registered while the start waits for the host lock is found, not researched again", async () => {
+    const before = await counts();
+    // The registry writer holds the host lock while it records the identify result.
+    const writer = await owner.connect();
+    await writer.query("BEGIN");
+    await lockHosts(writer, ["racing.example.org"]);
+    await writer.query(`
+      INSERT INTO kb.product (id, vendor_id, name) VALUES ('p-racing', 'v-known', 'Racing');
+      INSERT INTO kb.product_domain (host, path_prefix, product_id, is_main, url, evidence_id, valid_from, is_main_product)
+        VALUES ('racing.example.org', '/', 'p-racing', true, 'https://racing.example.org/', 'e-known', '2026-01-01T00:00:00Z', true);
+    `);
+    const pending = start("racing.example.org", at("11:30:00"), { ceiling: 100 });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await writer.query("COMMIT");
+    writer.release();
+    assert.deepEqual(await pending, { state: "found", productId: "p-racing" });
+    assert.deepEqual(await counts(), before);
   });
 
   await t.test("one host in two previews joins one identify and takes no second slot", async () => {
@@ -107,6 +159,19 @@ test("the daily ceiling admits one new host per slot and defers the rest to the 
 
     // A host that became known before the night is not researched again.
     assert.deepEqual(await start("known.example.org", night, { ceiling: 0, night: true }), { state: "found", productId: "p-known" });
+  });
+
+  await t.test("a repeated request after the UTC day changes neither defers its job nor takes a slot", async () => {
+    const evening = at("23:59:59", "2026-12-30");
+    const first = await start("repeat.example.org", evening, { ceiling: 100, taskId: "repeat-1" });
+    assert.equal(first.state, "identifying");
+    const before = await counts();
+    // The same request is retried after midnight (for example, after a crash): the job already exists.
+    const full = await start("repeat.example.org", at("00:00:05", "2026-12-31"), { ceiling: 0, taskId: "repeat-1" });
+    assert.deepEqual(full, { state: "identifying", jobId: "repeat-1", joined: false });
+    const free = await start("repeat.example.org", at("00:00:06", "2026-12-31"), { ceiling: 100, taskId: "repeat-1" });
+    assert.deepEqual(free, { state: "identifying", jobId: "repeat-1", joined: false });
+    assert.deepEqual(await counts(), before);
   });
 
   await t.test("the ceiling is required", async () => {
