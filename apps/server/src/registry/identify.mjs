@@ -7,6 +7,20 @@ function normalizeName(name) {
   return name.normalize("NFKC").replace(/\s+/gu, " ").trim().toLowerCase();
 }
 
+// The quote names the product as whole words: "Relay" is not named by "Relayer".
+function names(quote, name) {
+  const text = normalizeName(quote);
+  const wanted = normalizeName(name);
+  if (!wanted) return false;
+  const wordChar = /[\p{L}\p{N}]/u;
+  for (let at = text.indexOf(wanted); at !== -1; at = text.indexOf(wanted, at + 1)) {
+    const before = text[at - 1];
+    const after = text[at + wanted.length];
+    if ((!before || !wordChar.test(before)) && (!after || !wordChar.test(after))) return true;
+  }
+  return false;
+}
+
 function hostOf(url) {
   return new URL(url).hostname;
 }
@@ -76,10 +90,10 @@ async function vendorId(tx, vendor, createId) {
   return id;
 }
 
-function sectionOneCandidates(index, product, vendor, proofKeys) {
+function sectionOneCandidates(product, vendor, proofKeys) {
   // Candidates only: claim intake (task 12) decides whether a quote supports each of them.
   const text = (key, predicate, value) => ({
-    key: `identity:${index}:${key}`, section: 1, predicate, subject: {}, conditions: {},
+    key: `identity:${key}`, section: 1, predicate, subject: {}, conditions: {},
     value: { type: "text", text: value }, vendorWording: value, kind: "vendor_claim", evidenceKeys: proofKeys,
   });
   return [
@@ -90,10 +104,11 @@ function sectionOneCandidates(index, product, vendor, proofKeys) {
   ];
 }
 
-// Identity of an identify batch -> vendor, products with their own questions, and mentions.
-// recorded is the result of recordEvidence for the same batch in the same transaction.
+// Identity of an identify batch -> vendor, products with their own questions and section 1
+// claim candidates, and mentions. recorded is the result of recordEvidence for the same batch
+// in the same transaction; prepareEvidence must get the vendor hosts from the task address.
 export async function applyIdentity(tx, batch, recorded, { createId = randomUUID } = {}) {
-  const result = { state: "unknown", products: [], mentions: [], candidates: [], rejected: [] };
+  const result = { state: "unknown", products: [], mentions: [], rejected: [] };
   const { identity } = batch;
   if (!identity) {
     result.state = outcomeWithoutIdentity(batch);
@@ -114,16 +129,19 @@ export async function applyIdentity(tx, batch, recorded, { createId = randomUUID
   }
 
   const established = [];
-  for (const [index, product] of identity.products.entries()) {
+  for (const product of identity.products) {
     const name = product.name.trim();
-    const urls = !result.rejected.length
+    const listed = !result.rejected.length
       ? [...new Set(product.urls.map(safeUrl).filter((url) => url && readUrls.has(url) && onSite(hostOf(url), vendor.domain)))]
       : [];
-    // A product exists only if a vendor quote on one of its own official pages names it.
-    const proof = proofs.find((item) => item.authorType === "vendor" && urls.includes(item.url)
-      && normalizeName(item.quote).includes(normalizeName(name)));
+    // A product exists only if a vendor quote on one of its own official pages names it, and
+    // each address is bound only by such a quote on that very page. Vendor authorship is
+    // accepted only on the task's vendor hosts (task 9), so bindings never leave them.
+    const own = proofs.filter((item) => item.authorType === "vendor" && listed.includes(item.url) && names(item.quote, name));
+    const urls = listed.filter((url) => own.some((item) => item.url === url));
+    const proof = own[0];
     if (!proof) {
-      const evidenceIds = proofs.filter((item) => normalizeName(item.quote).includes(normalizeName(name))).map(({ id }) => id);
+      const evidenceIds = proofs.filter((item) => names(item.quote, name)).map(({ id }) => id);
       if (evidenceIds.length) {
         const candidates = await lookupName(tx, name);
         result.mentions.push(await saveMention(tx, {
@@ -133,7 +151,7 @@ export async function applyIdentity(tx, batch, recorded, { createId = randomUUID
       }
       continue;
     }
-    established.push({ index, product, name, urls, proof });
+    established.push({ product, name, urls, proof });
   }
   if (!established.length) return result;
 
@@ -141,7 +159,7 @@ export async function applyIdentity(tx, batch, recorded, { createId = randomUUID
   await lockHosts(tx, bindings.map(({ host }) => host));
   const vendorKey = await vendorId(tx, vendor, createId);
 
-  for (const { index, product, name, urls, proof } of established) {
+  for (const { product, name, urls, proof } of established) {
     const own = urls.map((url) => ({ url, host: hostOf(url), pathPrefix: pathPrefix(url) }));
     let productId;
     for (const binding of own) productId ??= await existingProduct(tx, binding, name);
@@ -168,17 +186,19 @@ export async function applyIdentity(tx, batch, recorded, { createId = randomUUID
         created && position === 0, product.isMain]);
     }
     // Former names are mentions until the history of identity (task 11) confirms them.
+    // A former name without a quote naming it is not kept: it would become a search candidate.
     for (const former of product.formerNames) {
-      const evidenceIds = proofs.filter((item) => normalizeName(item.quote).includes(normalizeName(former))).map(({ id }) => id);
+      const evidenceIds = proofs.filter((item) => names(item.quote, former)).map(({ id }) => id);
+      if (!evidenceIds.length) continue;
       result.mentions.push(await saveMention(tx, {
         name: former.trim(), domain: vendor.domain, context: `identify: former name of ${name}`,
         evidenceIds, candidateIds: [productId],
       }, createId));
     }
     // Only this product's own quotes back its section 1 candidates; shared text is not spread.
+    // Claim intake (task 12) checks them per product, so they travel with the product ID.
     const proofKeys = proofs.filter((item) => urls.includes(item.url)).map(({ key }) => key);
-    result.candidates.push(...sectionOneCandidates(index, product, vendor, proofKeys));
-    result.products.push({ productId, created });
+    result.products.push({ productId, created, claims: sectionOneCandidates(product, vendor, proofKeys) });
   }
   result.state = "registered";
   return result;
