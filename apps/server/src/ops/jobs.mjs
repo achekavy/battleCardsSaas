@@ -30,13 +30,16 @@ function futureLease(now, leaseMs) {
   return instant(Date.parse(instant(now)) + leaseMs);
 }
 
+// `pool` may also be a pooled client inside an open transaction (it has `release`): the job is then written
+// in that transaction, so a caller can enqueue atomically with its own rows.
 export async function enqueueJob(pool, task, { reason, now = new Date(), runAfter = now }) {
   validateResearchTask(task);
   if (!reasons.has(reason)) throw new TypeError("Unknown research reason");
   if (task.mode === "discover") throw new Error("Discover is not available");
   const key = workKey(task);
   const at = instant(now);
-  return withTransaction(pool, async (client) => {
+  const inTransaction = typeof pool.release === "function" ? (work) => work(pool) : (work) => withTransaction(pool, work);
+  return inTransaction(async (client) => {
     const locks = [`request:${task.taskId}`, `work:${key}`].sort();
     for (const lock of locks) {
       await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 271))", [lock]);
