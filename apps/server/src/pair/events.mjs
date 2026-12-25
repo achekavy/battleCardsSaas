@@ -2,6 +2,8 @@
 // "chose" never becomes "switched", a logo proves nothing, and a third product
 // stays out of the pair while the story keeps its "among other options" meaning.
 
+import { factsOf } from "./conditions.mjs";
+
 const WEAK_CONFIRMATION = new Set(["logo_only", "review"]);
 const CASE_DETAILS = { "case.reason": "reason", "case.outcome": "outcome", "case.period": "period" };
 
@@ -15,12 +17,17 @@ function mentions(text, name) {
   return typeof text === "string" && typeof name === "string" && name.trim() !== "" && text.toLowerCase().includes(name.toLowerCase());
 }
 
-// sellerEvents come from the verified brief, competitorEvents from the competitor snapshot.
-// caseFacts: section 8 facts of either side. evidence: Map evidenceId → { quote } for local checks.
-export function pairEvents({ sellerId, competitorId, sellerEvents = [], competitorEvents = [], caseFacts = [], evidence = new Map() }) {
+// brief: { versionId, facts: [fact with section], events } — verified seller bases.
+// competitor: ProfileSnapshot of B. Seller events and case facts come only from the
+// brief, never from the profile of A. evidence: Map evidenceId → { quote } for local checks.
+export function pairEvents({ sellerId, brief, competitor, evidence = new Map() }) {
+  if (!brief?.versionId || !Array.isArray(brief.facts) || !Array.isArray(brief.events)) throw new TypeError("A verified brief is required for the seller side");
+  const competitorId = competitor.productId;
+  const sellerEvents = brief.events;
+  const caseFacts = [...brief.facts, ...factsOf(competitor)].filter(({ predicate }) => CASE_DETAILS[predicate]);
   const inBrief = new Set(sellerEvents.map(({ eventId }) => eventId));
   const all = new Map();
-  for (const event of [...sellerEvents, ...competitorEvents]) if (!all.has(event.eventId)) all.set(event.eventId, event);
+  for (const event of [...sellerEvents, ...competitor.events]) if (!all.has(event.eventId)) all.set(event.eventId, event);
 
   const usable = [];
   const excluded = [];
@@ -47,6 +54,8 @@ export function pairEvents({ sellerId, competitorId, sellerEvents = [], competit
       if (!from || !to || from.side === to.side) { exclude("switch_outside_pair"); continue; }
       outcome = to.side === "seller" ? "win" : "loss";
     } else if (event.kind === "chose" || event.kind === "evaluated") {
+      // Narrowed to the pair, a choice of a third product loses its point.
+      if (outside.some(({ role }) => role === "chosen")) { exclude("chosen_outside_pair"); continue; }
       const chosen = inPair.find(({ role }) => role === "chosen");
       const considered = inPair.filter(({ role }) => role === "considered");
       if (!chosen && considered.length < 2) { exclude("not_about_pair"); continue; }
