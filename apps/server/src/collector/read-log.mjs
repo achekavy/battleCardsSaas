@@ -243,14 +243,19 @@ export function createReadLog({ verifyUrl, allowedUrls, scope = [], questionId }
     const attempts = [];
     const searches = [];
     const reads = [];
-    const toolCalls = { searches: 0, fetches: 0, billableSearches: 0 };
+    // A call counts once, in the response that carries its result: after pause_turn the API
+    // runs a pending call in the next request. Calls refused by max_uses never ran.
+    const toolCalls = { searches: 0, fetches: 0, billableSearches: 0, pendingSearches: 0, pendingFetches: 0 };
     for (const call of calls.values()) {
+      const counter = !call.resolved ? "pending" : call.refused ? null : "done";
       if (call.tool === "web_search") {
-        toolCalls.searches += 1;
+        if (counter === "done") toolCalls.searches += 1;
+        if (counter === "pending") toolCalls.pendingSearches += 1;
         if (call.billable) toolCalls.billableSearches += 1;
         if (call.entry) searches.push(call.entry);
       } else {
-        toolCalls.fetches += 1;
+        if (counter === "done") toolCalls.fetches += 1;
+        if (counter === "pending") toolCalls.pendingFetches += 1;
         if (call.entry) {
           reads.push(call.entry);
           if (call.entry.page) pages.push(call.entry.page);
@@ -287,6 +292,8 @@ export function createReadLog({ verifyUrl, allowedUrls, scope = [], questionId }
       if (block?.type !== "web_search_tool_result" && block?.type !== "web_fetch_tool_result") continue;
       const call = calls.get(block.tool_use_id);
       if (!call || call.entry || block.type !== `${call.tool}_tool_result`) continue;
+      call.resolved = true;
+      call.refused = block.content?.error_code === "max_uses_exceeded";
       if (call.tool === "web_search") await recordSearch(call, block.content, finish, signal);
       else await recordFetch(call, block.content, finish, signal);
     }

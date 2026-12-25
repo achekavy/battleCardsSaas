@@ -61,31 +61,6 @@
     "content": [
       {
         "type": "server_tool_use",
-        "id": "tool-search-1",
-        "name": "web_search",
-        "caller": {
-          "type": "direct"
-        },
-        "input": {
-          "query": "Product Starter pricing"
-        }
-      },
-      {
-        "type": "web_search_tool_result",
-        "tool_use_id": "tool-search-1",
-        "content": [
-          {
-            "type": "web_search_result",
-            "url": "https://product.example.com/pricing",
-            "title": "Public pricing",
-            "page_age": null,
-            "encrypted_content": "opaque-fixture",
-            "snippet": "This discovery snippet is never page text."
-          }
-        ]
-      },
-      {
-        "type": "server_tool_use",
         "id": "tool-fetch-1",
         "name": "web_fetch",
         "caller": {

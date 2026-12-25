@@ -104,7 +104,8 @@ test("request uses strict JSON, direct tools and the same turn for a pause conti
   assert.ok(Math.abs(api.billed[1].record.costUsd - 0.00003) < 1e-12);
   assert.deepEqual(result.remainingBudget, { maxSearches: 2, maxFetches: 3, deadline });
   assert.deepEqual(result.log.pages.map(({ text }) => text), [fixtures.pageText]);
-  assert.deepEqual(result.log.toolCalls, { searches: 1, fetches: 1, billableSearches: 1 });
+  assert.deepEqual(result.log.toolCalls,
+    { searches: 1, fetches: 1, billableSearches: 1, pendingSearches: 0, pendingFetches: 0 });
 });
 
 test("zero budgets omit both tools and recheck explicitly disables search", async () => {
@@ -142,20 +143,56 @@ test("tool errors use budget once and only completed searches are billable", asy
   assert.deepEqual(result.log.pages, []);
 });
 
+function toolUsage(searches, fetches = 0) {
+  return { ...fixtures.pause.usage, server_tool_use: { web_search_requests: searches, web_fetch_requests: fetches } };
+}
+
 test("a pending search completing after the pause is billed without a second budget debit", async () => {
+  // The provider runs a call left pending by pause_turn at the start of the next request
+  // and reports it in that response's usage.
   const [, tool, result] = fixtures.pause.content;
-  const noToolUsage = { ...fixtures.pause.usage, server_tool_use: { web_search_requests: 0, web_fetch_requests: 0 } };
   const api = harness([
-    { ...fixtures.pause, content: [tool] },
-    { ...fixtures.continuation, content: [result], usage: noToolUsage },
+    { ...fixtures.pause, content: [tool], usage: toolUsage(0) },
+    { ...fixtures.continuation, content: [result, ...fixtures.continuation.content], usage: toolUsage(1, 1) },
   ]);
   const outcome = await api.run();
   assert.equal(outcome.error, null);
-  assert.deepEqual(api.billed.map(({ record }) => record.searches), [1, 0]);
+  assert.deepEqual(api.billed.map(({ record }) => [record.searches, record.fetches]), [[0, 0], [1, 1]]);
   assert.ok(Math.abs(api.billed[0].record.costUsd - 0.00003) < 1e-12);
   assert.ok(Math.abs(api.billed[1].record.costUsd - 0.01003) < 1e-12);
-  assert.equal(outcome.remainingBudget.maxSearches, 2);
+  assert.deepEqual(outcome.remainingBudget, { maxSearches: 2, maxFetches: 3, deadline });
   assert.equal(outcome.log.searches[0].attempt.outcome, "read");
+});
+
+test("a call still pending when the run stops reduces the proven remainder", async () => {
+  const [, tool] = fixtures.pause.content;
+  const api = harness([{ ...fixtures.pause, content: [tool], usage: toolUsage(0) }, new Error("Connection lost")]);
+  const outcome = await api.run();
+  assert.equal(outcome.error, "transport_error");
+  assert.deepEqual(api.billed.map(({ record }) => record.searches), [0]);
+  assert.equal(outcome.remainingBudget.maxSearches, 2);
+  assert.deepEqual(outcome.log.searches.map(({ attempt }) => [attempt.outcome, attempt.error]),
+    [["unreachable", "tool_result_missing"]]);
+});
+
+test("a call refused by max_uses is an attempt, not spent budget, and keeps the final answer", async () => {
+  const [, tool, result] = fixtures.pause.content;
+  const extra = { ...tool, id: "tool-search-extra", input: { query: "Product extra" } };
+  const refused = {
+    type: "web_search_tool_result", tool_use_id: extra.id,
+    content: { type: "web_search_tool_result_error", error_code: "max_uses_exceeded" },
+  };
+  const final = { type: "text", text: '{"claims":[]}' };
+  const message = { ...fixtures.continuation, content: [tool, result, extra, refused, final], usage: toolUsage(1) };
+  const api = harness([message], { task: { ...task, budget: { maxSearches: 1, maxFetches: 0, deadline } } });
+  const outcome = await api.run();
+  assert.equal(outcome.error, null);
+  assert.strictEqual(outcome.message, message);
+  assert.equal(api.billed[0].record.searches, 1);
+  assert.ok(Math.abs(api.billed[0].record.costUsd - 0.01003) < 1e-12);
+  assert.equal(outcome.remainingBudget.maxSearches, 0);
+  assert.deepEqual(outcome.log.searches.map(({ attempt }) => [attempt.outcome, attempt.error]),
+    [["read", undefined], ["blocked", "max_uses_exceeded"]]);
 });
 
 test("only paired readings become pages, and PDF extraction distinguishes a scan", async () => {

@@ -103,11 +103,20 @@ export async function runCollectorMessages({
   let usageUnknown = false;
   let previousPause = false;
   let view = log.snapshot();
-  const result = (message, error) => ({
-    message, error, log: log.finish(),
-    remainingBudget: remainingToolBudget(budget, used),
-    usageUnknown,
+  // Calls still waiting for a result may run on the provider side, so they reduce the proven remainder.
+  // Provider usage may already include such a call, hence the maximum instead of a sum.
+  const committed = ({ searches, fetches, pendingSearches, pendingFetches }) => ({
+    searches: Math.max(used.searches, searches + pendingSearches),
+    fetches: Math.max(used.fetches, fetches + pendingFetches),
   });
+  const result = (message, error) => {
+    const finished = log.finish();
+    return {
+      message, error, log: finished,
+      remainingBudget: remainingToolBudget(budget, committed(finished.toolCalls)),
+      usageUnknown,
+    };
+  };
 
   try {
     for (;;) {
@@ -152,13 +161,16 @@ export async function runCollectorMessages({
 
       stopped = interruption();
       if (stopped) return result(null, stopped);
-      if (used.searches > budget.maxSearches || used.fetches > budget.maxFetches) return result(null, "tool_budget_exceeded");
+      const spent = committed(view.toolCalls);
+      if (spent.searches > budget.maxSearches || spent.fetches > budget.maxFetches) return result(null, "tool_budget_exceeded");
       if (message.stop_reason === "end_turn") return result(message, null);
       if (terminalErrors.has(message.stop_reason)) return result(null, message.stop_reason);
       if (message.stop_reason !== "pause_turn") return result(null, "unexpected_stop_reason");
-      if (used.searches === budget.maxSearches && used.fetches === budget.maxFetches) return result(null, "budget_exhausted");
+      if (spent.searches === budget.maxSearches && spent.fetches === budget.maxFetches) return result(null, "budget_exhausted");
 
-      const progressed = record.searches > 0 || record.fetches > 0 || view.attempts.length > previous.attempts.length;
+      const pending = ({ pendingSearches, pendingFetches }) => pendingSearches + pendingFetches;
+      const progressed = record.searches > 0 || record.fetches > 0 ||
+        view.attempts.length > previous.attempts.length || pending(view.toolCalls) > pending(previous.toolCalls);
       if (previousPause && !progressed) return result(null, "pause_without_progress");
       previousPause = true;
       conversation.push({ role: "assistant", content: message.content });
