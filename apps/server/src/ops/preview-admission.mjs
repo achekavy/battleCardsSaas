@@ -3,8 +3,9 @@ import { withTransaction } from "../db/pool.mjs";
 import { addressLimitKey } from "../http/visitor.mjs";
 
 const fingerprintPattern = /^[0-9a-f]{64}$/;
-// Distinct from migrate.mjs (1945319403) and terms.mjs (1945319404).
-const advisoryNamespace = 1945319405;
+// Advisory lock namespaces in use: migrate.mjs 1945319403, db/terms.mjs 1945319404,
+// registry/lookup.mjs (hosts) 1945319405. Admission takes its own.
+const advisoryNamespace = 1945319410;
 
 function requireSecretKey(key, name) {
   if (!Buffer.isBuffer(key) || key.length < 32) throw new TypeError(`${name} must be at least 32 bytes`);
