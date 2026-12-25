@@ -100,3 +100,62 @@ export function situationProblems(situation, batches, pairProducts) {
   }
   return problems;
 }
+
+// Approximate ProfileSnapshot built straight from fixture claims, for unit tests
+// of pure pair code until the profile intake exists. Acceptance uses the real
+// intake instead. IDs: claim "c:<key>", version "v:<key>", evidence "e:<key>".
+export function fixtureSnapshot(profiles, productKey, { claims, events, asOf = profiles.asOf } = {}) {
+  const product = profiles.products[productKey];
+  const productIds = Object.fromEntries(Object.values(profiles.products).map(({ name, productId }) => [name, productId]));
+  const claimKeys = claims ?? product.claims;
+  const sections = Array.from({ length: 9 }, (_, index) => ({
+    n: index + 1,
+    status: { answered: 0, limited: 0, gaps: 0, conflicts: 0, unchecked: 0 },
+    facts: [],
+    gaps: [],
+    conflicts: [],
+  }));
+  for (const key of claimKeys) {
+    const claim = profiles.claims[key];
+    sections[claim.section - 1].facts.push({
+      claimId: `c:${key}`,
+      versionId: `v:${key}`,
+      predicate: claim.predicate,
+      subject: claim.subject,
+      conditions: claim.conditions,
+      value: claim.value,
+      vendorWording: claim.vendorWording,
+      kind: claim.kind,
+      firstConfirmedAt: `${asOf}T00:00:00Z`,
+      lastConfirmedAt: `${asOf}T00:00:00Z`,
+      evidence: claim.evidenceKeys.map((ref) => {
+        const { page, quote, authorType, materialType } = profiles.evidence[ref];
+        return { evidenceId: `e:${ref}`, url: profiles.pages[page].url, quote, authorType, materialType };
+      }),
+    });
+  }
+  return {
+    productId: product.productId,
+    name: product.name,
+    formerNames: product.formerNames,
+    vendor: { id: `vendor:${productKey}`, name: product.vendor.name },
+    domains: [product.vendor.domain],
+    asOf,
+    sections,
+    events: (events ?? product.events).map((key) => {
+      const event = profiles.events[key];
+      return {
+        eventId: `ev:${key}`,
+        kind: event.kind,
+        customer: event.customer.name,
+        confirmation: event.confirmation,
+        evidenceIds: event.evidenceKeys.map((ref) => `e:${ref}`),
+        participants: event.participants.map(({ name, role }) => ({ ...(productIds[name] ? { productId: productIds[name] } : {}), name, role })),
+      };
+    }),
+  };
+}
+
+export function fixtureEvidence(profiles) {
+  return new Map(Object.entries(profiles.evidence).map(([key, { quote }]) => [`e:${key}`, { quote }]));
+}

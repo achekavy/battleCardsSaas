@@ -1,0 +1,203 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { commonArguments, comparisonRows, factsOf, jobCandidates } from "../src/pair/conditions.mjs";
+import { pairEvents } from "../src/pair/events.mjs";
+import { fixtureEvidence, fixtureSnapshot, loadPairFixtures } from "./helpers/pair.mjs";
+
+const { profiles, expected } = loadPairFixtures();
+// Snapshot facts follow the expected snapshot: disputed versions are not in it.
+const snapshots = Object.fromEntries(["alpha", "bravo", "charlie", "delta"].map((key) => [key, fixtureSnapshot(profiles, key, { claims: expected.snapshots[key].facts })]));
+const ids = Object.fromEntries(Object.entries(profiles.products).map(([key, { productId }]) => [key, productId]));
+const evidence = fixtureEvidence(profiles);
+
+// The test supplies the verified brief; pair code never reads the seller profile itself.
+const briefOf = (snapshot, overrides = {}) => ({ versionId: `brief:${snapshot.productId}`, facts: factsOf(snapshot), events: snapshot.events, ...overrides });
+const row = (result, section, key) => result.rows.find((entry) => entry.section === section && entry.key === key);
+const versions = (list) => list.map(({ versionId }) => versionId).sort();
+
+test("rows compare the same subject and keep different actions, modes and methods apart", () => {
+  const result = comparisonRows({ brief: briefOf(snapshots.alpha), competitor: snapshots.bravo });
+
+  // Sending a company manually or automatically is not creating a company.
+  const send = row(result, 4, "hubspot/company/send-to");
+  assert.deepEqual(versions(send.seller), ["v:a.crm.scale", "v:a.crm.starter"]);
+  assert.deepEqual(send.competitor, []);
+  assert.ok(send.notes.includes("competitor_missing"));
+  const create = row(result, 4, "hubspot/company/create-in");
+  assert.deepEqual(create.seller, []);
+  assert.deepEqual(versions(create.competitor), ["v:b.hubspot.create"]);
+  assert.ok(create.notes.includes("seller_missing"));
+  assert.ok(create.notes.includes("competitor_conditional"));
+  // The missing side becomes a precise missing condition, not an absence.
+  assert.deepEqual(result.missing.find(({ rowKey }) => rowKey === "hubspot/company/create-in"), {
+    side: "seller", section: 4, rowKey: "hubspot/company/create-in", predicate: "integration.action",
+    subject: { system: "hubspot", object: "company", action: "create-in" },
+  });
+  // The only proven absence on the seller side is the free plan, from a direct quote.
+  assert.deepEqual(result.rows.filter(({ notes }) => notes.includes("seller_excluded")).map(({ section, key }) => [section, key]), [[2, "plan.free"]]);
+
+  // The same capability on both sides with different conditions.
+  const known = row(result, 3, "known-visitors");
+  assert.deepEqual(versions(known.seller), ["v:a.known"]);
+  assert.deepEqual(versions(known.competitor), ["v:b.known"]);
+  assert.ok(known.notes.includes("seller_conditional") && known.notes.includes("competitor_conditional"));
+
+  // Strength is preserved: case facts are customer experience, not rules.
+  const waylay = row(result, 8, "case:waylay-case-study");
+  assert.equal(waylay.seller[0].kind, "customer_experience");
+  assert.ok(waylay.notes.includes("seller_not_a_rule"));
+  // Disputed facts are not in the snapshot and never reach a row.
+  assert.ok(!JSON.stringify(result.rows).includes("b.chat."));
+});
+
+test("manual against automatic and API against built-in are flagged inside one row", () => {
+  const manual = { ...snapshots.alpha.sections[3].facts.find(({ versionId }) => versionId === "v:a.crm.starter") };
+  const brief = { versionId: "brief:x", facts: [{ ...manual, section: 4 }], events: [] };
+  const competitor = structuredClone(snapshots.bravo);
+  competitor.sections[3].facts.push({
+    ...manual, claimId: "c:b.send", versionId: "v:b.send",
+    subject: { system: "hubspot", object: "company", action: "send-to", mode: "automatic", method: "api", plan: "Activate" },
+  });
+  const result = comparisonRows({ brief, competitor });
+  const send = row(result, 4, "hubspot/company/send-to");
+  assert.deepEqual(versions(send.competitor), ["v:b.send"]);
+  for (const note of ["mode_differs", "method_differs", "plan_differs"]) assert.ok(send.notes.includes(note), note);
+
+  // An API module is its own offer: it never fills the platform row.
+  const api = structuredClone(snapshots.bravo);
+  api.sections[2].facts.push({
+    ...api.sections[2].facts[0], claimId: "c:b.api", versionId: "v:b.api",
+    subject: { capability: "known-visitors", action: "identify", module: "developer-api" },
+  });
+  const split = comparisonRows({ brief: briefOf(snapshots.alpha), competitor: api });
+  assert.deepEqual(versions(row(split, 3, "known-visitors").competitor), ["v:b.known"]);
+  assert.deepEqual(versions(row(split, 3, "known-visitors@developer-api").competitor), ["v:b.api"]);
+  assert.deepEqual(row(split, 3, "known-visitors@developer-api").seller, []);
+});
+
+test("facts for another region, customer type or plan do not apply", () => {
+  const competitor = structuredClone(snapshots.bravo);
+  const price = competitor.sections[1].facts.find(({ versionId }) => versionId === "v:b.activate.annual");
+  price.conditions = { ...price.conditions, region: "us" };
+  const european = comparisonRows({ brief: briefOf(snapshots.alpha), competitor, context: { region: "eu" } });
+  assert.ok(european.limitations.some(({ versionId, reason, side }) => versionId === "v:b.activate.annual" && reason === "region" && side === "competitor"));
+  assert.ok(!JSON.stringify(european.rows).includes("v:b.activate.annual"));
+  // Without a regional context the difference stays visible.
+  const open = comparisonRows({ brief: briefOf(snapshots.alpha), competitor });
+  assert.ok(JSON.stringify(open.rows).includes("v:b.activate.annual"));
+
+  const plans = comparisonRows({ brief: briefOf(snapshots.alpha), competitor: snapshots.bravo, context: { plans: ["Scale", "Activate"] } });
+  assert.ok(plans.limitations.some(({ versionId, reason }) => versionId === "v:a.crm.starter" && reason === "plan_outside_context"));
+  assert.ok(plans.limitations.some(({ versionId }) => versionId === "v:b.discover.sync"));
+  assert.ok(JSON.stringify(plans.rows).includes("v:a.crm.scale"));
+  assert.ok(JSON.stringify(plans.rows).includes("v:a.known"), "facts without a plan apply to every plan");
+});
+
+test("the seller side comes only from the brief", () => {
+  assert.throws(() => comparisonRows({ brief: undefined, competitor: snapshots.bravo }), /verified brief/);
+  const partial = briefOf(snapshots.alpha, { facts: factsOf(snapshots.alpha).filter(({ section }) => section !== 4) });
+  const result = comparisonRows({ brief: partial, competitor: snapshots.bravo });
+  assert.ok(!JSON.stringify(result.rows).includes("v:a.crm"), "facts outside the brief are not used even if the profile has them");
+  assert.ok(result.missing.some(({ side, section }) => side === "seller" && section === 4));
+});
+
+test("an explicit lead task wins; inferred jobs are offered as candidates", () => {
+  const explicit = jobCandidates({ brief: briefOf(snapshots.alpha), competitor: snapshots.bravo, context: { leadTask: "Route visits to HubSpot" } });
+  assert.deepEqual(explicit, { assumed: false, candidates: [{ key: "lead", text: "Route visits to HubSpot", seller: [], competitor: [] }] });
+
+  const inferred = jobCandidates({ brief: briefOf(snapshots.alpha), competitor: snapshots.bravo, context: { assumed: true } });
+  assert.equal(inferred.assumed, true);
+  assert.deepEqual(inferred.candidates.map(({ seller, competitor }) => [seller, competitor]), [[["v:a.job"], ["v:b.job"]]]);
+
+  const twoJobs = fixtureSnapshot(profiles, "alpha", { claims: [...profiles.products.alpha.claims, "a.job2"] });
+  const rivalTwo = fixtureSnapshot(profiles, "bravo", { claims: [...profiles.products.bravo.claims, "b.job2"] });
+  assert.equal(jobCandidates({ brief: briefOf(twoJobs), competitor: rivalTwo }).candidates.length, 4);
+
+  const noJob = jobCandidates({ brief: briefOf(snapshots.alpha), competitor: fixtureSnapshot(profiles, "bravo", { claims: ["b.free"] }) });
+  assert.deepEqual(noJob, { assumed: true, candidates: [], reason: "no_job_basis" });
+});
+
+test("equal jobs keep only arguments true for all of them", () => {
+  const shared = commonArguments({ j1: ["integrations:hubspot", "price:free", "feature:known-visitors"], j2: ["integrations:hubspot", "price:volume"] });
+  assert.deepEqual(shared, { state: "ok", arguments: ["integrations:hubspot"] });
+
+  const none = commonArguments({ j1: ["price:free"], j2: ["integrations:hubspot"] }, { j1: "a report", j2: "an automatic CRM handoff" });
+  assert.deepEqual(none, { state: "not_ready", arguments: [], reason: "no_common_argument", questionToLead: "Do you need a report or an automatic CRM handoff?" });
+  assert.deepEqual(commonArguments({}), { state: "not_ready", arguments: [], reason: "no_shared_job" });
+});
+
+test("Waylay keeps its direction in both pairs", () => {
+  const forward = pairEvents({
+    sellerId: ids.alpha, competitorId: ids.bravo, sellerEvents: snapshots.alpha.events,
+    competitorEvents: snapshots.bravo.events, caseFacts: factsOf(snapshots.alpha).filter(({ section }) => section === 8), evidence,
+  });
+  const waylay = forward.events.find(({ eventId }) => eventId === "ev:a.waylay");
+  assert.equal(waylay.kind, "switched");
+  assert.equal(waylay.outcome, "win");
+  assert.deepEqual(waylay.participants, [
+    { side: "competitor", productId: ids.bravo, role: "from" },
+    { side: "seller", productId: ids.alpha, role: "to" },
+  ]);
+  assert.deepEqual(waylay.details, { reason: ["v:a.waylay.reason"], outcome: ["v:a.waylay.outcome"], period: [] });
+
+  // Sold by Leadfeeder against Snitcher: the same story is a lost customer, direction unchanged.
+  const reversed = pairEvents({
+    sellerId: ids.bravo, competitorId: ids.alpha, sellerEvents: snapshots.alpha.events.filter(({ eventId }) => eventId === "ev:a.waylay"),
+    competitorEvents: snapshots.alpha.events, evidence,
+  });
+  const lost = reversed.events.find(({ eventId }) => eventId === "ev:a.waylay");
+  assert.equal(lost.outcome, "loss");
+  assert.deepEqual(lost.participants, [
+    { side: "seller", productId: ids.bravo, role: "from" },
+    { side: "competitor", productId: ids.alpha, role: "to" },
+  ]);
+});
+
+test("Adacta keeps the two pair products, never names the third, and stays a choice", () => {
+  const forward = pairEvents({ sellerId: ids.alpha, competitorId: ids.bravo, sellerEvents: snapshots.alpha.events, evidence });
+  const adacta = forward.events.find(({ eventId }) => eventId === "ev:a.adacta");
+  assert.equal(adacta.kind, "chose");
+  assert.equal(adacta.outcome, "win");
+  assert.equal(adacta.otherOptions, true);
+  assert.deepEqual(adacta.participants.map(({ side, role }) => [side, role]), [["competitor", "considered"], ["seller", "chosen"]]);
+  assert.ok(!JSON.stringify(adacta.participants).includes("Lead Forensics"));
+  // The quote naming Lead Forensics stays for local verification only.
+  assert.deepEqual(adacta.evidenceIds, ["e:a.adacta", "e:a.adacta.reason"]);
+  assert.deepEqual(adacta.quotableEvidenceIds, ["e:a.adacta.reason"]);
+
+  // Against C the same story names C and not B.
+  const charlie = pairEvents({ sellerId: ids.alpha, competitorId: ids.charlie, sellerEvents: snapshots.alpha.events, evidence });
+  const againstC = charlie.events.find(({ eventId }) => eventId === "ev:a.adacta");
+  assert.deepEqual(againstC.participants.map(({ productId }) => productId), [ids.charlie, ids.alpha]);
+  assert.deepEqual(againstC.quotableEvidenceIds, ["e:a.adacta.reason"]);
+  assert.ok(charlie.excluded.some(({ eventId, reason }) => eventId === "ev:a.waylay" && reason === "switch_outside_pair"),
+    "a switch from a product outside the pair is not used");
+
+  // Against a product with another job neither story applies.
+  const delta = pairEvents({ sellerId: ids.alpha, competitorId: ids.delta, sellerEvents: snapshots.alpha.events, evidence });
+  assert.deepEqual(delta.events, []);
+});
+
+test("logos, missing outcome facts and seller stories outside the brief are not evidence", () => {
+  const withLogo = fixtureSnapshot(profiles, "alpha", { events: ["a.waylay", "a.adacta", "a.logos"] });
+  const result = pairEvents({ sellerId: ids.alpha, competitorId: ids.bravo, sellerEvents: withLogo.events, evidence });
+  assert.ok(result.excluded.some(({ eventId, reason }) => eventId === "ev:a.logos" && reason === "weak_confirmation"));
+  assert.ok(!result.events.some(({ eventId }) => eventId === "ev:a.logos"));
+
+  // Without case.outcome there is no outcome, whatever the batch text said.
+  const noCaseFacts = result.events.find(({ eventId }) => eventId === "ev:a.waylay");
+  assert.deepEqual(noCaseFacts.details, { reason: [], outcome: [], period: [] });
+
+  // A seller story only known from the competitor side is not used.
+  const outside = pairEvents({ sellerId: ids.alpha, competitorId: ids.bravo, sellerEvents: [], competitorEvents: snapshots.alpha.events, evidence });
+  assert.deepEqual(outside.events, []);
+  assert.deepEqual(outside.excluded.map(({ eventId, reason }) => [eventId, reason]).sort(), [
+    ["ev:a.adacta", "seller_event_not_in_brief"], ["ev:a.logos", "weak_confirmation"], ["ev:a.waylay", "seller_event_not_in_brief"],
+  ]);
+
+  // The same story from two sites counts once.
+  const copy = { ...snapshots.alpha.events[0], eventId: "ev:a.waylay.mirror" };
+  const deduped = pairEvents({ sellerId: ids.alpha, competitorId: ids.bravo, sellerEvents: [...snapshots.alpha.events, copy], evidence });
+  assert.equal(deduped.events.filter(({ kind }) => kind === "switched").length, 1);
+  assert.ok(deduped.excluded.some(({ eventId, reason }) => eventId === "ev:a.waylay.mirror" && reason === "duplicate"));
+});
