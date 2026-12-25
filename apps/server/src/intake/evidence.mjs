@@ -52,21 +52,28 @@ function readingFor(attempt, pages) {
   return candidates.sort((left, right) => timestamp(right.readAt) - timestamp(left.readAt))[0] ?? null;
 }
 
-function hostOf(url) {
-  return new URL(url).hostname;
+// A quote must not cut a number: "49 per month" is not on a page that says "$149 per month".
+function quoteOnPage(quote, text) {
+  for (let at = text.indexOf(quote); at !== -1; at = text.indexOf(quote, at + 1)) {
+    const before = text.slice(Math.max(0, at - 2), at);
+    const after = text.slice(at + quote.length, at + quote.length + 2);
+    const cutsStart = /^\p{N}/u.test(quote) && /\p{N}[.,]?$/u.test(before);
+    const cutsEnd = /\p{N}$/u.test(quote) && /^[.,]?\p{N}/u.test(after);
+    if (!cutsStart && !cutsEnd) return true;
+  }
+  return false;
 }
 
-function publisherOf(url) {
-  return hostOf(url).replace(/^www\./u, "");
-}
+const bareHost = (host) => host.toLowerCase().replace(/^www\./u, "");
 
-// vendorHosts: hosts the registry links to this vendor. Subdomains of a vendor host count.
-function onVendorSite(url, vendorHosts) {
-  const host = publisherOf(url);
-  return vendorHosts.some((vendorHost) => {
-    const base = vendorHost.replace(/^www\./u, "");
-    return host === base || host.endsWith(`.${base}`);
-  });
+// vendorHosts: hosts the registry links to this vendor, main domain first. Subdomains count.
+// Every page there is published by the vendor and named by the main domain, so the vendor's
+// own subdomains and extra domains never look like independent publishers.
+function publisherOf(url, vendorHosts) {
+  const host = bareHost(new URL(url).hostname);
+  const bases = vendorHosts.map(bareHost);
+  const onVendorSite = bases.some((base) => host === base || host.endsWith(`.${base}`));
+  return { publisher: onVendorSite ? bases[0] : host, onVendorSite };
 }
 
 // Batch pages, attempts and quotes -> verified records keyed by batch key, plus rejections.
@@ -104,7 +111,8 @@ export async function prepareEvidence(batch, run, { lookup, vendorHosts = [] } =
       continue;
     }
     const page = url ? readingFor(attempt, reads.get(url) ?? []) : null;
-    attempts.set(attempt.key, { ...attempt, url, page });
+    const publisher = url ? publisherOf(url, vendorHosts).publisher : null;
+    attempts.set(attempt.key, { ...attempt, url, page, publisher });
   }
 
   const evidence = new Map();
@@ -112,13 +120,14 @@ export async function prepareEvidence(batch, run, { lookup, vendorHosts = [] } =
     const attempt = attempts.get(item.attemptKey);
     const url = await canonicalUrl(item.url);
     const quote = normalizeWhitespace(item.quote);
+    const site = url ? publisherOf(url, vendorHosts) : null;
     let reason;
     if (!url) reason = "non_public_evidence_url";
     else if (!attempt || !attempt.page) reason = "missing_reading";
     else if (attempt.url !== url) reason = "attempt_url_mismatch";
-    else if (!quote || Array.from(quote).length > 500 || !normalizeWhitespace(attempt.page.text).includes(quote)) {
+    else if (!quote || Array.from(quote).length > 500 || !quoteOnPage(quote, normalizeWhitespace(attempt.page.text))) {
       reason = "quote_not_found";
-    } else if (item.authorType === "vendor" && !onVendorSite(url, vendorHosts)) {
+    } else if (item.authorType === "vendor" && !site.onVendorSite) {
       reason = "author_not_vendor";
     }
     if (reason) {
@@ -127,7 +136,7 @@ export async function prepareEvidence(batch, run, { lookup, vendorHosts = [] } =
     }
     const quoteHash = sha256(quote);
     evidence.set(item.key, {
-      ...item, url, quote, quoteHash, observedAt: attempt.page.readAt, publisher: publisherOf(url),
+      ...item, url, quote, quoteHash, observedAt: attempt.page.readAt, publisher: site.publisher,
       // Mirrors and reprints of one quote share an origin and are not independent support.
       originKey: quoteHash,
     });
@@ -136,11 +145,11 @@ export async function prepareEvidence(batch, run, { lookup, vendorHosts = [] } =
   return { batch, attempts, evidence, rejected };
 }
 
-async function sourceId(tx, url, createId) {
+async function sourceId(tx, url, publisher, createId) {
   await tx.query(`
     INSERT INTO kb.source (id, url, publisher) VALUES ($1, $2, $3)
     ON CONFLICT (url) DO NOTHING
-  `, [createId(), url, publisherOf(url)]);
+  `, [createId(), url, publisher]);
   const { rows } = await tx.query("SELECT id FROM kb.source WHERE url = $1 FOR UPDATE", [url]);
   return rows[0].id;
 }
@@ -178,12 +187,15 @@ export async function recordEvidence(tx, prepared, { productId = prepared.batch.
   const questions = await knownQuestions(tx, productId, prepared.attempts);
   const attempts = new Map();
 
-  for (const attempt of prepared.attempts.values()) {
+  // Lock sources in URL order: batches reading the same pages in another order must not deadlock.
+  const byUrl = [...prepared.attempts.values()].map((attempt) => [attempt.url ?? "", attempt]);
+  byUrl.sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+  for (const [, attempt] of byUrl) {
     if (attempt.questionId !== undefined && !questions.has(attempt.questionId)) {
       rejected.push({ key: attempt.key, reason: "unknown_question" });
       continue;
     }
-    const source = attempt.url ? await sourceId(tx, attempt.url, createId) : null;
+    const source = attempt.url ? await sourceId(tx, attempt.url, attempt.publisher, createId) : null;
     const { rows } = await tx.query(`
       INSERT INTO kb.check_attempt
         (id, run_id, batch_id, key, product_id, source_id, question_id, scope,
@@ -221,11 +233,13 @@ export async function recordEvidence(tx, prepared, { productId = prepared.batch.
       createId(), attempt.sourceId, item.locator ?? null, item.quote, item.quoteHash, item.authorType,
       item.materialType, item.publishedAt ?? null, item.observedAt, item.originKey,
     ]);
+    // A stored quote is immutable: a later delivery gets its first author and material type.
     const { rows } = await tx.query(`
-      SELECT id, first_seen_at FROM kb.evidence
+      SELECT id, author_type, material_type, to_char(published_at, 'YYYY-MM-DD') AS published_at
+      FROM kb.evidence
       WHERE source_id = $1 AND locator IS NOT DISTINCT FROM $2 AND quote_hash = $3
     `, [attempt.sourceId, item.locator ?? null, item.quoteHash]);
-    const { id } = rows[0];
+    const [{ id, author_type: authorType, material_type: materialType, published_at: publishedAt }] = rows;
     // A later delivery of an older read moves the first sighting back.
     await tx.query(
       "UPDATE kb.evidence SET first_seen_at = $2 WHERE id = $1 AND first_seen_at > $2",
@@ -235,7 +249,11 @@ export async function recordEvidence(tx, prepared, { productId = prepared.batch.
       INSERT INTO kb.evidence_attempt (evidence_id, check_attempt_id) VALUES ($1, $2)
       ON CONFLICT DO NOTHING
     `, [id, attempt.id]);
-    evidence.set(item.key, { ...item, id, attemptId: attempt.id, sourceId: attempt.sourceId });
+    const { publishedAt: _delivered, ...delivered } = item;
+    evidence.set(item.key, {
+      ...delivered, authorType, materialType, ...(publishedAt ? { publishedAt } : {}),
+      id, attemptId: attempt.id, sourceId: attempt.sourceId,
+    });
   }
 
   return { attempts, evidence, rejected };

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { withTransaction } from "../src/db/pool.mjs";
 import { prepareEvidence, recordEvidence, verifyBatchRun } from "../src/intake/evidence.mjs";
 import { normalizePublicUrl, verifyPublicUrl } from "../src/intake/public-url.mjs";
@@ -93,6 +94,13 @@ test("only a linked reading is proof, including normalized line breaks", async (
     attempts: [{ ...attempt, url: docs }], pages: [{ ...page, url: docs }], evidence: [{ ...evidence, url: docs }],
   });
   assert.equal(subdomain.evidence.size, 1);
+  // The vendor's own subdomains and extra domains are one publisher, named by the main domain.
+  assert.equal(subdomain.evidence.get(evidence.key).publisher, "northstar.example.com");
+  const extra = "https://northstar-help.example.net/export";
+  const extraDomain = await prepare({
+    attempts: [{ ...attempt, url: extra }], pages: [{ ...page, url: extra }], evidence: [{ ...evidence, url: extra }],
+  }, { vendorHosts: ["www.northstar.example.com", "northstar-help.example.net"] });
+  assert.equal(extraDomain.evidence.get(evidence.key).publisher, "northstar.example.com");
 
   assert.throws(
     () => verifyBatchRun({ ...batch, evidence: [{ ...evidence, quote: "x".repeat(501) }] }, run),
@@ -104,6 +112,24 @@ test("only a linked reading is proof, including normalized line breaks", async (
   assert.throws(() => verifyBatchRun({ ...batch, runId: "foreign" }, run), { code: "batch_run_mismatch" });
   assert.throws(() => verifyBatchRun(batch, { ...run, batch_id: "other" }), { code: "batch_run_mismatch" });
   assert.throws(() => verifyBatchRun({ ...batch, productId: "p2" }, run), { code: "batch_run_mismatch" });
+});
+
+test("a quote cannot start or end inside a number on the page", async () => {
+  const pricing = { ...page, text: "Pro costs $149 per month or 1,249 USD per year. Lite: 49 per month." };
+  const result = await prepare({
+    pages: [pricing],
+    evidence: [
+      { ...evidence, key: "whole", quote: "Pro costs $149 per month" },
+      { ...evidence, key: "elsewhere-whole", quote: "49 per month." },
+      { ...evidence, key: "tail-of-number", quote: "49 per month or" },
+      { ...evidence, key: "after-separator", quote: "249 USD per year" },
+      { ...evidence, key: "head-of-number", quote: "Pro costs $14" },
+    ],
+  });
+  assert.deepEqual([...result.evidence.keys()], ["whole", "elsewhere-whole"]);
+  assert.deepEqual(reasons(result), [
+    "tail-of-number:quote_not_found", "after-separator:quote_not_found", "head-of-number:quote_not_found",
+  ]);
 });
 
 test("failed and ambiguous reads cannot substantiate a finding; partial proof can", async () => {
@@ -253,5 +279,55 @@ test("verified pages, attempts and quotes are written without touching claims", 
     );
     assert.equal(rows.length, 1);
     assert.equal(rows[0].sources, 2);
+  });
+
+  await t.test("a vendor subdomain page is published by the vendor", async () => {
+    const docs = "https://docs.northstar.example.com/export";
+    await withTransaction(writer, async (tx) => recordEvidence(tx, await prepareEvidence({
+      ...batch, batchId: "batch-7", runId: "run-7",
+      attempts: [{ ...attempt, url: docs }], pages: [{ ...page, url: docs }], evidence: [{ ...evidence, url: docs }],
+    }, { ...run, id: "run-7", batch_id: "batch-7" }, { lookup, vendorHosts })));
+    const { rows } = await writer.query("SELECT publisher FROM kb.source WHERE url = $1", [docs]);
+    assert.deepEqual(rows, [{ publisher: "northstar.example.com" }]);
+  });
+
+  await t.test("a stored quote keeps its first author and material type", async () => {
+    const saved = await withTransaction(writer, async (tx) => recordEvidence(tx, await prepareEvidence({
+      ...batch, batchId: "batch-8", runId: "run-8",
+      evidence: [{ ...evidence, authorType: "other", materialType: "pricing" }],
+    }, { ...run, id: "run-8", batch_id: "batch-8" }, { lookup, vendorHosts })));
+    const record = saved.evidence.get(evidence.key);
+    const { rows } = await writer.query("SELECT author_type, material_type FROM kb.evidence WHERE id = $1", [record.id]);
+    assert.deepEqual(rows, [{ author_type: "vendor", material_type: "docs" }]);
+    assert.deepEqual([record.authorType, record.materialType], ["vendor", "docs"]);
+  });
+
+  await t.test("batches reading the same pages in opposite order do not deadlock", async () => {
+    const prepareOrder = (id, order) => prepareEvidence({
+      ...batch, batchId: id, runId: id, evidence: [],
+      attempts: order.map((address, index) => ({ ...attempt, key: `read-${index}`, url: address })),
+      pages: order.map((address) => ({ ...page, url: address })),
+    }, { ...run, id, batch_id: id }, { lookup, vendorHosts });
+    const forward = await prepareOrder("batch-9", [otherUrl, url]);
+    const backward = await prepareOrder("batch-10", [url, otherUrl]);
+    const waiting = async (n) => {
+      const query = "SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted";
+      while ((await pools.migration.query(query)).rows[0].n < n) await delay(5);
+    };
+    // Hold the first source so that both batches queue on it in a known order.
+    const holder = await writer.connect();
+    try {
+      await holder.query("BEGIN");
+      await holder.query("SELECT 1 FROM kb.source WHERE url = $1 FOR UPDATE", [otherUrl]);
+      const first = withTransaction(writer, (tx) => recordEvidence(tx, forward));
+      await waiting(1);
+      const second = withTransaction(writer, (tx) => recordEvidence(tx, backward));
+      await waiting(2);
+      await holder.query("ROLLBACK");
+      const outcomes = await Promise.allSettled([first, second]);
+      assert.deepEqual(outcomes.map(({ status, reason }) => reason?.code ?? status), ["fulfilled", "fulfilled"]);
+    } finally {
+      holder.release();
+    }
   });
 });
