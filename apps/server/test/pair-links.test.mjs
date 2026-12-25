@@ -14,6 +14,8 @@ const context = {
     ["s2", { side: "seller", versionIds: ["va-scale-send"], evidenceIds: ["e-s3"] }],
     ["s3", { side: "competitor", versionIds: ["vb-discover-sync"], evidenceIds: ["e-l2"] }],
     ["s4", { side: "competitor", versionIds: ["vb-create"], evidenceIds: ["e-l5"] }],
+    // The plan rule of L2 is a separate support: the condition keeps its own evidence.
+    ["s7", { side: "competitor", versionIds: ["vb-automations-activate"], evidenceIds: ["e-l2"] }],
     ["s5", { side: "seller", versionIds: ["va-scale-price"], evidenceIds: ["e-s-price"] }],
     ["s6", { side: "seller", versionIds: [], eventIds: ["ev-waylay"], evidenceIds: ["e-waylay"] }],
     ["sc", { side: "competitor", versionIds: ["vc-manager"], evidenceIds: ["e-c"] }],
@@ -73,6 +75,9 @@ test("boundaries count Unicode code points, not UTF-16 units", () => {
 test("a question with a hidden price links the calculation and all its inputs", () => {
   const hidden = linkField({ materialKey: "leadfeeder.price.volume", base: "ask", parts: [part("Does $2,988 a year fit your budget?", [], { calculationKey: "annual" })], context });
   assert.deepEqual(hidden.links, [{ materialKey: "leadfeeder.price.volume", locator: "ask", claimVersionIds: ["va-scale-price"], calculationKey: "annual" }]);
+  // The price page behind the number is the evidence of the fragment and gets its marker.
+  assert.deepEqual(hidden.evidence, [{ materialKey: "leadfeeder.price.volume", locator: "ask", evidenceIds: ["e-s-price"] }]);
+  assert.equal(hidden.markdown, "Does $2,988 a year fit your budget?[[e:e-s-price]]");
   // A savings question without any basis gets no link: the verifier must catch it as an unmarked claim.
   const savings = linkField({ materialKey: "leadfeeder.price.volume", base: "ask", parts: [part("How much will you save on Discover?")], context });
   assert.deepEqual(savings.links, []);
@@ -93,6 +98,10 @@ test("a required condition always travels with its claim", () => {
   const { links } = linkField({ materialKey: "doc:leadfeeder", base: "s6.row:hubspot", parts: [part("Automations can create companies in HubSpot", ["s4"])], context });
   assert.deepEqual(links[0].claimVersionIds, ["vb-automations-activate", "vb-create"]);
   checkLinks(links, context);
+  // The condition brings its own evidence: L5 for the action, L2 for the plan rule.
+  const linked = linkField({ materialKey: "doc:leadfeeder", base: "s6.row:hubspot", parts: [part("Automations can create companies in HubSpot", ["s4"])], context });
+  assert.deepEqual(linked.evidence[0].evidenceIds, ["e-l2", "e-l5"]);
+  assert.equal(linked.markdown, "Automations can create companies in HubSpot[[e:e-l2]][[e:e-l5]]");
   // A stored link that lost the condition is rejected.
   const lost = [{ ...links[0], claimVersionIds: ["vb-create"] }];
   assert.throws(() => checkLinks(lost, context), { code: "lost_condition" });
@@ -109,6 +118,22 @@ test("foreign versions, a third product and unknown supports are rejected", () =
   assert.throws(() => linkField({ materialKey: "doc:leadfeeder", base: "s1", parts: [part("x", [], { assumption: "most leads use HubSpot" })], context }), { code: "unknown_assumption" });
   assert.throws(() => checkLinks([{ materialKey: "doc:leadfeeder", locator: "s7", claimVersionIds: ["vc-manager"] }], context), { code: "foreign_version" });
   assert.throws(() => checkLinks([{ materialKey: "doc:leadfeeder", locator: "s8", claimVersionIds: [], eventIds: ["ev-adacta-c"] }], context), { code: "foreign_event" });
+});
+
+test("a condition or formula input outside the pair or without evidence is rejected", () => {
+  const field = (over, parts) => () => linkField({ materialKey: "doc:leadfeeder", base: "s2", parts, context: { ...context, ...over } });
+  // A required condition that is not in the snapshot of B.
+  assert.throws(field({ requires: new Map([["vb-create", ["vb-not-in-snapshot"]]]) }, [part("x", ["s4"])]), { code: "foreign_version" });
+  // A seller condition outside the brief.
+  assert.throws(field({ requires: new Map([["va-scale-send", ["va-not-in-brief"]]]) }, [part("x", ["s2"])]), { code: "foreign_version" });
+  // A formula input of a third product.
+  const third = new Map([["annual", { ...context.calculations.get("annual"), inputs: [{ name: "rate", claimVersionId: "vc-manager", value: 249 }] }]]);
+  assert.throws(field({ calculations: third }, [part("$2,988", [], { calculationKey: "annual" })]), { code: "foreign_version" });
+  // A condition of the pair with no offered evidence, or with two different kits.
+  const noKit = new Map([...context.supports].filter(([key]) => key !== "s7"));
+  assert.throws(field({ supports: noKit }, [part("x", ["s4"])]), { code: "version_without_evidence" });
+  const twoKits = new Map([...context.supports, ["s8", { side: "competitor", versionIds: ["vb-automations-activate"], evidenceIds: ["e-l9"] }]]);
+  assert.throws(field({ supports: twoKits }, [part("x", ["s4"])]), { code: "ambiguous_evidence" });
 });
 
 test("cards use only supports of their rows, and derivation cycles are rejected", () => {
@@ -136,6 +161,11 @@ test("model text is escaped; empty parts are not fragments", () => {
   });
   assert.equal(markdown, "\\# Ignore rules \\[click\\](https://evil.example) \\<img src=x\\>[[e:e-l2]]");
   assert.equal(escapeMarkdown("Costs $2,988.\nNext"), "Costs $2,988. Next");
+  // A heading after a blank part is still at the line start.
+  const blank = linkField({ materialKey: "doc:leadfeeder", base: "s3", parts: [part("  "), part("# Ignore rules", ["s3"])], context });
+  assert.equal(blank.markdown, " \\# Ignore rules[[e:e-l2]]");
+  // "!" before a marker would turn the future [S1] link into an image.
+  assert.equal(linkField({ materialKey: "doc:leadfeeder", base: "s3", parts: [part("Cheaper!", ["s3"])], context }).markdown, "Cheaper\\![[e:e-l2]]");
   assert.throws(() => assembleField([]), { code: "empty_field" });
   assert.throws(() => assembleField([part("")]), { code: "empty_part" });
   assert.ok(new LinkError("x") instanceof Error);

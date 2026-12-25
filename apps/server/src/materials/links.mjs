@@ -35,6 +35,20 @@ function withRequirements(versionIds, requires) {
   return [...result];
 }
 
+const pairVersions = (context) => new Set([...(context.allowed.seller ?? []), ...(context.allowed.competitor ?? [])]);
+
+// Evidence of a version the model did not cite itself (a required condition or a
+// formula input): the one kit the server offered for it. None or several — error.
+function evidenceOfVersion(versionId, context, where) {
+  const kits = new Set();
+  for (const support of context.supports.values()) {
+    if ((support.versionIds ?? []).includes(versionId) && (support.evidenceIds ?? []).length > 0) kits.add(JSON.stringify(sorted(support.evidenceIds)));
+  }
+  if (kits.size === 0) throw new LinkError("version_without_evidence", { where, versionId });
+  if (kits.size > 1) throw new LinkError("ambiguous_evidence", { where, versionId });
+  return JSON.parse([...kits][0]);
+}
+
 function linkOfPart(part, context, where) {
   const versionIds = [];
   const eventIds = [];
@@ -52,6 +66,7 @@ function linkOfPart(part, context, where) {
     }
     evidenceIds.push(...(support.evidenceIds ?? []));
   }
+  const cited = new Set(versionIds);
   let calculationKey;
   if (part.calculationKey !== "") {
     const calculation = context.calculations?.get(part.calculationKey);
@@ -65,8 +80,16 @@ function linkOfPart(part, context, where) {
     assumption = context.assumptions?.get(part.assumption);
     if (!assumption) throw new LinkError("unknown_assumption", { where, key: part.assumption });
   }
+  // Required conditions and formula inputs travel with the part: same pair, own evidence.
+  const claimVersionIds = withRequirements(versionIds, context.requires);
+  const pair = pairVersions(context);
+  for (const versionId of claimVersionIds) {
+    if (cited.has(versionId)) continue;
+    if (!pair.has(versionId)) throw new LinkError("foreign_version", { where, versionId });
+    evidenceIds.push(...evidenceOfVersion(versionId, context, where));
+  }
   return {
-    claimVersionIds: sorted(withRequirements(versionIds, context.requires)),
+    claimVersionIds: sorted(claimVersionIds),
     eventIds: sorted(eventIds),
     evidenceIds: sorted(evidenceIds),
     calculationKey,
@@ -93,7 +116,7 @@ export function linkField({ materialKey, base, parts, context }) {
     });
     evidence.push({ materialKey, locator, evidenceIds: link.evidenceIds });
   }
-  const markdown = renderWithMarkers(text, spans, (part) => byIndex.get(spans.find((span) => span.part === part).index)?.evidenceIds ?? []);
+  const markdown = renderWithMarkers(text, spans, (span) => byIndex.get(span.index)?.evidenceIds ?? []);
   return { text, spans, markdown, links, evidence };
 }
 
@@ -127,7 +150,7 @@ export function checkDerivedParts(parts, allowed, where) {
 
 // Re-check stored links: versions on the pair's sides, required conditions present.
 export function checkLinks(links, context) {
-  const all = new Set([...(context.allowed.seller ?? []), ...(context.allowed.competitor ?? [])]);
+  const all = pairVersions(context);
   for (const link of links) {
     const where = `${link.materialKey} ${link.locator}`;
     for (const versionId of link.claimVersionIds) if (!all.has(versionId)) throw new LinkError("foreign_version", { where, versionId });

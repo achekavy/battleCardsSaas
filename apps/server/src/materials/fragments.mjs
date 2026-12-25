@@ -54,7 +54,7 @@ export function parseLocator(locator, text) {
 export function escapeMarkdown(text, { lineStart = true } = {}) {
   const inline = text
     .replace(/\s+/g, " ")
-    .replace(/[\\`*_[\]<>|~]/g, (character) => `\\${character}`);
+    .replace(/[\\`*_[\]<>|~!]/g, (character) => `\\${character}`);
   if (!lineStart) return inline;
   return inline
     .replace(/^(\s*)([#+-])/, (_, space, marker) => `${space}\\${marker}`)
@@ -62,9 +62,13 @@ export function escapeMarkdown(text, { lineStart = true } = {}) {
 }
 
 // Markdown of one assembled field with [[e:<evidenceId>]] markers after each supported span.
-export function renderWithMarkers(text, spans, evidenceOfPart) {
-  return spans.map((span) => {
-    const markers = isFactual(span.part) ? [...new Set(evidenceOfPart(span.part))].map((id) => `[[e:${id}]]`).join("") : "";
-    return `${escapeMarkdown(slice(text, span.start, span.end), { lineStart: span.index === 0 })}${markers}`;
-  }).join("");
+// A span is at the line start while everything before it is blank, so a heading
+// or list marker after a whitespace-only part is escaped too.
+export function renderWithMarkers(text, spans, evidenceOfSpan) {
+  let markdown = "";
+  for (const span of spans) {
+    const markers = isFactual(span.part) ? [...new Set(evidenceOfSpan(span))].map((id) => `[[e:${id}]]`).join("") : "";
+    markdown += `${escapeMarkdown(slice(text, span.start, span.end), { lineStart: markdown.trim() === "" })}${markers}`;
+  }
+  return markdown;
 }
