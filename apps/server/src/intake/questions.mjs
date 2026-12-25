@@ -1,0 +1,175 @@
+import { randomUUID } from "node:crypto";
+import { getPredicate, listQuestions } from "../catalog/catalog.mjs";
+import { identityKey, normalizeScope } from "../catalog/normalize.mjs";
+import { validateResearchQuestion } from "../contracts/validate.mjs";
+
+const subjectLabels = {
+  plan: "plan",
+  module: "module",
+  capability: "capability",
+  system: "system",
+  object: "object",
+  action: "action",
+  mode: "mode",
+  method: "method",
+  meter: "unit",
+  document: "document",
+  channel: "channel",
+};
+const conditionLabels = {
+  region: "region",
+  customerType: "customer type",
+  billing: "billing period",
+  currency: "currency",
+  volume: "volume",
+};
+const askSuffix = {
+  availability: " Is it available?",
+  plans: " Which plans apply?",
+  value: " What value applies?",
+  conditions: " What conditions or exceptions apply?",
+};
+const termConditions = new Set(["region", "customerType"]);
+
+export class PublicQuestionError extends Error {
+  constructor(code, field) {
+    super(`Public question rejected (${code})`);
+    this.name = "PublicQuestionError";
+    this.code = code;
+    if (field) this.field = field;
+  }
+}
+
+export function defaultQuestionAsk(entry) {
+  return entry.valueTypes.length === 1 && entry.valueTypes[0] === "availability"
+    ? "availability"
+    : "value";
+}
+
+function describe(fields, values) {
+  return Object.entries(fields).flatMap(([field, label]) =>
+    Object.hasOwn(values, field) ? [`${label} ${values[field]}`] : []);
+}
+
+// Internal records use canonical keys. Labels are supplied only for the canonical scope.
+export function makeQuestion({
+  productId, section, predicate, subject = {}, conditions = {}, ask,
+}, labels = {}) {
+  const entry = getPredicate(predicate);
+  if (!entry || entry.section !== section) throw new PublicQuestionError("unknown_predicate", "predicate");
+
+  const defaultAsk = defaultQuestionAsk(entry);
+  const actualAsk = ask ?? defaultAsk;
+  if (!Object.hasOwn(askSuffix, actualAsk)) throw new PublicQuestionError("unknown_ask", "ask");
+  const scope = [
+    ...describe(subjectLabels, labels.subject ?? {}),
+    ...describe(conditionLabels, labels.conditions ?? {}),
+  ];
+  const request = actualAsk === defaultAsk ? "" : askSuffix[actualAsk];
+  const text = `${entry.question}${request}${scope.length ? ` For ${scope.join(", ")}.` : ""}`;
+  const key = identityKey(productId, predicate, subject, conditions);
+
+  return {
+    productId, section, predicate, subject, conditions, ask: actualAsk,
+    questionKey: `${key}:${section}:${actualAsk}`,
+    text,
+  };
+}
+
+export function listInitialQuestions(productId) {
+  return listQuestions().map(({ section, predicate }) => makeQuestion({ productId, section, predicate }));
+}
+
+export function checkQuestionShape(request) {
+  try {
+    validateResearchQuestion(request);
+  } catch (error) {
+    if (error.name !== "ContractError") throw error;
+    // Contract errors must not disclose fields or values sent from a workspace.
+    throw new PublicQuestionError("invalid_shape");
+  }
+}
+
+export async function prepareResearchQuestion(request, { getTerm, getPlan, hasPublicVolume } = {}) {
+  checkQuestionShape(request);
+  const { productId, section, predicate, subject, conditions = {}, ask } = request;
+  const entry = getPredicate(predicate);
+  if (!entry || entry.section !== section) throw new PublicQuestionError("unknown_predicate", "predicate");
+  if (section === 9) throw new PublicQuestionError("computed_question", "predicate");
+  if (entry.detail && !subject.capability) throw new PublicQuestionError("missing_capability", "subject.capability");
+
+  const terms = new Map();
+  const labels = { subject: {}, conditions: {} };
+  for (const [field, value] of Object.entries(subject)) {
+    if (!entry.allowedSubject.includes(field)) {
+      throw new PublicQuestionError("unexpected_subject", `subject.${field}`);
+    }
+    if (field === "plan") {
+      const plan = await getPlan?.(productId, value);
+      if (plan?.id !== value || !plan.name?.trim()) throw new PublicQuestionError("unknown_plan", "subject.plan");
+      labels.subject.plan = plan.name;
+    } else {
+      const term = await getTerm?.(field, value);
+      if (term?.key !== value || !term.label?.trim()) {
+        throw new PublicQuestionError("unknown_term", `subject.${field}`);
+      }
+      terms.set(field, term.key);
+      labels.subject[field] = term.label;
+    }
+  }
+
+  for (const [field, value] of Object.entries(conditions)) {
+    if (!termConditions.has(field)) continue;
+    const term = await getTerm?.(field, value);
+    if (term?.key !== value || !term.label?.trim()) {
+      throw new PublicQuestionError("unknown_term", `conditions.${field}`);
+    }
+    terms.set(field, term.key);
+    labels.conditions[field] = term.label;
+  }
+
+  const scope = normalizeScope(productId, predicate, { section, subject, conditions }, {
+    resolvePlan: () => subject.plan,
+    resolveTerm: (kind) => terms.get(kind),
+  });
+  if (!scope.ok) throw new PublicQuestionError(scope.reason, scope.field);
+  for (const field of Object.keys(conditions)) {
+    const value = scope.conditions[field];
+    if (value === undefined) throw new PublicQuestionError("invalid_condition", `conditions.${field}`);
+    // A volume must come from a scale the product already publishes, never from a deal.
+    if (field === "volume" && !(await hasPublicVolume?.(productId, scope.subject.meter, value))) {
+      throw new PublicQuestionError("unknown_condition", "conditions.volume");
+    }
+    labels.conditions[field] ??= value;
+  }
+
+  return makeQuestion({
+    productId, section, predicate, subject: scope.subject, conditions: scope.conditions, ask,
+  }, labels);
+}
+
+// Insert or reuse a question by its public key. Under READ COMMITTED a concurrent insert
+// of the same key waits for the other transaction, then the follow-up SELECT sees its row.
+export async function saveQuestion(tx, question, { createId = randomUUID } = {}) {
+  const { rows } = await tx.query(`
+    INSERT INTO kb.question (id, product_id, section, predicate, subject, conditions, text, ask, question_key)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    ON CONFLICT (question_key) DO NOTHING
+    RETURNING id
+  `, [
+    createId(), question.productId, question.section, question.predicate,
+    question.subject, question.conditions, question.text, question.ask, question.questionKey,
+  ]);
+  if (rows.length) return rows[0].id;
+  const existing = await tx.query("SELECT id FROM kb.question WHERE question_key = $1", [question.questionKey]);
+  return existing.rows[0].id;
+}
+
+// Called by product registration inside its transaction.
+export async function createInitialQuestions(tx, productId, options) {
+  const ids = [];
+  for (const question of listInitialQuestions(productId)) {
+    ids.push(await saveQuestion(tx, question, options));
+  }
+  return ids;
+}
