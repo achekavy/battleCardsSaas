@@ -30,6 +30,10 @@ CREATE TABLE ws.preview_run (
     choices jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(choices) = 'array'),
     awaiting_product_ids text[] NOT NULL DEFAULT '{}' CHECK (array_position(awaiting_product_ids, NULL) IS NULL),
     awaiting_job_ids text[] NOT NULL DEFAULT '{}' CHECK (array_position(awaiting_job_ids, NULL) IS NULL),
+    -- Actions the current step must enqueue, keyed by (workspace, step, action); reset on every step.
+    actions text[] NOT NULL DEFAULT '{}' CHECK (array_position(actions, NULL) IS NULL AND (
+        cardinality(actions) = 0 OR array_to_string(actions, ',') ~ '^[a-z][a-z0-9_]*(,[a-z][a-z0-9_]*)*$'
+    )),
     timings jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(timings) = 'object'),
     reasons text[] NOT NULL DEFAULT '{}' CHECK (array_position(reasons, NULL) IS NULL),
     deferred_until timestamptz,
