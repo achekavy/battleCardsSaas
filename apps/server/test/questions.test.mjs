@@ -3,7 +3,9 @@ import test from "node:test";
 import { withTransaction } from "../src/db/pool.mjs";
 import { seedCatalogTerms } from "../src/db/terms.mjs";
 import { submitResearchQuestion } from "../src/intake/bridge.mjs";
-import { createInitialQuestions, listInitialQuestions } from "../src/intake/questions.mjs";
+import {
+  createInitialQuestions, listInitialQuestions, prepareResearchQuestion, saveQuestion,
+} from "../src/intake/questions.mjs";
 import { startTestPostgres } from "./helpers/postgres.mjs";
 
 // HubSpot, automatic company creation: the question the pair asks in the PRD example.
@@ -96,6 +98,34 @@ test("questions are created from the catalog and from public words only", async 
     assert.equal(JSON.stringify(rows).includes("workspace-b-other-key"), false);
   });
 
+  await t.test("a request blocked by an uncommitted insert of the same question gets that ID", async () => {
+    // Forces the overlap that Promise.all above only makes likely.
+    const request = { ...hubspotCompany, subject: { system: "salesforce", object: "deal", action: "update-in" } };
+    const question = await prepareResearchQuestion(request, {
+      getTerm: async (kind, key) => ({ key, label: key }),
+    });
+    const holder = await writer.connect();
+    try {
+      await holder.query("BEGIN");
+      await saveQuestion(holder, question, { createId: () => "held-by-workspace-a" });
+      const pending = submitResearchQuestion(writer, { ...request, key: "workspace-b" });
+      let blocked = false;
+      for (let i = 0; i < 400 && !blocked; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        const { rows } = await holder.query("SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted) AS blocked");
+        blocked = rows[0].blocked;
+      }
+      assert.equal(blocked, true, "the second request should wait for the first insert");
+      await holder.query("COMMIT");
+      assert.deepEqual(await pending, { questionId: "held-by-workspace-a" });
+    } catch (error) {
+      await holder.query("ROLLBACK");
+      throw error;
+    } finally {
+      holder.release();
+    }
+  });
+
   await t.test("another plan, ask or condition is another question", async () => {
     const base = await submitResearchQuestion(writer, priceQuestion);
     const pro = await submitResearchQuestion(writer, { ...priceQuestion, subject: { plan: "pro", meter: "seat" } });
@@ -129,6 +159,10 @@ test("questions are created from the catalog and from public words only", async 
       [{ ...hubspotCompany, subject: { ...hubspotCompany.subject, system: "acme-internal-crm" } }, "unknown_term"],
       [{ ...priceQuestion, conditions: { volume: "250" } }, "unknown_condition"],
       [{ ...priceQuestion, conditions: { volume: "a hundred seats" } }, "invalid_condition"],
+      // A deal's own range is not on the public scale, and the scale is tied to its unit.
+      [{ ...priceQuestion, conditions: { volume: "[1,250]" } }, "unknown_condition"],
+      [{ ...priceQuestion, subject: { plan: "starter", meter: "user" } }, "unknown_condition"],
+      [{ ...priceQuestion, conditions: { seats: "250" } }, "invalid_shape"],
       [{ ...priceQuestion, conditions: { region: "mars" } }, "unknown_term"],
       [{ ...priceQuestion, conditions: { billing: "biweekly" } }, "invalid_shape"],
       [{ ...priceQuestion, section: 3 }, "unknown_predicate"],
