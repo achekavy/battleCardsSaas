@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { normalizePublicUrl } from "../intake/public-url.mjs";
 import { createInitialQuestions } from "../intake/questions.mjs";
+import { bindAddress, IdentityDecisionError, renameProduct } from "./history.mjs";
 import { lockHosts, lookupName } from "./lookup.mjs";
 
 function normalizeName(name) {
@@ -108,7 +109,7 @@ function sectionOneCandidates(product, vendor, proofKeys) {
 // claim candidates, and mentions. recorded is the result of recordEvidence for the same batch
 // in the same transaction; prepareEvidence must get the vendor hosts from the task address.
 export async function applyIdentity(tx, batch, recorded, { createId = randomUUID } = {}) {
-  const result = { state: "unknown", products: [], mentions: [], rejected: [] };
+  const result = { state: "unknown", products: [], mentions: [], rejected: [], changes: [] };
   const { identity } = batch;
   if (!identity) {
     result.state = outcomeWithoutIdentity(batch);
@@ -157,15 +158,17 @@ export async function applyIdentity(tx, batch, recorded, { createId = randomUUID
 
   const bindings = established.flatMap(({ urls }) => urls.map((url) => ({ host: hostOf(url), pathPrefix: pathPrefix(url) })));
   await lockHosts(tx, bindings.map(({ host }) => host));
-  const vendorKey = await vendorId(tx, vendor, createId);
+  let vendorKey;
 
   for (const { product, name, urls, proof } of established) {
     const own = urls.map((url) => ({ url, host: hostOf(url), pathPrefix: pathPrefix(url) }));
     let productId;
     for (const binding of own) productId ??= await existingProduct(tx, binding, name);
+    productId ??= await continuedProduct(tx, { product, name, own, proofs, vendor, runId: batch.runId, decidedAt: proof.observedAt, createId }, result.changes);
     const created = !productId;
     if (created) {
       productId = createId();
+      vendorKey ??= await vendorId(tx, vendor, createId);
       await tx.query("INSERT INTO kb.product (id, vendor_id, name) VALUES ($1, $2, $3)", [productId, vendorKey, name]);
       await tx.query(`
         INSERT INTO kb.product_name (product_id, name, valid_from, evidence_id) VALUES ($1, $2, $3, $4)
@@ -222,4 +225,40 @@ export async function saveMentions(tx, batch, recorded, { createId = randomUUID 
     }, createId));
   }
   return { ids, rejected };
+}
+
+// Before creating a product: is this an already known one under a new name or a second address?
+// Only the explicit vendor statements accepted by the registry history (task 11) count.
+async function continuedProduct(tx, { product, name, own, proofs, vendor, runId, decidedAt, createId }, changes) {
+  for (const former of product.formerNames) {
+    for (const binding of own) {
+      const existing = await existingProduct(tx, binding, former);
+      if (!existing) continue;
+      try {
+        const decision = await renameProduct(tx, {
+          productId: existing, formerName: former, newName: name, evidence: proofs, runId, decidedAt, createId,
+        });
+        changes.push(...decision.changes);
+        return existing;
+      } catch (error) {
+        if (!(error instanceof IdentityDecisionError)) throw error;
+      }
+    }
+  }
+  const { rows: namesakes } = await tx.query(`
+    SELECT p.id FROM kb.product p JOIN kb.vendor v ON v.id = p.vendor_id
+    WHERE lower(p.name) = lower($1) AND lower(v.name) = lower($2) AND p.status <> 'merged' ORDER BY p.id
+  `, [name, vendor.name]);
+  for (const { id } of namesakes) {
+    for (const { url } of own) {
+      try {
+        const decision = await bindAddress(tx, { productId: id, url, evidence: proofs, runId, decidedAt, createId });
+        changes.push(...decision.changes);
+        return id;
+      } catch (error) {
+        if (!(error instanceof IdentityDecisionError)) throw error;
+      }
+    }
+  }
+  return undefined;
 }

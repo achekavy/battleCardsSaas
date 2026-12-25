@@ -88,9 +88,36 @@ export async function currentBindings(db, host) {
   return rows;
 }
 
+// A confirmed merge points a product to the one it duplicates; the chain is acyclic by decision.
+async function followMerges(db, productId) {
+  let id = productId;
+  for (let depth = 0; depth < 16; depth += 1) {
+    const { rows } = await db.query("SELECT merged_into_id FROM kb.product WHERE id = $1", [id]);
+    if (!rows[0]?.merged_into_id) return id;
+    id = rows[0].merged_into_id;
+  }
+  throw new Error("Merge chain too long");
+}
+
+async function canonicalCandidates(db, candidates) {
+  const seen = new Map();
+  for (const candidate of candidates) {
+    const productId = await followMerges(db, candidate.productId);
+    if (!seen.has(productId)) {
+      const { rows } = await db.query("SELECT name FROM kb.product WHERE id = $1", [productId]);
+      seen.set(productId, { ...candidate, productId, name: rows[0].name });
+    }
+  }
+  return [...seen.values()];
+}
+
 export async function lookupUrl(db, url) {
   const { hostname } = new URL(normalizePublicUrl(url, { external: false }));
-  return resolveDomainBindings(url, await currentBindings(db, hostname));
+  const result = resolveDomainBindings(url, await currentBindings(db, hostname));
+  if (result.state === "found") return { state: "found", productId: await followMerges(db, result.productId) };
+  if (result.state !== "candidates") return result;
+  const candidates = await canonicalCandidates(db, result.candidates);
+  return candidates.length === 1 ? { state: "found", productId: candidates[0].productId } : { state: "candidates", candidates };
 }
 
 // A name, a former name or a mention only gives candidates; it never resolves on its own.
@@ -103,7 +130,8 @@ export async function lookupName(db, name) {
     ORDER BY p.name, p.id
   `, [name.normalize("NFKC").trim().replace(/\s+/gu, " ")]);
   if (!rows.length) return { state: "unknown" };
-  return { state: "candidates", candidates: rows.map(({ product_id: productId, name: current }) => ({ productId, name: current })) };
+  const candidates = await canonicalCandidates(db, rows.map(({ product_id: productId, name: current }) => ({ productId, name: current })));
+  return { state: "candidates", candidates };
 }
 
 // "Build it ourselves" and "keep as is" are buyer choices, not vendors.

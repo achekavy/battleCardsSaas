@@ -1,0 +1,203 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { withTransaction } from "../src/db/pool.mjs";
+import { seedCatalogTerms } from "../src/db/terms.mjs";
+import { prepareEvidence, recordEvidence } from "../src/intake/evidence.mjs";
+import {
+  bindAddress, closeProduct, identityAt, mergeProducts, renameProduct, unmergeProducts,
+} from "../src/registry/history.mjs";
+import { applyIdentity } from "../src/registry/identify.mjs";
+import { lookupName, lookupUrl } from "../src/registry/lookup.mjs";
+import { startTestPostgres } from "./helpers/postgres.mjs";
+import { buildBatch, expected, fixturePages } from "./helpers/intake.mjs";
+
+const lookup = async () => [{ address: "93.184.216.34", family: 4 }];
+
+// Pages and quotes of task 1 recorded in one transaction; returns verified evidence by key.
+async function withEvidence(writer, { pageKeys, evidenceKeys, vendorHosts, identity }, work) {
+  const pages = pageKeys.map((key) => (typeof key === "string" ? fixturePages[key] : key));
+  const quotes = evidenceKeys.map((key) => (typeof key === "string"
+    ? { key, page: pageKeys.indexOf(expected.evidence[key].page), quote: expected.evidence[key].quote, materialType: "about" }
+    : key));
+  const { batch, run } = buildBatch({ productId: undefined, pages, quotes });
+  delete batch.productId;
+  if (identity) {
+    batch.identity = identity;
+    run.task = { taskId: batch.taskId, mode: "identify", target: { url: pages[0].url } };
+  }
+  const prepared = await prepareEvidence(batch, run, { lookup, vendorHosts });
+  return withTransaction(writer, async (tx) => {
+    const recorded = await recordEvidence(tx, prepared);
+    assert.deepEqual(recorded.rejected, []);
+    const evidence = Object.fromEntries([...recorded.evidence].map(([key, item]) => [key, item]));
+    return work(tx, { batch, recorded, evidence, runId: batch.runId });
+  });
+}
+
+const product = (name, urls, extra = {}) => ({ name, formerNames: [], urls, buyer: "", job: "", isMain: false, ...extra });
+
+async function register(writer, { pageKey, evidenceKey, name, url, vendor = "Northstar Software", domain = "northstar.example.com" }) {
+  return withEvidence(writer, {
+    pageKeys: [pageKey], evidenceKeys: [evidenceKey], vendorHosts: [new URL(url).hostname],
+    identity: {
+      vendor: { name: vendor, domain }, verdict: "one_product", evidenceKeys: [evidenceKey.key ?? evidenceKey], products: [product(name, [url])],
+    },
+  }, async (tx, { batch, recorded }) => {
+    const result = await applyIdentity(tx, batch, recorded);
+    assert.equal(result.state, "registered", name);
+    return result.products[0].productId;
+  });
+}
+
+test("identity history keeps one product through renames, addresses, closure and corrections", async (t) => {
+  const { pools } = await startTestPostgres(t);
+  const writer = pools.kb_writer;
+  await seedCatalogTerms(writer);
+  const count = async (sql) => (await writer.query(sql)).rows[0].n;
+
+  const platform = await register(writer, { pageKey: "platform", evidenceKey: "initialPlatform", name: "Northstar Router", url: "https://northstar.example.com/relay" });
+  const homonym = await register(writer, {
+    pageKey: "homonym", evidenceKey: "homonym", name: "Relay", url: "https://evergreen.example.net/relay",
+    vendor: "Evergreen Studio", domain: "evergreen.example.net",
+  });
+  const classic = await register(writer, {
+    pageKey: "classic", evidenceKey: "classic", name: "Relay Classic", url: "https://classic.example.org/", domain: "classic.example.org",
+  });
+  const flowPage = { ...fixturePages.successor };
+  const flow = await register(writer, {
+    pageKey: flowPage, evidenceKey: { key: "flow", page: 0, quote: "Northstar Flow is Northstar Software's separate inbound routing product for sales teams.", materialType: "about" },
+    name: "Northstar Flow", url: "https://northstar.example.com/flow",
+  });
+
+  await t.test("a documented rename continues the same product and keeps the former name", async () => {
+    const decision = await withEvidence(writer, { pageKeys: ["rename"], evidenceKeys: ["rename"], vendorHosts: ["northstar.example.com"] },
+      (tx, { evidence, runId }) => renameProduct(tx, {
+        productId: platform, formerName: "Northstar Router", newName: "Relay", effectiveFrom: "2026-02-28",
+        evidence: [evidence.rename], runId, decidedAt: "2026-02-28T09:05:00Z",
+      }));
+    assert.equal(decision.repeated, false);
+    assert.deepEqual(decision.changes.map(({ kind, productId }) => [kind, productId]), [["identity_changed", platform]]);
+    for (const { asOf, name } of expected.identity.nameHistory) {
+      assert.equal((await identityAt(writer, platform, `${asOf}T12:00:00Z`)).name, name, asOf);
+    }
+    assert.deepEqual((await identityAt(writer, platform, "2026-03-01T00:00:00Z")).formerNames, ["Northstar Router"]);
+    assert.deepEqual((await lookupName(writer, "Northstar Router")).candidates.map(({ productId }) => productId), [platform]);
+    const byName = await lookupName(writer, "Relay");
+    assert.deepEqual(byName.candidates.map(({ productId }) => productId).sort(), [platform, homonym].sort());
+    // Repeating the decision transfers nothing.
+    const again = await withEvidence(writer, { pageKeys: ["rename"], evidenceKeys: ["rename"], vendorHosts: ["northstar.example.com"] },
+      (tx, { evidence, runId }) => renameProduct(tx, {
+        productId: platform, formerName: "Northstar Router", newName: "Relay", effectiveFrom: "2026-02-28",
+        evidence: [evidence.rename], runId, decidedAt: "2026-02-28T09:06:00Z",
+      }));
+    assert.equal(again.repeated, true);
+    assert.equal(await count("SELECT count(*)::int AS n FROM kb.identity_decision WHERE kind = 'rename'"), 1);
+  });
+
+  await t.test("a second official site leads to the same ID; a redirect does not", async () => {
+    const decision = await withEvidence(writer, { pageKeys: ["secondDomain"], evidenceKeys: ["secondDomain"], vendorHosts: ["relay.example.org"] },
+      (tx, { evidence, runId }) => bindAddress(tx, {
+        productId: platform, url: "https://relay.example.org/", evidence: [evidence.secondDomain], runId, decidedAt: "2026-02-28T09:10:00Z",
+      }));
+    assert.equal(decision.repeated, false);
+    for (const { input, product: key, candidates } of expected.identity.lookup.filter(({ input }) => input.startsWith("https://relay"))) {
+      assert.deepEqual(await lookupUrl(writer, input), { state: "found", productId: key === "platform" ? platform : null }, input);
+      assert.equal(candidates, undefined);
+    }
+    await assert.rejects(withEvidence(writer, {
+      pageKeys: ["redirect"], evidenceKeys: [{ key: "r", page: 0, quote: fixturePages.redirect.text, materialType: "about", authorType: "other" }],
+      vendorHosts: ["evergreen.example.net"],
+    }, (tx, { evidence, runId }) => bindAddress(tx, {
+      productId: platform, url: fixturePages.redirect.url, evidence: [evidence.r], runId, decidedAt: "2026-03-09T10:00:00Z",
+    })), { code: "address_not_supported" });
+    assert.deepEqual(await lookupUrl(writer, fixturePages.redirect.url), { state: "unknown" });
+  });
+
+  await t.test("closure keeps the vendor's date; the successor gets no terms", async () => {
+    await writer.query("INSERT INTO kb.plan (id, product_id, name) VALUES ('relay-starter', $1, 'Starter')", [platform]);
+    await writer.query(`
+      INSERT INTO kb.claim (id, product_id, section, predicate, subject, conditions, identity_key)
+      VALUES ('relay-price', $1, 2, 'plan.price', '{"plan":"relay-starter"}', '{}', 'relay-price-key')
+    `, [platform]);
+    const decision = await withEvidence(writer, { pageKeys: ["closure"], evidenceKeys: ["closure", "successor"], vendorHosts: ["northstar.example.com"] },
+      (tx, { evidence, runId }) => closeProduct(tx, {
+        productId: platform, effectiveFrom: expected.identity.closure.effectiveFrom, successorId: flow,
+        evidence: [evidence.closure, evidence.successor], runId, decidedAt: "2026-03-22T09:05:00Z",
+      }));
+    assert.deepEqual(decision.changes.map(({ productId }) => productId).sort(), [platform, flow].sort());
+    const { rows: [closed] } = await writer.query("SELECT status, closed_at, successor_id FROM kb.product WHERE id = $1", [platform]);
+    assert.deepEqual(closed, { status: "closed", closed_at: expected.identity.closure.effectiveFrom, successor_id: flow });
+    assert.equal(expected.identity.closure.carriesTerms, false);
+    assert.equal(await count(`SELECT count(*)::int AS n FROM kb.plan WHERE product_id = '${flow}'`), 0);
+    assert.equal(await count(`SELECT count(*)::int AS n FROM kb.claim WHERE product_id = '${flow}'`), 0);
+    assert.deepEqual(decision.affected.claimIds, ["relay-price"]);
+  });
+
+  await t.test("a mistaken merge is reversed with the list of what it touched", async () => {
+    await writer.query(`
+      INSERT INTO kb.claim (id, product_id, section, predicate, subject, conditions, identity_key)
+      VALUES ('classic-name', $1, 1, 'product.name', '{}', '{}', 'classic-name-key')
+    `, [classic]);
+    const bindingsBefore = (await writer.query("SELECT * FROM kb.product_domain WHERE product_id = $1", [classic])).rows;
+    const merge = await withEvidence(writer, { pageKeys: ["mistakenListing"], evidenceKeys: ["mistakenListing"], vendorHosts: ["northstar.example.com"] },
+      (tx, { evidence, runId }) => mergeProducts(tx, {
+        sourceId: classic, targetId: platform, evidence: [evidence.mistakenListing], runId, decidedAt: "2026-03-18T09:05:00Z",
+      }));
+    assert.deepEqual(merge.affected.claimIds.sort(), ["classic-name", "relay-price"]);
+    assert.deepEqual(await lookupUrl(writer, "https://classic.example.org/"), { state: "found", productId: platform });
+    assert.equal((await identityAt(writer, classic, "2026-03-18T12:00:00Z")).mergedInto, platform);
+    // A merge back would make a cycle.
+    await assert.rejects(withEvidence(writer, { pageKeys: ["mistakenListing"], evidenceKeys: ["mistakenListing"], vendorHosts: ["northstar.example.com"] },
+      (tx, { evidence, runId }) => mergeProducts(tx, {
+        sourceId: platform, targetId: classic, evidence: [evidence.mistakenListing], runId, decidedAt: "2026-03-18T09:06:00Z",
+      })), { code: "merge_cycle" });
+
+    const split = await withEvidence(writer, { pageKeys: ["listingCorrection"], evidenceKeys: ["listingCorrection"], vendorHosts: ["northstar.example.com"] },
+      (tx, { evidence, runId }) => unmergeProducts(tx, {
+        sourceId: classic, targetId: platform, evidence: [evidence.listingCorrection], runId, decidedAt: "2026-03-19T09:05:00Z",
+      }));
+    assert.deepEqual(split.affected.claimIds.sort(), ["classic-name", "relay-price"]);
+    assert.deepEqual(await lookupUrl(writer, "https://classic.example.org/"), { state: "found", productId: classic });
+    assert.equal((await identityAt(writer, classic, "2026-03-18T12:00:00Z")).mergedInto, platform);
+    assert.equal((await identityAt(writer, classic, "2026-03-19T12:00:00Z")).mergedInto, null);
+    assert.equal(expected.identity.correction.automaticallyCopyFacts, false);
+    assert.equal(await count(`SELECT count(*)::int AS n FROM kb.claim WHERE product_id = '${classic}'`), 1);
+    assert.deepEqual((await writer.query("SELECT * FROM kb.product_domain WHERE product_id = $1", [classic])).rows, bindingsBefore);
+    assert.equal((await writer.query("SELECT status FROM kb.product WHERE id = $1", [classic])).rows[0].status, "active");
+  });
+
+  await t.test("unproven or ambiguous bindings are refused", async () => {
+    await assert.rejects(withEvidence(writer, { pageKeys: ["homonym"], evidenceKeys: ["homonym"], vendorHosts: ["evergreen.example.net"] },
+      (tx, { evidence, runId }) => bindAddress(tx, {
+        productId: platform, url: "https://evergreen.example.net/relay", evidence: [evidence.homonym], runId, decidedAt: "2026-03-20T00:00:00Z",
+      })), { code: "address_not_supported" });
+    await assert.rejects(withEvidence(writer, { pageKeys: ["rename"], evidenceKeys: ["rename"], vendorHosts: ["northstar.example.com"] },
+      (tx, { evidence, runId }) => renameProduct(tx, {
+        productId: homonym, formerName: "Northstar Router", newName: "Relay Next", evidence: [evidence.rename], runId, decidedAt: "2026-03-20T00:00:00Z",
+      })), { code: "rename_not_supported" });
+    await assert.rejects(withEvidence(writer, { pageKeys: ["classic"], evidenceKeys: ["classic"], vendorHosts: ["classic.example.org"] },
+      (tx, { evidence, runId }) => mergeProducts(tx, {
+        sourceId: classic, targetId: platform, evidence: [evidence.classic], runId, decidedAt: "2026-03-20T00:00:00Z",
+      })), { code: "merge_not_supported" });
+    assert.notEqual(platform, homonym);
+  });
+
+  await t.test("identify continues a known product named in its own page as formerly something else", async () => {
+    const old = await register(writer, {
+      pageKey: { url: "https://beacon.example.org/", readAt: "2026-03-01T09:00:00Z", text: "Beacon Old routes support tickets." },
+      evidenceKey: { key: "old", page: 0, quote: "Beacon Old routes support tickets.", materialType: "about" },
+      name: "Beacon Old", url: "https://beacon.example.org/", vendor: "Beacon", domain: "beacon.example.org",
+    });
+    const page = { url: "https://beacon.example.org/", readAt: "2026-04-01T09:00:00Z", text: "Beacon Desk, formerly Beacon Old, routes support tickets." };
+    const result = await withEvidence(writer, {
+      pageKeys: [page], evidenceKeys: [{ key: "new", page: 0, quote: page.text, materialType: "about" }], vendorHosts: ["beacon.example.org"],
+      identity: {
+        vendor: { name: "Beacon", domain: "beacon.example.org" }, verdict: "one_product", evidenceKeys: ["new"],
+        products: [product("Beacon Desk", ["https://beacon.example.org/"], { formerNames: ["Beacon Old"] })],
+      },
+    }, (tx, { batch, recorded }) => applyIdentity(tx, batch, recorded));
+    assert.deepEqual(result.products.map(({ productId, created }) => [productId, created]), [[old, false]]);
+    assert.deepEqual(result.changes.map(({ kind }) => kind), ["identity_changed"]);
+    assert.equal((await writer.query("SELECT name FROM kb.product WHERE id = $1", [old])).rows[0].name, "Beacon Desk");
+  });
+});
