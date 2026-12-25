@@ -1,3 +1,4 @@
+import Anthropic from "@anthropic-ai/sdk";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -171,8 +172,23 @@ test("a broken connection or unknown usage blocks paid retries until reconciled"
   await rejectsWith(noUsage.promise, "usage_unavailable");
   assert.equal(noUsage.unknown[0].error, "usage_unavailable");
 
-  const searched = call("pair", fakeClient(textReply(JSON.stringify(fixtures.responses.pair), "end_turn", { ...fixtures.usage, server_tool_use: { web_search_requests: 1 } })));
-  await rejectsWith(searched.promise, "usage_unavailable");
+  // A search is impossible without tools; if the provider reports one, the known cost is
+  // still recorded as a real answer, and the answer itself is rejected.
+  const searchedBudget = createBudget(5);
+  const searched = call("pair", fakeClient(textReply(JSON.stringify(fixtures.responses.pair), "end_turn", { ...fixtures.usage, server_tool_use: { web_search_requests: 1 } })), { budget: searchedBudget });
+  await rejectsWith(searched.promise, "tool_use");
+  assert.equal(searched.usage.length, 1);
+  assert.equal(searched.usage[0].record.searches, 1);
+  assert.ok(Math.abs(searched.usage[0].record.costUsd - (fixtures.expectedCostUsd + 0.01)) < 1e-12);
+  assert.equal(searched.unknown.length, 0);
+  assert.equal(searchedBudget.state.unknownCalls, 0);
+
+  // Cancelled before sending: nothing is reserved and paid calls stay possible.
+  const cancelledBudget = createBudget(5);
+  const cancelled = fakeClient(new Error("must not be sent"));
+  await rejectsWith(call("pair", cancelled, { budget: cancelledBudget, signal: AbortSignal.abort() }).promise, "request_aborted");
+  assert.equal(cancelled.calls.length, 0);
+  assert.deepEqual([cancelledBudget.state.spentUsd, cancelledBudget.state.reservedUsd, cancelledBudget.state.unknownCalls], [0, 0, 0]);
 
   const slow = fakeClient((request, { signal }) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason))));
   await rejectsWith(call("pair", slow, { settings: { ...settings, timeoutMs: 20 } }).promise, "deadline_exceeded");
@@ -180,16 +196,50 @@ test("a broken connection or unknown usage blocks paid retries until reconciled"
 
 test("nothing is paid without explicit settings, and private fields never reach the model", async () => {
   const client = fakeClient(new Error("must not be sent"));
-  for (const broken of [undefined, { ...settings, model: "" }, { ...settings, tariff: undefined }, { ...settings, timeoutMs: 0 }, { ...settings, maxTokens: 1.5 }, { ...settings, tariff: { ...fixtures.tariff, effectiveOn: "2027-01-01" } }]) {
+  for (const broken of [undefined, { ...settings, model: "" }, { ...settings, tariff: undefined }, { ...settings, tariff: { ...fixtures.tariff, outputUsdPerMillion: undefined } }, { ...settings, timeoutMs: 0 }, { ...settings, maxTokens: 1.5 }, { ...settings, tariff: { ...fixtures.tariff, effectiveOn: "2027-01-01" } }]) {
     await rejectsWith(call("pair", client, { settings: broken }).promise, "not_configured");
   }
   await rejectsWith(call("pair", client, { budget: null }).promise, "not_configured");
   await rejectsWith(call("pair", { messages: {} }).promise, "not_configured");
 
-  for (const leak of [{ workspaceId: "ws-1" }, { supports: [{ key: "k1", note: "CEO prefers us" }] }, { nested: { jobId: "job-7" } }]) {
+  for (const leak of [{ workspaceId: "ws-1" }, { supports: [{ key: "k1", note: "CEO prefers us" }] }, { nested: { jobId: "job-7" } }, { seller: { name: "Alpha", ref: "ws-1" } }, { competitor: { name: "Rival", ref: "job-7" } }]) {
     const result = call("pair", client, { input: { ...fixtures.inputs.pair, ...leak } });
     await rejectsWith(result.promise, "forbidden_input");
   }
   assert.equal(client.calls.length, 0);
   await assert.rejects(call("research", client).promise, /Unknown pair stage/);
+});
+
+// The real SDK with a stand-in fetch: no network and no key, but its own retry
+// and timeout logic runs exactly as in a paid run.
+function sdkClient(status, body) {
+  const requests = [];
+  const client = new Anthropic({
+    apiKey: "test-only",
+    fetch: async (url, init) => {
+      requests.push(JSON.parse(init.body));
+      return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    },
+  });
+  return { client, requests };
+}
+
+test("the real SDK sends one request without retries, even for a long answer", async () => {
+  // Without an explicit timeout the SDK refuses non-streaming requests over ~21k output tokens
+  // before sending, which would look like a lost call and block the budget.
+  const ok = sdkClient(200, textReply(JSON.stringify(fixtures.responses.pair)));
+  const budget = createBudget(5);
+  const long = call("pair", ok.client, { budget, settings: { ...settings, maxTokens: 32000 } });
+  const { record } = await long.promise;
+  assert.equal(ok.requests.length, 1);
+  assert.equal(ok.requests[0].max_tokens, 32000);
+  assert.ok(!("tools" in ok.requests[0]));
+  assert.equal(record.purpose, "build");
+  assert.equal(budget.state.unknownCalls, 0);
+
+  const overloaded = sdkClient(529, { type: "error", error: { type: "overloaded_error", message: "Overloaded" } });
+  const failed = call("pair", overloaded.client);
+  await rejectsWith(failed.promise, "transport_error");
+  assert.equal(overloaded.requests.length, 1, "no hidden SDK retry");
+  assert.equal(failed.unknown.length, 1);
 });

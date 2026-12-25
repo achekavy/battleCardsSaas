@@ -91,9 +91,11 @@ export function createBudget(limitUsd) {
   };
 }
 
-// Tokens never exceed UTF-8 bytes, so bytes give an upper bound for input.
-function worstCaseUsd({ system, content, maxTokens, tariff }) {
-  const inputTokens = Buffer.byteLength(system, "utf8") + Buffer.byteLength(content, "utf8");
+// Tokens never exceed UTF-8 bytes, so the bytes of the instruction, the input
+// and the output schema bound the prompt. Counting them again as a cache write
+// leaves room for the provider's fixed wrapper around structured output.
+function worstCaseUsd({ system, content, schema, maxTokens, tariff }) {
+  const inputTokens = [system, content, JSON.stringify(schema)].reduce((sum, text) => sum + Buffer.byteLength(text, "utf8"), 0);
   return costUsd({ inputTokens, outputTokens: maxTokens, cacheReadTokens: 0, cacheWriteTokens: inputTokens }, tariff, 0);
 }
 
@@ -117,7 +119,11 @@ export async function callPairStage({
       !Number.isSafeInteger(settings.timeoutMs) || settings.timeoutMs < 1 || !settings.tariff) {
     throw new PairCallError("not_configured");
   }
-  validateTariff(settings.tariff);
+  try {
+    validateTariff(settings.tariff);
+  } catch {
+    throw new PairCallError("not_configured");
+  }
   if (settings.tariff.effectiveOn > new Date(now()).toISOString().slice(0, 10)) throw new PairCallError("not_configured");
   if (typeof client?.messages?.create !== "function") throw new PairCallError("not_configured");
   if (!budget) throw new PairCallError("not_configured");
@@ -130,25 +136,33 @@ export async function callPairStage({
 
   const system = getInstruction(stage);
   const content = JSON.stringify(input);
+  // The workspace and job must not reach the model under any other key either.
+  if (content.includes(workspaceId) || content.includes(jobId)) throw new PairCallError("forbidden_input", { path: "" });
+  const schema = getModelSchema(stage);
   const request = {
     model: settings.model,
     max_tokens: settings.maxTokens,
     system,
     messages: [{ role: "user", content }],
-    output_config: { format: { type: "json_schema", schema: getModelSchema(stage) } },
+    output_config: { format: { type: "json_schema", schema } },
   };
 
-  const reservation = budget.reserve(worstCaseUsd({ system, content, maxTokens: settings.maxTokens, tariff: settings.tariff }));
+  // An operation cancelled before sending costs nothing and must not block the budget.
+  if (signal?.aborted) throw new PairCallError("request_aborted");
+  const reservation = budget.reserve(worstCaseUsd({ system, content, schema, maxTokens: settings.maxTokens, tariff: settings.tariff }));
   const callId = createCallId();
   const timeout = AbortSignal.timeout(settings.timeoutMs);
   const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
 
   let message;
   try {
-    message = await client.messages.create(request, { signal: combined, maxRetries: 0 });
-  } catch {
+    // An explicit SDK timeout replaces its 10-minute default and its refusal to
+    // send a long non-streaming request; our signal still enforces the limit.
+    message = await client.messages.create(request, { signal: combined, timeout: settings.timeoutMs, maxRetries: 0 });
+  } catch (failure) {
     budget.unknown(reservation);
-    const error = timeout.aborted ? "deadline_exceeded" : signal?.aborted ? "request_aborted" : "transport_error";
+    const expired = timeout.aborted || failure?.name === "APIConnectionTimeoutError";
+    const error = expired ? "deadline_exceeded" : signal?.aborted ? "request_aborted" : "transport_error";
     await onUnknownUsage({ callId, at: new Date(now()).toISOString(), error, purpose, jobId, workspaceId });
     throw new PairCallError(error, { callId, reservation });
   }
@@ -157,7 +171,6 @@ export async function callPairStage({
   try {
     record = buildUsageRecord({ response: message, at: now(), purpose, model: settings.model, jobId, productId, tariff: settings.tariff });
     record = validateUsageRecord({ ...record, workspaceId });
-    if (record.searches !== 0 || record.fetches !== 0) throw new Error("tools were used");
   } catch {
     budget.unknown(reservation);
     await onUnknownUsage({ callId, at: new Date(now()).toISOString(), error: "usage_unavailable", purpose, jobId, workspaceId });
@@ -165,6 +178,10 @@ export async function callPairStage({
   }
   budget.settle(reservation, record.costUsd);
   await onUsage({ callId, record });
+
+  // No tools are offered, so any search or fetch is a provider-side violation:
+  // the known cost is recorded above, the answer is not used.
+  if (record.searches !== 0 || record.fetches !== 0) throw new PairCallError("tool_use", { callId, record });
 
   if (message.stop_reason === "refusal" || message.stop_reason === "max_tokens") {
     throw new PairCallError(message.stop_reason, { callId, record });
