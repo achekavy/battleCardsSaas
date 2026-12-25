@@ -10,12 +10,12 @@
     "a.pricing": {
       "url": "https://snitcher.example.com/pricing",
       "readAt": "2026-12-21T09:05:00Z",
-      "text": "Starter costs $49 per month billed annually for up to 1,200 identified companies per year. Scale costs $199 per month billed annually for up to 9,000 identified companies per year. Scale costs $249 per month billed annually for up to 12,000 identified companies per year. Prices are fixed for each tier. Annual plans run for 12 months. Every plan includes 1,200 credits per year for email, phone and AI actions. A company is counted once per calendar month."
+      "text": "Starter costs $49 per month billed annually for up to 1,200 identified companies per year. Scale costs $199 per month billed annually for up to 9,000 identified companies per year. Scale costs $249 per month billed annually for up to 12,000 identified companies per year. Prices are fixed for each tier. Annual plans run for 12 months. Every plan includes 1,200 credits per year for email, phone and AI actions. A company is counted once per calendar month. The IP-to-company API is a separate product with its own quote."
     },
     "a.trial": {
       "url": "https://snitcher.example.com/pricing/trial",
       "readAt": "2026-12-21T09:10:00Z",
-      "text": "Every new workspace starts a 14-day trial of Pro. When the trial ends without a subscription, the workspace is paused."
+      "text": "Every new workspace starts a 14-day trial of Pro. When the trial ends without a subscription, the workspace is paused. Snitcher has no free plan."
     },
     "a.terms": {
       "url": "https://snitcher.example.com/legal/terms",
@@ -70,7 +70,7 @@
     "b.pricing": {
       "url": "https://leadfeeder.example.com/pricing",
       "readAt": "2026-12-22T08:05:00Z",
-      "text": "Lite is free forever and shows the last 100 companies per month in Web Visitors with 7 days of visitor history. Lite reports cover the last three months. Activate starts from €369 per month billed annually for 1,000 identified companies per month. Activate costs €527 per month billed monthly for 1,000 identified companies per month. Activate includes 200 credits per month for contact data. Discover includes CRM sync. CRM automations start on Activate. Every paid plan starts with a 14-day free trial. A company is counted once per month."
+      "text": "Lite is free forever and shows the last 100 companies per month in Web Visitors with 7 days of visitor history. Lite reports cover the last three months. Activate starts from €369 per month billed annually for 1,000 identified companies per month. Activate costs €527 per month billed monthly for 1,000 identified companies per month. Activate includes 200 credits per month for contact data. Discover includes CRM sync with HubSpot. HubSpot CRM automations start on Activate. Every paid plan starts with a 14-day free trial. A company is counted once per month. Annual plans run for 12 months."
     },
     "b.terms": {
       "url": "https://leadfeeder.example.com/legal/terms",
@@ -161,6 +161,16 @@
       "url": "https://leadfeeder.example.com/use-cases/enrichment",
       "readAt": "2026-12-22T09:00:00Z",
       "text": "Leadfeeder also enriches CRM records with company data for revenue operations teams."
+    },
+    "a.jobs": {
+      "url": "https://snitcher.example.com/use-cases/reports-and-crm",
+      "readAt": "2026-12-21T10:30:00Z",
+      "text": "Snitcher sends a weekly report of the companies that visited your website. Snitcher can also hand identified companies to your CRM automatically."
+    },
+    "b.jobs": {
+      "url": "https://leadfeeder.example.com/use-cases/reports-and-crm",
+      "readAt": "2026-12-22T09:30:00Z",
+      "text": "Leadfeeder sends a weekly report of the companies that visited your website. Leadfeeder can also hand identified companies to your CRM automatically."
     }
   },
   "evidence": {
@@ -388,13 +398,13 @@
     },
     "b.discover.sync": {
       "page": "b.pricing",
-      "quote": "Discover includes CRM sync.",
+      "quote": "Discover includes CRM sync with HubSpot.",
       "authorType": "vendor",
       "materialType": "pricing"
     },
     "b.automations": {
       "page": "b.pricing",
-      "quote": "CRM automations start on Activate.",
+      "quote": "HubSpot CRM automations start on Activate.",
       "authorType": "vendor",
       "materialType": "pricing"
     },
@@ -571,6 +581,48 @@
       "quote": "Leadfeeder also enriches CRM records with company data for revenue operations teams.",
       "authorType": "vendor",
       "materialType": "about"
+    },
+    "a.free": {
+      "page": "a.trial",
+      "quote": "Snitcher has no free plan.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "a.api": {
+      "page": "a.pricing",
+      "quote": "The IP-to-company API is a separate product with its own quote.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "b.term": {
+      "page": "b.pricing",
+      "quote": "Annual plans run for 12 months.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "a.job.report": {
+      "page": "a.jobs",
+      "quote": "Snitcher sends a weekly report of the companies that visited your website.",
+      "authorType": "vendor",
+      "materialType": "about"
+    },
+    "a.job.handoff": {
+      "page": "a.jobs",
+      "quote": "Snitcher can also hand identified companies to your CRM automatically.",
+      "authorType": "vendor",
+      "materialType": "about"
+    },
+    "b.job.report": {
+      "page": "b.jobs",
+      "quote": "Leadfeeder sends a weekly report of the companies that visited your website.",
+      "authorType": "vendor",
+      "materialType": "about"
+    },
+    "b.job.handoff": {
+      "page": "b.jobs",
+      "quote": "Leadfeeder can also hand identified companies to your CRM automatically.",
+      "authorType": "vendor",
+      "materialType": "about"
     }
   },
   "claims": {
@@ -602,6 +654,23 @@
       "kind": "rule",
       "evidenceKeys": [
         "a.job"
+      ]
+    },
+    "a.api": {
+      "section": 1,
+      "predicate": "product.module",
+      "subject": {
+        "module": "developer-api"
+      },
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "IP-to-company API sold as a separate product with its own quote"
+      },
+      "vendorWording": "The IP-to-company API is a separate product",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.api"
       ]
     },
     "a.starter.price": {
@@ -768,7 +837,9 @@
       "subject": {
         "plan": "Scale"
       },
-      "conditions": {},
+      "conditions": {
+        "billing": "annual"
+      },
       "value": {
         "type": "quantity",
         "amount": 12,
@@ -778,6 +849,26 @@
       "kind": "rule",
       "evidenceKeys": [
         "a.term"
+      ]
+    },
+    "a.starter.credits": {
+      "section": 2,
+      "predicate": "plan.limit",
+      "subject": {
+        "plan": "Starter",
+        "meter": "credit"
+      },
+      "conditions": {},
+      "value": {
+        "type": "quantity",
+        "amount": 1200,
+        "unit": "credit",
+        "period": "year"
+      },
+      "vendorWording": "1,200 credits per year for email, phone and AI actions",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.credits"
       ]
     },
     "a.credits": {
@@ -843,10 +934,10 @@
         "type": "availability",
         "state": "excluded"
       },
-      "vendorWording": "workspace is paused after the trial",
+      "vendorWording": "Snitcher has no free plan",
       "kind": "rule",
       "evidenceKeys": [
-        "a.trial"
+        "a.free"
       ]
     },
     "a.cancel": {
@@ -985,7 +1076,7 @@
       "section": 3,
       "predicate": "feature.action",
       "subject": {
-        "capability": "display-ads",
+        "capability": "data-export",
         "action": "export"
       },
       "conditions": {},
@@ -1212,6 +1303,21 @@
         "b.job"
       ]
     },
+    "b.former": {
+      "section": 1,
+      "predicate": "product.former_name",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Dealfront"
+      },
+      "vendorWording": "previously sold as Dealfront",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.former"
+      ]
+    },
     "b.free": {
       "section": 2,
       "predicate": "plan.free",
@@ -1271,7 +1377,7 @@
       "predicate": "plan.detail",
       "subject": {
         "plan": "Lite",
-        "capability": "data-export"
+        "capability": "reporting"
       },
       "conditions": {},
       "value": {
@@ -1374,16 +1480,18 @@
       "subject": {
         "plan": "Activate"
       },
-      "conditions": {},
+      "conditions": {
+        "billing": "annual"
+      },
       "value": {
         "type": "quantity",
         "amount": 12,
         "unit": "month"
       },
-      "vendorWording": "term of one year or more",
+      "vendorWording": "Annual plans run for 12 months",
       "kind": "rule",
       "evidenceKeys": [
-        "b.notice"
+        "b.term"
       ]
     },
     "b.count": {
@@ -1470,7 +1578,7 @@
         "type": "availability",
         "state": "yes"
       },
-      "vendorWording": "Discover includes CRM sync",
+      "vendorWording": "Discover includes CRM sync with HubSpot",
       "kind": "rule",
       "evidenceKeys": [
         "b.discover.sync"
@@ -1490,7 +1598,7 @@
         "state": "conditional",
         "condition": "Activate and higher"
       },
-      "vendorWording": "CRM automations start on Activate",
+      "vendorWording": "HubSpot CRM automations start on Activate",
       "kind": "rule",
       "evidenceKeys": [
         "b.automations"
@@ -1975,6 +2083,66 @@
       "evidenceKeys": [
         "b.job2"
       ]
+    },
+    "a.job.report": {
+      "section": 1,
+      "predicate": "product.job",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Get a weekly report of the companies that visited the website"
+      },
+      "vendorWording": "sends a weekly report of the companies that visited your website",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.job.report"
+      ]
+    },
+    "a.job.handoff": {
+      "section": 1,
+      "predicate": "product.job",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Hand identified companies to the CRM automatically"
+      },
+      "vendorWording": "hand identified companies to your CRM automatically",
+      "kind": "rule",
+      "evidenceKeys": [
+        "a.job.handoff"
+      ]
+    },
+    "b.job.report": {
+      "section": 1,
+      "predicate": "product.job",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Get a weekly report of the companies that visited the website"
+      },
+      "vendorWording": "sends a weekly report of the companies that visited your website",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.job.report"
+      ]
+    },
+    "b.job.handoff": {
+      "section": 1,
+      "predicate": "product.job",
+      "subject": {},
+      "conditions": {},
+      "value": {
+        "type": "text",
+        "text": "Hand identified companies to the CRM automatically"
+      },
+      "vendorWording": "hand identified companies to your CRM automatically",
+      "kind": "rule",
+      "evidenceKeys": [
+        "b.job.handoff"
+      ]
     }
   },
   "events": {
@@ -2098,6 +2266,7 @@
       "evidence": [
         "a.job",
         "a.vendor",
+        "a.api",
         "a.starter.price",
         "a.scale9.price",
         "a.scale12.price",
@@ -2106,6 +2275,7 @@
         "a.credits",
         "a.count",
         "a.trial",
+        "a.free",
         "a.cancel",
         "a.custom",
         "a.crm.starter",
@@ -2130,6 +2300,7 @@
       "claims": [
         "a.job",
         "a.buyer",
+        "a.api",
         "a.starter.price",
         "a.starter.limit",
         "a.scale9.price",
@@ -2138,6 +2309,7 @@
         "a.scale12.limit",
         "a.scale.basis",
         "a.scale.term",
+        "a.starter.credits",
         "a.credits",
         "a.count",
         "a.trial",
@@ -2201,6 +2373,7 @@
         "b.lite.reports",
         "b.activate.annual",
         "b.activate.monthly",
+        "b.term",
         "b.credits",
         "b.discover.sync",
         "b.automations",
@@ -2223,6 +2396,7 @@
       "claims": [
         "b.job",
         "b.buyer",
+        "b.former",
         "b.free",
         "b.lite.limit",
         "b.lite.history",
@@ -2378,6 +2552,40 @@
         ],
         "claims": [
           "b.job2"
+        ],
+        "events": [],
+        "gaps": []
+      }
+    ],
+    "splitJobs": [
+      {
+        "product": "alpha",
+        "pages": [
+          "a.jobs"
+        ],
+        "evidence": [
+          "a.job.report",
+          "a.job.handoff"
+        ],
+        "claims": [
+          "a.job.report",
+          "a.job.handoff"
+        ],
+        "events": [],
+        "gaps": []
+      },
+      {
+        "product": "bravo",
+        "pages": [
+          "b.jobs"
+        ],
+        "evidence": [
+          "b.job.report",
+          "b.job.handoff"
+        ],
+        "claims": [
+          "b.job.report",
+          "b.job.handoff"
         ],
         "events": [],
         "gaps": []

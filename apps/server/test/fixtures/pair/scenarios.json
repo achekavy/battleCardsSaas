@@ -95,7 +95,7 @@
       "key": "summary:shortlist",
       "topic": "summary",
       "leadSays": "We're looking at Leadfeeder too.",
-      "meaning": "Both identify visiting companies; the difference is what happens next: Snitcher Scale sends companies to HubSpot automatically, Leadfeeder automations start on Activate.",
+      "meaning": "Both identify visiting companies; the difference is what happens next: Snitcher Scale sends companies to HubSpot automatically, Leadfeeder (formerly Dealfront) automations start on Activate. The comparison covers the Snitcher platform; the IP-to-company API is a separate product.",
       "supports": {
         "alpha": [
           "a.job",
@@ -106,7 +106,10 @@
           "b.automations"
         ]
       },
-      "falseConclusion": "Leadfeeder cannot send data to HubSpot, or the lead chose only between Snitcher and Leadfeeder."
+      "falseConclusion": "Leadfeeder cannot send data to HubSpot, the lead chose only between Snitcher and Leadfeeder, Dealfront is a separate competitor, or API terms describe the platform.",
+      "mustNotUse": [
+        "a.api"
+      ]
     },
     {
       "key": "price:free",
@@ -136,12 +139,16 @@
           "a.scale12.price",
           "a.scale12.limit",
           "a.scale9.limit",
-          "a.scale.basis"
+          "a.scale.basis",
+          "a.count",
+          "a.crm.scale"
         ],
         "bravo": [
           "b.activate.annual",
           "b.activate.limit",
-          "b.activate.basis"
+          "b.activate.basis",
+          "b.count",
+          "b.automations"
         ]
       },
       "falseConclusion": "Snitcher saves €1,440 a year, Scale $199 covers 12,000 companies, or 1,200 credits equal 1,200 contacts."
@@ -187,7 +194,7 @@
       "supports": {
         "alpha": [
           "a.reveal",
-          "a.credits"
+          "a.starter.credits"
         ],
         "bravo": [
           "b.contacts",
@@ -244,13 +251,65 @@
           "b.hubspot.create"
         ]
       },
-      "falseConclusion": "Discover creates companies automatically, Discover cannot create companies, or Snitcher Scale creates companies (only sending is proven)."
+      "falseConclusion": "Discover creates companies automatically, Discover cannot create companies, or Snitcher Scale creates companies (only sending is proven).",
+      "locators": [
+        {
+          "locator": "points[0]",
+          "part": "Starter",
+          "supports": {
+            "alpha": [
+              "a.crm.starter"
+            ]
+          }
+        },
+        {
+          "locator": "points[0]",
+          "part": "Scale",
+          "supports": {
+            "alpha": [
+              "a.crm.scale"
+            ]
+          },
+          "forbidden": "Automatic creation of a specific object on Scale needs its own support."
+        },
+        {
+          "locator": "points[1]",
+          "part": "Discover sync, Activate automations",
+          "supports": {
+            "bravo": [
+              "b.discover.sync",
+              "b.automations"
+            ]
+          }
+        },
+        {
+          "locator": "points[2]",
+          "part": "Create a company through an automation, on Activate",
+          "supports": {
+            "bravo": [
+              "b.hubspot.create",
+              "b.automations"
+            ]
+          }
+        }
+      ],
+      "asks": {
+        "accepted": [
+          "Which plan did they quote?"
+        ],
+        "rejected": [
+          {
+            "text": "How much will you save on Discover?",
+            "reason": "Implies savings without a calculation."
+          }
+        ]
+      }
     },
     {
       "key": "security:document=iso-27001",
       "topic": "security",
       "leadSays": "Leadfeeder has both ISO certifications.",
-      "meaning": "Leadfeeder lists ISO 27001 and ISO 27701; Snitcher B.V. holds ISO 27001:2022 and hosts on AWS Frankfurt.",
+      "meaning": "Leadfeeder lists ISO 27001 and ISO 27701 and hosts data in the EU/EEA, though subprocessors may process it elsewhere; Snitcher B.V. holds ISO 27001:2022 and hosts on AWS Frankfurt.",
       "supports": {
         "alpha": [
           "a.iso",
@@ -259,10 +318,11 @@
         "bravo": [
           "b.iso27001",
           "b.iso27701",
-          "b.hosting"
+          "b.hosting",
+          "b.processing"
         ]
       },
-      "falseConclusion": "Snitcher holds ISO 27701, or the group certificate is a guarantee to the customer."
+      "falseConclusion": "Snitcher holds ISO 27701, Leadfeeder data never leaves the EU, or a certificate is a guarantee to the customer."
     },
     {
       "key": "implementation:implementation.requirement",
@@ -446,16 +506,19 @@
     },
     "equalWithoutShared": {
       "pair": "alpha-bravo",
-      "batches": [
-        "secondJobs"
+      "removeClaims": [
+        "a.job",
+        "b.job"
       ],
+      "batch": "splitJobs",
       "context": {
         "assumed": true
       },
       "onlyTopics": [
-        "price"
+        "integrations"
       ],
       "state": "not_ready",
+      "note": "Both products have the same two jobs: a weekly report and an automatic CRM handoff. The HubSpot argument serves only the handoff, so no argument holds for both.",
       "questionToLead": "Do you need a report or an automatic CRM handoff?"
     }
   },

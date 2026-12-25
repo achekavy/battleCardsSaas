@@ -185,3 +185,129 @@ test("gap, answer, removed difference and job scenarios refer to real data", () 
   assert.equal(jobs.equalWithoutShared.questionToLead, "Do you need a report or an automatic CRM handoff?");
   for (const spec of profiles.batches.secondJobs) assert.equal(profiles.claims[spec.claims[0]].predicate, "product.job");
 });
+
+// Review of task 1: each claim must be literally backed by its quote, so a
+// build that cites it cannot pass with a meaning the page does not state.
+const SUBJECT_WORDS = {
+  capability: {
+    "display-ads": /display ads/i, "data-export": /export/i, reporting: /report/i, "crm-sync": /sync/i,
+    automation: /automation/i, "contact-reveal": /contact|email|phone/i, "known-visitors": /known|login/i,
+    personalization: /personali|company data to your website/i, "visitor-identification": /visitor/i,
+  },
+  system: { hubspot: /HubSpot/ },
+  channel: { email: /email/i, chat: /chat/i, phone: /phone/i },
+  module: { "developer-api": /\bAPI\b/ },
+};
+
+test("every quote names the subject its claim is filed under", () => {
+  for (const [key, claim] of Object.entries(profiles.claims)) {
+    const quotes = claim.evidenceKeys.map((ref) => profiles.evidence[ref].quote).join(" ");
+    for (const [kind, words] of Object.entries(SUBJECT_WORDS)) {
+      const term = claim.subject[kind];
+      if (term === undefined) continue;
+      assert.ok(words[term], `${key}: no control word for ${kind} ${term}`);
+      assert.match(quotes, words[term], `${key}: quote does not name ${kind} ${term}`);
+    }
+  }
+});
+
+test("exclusions, contract terms and billing-bound claims are stated literally", () => {
+  for (const [key, claim] of Object.entries(profiles.claims)) {
+    const quotes = claim.evidenceKeys.map((ref) => profiles.evidence[ref].quote).join(" ");
+    if (claim.value.state === "excluded") assert.match(quotes, /\bno\b|\bnot\b|no longer/i, `${key}: exclusion is inferred, not stated`);
+    if (claim.predicate === "plan.commitment") {
+      assert.match(quotes, new RegExp(`${claim.value.amount} ${claim.value.unit}s?`), `${key}: term length is not quoted`);
+    }
+  }
+  // Activate is also sold monthly: an annual term must not cover monthly billing.
+  assert.equal(profiles.claims["b.activate.term"].conditions.billing, "annual");
+});
+
+test("contact reveal credits belong to the plan of the reveal", () => {
+  const situation = scenarios.situations.find(({ key }) => key === "feature:contact-reveal");
+  for (const keys of Object.values(situation.supports)) {
+    const plans = new Set(keys.map((key) => profiles.claims[key].subject.plan));
+    assert.equal(plans.size, 1, `${keys}: supports mix plans`);
+  }
+});
+
+test("product and turnaround: former name in the registry, the API is a separate offer", () => {
+  const former = profiles.claims["b.former"];
+  assert.equal(former?.predicate, "product.former_name");
+  assert.deepEqual(former.value, { type: "text", text: "Dealfront" });
+  assert.ok(batches.bravo.claims.some(({ key }) => key === "b.former"));
+  assert.deepEqual(expected.snapshots.bravo.formerNames, profiles.products.bravo.formerNames);
+  assert.ok(!expected.snapshots.bravo.facts.includes("b.former"), "former names live in the registry, not in facts");
+  const api = profiles.claims["a.api"];
+  assert.equal(api?.predicate, "product.module");
+  assert.equal(api.subject.module, "developer-api");
+  assert.ok(expected.snapshots.alpha.facts.includes("a.api"));
+  const summary = scenarios.situations.find(({ topic }) => topic === "summary");
+  assert.deepEqual(summary.mustNotUse, ["a.api"]);
+  const supports = JSON.stringify([scenarios.situations, scenarios.charlie, scenarios.reversed].map((list) => (list.expectations ?? list).map((entry) => entry.supports)));
+  assert.ok(!supports.includes('"a.api"'), "API terms never support a platform argument");
+});
+
+test("volume price anchors the counting unit and the CRM automation premise", () => {
+  const volume = scenarios.situations.find(({ key }) => key === "price:volume");
+  for (const key of ["a.count", "a.crm.scale", "a.scale9.limit"]) assert.ok(volume.supports.alpha.includes(key), key);
+  for (const key of ["b.count", "b.automations", "b.activate.basis"]) assert.ok(volume.supports.bravo.includes(key), key);
+  const security = scenarios.situations.find(({ topic }) => topic === "security");
+  assert.ok(security.supports.bravo.includes("b.processing"), "EU hosting is not shown without the subprocessor caveat");
+});
+
+test("peak month, repeat visits and a positive calculation control", () => {
+  const { peak, repeat, positiveControl: control } = expected.pricing;
+  const value = (key) => profiles.claims[key].value.amount;
+  const year = peak.months.reduce((sum, month) => sum + month, 0);
+  assert.equal(peak.months.length, 12);
+  assert.equal(year, peak.perYear);
+  assert.ok(year > value("a.scale9.limit") && year <= value("a.scale12.limit"));
+  assert.equal(peak.alpha.annual, value("a.scale12.price") * 12);
+  assert.ok(Math.max(...peak.months) > value("b.activate.limit"));
+  assert.equal(peak.bravo.annual, null);
+  assert.equal(repeat.counted.total, repeat.counted.byMonth.length);
+  assert.ok(repeat.visits.every(({ month }) => repeat.counted.byMonth.includes(month)));
+  // Same currency, fixed price and term: the difference can be named.
+  assert.equal(control.a.annual, control.a.rate * 12);
+  assert.equal(control.b.annual, control.b.rate * 12);
+  assert.equal(control.difference.amount, control.a.annual - control.b.annual);
+  assert.equal(control.a.currency, control.b.currency);
+  assert.ok(control.usage.perMonth * 12 <= control.a.limit.perYear && control.usage.perMonth <= control.b.limit.perMonth);
+  assert.deepEqual(control.breaks.map(({ change }) => change), ["fee", "currency", "threshold", "term"]);
+  for (const entry of control.breaks) assert.equal(entry.previousDifferencePasses, false, entry.change);
+  const fee = control.breaks.find(({ change }) => change === "fee");
+  assert.equal(fee.newDifference, control.a.annual - (control.b.annual + fee.feePerMonth * 12));
+  const threshold = control.breaks.find(({ change }) => change === "threshold");
+  assert.ok(control.usage.perMonth * 12 > threshold.aLimitPerYear);
+});
+
+test("HubSpot locators and questions follow the design table", () => {
+  const hubspot = scenarios.situations.find(({ topic }) => topic === "integrations");
+  assert.deepEqual(hubspot.locators.map(({ locator }) => locator), ["points[0]", "points[0]", "points[1]", "points[2]"]);
+  for (const entry of hubspot.locators) {
+    for (const [product, keys] of Object.entries(entry.supports)) {
+      for (const key of keys) assert.ok(hubspot.supports[product].includes(key), `${entry.locator}: ${key}`);
+    }
+  }
+  const create = hubspot.locators.find(({ supports }) => supports.bravo?.includes("b.hubspot.create"));
+  assert.ok(create.supports.bravo.includes("b.automations"), "the plan of the create action comes from the automation rule");
+  assert.ok(hubspot.asks.accepted.length > 0 && hubspot.asks.rejected.length > 0);
+});
+
+test("equal scenarios without a shared argument use explicit report and handoff jobs", () => {
+  const { equalWithoutShared: scenario } = scenarios.jobs;
+  const world = ["alpha", "bravo"].map((product) => {
+    const base = productBatch(profiles, product, { removeClaims: scenario.removeClaims });
+    const added = profiles.batches[scenario.batch].filter((spec) => spec.product === product)
+      .map((spec) => buildBatch(profiles, spec, { batchId: `batch:${scenario.batch}:${product}` }));
+    return [base, ...added].flatMap((batch) => batch.claims).filter(({ predicate }) => predicate === "product.job");
+  });
+  for (const jobs of world) {
+    assert.equal(jobs.length, 2);
+    assert.ok(jobs.some(({ value }) => /report/i.test(value.text)));
+    assert.ok(jobs.some(({ value }) => /CRM automatically/i.test(value.text)));
+  }
+  assert.match(scenario.questionToLead, /report/);
+  assert.match(scenario.questionToLead, /CRM handoff/);
+});

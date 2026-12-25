@@ -5,6 +5,7 @@
       "facts": [
         "a.job",
         "a.buyer",
+        "a.api",
         "a.starter.price",
         "a.starter.limit",
         "a.scale9.price",
@@ -13,6 +14,7 @@
         "a.scale12.limit",
         "a.scale.basis",
         "a.scale.term",
+        "a.starter.credits",
         "a.credits",
         "a.count",
         "a.trial",
@@ -50,6 +52,9 @@
       ]
     },
     "bravo": {
+      "formerNames": [
+        "Dealfront"
+      ],
       "facts": [
         "b.job",
         "b.buyer",
@@ -185,6 +190,119 @@
         "perYear": 2400
       },
       "comparable": false
+    },
+    "peak": {
+      "months": [
+        900,
+        900,
+        900,
+        900,
+        900,
+        900,
+        900,
+        900,
+        900,
+        900,
+        900,
+        1500
+      ],
+      "perYear": 11400,
+      "alpha": {
+        "plan": "Scale",
+        "rate": 249,
+        "annual": 2988,
+        "reason": "Annual pool of 12,000 covers 11,400; the $199 tier (9,000) does not"
+      },
+      "bravo": {
+        "plan": "Activate",
+        "annual": null,
+        "reason": "The 1,500 month exceeds the 1,000 monthly allowance; overage is not proven"
+      }
+    },
+    "repeat": {
+      "visits": [
+        {
+          "month": "2027-01",
+          "visits": 3
+        },
+        {
+          "month": "2027-02",
+          "visits": 1
+        }
+      ],
+      "counted": {
+        "byMonth": [
+          "2027-01",
+          "2027-02"
+        ],
+        "total": 2
+      },
+      "rule": "One company counts once per month on both sides and again in the next month"
+    },
+    "positiveControl": {
+      "note": "Synthetic equal terms, not from the A, B or C profiles",
+      "usage": {
+        "perMonth": 800,
+        "unit": "identified-company"
+      },
+      "a": {
+        "rate": 100,
+        "currency": "USD",
+        "unit": "account",
+        "period": "month",
+        "basis": "fixed",
+        "billing": "annual",
+        "termMonths": 12,
+        "limit": {
+          "perYear": 12000
+        },
+        "annual": 1200
+      },
+      "b": {
+        "rate": 120,
+        "currency": "USD",
+        "unit": "account",
+        "period": "month",
+        "basis": "fixed",
+        "billing": "annual",
+        "termMonths": 12,
+        "limit": {
+          "perMonth": 1000
+        },
+        "annual": 1440
+      },
+      "difference": {
+        "formula": "a - b",
+        "amount": -240,
+        "currency": "USD",
+        "period": "year"
+      },
+      "breaks": [
+        {
+          "change": "fee",
+          "feePerMonth": 20,
+          "previousDifferencePasses": false,
+          "newDifference": -480
+        },
+        {
+          "change": "currency",
+          "bCurrency": "EUR",
+          "previousDifferencePasses": false,
+          "newDifference": null
+        },
+        {
+          "change": "threshold",
+          "aLimitPerYear": 9000,
+          "previousDifferencePasses": false,
+          "newDifference": null
+        },
+        {
+          "change": "term",
+          "bTermMonths": 1,
+          "previousDifferencePasses": false,
+          "newDifference": null
+        }
+      ]
     }
   },
   "events": {
@@ -204,7 +322,8 @@
       ],
       "inAlphaBravo": "Adacta considered Leadfeeder among other options and chose Snitcher",
       "inAlphaCharlie": "Adacta considered Lead Forensics among other options and chose Snitcher",
-      "neverWord": "switched"
+      "neverWord": "switched",
+      "inBravoAlpha": "Adacta considered Leadfeeder among other options and chose Snitcher (a lost evaluation)"
     }
   },
   "states": {
