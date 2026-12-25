@@ -38,10 +38,13 @@ function canonical(value) {
 const strength = { rule: 3, vendor_claim: 2, customer_experience: 1, opinion: 1 };
 
 // The same meaning: value with its units and period, and the vendor's own dates.
-// Wording, address and layout do not matter.
-export function sameMeaning(version, row) {
+// Wording, address and layout do not matter. A reading without a start date on or after
+// a version's announced start confirms that version.
+export function sameMeaning(version, row, observedDay) {
+  const startsMatch = day(version.effective_from) === day(row.effectiveFrom)
+    || (!row.effectiveFrom && observedDay !== undefined && day(version.effective_from) <= observedDay);
   return JSON.stringify(canonical(version.value)) === JSON.stringify(canonical(row.value))
-    && day(version.effective_from) === day(row.effectiveFrom)
+    && startsMatch
     && day(version.effective_to) === day(row.effectiveTo);
 }
 
@@ -53,12 +56,35 @@ async function claimVersions(tx, claimId) {
   return rows;
 }
 
-// The version in force on a day: an announced version whose date has come wins over the active one.
+function startDay(version) {
+  return day(version.effective_from) ?? day(version.first_confirmed_at);
+}
+
+// Active or announced, already started and not yet replaced on that day. Status alone is not
+// enough: until the calendar runs, a replaced version stays "active" and a due one "scheduled".
+function inForce(version, onDay) {
+  return ["active", "scheduled"].includes(version.status)
+    && startDay(version) <= onDay
+    && !(version.replacement_from && day(version.replacement_from) <= onDay);
+}
+
+function pending(version, onDay) {
+  return version.status === "scheduled" && day(version.effective_from) > onDay;
+}
+
+// The version in force on a day: the latest started one that nothing has replaced yet.
 function currentVersion(versions, onDay) {
-  const due = versions
-    .filter((version) => version.status === "scheduled" && day(version.effective_from) <= onDay)
-    .sort((left, right) => day(right.effective_from).localeCompare(day(left.effective_from)));
-  return due[0] ?? versions.find((version) => version.status === "active");
+  return versions.filter((version) => inForce(version, onDay))
+    .sort((left, right) => startDay(right).localeCompare(startDay(left))
+      || time(right.first_confirmed_at) - time(left.first_confirmed_at))[0];
+}
+
+// The version in force at a past reading: the latest one confirmed by then.
+function versionAt(versions, observedAt, observedDay) {
+  return versions
+    .filter((version) => time(version.first_confirmed_at) <= time(observedAt)
+      && !(version.effective_from && day(version.effective_from) > observedDay))
+    .sort((left, right) => time(right.first_confirmed_at) - time(left.first_confirmed_at))[0];
 }
 
 function lastConfirmed(versions) {
@@ -109,32 +135,44 @@ async function applyClaim(tx, claim, rows, options) {
     const observedDay = day(row.observedAt);
     const current = currentVersion(versions, observedDay);
     const latest = lastConfirmed(versions);
-    const open = versions.filter(({ status }) => ["active", "scheduled", "disputed"].includes(status));
-    const match = open.find((version) => sameMeaning(version, row));
+    const upcoming = versions.find((version) => pending(version, observedDay));
 
-    // An older reading than the latest confirmation is history only; no date moves.
+    // An older reading than the latest confirmation is history only; no date moves. It is kept
+    // with the version in force at that moment, not with a later one of the same value.
     if (latest !== null && time(row.observedAt) < latest) {
-      const earlier = match ?? versions.find((version) => version.status === "superseded" && sameMeaning(version, row));
+      const then = versionAt(versions, row.observedAt, observedDay);
+      const earlier = [then, upcoming].find((version) => version && sameMeaning(version, row, observedDay));
       if (await insertObservation(tx, claimId, row, earlier?.id ?? null, { createId, recordedAt })) added += 1;
       continue;
     }
+    // Only a version in force, an announced one or a disputed one can be confirmed again.
+    const match = versions.find((version) => (inForce(version, observedDay) || version === upcoming || version.status === "disputed")
+      && sameMeaning(version, row, observedDay));
     if (match) {
-      await tx.query(`
-        UPDATE kb.claim_version SET last_confirmed_at = $2 WHERE id = $1 AND last_confirmed_at < $2
-      `, [match.id, row.observedAt]);
+      // Weaker sources keep their reading with the version but do not refresh a stronger one.
+      if (strength[row.kind] >= strength[match.kind]) {
+        await tx.query(`
+          UPDATE kb.claim_version SET last_confirmed_at = $2 WHERE id = $1 AND last_confirmed_at < $2
+        `, [match.id, row.observedAt]);
+      }
       if (await insertObservation(tx, claimId, row, match.id, { createId, recordedAt })) added += 1;
       continue;
     }
-    // A proven rule is not replaced by weaker advertising; keep the reading in history.
-    if (current && strength[row.kind] < strength[current.kind]) {
+    // A value that had already ended when read, or weaker advertising against a proven rule,
+    // is history only. A version recorded after its end would never apply on any snapshot.
+    if ((row.effectiveTo && day(row.effectiveTo) < observedDay) || (current && strength[row.kind] < strength[current.kind])) {
       if (await insertObservation(tx, claimId, row, null, { createId, recordedAt })) added += 1;
       continue;
     }
 
     if (row.effectiveFrom && day(row.effectiveFrom) > observedDay) {
       // A future value waits for its date; the version in force keeps its dates and gets a boundary.
-      for (const stale of versions.filter((version) => version.status === "scheduled")) {
-        await tx.query("UPDATE kb.claim_version SET status = 'superseded' WHERE id = $1", [stale.id]);
+      // A newer announcement replaces the pending one, which then never takes effect.
+      if (upcoming) {
+        await tx.query(`
+          UPDATE kb.claim_version SET status = 'superseded', replacement_from = effective_from, replacement_recorded_at = $2
+          WHERE id = $1
+        `, [upcoming.id, recordedAt]);
       }
       const scheduled = await createVersion(tx, claimId, row, {
         status: "scheduled", previous: current, changeDetectedAt: null, recordedAt, createId,
@@ -154,22 +192,26 @@ async function applyClaim(tx, claim, rows, options) {
       if (await insertObservation(tx, claimId, row, decision.versionId ?? null, { createId, recordedAt })) added += 1;
       continue;
     }
-    const expired = row.effectiveTo && day(row.effectiveTo) < observedDay;
     const version = await createVersion(tx, claimId, row, {
-      status: expired ? "expired" : "active", previous: current,
-      changeDetectedAt: current ? row.observedAt : null, recordedAt, createId,
+      status: "active", previous: current, changeDetectedAt: current ? row.observedAt : null, recordedAt, createId,
     });
     if (current) {
+      // The vendor's own start date is the boundary when it is given; otherwise the day of the reading.
       await tx.query(`
         UPDATE kb.claim_version
         SET status = 'superseded', replacement_from = $2, replacement_recorded_at = $3
         WHERE id = $1
-      `, [current.id, observedDay, recordedAt]);
+      `, [current.id, day(row.effectiveFrom) ?? observedDay, recordedAt]);
+    }
+    if (upcoming) {
+      // An announced value still replaces whatever is in force on its date.
+      await tx.query(`
+        UPDATE kb.claim_version SET replacement_from = $2, replacement_recorded_at = $3 WHERE id = $1
+      `, [version.id, day(upcoming.effective_from), recordedAt]);
+      await tx.query("UPDATE kb.claim_version SET prev_version_id = $2 WHERE id = $1", [upcoming.id, version.id]);
     }
     if (await insertObservation(tx, claimId, row, version.id, { createId, recordedAt })) added += 1;
-    if (!expired) {
-      changes.push(await recordChange(tx, changeFor(claim, claimId, current ? "changed" : "new", row, current, version), { createId }));
-    }
+    changes.push(await recordChange(tx, changeFor(claim, claimId, current ? "changed" : "new", row, current, version), { createId }));
   }
   return { claimId, added, changes };
 }

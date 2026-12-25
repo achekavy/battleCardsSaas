@@ -103,7 +103,6 @@ test("versions follow the six-night example and the dated rules", async (t) => {
     assert.equal(supportVersion.length, 1);
     assert.equal(iso(supportVersion[0].first_confirmed_at), delivery.unchangedSupport.firstConfirmedAt);
     assert.equal(iso(supportVersion[0].last_confirmed_at), delivery.unchangedSupport.lastConfirmedAt);
-    t.after(() => {});
     support.snapshot = JSON.stringify(supportVersion);
   });
 
@@ -150,13 +149,20 @@ test("versions follow the six-night example and the dated rules", async (t) => {
       ],
       claims: [
         { ...usStarter("usAnnual59", 59), key: "wording", vendorWording: "In the US, Starter is USD 59 per seat per month.", evidenceKeys: ["wording"] },
-        { ...usStarter("usAnnual59", 59), key: "mirror", kind: "vendor_claim", evidenceKeys: ["mirror"] },
+        // A media page may only carry an opinion; it stays with the version but does not refresh the rule.
+        { ...usStarter("usAnnual59", 59), key: "mirror", kind: "opinion", evidenceKeys: ["mirror"] },
       ],
     }));
+    assert.deepEqual(result.rejected, []);
+    assert.equal(result.applied.observations, 2);
     assert.deepEqual(result.applied.changes, []);
     const after = await starterVersions(writer);
     assert.equal(after.length, before.length);
     assert.equal(iso(after.at(-1).last_confirmed_at), "2026-03-06T09:00:00Z");
+    const linked = await rows(writer, `
+      SELECT version_id FROM kb.observation WHERE observed_at IN ('2026-03-06T09:00:00Z', '2026-03-06T10:00:00Z')
+    `);
+    assert.deepEqual(linked, [{ version_id: after.at(-1).id }, { version_id: after.at(-1).id }]);
   });
 
   await t.test("an announced future price is scheduled and the current one keeps its dates", async () => {
@@ -245,5 +251,120 @@ test("versions follow the six-night example and the dated rules", async (t) => {
       SELECT v.* FROM kb.claim_version v JOIN kb.claim c ON c.id = v.claim_id WHERE c.predicate = 'support.channel'
     `);
     assert.equal(JSON.stringify(supportVersion), support.snapshot);
+  });
+});
+
+const spoken = { "2026-03-05": "March 5, 2026", "2026-03-15": "March 15, 2026", "2026-03-20": "March 20, 2026", "2026-04-01": "April 1, 2026" };
+
+// One vendor price reading of US Starter, annual billing, on its own page.
+function reading(productId, readAt, amount, { from, to } = {}) {
+  let quote = `US Starter — USD ${amount} per seat per month, billed annually.`;
+  if (from) quote = `Starting ${spoken[from]}, US Starter will cost USD ${amount} per seat per month, billed annually.`;
+  if (to) quote = `US Starter — USD ${amount} per seat per month, billed annually through ${spoken[to]}, inclusive.`;
+  return buildBatch({
+    productId,
+    pages: [{ url: `https://northstar.example.com/${productId}/pricing-${readAt.slice(0, 10)}`, readAt, text: quote }],
+    quotes: [{ key: "q", page: 0, quote }],
+    claims: [{
+      ...usStarter("usAnnual49", amount), key: "c", vendorWording: quote, evidenceKeys: ["q"],
+      ...(from && { effectiveFrom: from }), ...(to && { effectiveTo: to }),
+    }],
+  });
+}
+
+// Amounts that a snapshot would show on a day, with everything recorded known.
+async function applying(writer, productId, asOf) {
+  return (await starterVersions(writer, productId)).filter((row) => versionAppliesOn({
+    recordedAt: row.recorded_at, effectiveFrom: row.effective_from, effectiveTo: row.effective_to,
+    firstConfirmedAt: row.first_confirmed_at, replacementFrom: row.replacement_from,
+    replacementRecordedAt: row.replacement_recorded_at,
+  }, asOf, "2026-06-01T00:00:00Z")).map(({ amount }) => Number(amount));
+}
+
+test("announced prices hand over on their date and late or ended readings change nothing", async (t) => {
+  const { pools } = await startTestPostgres(t);
+  const writer = pools.kb_writer;
+  await seedCatalogTerms(writer);
+  await writer.query("INSERT INTO kb.vendor (id, name, main_domain) VALUES ('northstar', 'Northstar', 'northstar.example.com')");
+  for (const id of ["due", "again", "early", "moved", "late", "ended", "first"]) {
+    await writer.query("INSERT INTO kb.product (id, vendor_id, name) VALUES ($1, 'northstar', $1)", [id]);
+  }
+  const send = async (batch) => {
+    const result = await deliver(writer, batch);
+    assert.deepEqual(result.rejected, []);
+    return result.applied;
+  };
+  const announced = async (productId) => {
+    await send(reading(productId, "2026-03-01T09:00:00Z", 59));
+    await send(reading(productId, "2026-03-07T09:00:00Z", 69, { from: "2026-03-15" }));
+  };
+
+  await t.test("a plain page after the date confirms the announced price; the next change replaces it", async () => {
+    await announced("due");
+    const confirmed = await send(reading("due", "2026-03-16T09:00:00Z", 69));
+    assert.deepEqual(confirmed.changes, []);
+    let versions = await starterVersions(writer, "due");
+    assert.equal(versions.length, 2);
+    assert.equal(iso(versions[1].last_confirmed_at), "2026-03-16T09:00:00Z");
+
+    const changed = await send(reading("due", "2026-03-20T09:00:00Z", 75));
+    versions = await starterVersions(writer, "due");
+    assert.deepEqual(changed.changes.map(({ kind, previousVersionId }) => [kind, previousVersionId]), [["changed", versions[1].id]]);
+    assert.equal(versions[2].prev_version_id, versions[1].id);
+    assert.deepEqual(await applying(writer, "due", "2026-03-19"), [69]);
+    assert.deepEqual(await applying(writer, "due", "2026-03-21"), [75]);
+  });
+
+  await t.test("a new announcement keeps the price that already took effect", async () => {
+    await announced("again");
+    await send(reading("again", "2026-03-16T09:00:00Z", 79, { from: "2026-04-01" }));
+    const versions = await starterVersions(writer, "again");
+    assert.deepEqual(versions.map(({ status }) => status), ["active", "scheduled", "scheduled"]);
+    assert.deepEqual(await applying(writer, "again", "2026-03-20"), [69]);
+    assert.deepEqual(await applying(writer, "again", "2026-04-01"), [79]);
+  });
+
+  await t.test("a change before the announced date still gives way to the announced price", async () => {
+    await announced("early");
+    await send(reading("early", "2026-03-10T09:00:00Z", 62));
+    assert.deepEqual(await applying(writer, "early", "2026-03-12"), [62]);
+    assert.deepEqual(await applying(writer, "early", "2026-03-16"), [69]);
+  });
+
+  await t.test("a corrected announcement date replaces the first one", async () => {
+    await announced("moved");
+    await send(reading("moved", "2026-03-08T09:00:00Z", 69, { from: "2026-03-20" }));
+    assert.deepEqual(await applying(writer, "moved", "2026-03-16"), [59]);
+    assert.deepEqual(await applying(writer, "moved", "2026-03-21"), [69]);
+  });
+
+  await t.test("a late reading stays with the version in force at that moment", async () => {
+    await send(reading("late", "2026-03-01T09:00:00Z", 49));
+    await send(reading("late", "2026-03-02T09:00:00Z", 59));
+    await send(reading("late", "2026-03-03T09:00:00Z", 49));
+    const late = await send(reading("late", "2026-03-01T12:00:00Z", 49));
+    assert.deepEqual(late.changes, []);
+    const versions = await starterVersions(writer, "late");
+    const [linked] = await rows(writer, "SELECT version_id FROM kb.observation WHERE observed_at = '2026-03-01T12:00:00Z'");
+    assert.equal(linked.version_id, versions[0].id);
+    assert.equal(iso(versions[2].first_confirmed_at), "2026-03-03T09:00:00Z");
+  });
+
+  await t.test("a price that had already ended when read leaves the current one alone", async () => {
+    await send(reading("ended", "2026-03-01T09:00:00Z", 59));
+    const ended = await send(reading("ended", "2026-03-10T09:00:00Z", 49, { to: "2026-03-05" }));
+    assert.deepEqual(ended.changes, []);
+    assert.equal(ended.observations, 1);
+    const versions = await starterVersions(writer, "ended");
+    assert.deepEqual(versions.map(({ amount, status }) => [Number(amount), status]), [[59, "active"]]);
+    assert.deepEqual(await applying(writer, "ended", "2026-03-11"), [59]);
+  });
+
+  await t.test("a current price delivered after the announcement still hands over on the date", async () => {
+    await send(reading("first", "2026-03-07T09:00:00Z", 69, { from: "2026-03-15" }));
+    const current = await send(reading("first", "2026-03-05T09:00:00Z", 59));
+    assert.deepEqual(current.changes.map(({ kind }) => kind), ["new"]);
+    assert.deepEqual(await applying(writer, "first", "2026-03-10"), [59]);
+    assert.deepEqual(await applying(writer, "first", "2026-03-16"), [69]);
   });
 });
