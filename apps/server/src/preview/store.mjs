@@ -2,10 +2,11 @@
 // the workspace comes from the transaction context, never from arguments.
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const keyPattern = /^[a-z][a-z0-9_]*$/;
 const states = new Set(["identifying", "needs_choice", "searching", "building", "partial", "done", "failed", "deferred"]);
 const runColumns = `
   workspace_id, preview_id, domain, state, stage, step, selected_url, choices,
-  awaiting_product_ids, awaiting_job_ids, timings, reasons, deferred_until, outcome, received_at, updated_at
+  awaiting_product_ids, awaiting_job_ids, actions, timings, reasons, deferred_until, outcome, received_at, updated_at
 `;
 
 function text(value, name, max = 2048) {
@@ -53,13 +54,19 @@ const updaters = {
     return ["state", value];
   },
   stage: (value) => {
-    if (typeof value !== "string" || !/^[a-z][a-z0-9_]*$/.test(value)) throw new TypeError("Invalid stage");
+    if (typeof value !== "string" || !keyPattern.test(value)) throw new TypeError("Invalid stage");
     return ["stage", value];
   },
   selectedUrl: (value) => ["selected_url", value === null ? null : text(value, "selected URL")],
   choices: (value) => ["choices", JSON.stringify(choiceList(value))],
   awaitingProductIds: (value) => ["awaiting_product_ids", ids(value, "product IDs")],
   awaitingJobIds: (value) => ["awaiting_job_ids", ids(value, "job IDs")],
+  actions: (value) => {
+    if (!Array.isArray(value) || value.some((item) => typeof item !== "string" || !keyPattern.test(item))) {
+      throw new TypeError("Invalid actions");
+    }
+    return ["actions", ids(value, "actions")];
+  },
   timings: (value) => ["timings", JSON.stringify(plainObject(value, "timings"))],
   reasons: (value) => {
     if (!Array.isArray(value) || value.some((item) => typeof item !== "string" || !item.trim())) {
@@ -83,6 +90,7 @@ function mapRun(row) {
     choices: row.choices,
     awaitingProductIds: row.awaiting_product_ids,
     awaitingJobIds: row.awaiting_job_ids,
+    actions: row.actions,
     timings: row.timings,
     reasons: row.reasons,
     deferredUntil: row.deferred_until,
@@ -142,6 +150,7 @@ export async function readPreviewRun(client, { lock = false } = {}) {
 
 /**
  * Applies `changes` only if the stored step still equals `expectedStep`, then increments the step.
+ * `actions` belong to the new step: omitted, they reset to none, so a step never repeats old actions.
  * Returns the new run, or null when another writer advanced the step first or the run is gone.
  */
 export async function updatePreviewRun(client, expectedStep, changes) {
@@ -149,7 +158,7 @@ export async function updatePreviewRun(client, expectedStep, changes) {
   plainObject(changes, "changes");
   const assignments = [];
   const values = [expectedStep];
-  for (const [key, value] of Object.entries(changes)) {
+  for (const [key, value] of Object.entries({ actions: [], ...changes })) {
     const update = updaters[key];
     if (!update) throw new TypeError(`Unknown run field: ${key}`);
     const [column, stored] = update(value);

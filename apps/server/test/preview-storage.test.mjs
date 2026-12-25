@@ -113,8 +113,29 @@ test("preview tables migrate once after the existing schema and keep forced RLS"
       assert.equal(run.state, "identifying");
       assert.equal(run.step, 0);
       assert.deepEqual([run.choices, run.awaitingProductIds, run.awaitingJobIds, run.reasons, run.timings], [[], [], [], [], {}]);
+      assert.deepEqual(run.actions, []);
       assert.equal(run.receivedAt.toISOString(), receivedAt);
     });
+  });
+
+  await t.test("the link expiry is always 30 × 24 hours after its last use", async () => {
+    for (const assignment of [
+      "expires_at = expires_at + interval '1 hour'",
+      "last_used_at = last_used_at + interval '1 hour'",
+      "expires_at = last_used_at + interval '30 days' - interval '1 microsecond'",
+    ]) {
+      await assert.rejects(withWorkspace(worker, "V", (client) => client.query(
+        `UPDATE ws.access_link SET ${assignment}`,
+      )), rejectsWith("23514"), assignment);
+    }
+    // Moving both dates together is allowed; roll it back to keep V unchanged.
+    await assert.rejects(withWorkspace(worker, "V", async (client) => {
+      const { rowCount } = await client.query(
+        "UPDATE ws.access_link SET last_used_at = last_used_at + interval '1 hour', expires_at = expires_at + interval '1 hour'",
+      );
+      assert.equal(rowCount, 1);
+      throw new Error("rollback");
+    }), /^Error: rollback$/);
   });
 
   await t.test("an empty context sees no rows and cannot write", async () => {
@@ -161,6 +182,10 @@ test("preview tables migrate once after the existing schema and keep forced RLS"
     await assert.rejects(withWorkspace(worker, "W_A", (client) => client.query(
       "INSERT INTO ws.preview_run (workspace_id, preview_id, domain, received_at, updated_at) VALUES ('W_A', $1, 'a.example', now(), now())",
       [randomUUID()],
+    )), rejectsWith("23503"));
+    await assert.rejects(withWorkspace(worker, "W_A", (client) => client.query(
+      "INSERT INTO ws.access_link (workspace_id, token_hash, created_at, last_used_at, expires_at) VALUES ('W_A', $1, now(), now(), now() + interval '720 hours')",
+      [hash("W_A")],
     )), rejectsWith("23503"));
     // A preview root with a link cannot be turned into a company.
     await assert.rejects(withWorkspace(worker, "V", (client) => client.query(
@@ -236,6 +261,24 @@ test("preview tables migrate once after the existing schema and keep forced RLS"
     await assert.rejects(withWorkspace(worker, "V", (client) => updatePreviewRun(client, 3, { deferredUntil: null })), rejectsWith("23514"));
   });
 
+  await t.test("the actions a step must enqueue are recorded with that step only", async () => {
+    const queued = await withWorkspace(worker, "V", (client) => updatePreviewRun(client, 3, {
+      state: "identifying", deferredUntil: null, actions: ["identify", "cleanup"],
+    }));
+    assert.equal(queued.step, 4);
+    assert.deepEqual(queued.actions, ["identify", "cleanup"]);
+    assert.deepEqual((await withWorkspace(worker, "V", (client) => readPreviewRun(client))).actions, ["identify", "cleanup"]);
+    // The next step starts without the previous step's actions unless it records its own.
+    const next = await withWorkspace(worker, "V", (client) => updatePreviewRun(client, 4, { stage: "identifying" }));
+    assert.equal(next.step, 5);
+    assert.deepEqual(next.actions, []);
+    for (const actions of ["ARRAY['Run step']", "ARRAY['identify', '']", "ARRAY['']", "ARRAY['identify', NULL]"]) {
+      await assert.rejects(withWorkspace(worker, "V", (client) => client.query(
+        `UPDATE ws.preview_run SET actions = ${actions}`,
+      )), rejectsWith("23514"), actions);
+    }
+  });
+
   await t.test("inputs are validated before reaching the database", async () => {
     await withWorkspace(worker, "V2", async (client) => {
       const base = { previewId: randomUUID(), tokenHash: hash("x"), domain: "x.example", receivedAt };
@@ -249,6 +292,8 @@ test("preview tables migrate once after the existing schema and keep forced RLS"
       await assert.rejects(updatePreviewRun(client, 0, { state: "ready" }), /Invalid state/);
       await assert.rejects(updatePreviewRun(client, 0, { choices: [{ name: "A", url: "https://a/", id: 1 }] }), /Invalid choice/);
       await assert.rejects(updatePreviewRun(client, 0, { awaitingProductIds: ["p1", "p1"] }), /Duplicate/);
+      await assert.rejects(updatePreviewRun(client, 0, { actions: ["identify", "identify"] }), /Duplicate/);
+      await assert.rejects(updatePreviewRun(client, 0, { actions: ["Identify"] }), /Invalid action/);
       await assert.rejects(updatePreviewRun(client, -1, {}), /expected step/);
       assert.equal((await readPreviewRun(client)).step, 0);
     });
