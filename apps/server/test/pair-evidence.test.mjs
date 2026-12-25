@@ -156,3 +156,76 @@ test("foreign materials, missing texts and context are checked; foreign notes ca
   const noEvidence = field(bare, CARD, "say", "Scale: automatic send", [{ locator: "say", versions: ["v:a.crm.scale"], evidence: [] }]);
   assert.equal(verifyEvidence(draft(noEvidence), bare)[0].note, "version_without_evidence");
 });
+
+test("a matching number does not prove the sentence: period, role, plan, product, object and action are checked", () => {
+  const verdictOf = (b, text, link, calculations) => verifyEvidence(draft(field(b, CARD, "say", text, [link]), calculations), b)[0];
+  const calc = { ...sellerPrice.calculation, key: "a-annual" };
+  const price = { locator: "say", versions: ["v:a.scale12.price", "v:a.scale12.limit"], calculationKey: "a-annual" };
+
+  // The annual total is not a monthly rate, a sum of money is not a count of companies.
+  assert.equal(verdictOf(bases(), "Scale is $2,988 a month", price, [calc]).note, "period_unsupported");
+  assert.equal(verdictOf(bases(), "Scale is $12,000 a year at 2,988 companies", price, [calc]).note, "number_unsupported");
+  assert.equal(verdictOf(bases(), "Scale is 2,988 EUR a year", price, [calc]).note, "currency_unsupported");
+  assert.equal(verdictOf(bases(), "Scale costs two hundred dollars a month", { locator: "say", versions: ["v:a.scale12.price"] }).note, "number_unsupported");
+  // A calculation proves nothing without its input facts and their evidence.
+  assert.equal(verdictOf(bases(), "That is $2,988 a year", { locator: "say", versions: [], calculationKey: "a-annual" }, [calc]).note, "calculation_input_unlinked");
+
+  // Plans keep their own way of acting even inside one fragment linked to both.
+  assert.equal(verdictOf(bases(), "Starter: automatic send; Scale: send on click", { locator: "say", versions: ["v:a.crm.starter", "v:a.crm.scale"] }).note, "mode_unsupported");
+  // The competitor's name over a seller fact.
+  assert.equal(verdictOf(bases(), "Leadfeeder Scale: automatic send", { locator: "say", versions: ["v:a.crm.scale"] }).note, "product_unsupported");
+  // Companies are not contacts; sending is not syncing.
+  assert.equal(verdictOf(bases(), "Scale sends contacts to HubSpot automatically", { locator: "say", versions: ["v:a.crm.scale"] }).note, "object_unsupported");
+  assert.equal(verdictOf(bases(), "Scale syncs companies with HubSpot automatically", { locator: "say", versions: ["v:a.crm.scale"] }).note, "action_unsupported");
+});
+
+test("stories keep direction in other wordings, need their evidence and never name a product outside the pair", () => {
+  const verdictOf = (b, text, link) => verifyEvidence(draft(field(b, CARD, "say", text, [link])), b)[0];
+  const waylay = { locator: "say", events: ["ev:a.waylay"] };
+  assert.equal(verdictOf(bases(), "At Waylay, Leadfeeder replaced Snitcher", waylay).note, "story_direction");
+  assert.equal(verdictOf(bases(), "Waylay left Snitcher for Leadfeeder", waylay).note, "story_direction");
+  assert.equal(verdictOf(bases(), "Waylay switched from Leadfeeder to Snitcher", { ...waylay, evidence: [] }).note, "event_without_evidence");
+
+  const adacta = bases();
+  adacta.events.set("ev:a.adacta", { ...snapshots.alpha.events.find(({ eventId }) => eventId === "ev:a.adacta"), usable: true });
+  const story = { locator: "say", events: ["ev:a.adacta"] };
+  assert.equal(verdictOf(adacta, "Adacta replaced Leadfeeder with Snitcher", story).note, "story_kind");
+  const leak = verdictOf(adacta, "Adacta chose Snitcher over Lead Forensics", story);
+  assert.deepEqual([leak.verdict, leak.note], ["foreign", "foreign_name"]);
+  assert.equal(verdictOf(adacta, "Adacta considered Leadfeeder among other options and chose Snitcher", story).verdict, "supported");
+});
+
+test("a version applies by its interval on the release day, not by today's status", () => {
+  const verdictOf = (b) => verifyEvidence(draft(field(b, CARD, "say", "Scale: automatic send", [{ locator: "say", versions: ["v:a.crm.scale"] }])), b)[0];
+  // An announced version whose date has come is in force even before its status is updated.
+  const arrived = bases();
+  Object.assign(arrived.versions.get("v:a.crm.scale"), { status: "scheduled", effectiveFrom: "2026-12-01" });
+  assert.equal(verdictOf(arrived).verdict, "supported");
+  const waiting = bases();
+  Object.assign(waiting.versions.get("v:a.crm.scale"), { status: "scheduled", effectiveFrom: "2027-01-01" });
+  assert.deepEqual([verdictOf(waiting).verdict, verdictOf(waiting).note], ["stale", "not_yet_effective"]);
+  // The old active version stops applying when its replacement starts.
+  const replaced = bases();
+  Object.assign(replaced.versions.get("v:a.crm.scale"), { status: "active", replacementFrom: "2026-12-01" });
+  assert.equal(verdictOf(replaced).verdict, "stale");
+  // Yesterday's superseded version applies on a day before its replacement.
+  const history = bases({ asOf: "2026-11-15" });
+  Object.assign(history.versions.get("v:a.crm.scale"), { status: "superseded", replacementFrom: "2026-12-01" });
+  assert.equal(verdictOf(history).verdict, "supported");
+  const refuted = bases();
+  refuted.versions.get("v:a.crm.scale").status = "refuted";
+  assert.equal(verdictOf(refuted).verdict, "stale");
+});
+
+test("correct wordings of prices, trials, one-click sending and stories still pass", () => {
+  const verdictOf = (b, text, link, calculations) => verifyEvidence(draft(field(b, CARD, "say", text, [link]), calculations), b)[0];
+  const calc = { ...sellerPrice.calculation, key: "a-annual" };
+  const cases = [
+    ["Starter costs $49 per month billed annually", { locator: "say", versions: ["v:a.starter.price"] }],
+    ["Leadfeeder Activate starts from €369 a month", { locator: "say", versions: ["v:b.activate.annual", "v:b.activate.basis"] }],
+    ["Both offer a 14-day trial", { locator: "say", versions: ["v:a.trial", "v:b.trial"] }],
+    ["On Starter, reps send a company to HubSpot with one click", { locator: "say", versions: ["v:a.crm.starter"] }],
+    ["Scale costs $2,988 a year for up to 12,000 identified companies", { locator: "say", versions: ["v:a.scale12.price", "v:a.scale12.limit"], calculationKey: "a-annual" }, [calc]],
+  ];
+  for (const [text, link, calculations] of cases) assert.equal(verdictOf(bases(), text, link, calculations).verdict, "supported", text);
+});

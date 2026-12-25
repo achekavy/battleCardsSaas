@@ -7,7 +7,25 @@ import { fragmentProblems, inapplicable } from "./applicability.mjs";
 // codes only; text of a foreign fragment is never passed on.
 
 const RANK = { foreign: 4, disputed: 3, stale: 2, unsupported: 1, supported: 0 };
-const STALE_STATUS = new Set(["superseded", "scheduled", "expired", "refuted"]);
+const day = (value) => (typeof value === "string" ? value.slice(0, 10) : null);
+
+// Whether a version is in force on the day, by its interval rather than by
+// today's status: a scheduled version whose date has come applies, an active
+// one whose replacement has started does not. A superseded version without a
+// recorded replacement day never applied; refuted and expired never count.
+function notInForce(version, asOf) {
+  if (version.status === "disputed") return ["disputed", "disputed_version"];
+  if (version.status === "refuted" || version.status === "expired") return ["stale", `${version.status}_version`];
+  const from = day(version.effectiveFrom ?? version.fact?.effectiveFrom);
+  const to = day(version.effectiveTo ?? version.fact?.effectiveTo);
+  const replaced = day(version.replacementFrom);
+  if (version.status === "superseded" && !replaced) return ["stale", "superseded_version"];
+  if (from && from > asOf) return ["stale", "not_yet_effective"];
+  if (version.status === "scheduled" && !from) return ["stale", "not_yet_effective"];
+  if (to && to < asOf) return ["stale", "expired_version"];
+  if (replaced && replaced <= asOf) return ["stale", "superseded_version"];
+  return null;
+}
 
 export const addressKey = (materialKey, locator) => `${materialKey}|${locator}`;
 
@@ -23,10 +41,12 @@ function ownsMaterial(draft, materialKey) {
 // bases: {
 //   asOf, sellerProductId, competitorProductId, names, plans, context,
 //   briefVersionIds: Set (pair drafts only),
-//   versions: Map versionId → { productId, status, effectiveFrom?, effectiveTo?, fact },
+//   versions: Map versionId → { productId, status, effectiveFrom?, effectiveTo?, replacementFrom?, fact }
+//     (status as stored; whether it applies on asOf is decided here),
 //   events: Map eventId → { kind, participants, evidenceIds, usable },
 //   evidence: Map addressKey → evidenceIds chosen for the link,
 //   texts: Map addressKey(materialKey, base locator) → field text,
+//   otherNames?: names of registry products outside the pair,
 // }
 export function verifyEvidence(draft, bases) {
   const calculations = new Map(draft.calculations.map((calculation) => [calculation.key, calculation]));
@@ -44,13 +64,11 @@ export function verifyEvidence(draft, bases) {
       if (!version) { flag("unsupported", "unknown_version"); continue; }
       if (!pairProducts.has(version.productId)) { flag("foreign", "foreign_product"); continue; }
       if (draft.competitorKey && version.productId === bases.sellerProductId && !bases.briefVersionIds?.has(versionId)) flag("foreign", "outside_brief");
-      if (version.status === "disputed") flag("disputed", "disputed_version");
-      if (STALE_STATUS.has(version.status)) flag("stale", `${version.status}_version`);
-      if (version.effectiveFrom && version.effectiveFrom > bases.asOf) flag("stale", "not_yet_effective");
-      if (version.effectiveTo && version.effectiveTo < bases.asOf) flag("stale", "expired_version");
+      const ended = notInForce(version, bases.asOf);
+      if (ended) flag(...ended);
       const reason = inapplicable(version.fact, bases.context);
       if (reason) flag("unsupported", `inapplicable_${reason}`);
-      facts.push({ versionId, ...version.fact });
+      facts.push({ ...version.fact, versionId, productId: version.productId });
     }
 
     const events = [];
@@ -67,6 +85,8 @@ export function verifyEvidence(draft, bases) {
       if (!calculation) flag("unsupported", "unknown_calculation");
       else {
         linkedCalculations.push(calculation);
+        // Every input fact of the formula is a basis of this link, with its own evidence.
+        if (calculation.inputs.some(({ claimVersionId }) => claimVersionId && !link.claimVersionIds.includes(claimVersionId))) flag("unsupported", "calculation_input_unlinked");
         const sideFacts = calculation.key.startsWith("b-") ? factsOfProduct(bases.competitorProductId)
           : calculation.key.startsWith("a-") ? factsOfProduct(bases.sellerProductId)
             : { a: factsOfProduct(bases.sellerProductId), b: factsOfProduct(bases.competitorProductId) };
@@ -86,6 +106,9 @@ export function verifyEvidence(draft, bases) {
     for (const fact of facts) {
       if (!(fact.evidence ?? []).some(({ evidenceId }) => chosen.includes(evidenceId))) flag("unsupported", "version_without_evidence");
     }
+    for (const event of events) {
+      if (!event.evidenceIds.some((id) => chosen.includes(id))) flag("unsupported", "event_without_evidence");
+    }
 
     // Words of the fragment against its bases: numbers, currency, plan, way of acting, story.
     if (result.verdict !== "foreign") {
@@ -101,8 +124,9 @@ export function verifyEvidence(draft, bases) {
           flag("unsupported", "bad_range");
         }
         if (fragment !== undefined) {
-          const [problem] = fragmentProblems(fragment, { facts, calculations: linkedCalculations, events }, bases);
-          if (problem) flag("unsupported", problem);
+          const problems = fragmentProblems(fragment, { facts, calculations: linkedCalculations, events }, bases);
+          if (problems.includes("foreign_name")) flag("foreign", "foreign_name");
+          else if (problems.length) flag("unsupported", problems[0]);
         }
       }
     }
