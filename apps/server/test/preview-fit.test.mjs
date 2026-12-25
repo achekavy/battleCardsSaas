@@ -78,6 +78,11 @@ test("a platform and a developer API with different jobs are not alternatives", 
   // Claiming a shared job with witnesses from one side only is not proof.
   const oneSided = await assess(snapshots.snitcherApi, answer("direct", { buyerKeys: ["a3", "b1"], jobKeys: ["a4"], evidenceKeys: ["a4"] }));
   assert.deepEqual([oneSided.result.fit, oneSided.result.reason], ["unclear", "no_job_witness"]);
+  // Excluding a candidate needs a fact of the candidate too, not only the seller's own job.
+  for (const evidenceKeys of [[], ["a4"]]) {
+    const bare = await assess(snapshots.snitcherApi, answer("none", { evidenceKeys }));
+    assert.deepEqual([bare.result.fit, bare.result.reason], ["unclear", "no_evidence"], evidenceKeys.join());
+  }
 });
 
 test("a module is a narrow replacement only with its limiting condition", async () => {
@@ -88,6 +93,9 @@ test("a module is a narrow replacement only with its limiting condition", async 
 
   const noLimit = await assess(snapshots.hubspotIntent, answer("narrow", { buyerKeys: ["a3", "b2"], jobKeys: ["a4", "b3"], evidenceKeys: ["b3"] }));
   assert.deepEqual([noLimit.result.fit, noLimit.result.reason], ["unclear", "narrow_without_limit"]);
+  // a2 is the seller's own plan limit: it says nothing about when the candidate replaces the seller.
+  const sellerLimit = await assess(snapshots.hubspotIntent, answer("narrow", { buyerKeys: ["a3", "b2"], jobKeys: ["a4", "b3"], limitKeys: ["a2"], evidenceKeys: ["b3"] }));
+  assert.deepEqual([sellerLimit.result.fit, sellerLimit.result.reason], ["unclear", "narrow_without_limit"]);
   const directWithLimit = await assess(snapshots.hubspotIntent, answer("direct", { buyerKeys: ["a3", "b2"], jobKeys: ["a4", "b3"], limitKeys: ["b1"], evidenceKeys: ["b3"] }));
   assert.deepEqual([directWithLimit.result.fit, directWithLimit.result.reason], ["unclear", "limit_not_applied"]);
 });
@@ -98,6 +106,20 @@ test("a US-only capability is not extended to another market", async () => {
   assert.deepEqual([eu.result.fit, eu.result.reason], ["unclear", "limit_not_applied"]);
   const us = await assess(snapshots.rb2b, claimed, { region: "us" });
   assert.equal(us.result.fit, "direct");
+  // An unknown context region does not prove the US-only witness applies.
+  const unknown = await evaluateFit({
+    seller, candidate: snapshots.rb2b, job, region: null,
+    call: { client: fakeClient(claimed), settings, budget: createBudget(5), jobId: "job-fit-3", workspaceId: "ws-preview-1" },
+  });
+  assert.deepEqual([unknown.fit, unknown.reason], ["unclear", "limit_not_applied"]);
+  // The seller's witness counts the same way: a US-only seller job is no basis for a full replacement in the EU.
+  const usSeller = structuredClone(seller);
+  usSeller.sections[0].facts.find((fact) => fact.predicate === "product.job").conditions = { region: "US" };
+  const sellerSide = await evaluateFit({
+    seller: usSeller, candidate: snapshots.leadfeeder, job, region: "EU",
+    call: { client: fakeClient(answer("direct", { buyerKeys: ["a3", "b2"], jobKeys: ["a4", "b3"], evidenceKeys: ["b3"] })), settings, budget: createBudget(5), jobId: "job-fit-4", workspaceId: "ws-preview-1" },
+  });
+  assert.deepEqual([sellerSide.fit, sellerSide.reason], ["unclear", "limit_not_applied"]);
   const reserve = await assess(snapshots.rb2b, answer("narrow", { buyerKeys: ["a3", "b1"], jobKeys: ["a4", "b2"], limitKeys: ["b3"], evidenceKeys: ["b2", "b3"] }), { region: "EU" });
   assert.equal(reserve.result.fit, "narrow");
 });
@@ -131,7 +153,19 @@ test("an unchanged basis reuses the stored result; a new fact version calls agai
   const first = await assess(snapshots.leadfeeder, answer("direct", { buyerKeys: ["a3", "b2"], jobKeys: ["a4", "b3"], evidenceKeys: ["b3"] }));
   const repeat = await assess(snapshots.leadfeeder, new Error("must not be called"), { previous: first.result });
   assert.equal(repeat.client.calls.length, 0);
-  assert.equal(repeat.result, first.result);
+  assert.deepEqual(repeat.result, first.result);
+
+  // A new version with the same content and dates elsewhere: no new call, witnesses point to the current version.
+  const reissued = structuredClone(snapshots.leadfeeder);
+  const jobFact = reissued.sections[0].facts.find((fact) => fact.predicate === "product.job");
+  jobFact.versionId = "leadfeeder-v8";
+  jobFact.effectiveFrom = "2026-12-20";
+  const fresh = await evaluateFit({
+    seller, candidate: reissued, job, region: "EU", previous: first.result,
+    call: { client: fakeClient(new Error("must not be called")), settings, budget: createBudget(5), jobId: "job-fit-5", workspaceId: "ws-preview-1" },
+  });
+  assert.equal(fresh.fingerprint, first.result.fingerprint);
+  assert.deepEqual(fresh.witnesses.job.map((ref) => ref.versionId), ["snitcher-v2", "leadfeeder-v8"]);
 
   const changed = structuredClone(snapshots.leadfeeder);
   changed.sections[0].facts[0].value = { type: "text", text: "Revenue teams at B2B companies" };

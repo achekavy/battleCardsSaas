@@ -15,8 +15,8 @@ export const FIT_INSTRUCTION = [
   "You compare two software products for one buyer job. Use only the facts given; each fact has a key.",
   "Decide whether the candidate replaces the seller for that job:",
   "direct — same buyer and same job; indirect — same buyer and job solved another way;",
-  "narrow — a replacement only under a stated limit (region, segment, built-in module): cite the limiting facts in limitKeys;",
-  "none — a different job or buyer; unclear — the facts do not decide.",
+  "narrow — a replacement only under a stated limit (region, segment, built-in module): cite the candidate's limiting facts in limitKeys;",
+  "none — a different job or buyer: cite the candidate facts that show it in evidenceKeys; unclear — the facts do not decide.",
   "buyerKeys and jobKeys must cite facts of both products. evidenceKeys are the facts that carry the decision.",
   "Same category, shared integrations or similar words prove nothing. Never assume a limit extends to other regions.",
   "scenario: one short sentence, when a buyer would choose between them. No URLs, no ranking, no knowledge beyond the facts.",
@@ -67,9 +67,10 @@ export function buildFitInput({ seller, candidate, job }) {
   return { input, index, fingerprint };
 }
 
+// A fact limited to a region proves nothing outside it, and nothing at all while the context region is unknown.
 function appliesTo(fact, region) {
   const own = fact.conditions?.region;
-  return !region || !own || own.toLowerCase() === region.toLowerCase();
+  return !own || (!!region && own.toLowerCase() === region.toLowerCase());
 }
 
 function refs(keys, index) {
@@ -83,9 +84,14 @@ function refs(keys, index) {
 export function checkFit(answer, index, { region = null } = {}) {
   const unclear = (reason) => ({ fit: "unclear", reason });
   if (answer.fit === "unclear") return unclear("model_unclear");
-  if (answer.fit === "none") return { fit: "none", scenario: answer.scenario, witnesses: { buyer: [], job: [], limit: [], evidence: refs(answer.evidenceKeys, index) }, modules: [] };
-
   const entries = (keys) => keys.map((key) => index.get(key));
+  const fromCandidate = (keys) => entries(keys).some((entry) => entry.side === "candidate");
+  // Excluding a candidate also needs a basis: a fact of the candidate itself.
+  if (answer.fit === "none") {
+    if (!fromCandidate(answer.evidenceKeys)) return unclear("no_evidence");
+    return { fit: "none", scenario: answer.scenario, witnesses: { buyer: [], job: [], limit: [], evidence: refs(answer.evidenceKeys, index) }, modules: [] };
+  }
+
   const kindOk = (keys, set) => entries(keys).every(({ fact }) => set.has(fact.predicate));
   if (!kindOk(answer.buyerKeys, BUYER) || !kindOk(answer.jobKeys, JOB) || !kindOk(answer.limitKeys, LIMIT)) {
     return unclear("wrong_key_kind");
@@ -95,12 +101,13 @@ export function checkFit(answer, index, { region = null } = {}) {
   if (!bothSides(answer.jobKeys)) return unclear("no_job_witness");
   if (answer.evidenceKeys.length === 0) return unclear("no_evidence");
 
-  const witnesses = entries([...answer.buyerKeys, ...answer.jobKeys]).filter((entry) => entry.side === "candidate");
-  const limited = witnesses.some(({ fact }) => !appliesTo(fact, region));
+  const cited = entries([...answer.buyerKeys, ...answer.jobKeys]);
+  const witnesses = cited.filter((entry) => entry.side === "candidate");
   if (answer.fit === "narrow") {
-    if (answer.limitKeys.length === 0) return unclear("narrow_without_limit");
-  } else if (limited || answer.limitKeys.length > 0) {
-    // A full replacement cannot rest on a witness limited to another region or on a stated limit.
+    // The reserve condition is a limit of the candidate, not of the seller.
+    if (!fromCandidate(answer.limitKeys)) return unclear("narrow_without_limit");
+  } else if (cited.some(({ fact }) => !appliesTo(fact, region)) || answer.limitKeys.length > 0) {
+    // A full replacement cannot rest on a witness of either side limited to another region or on a stated limit.
     return unclear("limit_not_applied");
   }
 
@@ -122,11 +129,15 @@ const INVALID_ANSWER = new Set(["schema_error", "invalid_json", "refusal", "max_
 
 /**
  * Assess one candidate inside a preview. `previous` is the stored result of this candidate;
- * an unchanged basis returns it without a call. Transport, budget and configuration failures throw.
+ * an unchanged basis reuses its answer without a call, checked again against the current fact versions
+ * and region. Transport, budget and configuration failures throw.
  */
 export async function evaluateFit({ seller, candidate, job, region = null, previous = null, call }) {
   const { input, index, fingerprint } = buildFitInput({ seller, candidate, job });
-  if (previous?.fingerprint === fingerprint) return previous;
+  if (previous?.fingerprint === fingerprint) {
+    if (!previous.answer) return previous;
+    return { ...checkFit(previous.answer, index, { region }), fingerprint, callId: previous.callId, answer: previous.answer };
+  }
   let answer;
   let callId = null;
   try {
@@ -147,5 +158,6 @@ export async function evaluateFit({ seller, candidate, job, region = null, previ
     }
     throw error;
   }
-  return { ...checkFit(answer, index, { region }), fingerprint, callId };
+  // The checked answer is kept for reuse; only the verified fields above it are results.
+  return { ...checkFit(answer, index, { region }), fingerprint, callId, answer };
 }
