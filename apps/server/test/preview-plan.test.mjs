@@ -160,7 +160,8 @@ test("an expired fast stage moves all first-wave work to the background without 
     assert.equal(task.budget.maxSearches, limits.work[kind].maxSearches);
     assert.equal(task.budget.deadline, new Date(at(121) + limits.work[kind].timeMs).toISOString());
   }
-  // Ten seconds before the end only work whose whole attempt fits stays interactive.
+  // Fifteen seconds before the end the first wave stays interactive, cut at the end of the stage;
+  // the remainder is continued in the background by planContinuation.
   const tail = planFirstWave({
     seller: { url: "https://a.example/", productId: "A" },
     candidates: [{ url: "https://b.example/" }],
@@ -170,9 +171,59 @@ test("an expired fast stage moves all first-wave work to the background without 
     now: at(105),
     limits,
   });
-  assert.deepEqual(tail.map(({ kind, task }) => [kind, task.priority]), [
-    ["alternatives", "background"], ["sellerQuestions", "background"], ["candidateIdentify", "interactive"],
+  assert.deepEqual(tail.map(({ kind, task }) => [kind, task.priority, task.budget.deadline]), [
+    ["alternatives", "interactive", new Date(at(120)).toISOString()],
+    ["sellerQuestions", "interactive", new Date(at(120)).toISOString()],
+    ["candidateIdentify", "interactive", new Date(at(117)).toISOString()],
   ]);
+  assert.equal(tail[0].task.budget.maxSearches, limits.work.alternatives.maxSearches);
+});
+
+test("every planned scope has its own work key", () => {
+  const identify = planFirstWave({ seller: { url: "https://a.example/" }, startedAt, now: at(3), limits });
+  const known = planFirstWave({
+    seller: { url: "https://a.example/", productId: "A" },
+    candidates: [{ url: "https://b.example/" }, { productId: "C" }],
+    needAlternatives: true,
+    openQuestions: [...freshQuestions("A"), ...freshQuestions("C")],
+    startedAt,
+    now: at(18),
+    limits,
+  });
+  const gap = planGapQuestion({ productId: "C", questionId: "C-price", startedAt, now: at(60), limits });
+  const keys = [...identify, ...known, gap].map(({ work }) => work);
+  assert.equal(new Set(keys).size, keys.length);
+});
+
+test("the seller and repeated products do not take candidate places", () => {
+  const planned = planFirstWave({
+    seller: { url: "https://a.example/", productId: "A" },
+    candidates: ["A", "B", "B", "C", "D", "E", "F"].map((productId) => ({ productId })),
+    openQuestions: ["B", "C", "D", "E", "F"].flatMap(freshQuestions),
+    startedAt,
+    now: at(42),
+    limits,
+  });
+  assert.deepEqual(planned.map(({ task }) => task.productId), ["B", "C", "D", "E"]);
+});
+
+test("a continuation of questions asks only those still open", () => {
+  const task = planFirstWave({
+    seller: { url: "https://a.example/", productId: "A" }, openQuestions: freshQuestions("A"), startedAt, now: at(18), limits,
+  })[0].task;
+  assert.deepEqual(task.questionIds, ["A-buyer", "A-job", "A-action", "A-price", "A-switch"]);
+  const after = freshQuestions("A").map((q) => (["A-buyer", "A-price"].includes(q.questionId)
+    ? { ...q, status: "answered" }
+    : { ...q, checked: ["https://a.example/"], lastAttemptAt: "2026-12-24T10:00:40Z" }));
+  const next = planContinuation({ kind: "sellerQuestions", task, used: { searches: 1, fetches: 1 }, outcome: "incomplete", openQuestions: after, now: at(42), limits });
+  // Checked but unanswered questions stay in the scope: the remainder may still find them.
+  assert.deepEqual(next.task.questionIds, ["A-job", "A-action", "A-switch"]);
+  assert.deepEqual(next.task.budget, { maxSearches: 0, maxFetches: 2, deadline: new Date(at(222)).toISOString() });
+  assertTasksValid([next]);
+
+  const answered = freshQuestions("A").map((q) => ({ ...q, status: "answered" }));
+  assert.deepEqual(planContinuation({ kind: "sellerQuestions", task, used: { searches: 0, fetches: 0 }, outcome: "incomplete", openQuestions: answered, now: at(42), limits }), { action: "none" });
+  assert.throws(() => planContinuation({ kind: "sellerQuestions", task, used: { searches: 0, fetches: 0 }, outcome: "incomplete", now: at(42), limits }), /Open questions/);
 });
 
 test("continuations use only what is left of the original ceiling", () => {

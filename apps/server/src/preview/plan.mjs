@@ -30,18 +30,21 @@ export function quickQuestionIds(openQuestions, productId, { skipSections = [] }
     .map((question) => question.questionId);
 }
 
-function timing(limits, kind, { startedAt, now }) {
+// First-wave work is interactive while the fast stage lasts; its deadline is cut at the end of the
+// stage and the safe remainder continues in the background (planContinuation). A single extra gap
+// question is asked only when its whole attempt fits, otherwise it goes straight to the background.
+function timing(limits, kind, { startedAt, now }, { wholeAttempt = false } = {}) {
   const stageDeadline = startedAt + limits.fastStageMs;
   const left = stageDeadline - now;
-  // Fast work runs only while its whole first attempt fits; otherwise it continues in the background.
-  if (left >= limits.work[kind].timeMs) {
+  if (wholeAttempt ? left >= limits.work[kind].timeMs : left > 0) {
     return { priority: "interactive", budget: budgetFor(limits, kind, { now, stageDeadline }) };
   }
   return { priority: "background", budget: budgetFor(limits, kind, { now }) };
 }
 
-function item(limits, work, kind, body, clock) {
-  const { priority, budget } = timing(limits, kind, clock);
+// `work` names one scope: the caller sums usage of all attempts of a scope for planContinuation.
+function item(limits, work, kind, body, clock, options) {
+  const { priority, budget } = timing(limits, kind, clock, options);
   return { work, kind, task: { ...body, budget, priority } };
 }
 
@@ -56,30 +59,35 @@ export function planFirstWave({ seller, candidates = [], needAlternatives = fals
   const planned = [];
 
   if (!seller.productId) {
-    planned.push(item(limits, "seller", "sellerIdentify", { mode: "identify", target: { url: seller.url } }, clock));
+    planned.push(item(limits, `sellerIdentify:${seller.url}`, "sellerIdentify", { mode: "identify", target: { url: seller.url } }, clock));
   } else {
     if (needAlternatives) {
-      planned.push(item(limits, "alternatives", "alternatives", { mode: "research", productId: seller.productId, sections: [1, 8] }, clock));
+      planned.push(item(limits, `alternatives:${seller.productId}`, "alternatives", { mode: "research", productId: seller.productId, sections: [1, 8] }, clock));
     }
     // Sections 1 and 8 are already covered by the parallel alternatives research.
     const questionIds = quickQuestionIds(openQuestions, seller.productId, { skipSections: needAlternatives ? [1, 8] : [] });
     if (questionIds.length > 0) {
-      planned.push(item(limits, "seller", "sellerQuestions", { mode: "research", productId: seller.productId, questionIds }, clock));
+      planned.push(item(limits, `sellerQuestions:${seller.productId}`, "sellerQuestions", { mode: "research", productId: seller.productId, questionIds }, clock));
     }
   }
 
+  // The seller and repeated products do not take one of the four candidate places.
   const seen = new Set(seller.productId ? [seller.productId] : []);
-  for (const candidate of candidates.slice(0, 4)) {
+  const distinct = candidates.filter((candidate) => {
+    if (!candidate.productId) return true;
+    if (seen.has(candidate.productId)) return false;
+    seen.add(candidate.productId);
+    return true;
+  });
+  for (const candidate of distinct.slice(0, 4)) {
     if (candidate.productId) {
-      if (seen.has(candidate.productId)) continue;
-      seen.add(candidate.productId);
       const questionIds = quickQuestionIds(openQuestions, candidate.productId);
       if (questionIds.length > 0) {
-        planned.push(item(limits, `candidate:${candidate.productId}`, "candidateResearch", { mode: "research", productId: candidate.productId, questionIds }, clock));
+        planned.push(item(limits, `candidateResearch:${candidate.productId}`, "candidateResearch", { mode: "research", productId: candidate.productId, questionIds }, clock));
       }
     } else if (candidate.url) {
       // A name alone is never turned into a guessed domain; only confirmed addresses are identified.
-      planned.push(item(limits, `candidate:${candidate.url}`, "candidateIdentify", { mode: "identify", target: { url: candidate.url } }, clock));
+      planned.push(item(limits, `candidateIdentify:${candidate.url}`, "candidateIdentify", { mode: "identify", target: { url: candidate.url } }, clock));
     }
   }
   return planned;
@@ -88,7 +96,7 @@ export function planFirstWave({ seller, candidates = [], needAlternatives = fals
 /** One concrete gap of one product: a quick question while time allows, otherwise background. */
 export function planGapQuestion({ productId, questionId, startedAt, now, limits }) {
   checkLimits(limits);
-  return item(limits, `gap:${questionId}`, "gapQuestion", { mode: "question", productId, questionIds: [questionId] }, { startedAt, now });
+  return item(limits, `gapQuestion:${questionId}`, "gapQuestion", { mode: "question", productId, questionIds: [questionId] }, { startedAt, now }, { wholeAttempt: true });
 }
 
 /**
@@ -97,14 +105,23 @@ export function planGapQuestion({ productId, questionId, startedAt, now, limits 
  * - `unknown` (request sent, result or cost unknown): reconcile first, never repeat blindly.
  * - `incomplete`: continue the same scope in the background with what is left of the original ceiling
  *   (`used` is cumulative over all attempts of this scope); nothing when the ceiling is spent.
+ *   A task with `questionIds` keeps only questions still open in `openQuestions`; nothing when none is left.
  */
-export function planContinuation({ kind, task, used, outcome, now, limits }) {
+export function planContinuation({ kind, task, used, outcome, openQuestions, now, limits }) {
   if (outcome === "done") return { action: "none" };
   if (outcome === "unknown") return { action: "reconcile" };
   if (outcome !== "incomplete") throw new TypeError(`Unknown outcome: ${outcome}`);
   const budget = remainderBudget(limits, kind, used, { now });
   if (!budget) return { action: "none" };
   const { budget: _spent, priority: _priority, ...scope } = task;
+  if (scope.questionIds) {
+    if (!Array.isArray(openQuestions)) throw new TypeError("Open questions are required to continue questions");
+    const open = new Set(openQuestions
+      .filter((question) => question.productId === scope.productId && question.status === "open")
+      .map((question) => question.questionId));
+    scope.questionIds = scope.questionIds.filter((questionId) => open.has(questionId));
+    if (scope.questionIds.length === 0 && !scope.sections) return { action: "none" };
+  }
   return { action: "continue", task: { ...scope, budget, priority: "background" } };
 }
 
