@@ -1,0 +1,838 @@
+{
+  "comment": "Synthetic public facts for preview-fit. Model answers are scripted; no web and no paid call.",
+  "job": "B2B sales teams identify companies that visit their website without filling a form",
+  "snapshots": {
+    "snitcher": {
+      "productId": "snitcher",
+      "name": "Snitcher",
+      "formerNames": [],
+      "vendor": {
+        "id": "v-snitcher",
+        "name": "Snitcher"
+      },
+      "domains": [
+        "snitcher.example"
+      ],
+      "asOf": "2026-12-24",
+      "sections": [
+        {
+          "n": 1,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [
+            {
+              "claimId": "snitcher-c1",
+              "versionId": "snitcher-v1",
+              "predicate": "product.buyer",
+              "subject": {},
+              "conditions": {},
+              "value": {
+                "type": "text",
+                "text": "B2B sales and marketing teams"
+              },
+              "vendorWording": "B2B sales and marketing teams",
+              "kind": "rule",
+              "firstConfirmedAt": "2026-12-20",
+              "lastConfirmedAt": "2026-12-24",
+              "evidence": [
+                {
+                  "evidenceId": "snitcher-e1",
+                  "url": "https://snitcher.example/page-1",
+                  "quote": "B2B sales and marketing teams",
+                  "authorType": "vendor",
+                  "materialType": "product_page"
+                }
+              ]
+            },
+            {
+              "claimId": "snitcher-c2",
+              "versionId": "snitcher-v2",
+              "predicate": "product.job",
+              "subject": {},
+              "conditions": {},
+              "value": {
+                "type": "text",
+                "text": "Identify which companies visit your website"
+              },
+              "vendorWording": "Identify which companies visit your website",
+              "kind": "rule",
+              "firstConfirmedAt": "2026-12-20",
+              "lastConfirmedAt": "2026-12-24",
+              "evidence": [
+                {
+                  "evidenceId": "snitcher-e2",
+                  "url": "https://snitcher.example/page-2",
+                  "quote": "Identify which companies visit your website",
+                  "authorType": "vendor",
+                  "materialType": "product_page"
+                }
+              ]
+            },
+            {
+              "claimId": "snitcher-c4",
+              "versionId": "snitcher-v4",
+              "predicate": "product.market",
+              "subject": {},
+              "conditions": {},
+              "value": {
+                "type": "text",
+                "text": "Companies worldwide, GDPR compliant in the EU"
+              },
+              "vendorWording": "Companies worldwide, GDPR compliant in the EU",
+              "kind": "rule",
+              "firstConfirmedAt": "2026-12-20",
+              "lastConfirmedAt": "2026-12-24",
+              "evidence": [
+                {
+                  "evidenceId": "snitcher-e4",
+                  "url": "https://snitcher.example/page-4",
+                  "quote": "Companies worldwide, GDPR compliant in the EU",
+                  "authorType": "vendor",
+                  "materialType": "product_page"
+                }
+              ]
+            }
+          ],
+          "gaps": [],
+          "conflicts": []
+        },
+        {
+          "n": 2,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [
+            {
+              "claimId": "snitcher-c5",
+              "versionId": "snitcher-v5",
+              "predicate": "plan.limit",
+              "subject": {},
+              "conditions": {},
+              "value": {
+                "type": "text",
+                "text": "Unlimited users on every plan"
+              },
+              "vendorWording": "Unlimited users on every plan",
+              "kind": "rule",
+              "firstConfirmedAt": "2026-12-20",
+              "lastConfirmedAt": "2026-12-24",
+              "evidence": [
+                {
+                  "evidenceId": "snitcher-e5",
+                  "url": "https://snitcher.example/page-5",
+                  "quote": "Unlimited users on every plan",
+                  "authorType": "vendor",
+                  "materialType": "product_page"
+                }
+              ]
+            }
+          ],
+          "gaps": [],
+          "conflicts": []
+        },
+        {
+          "n": 3,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [],
+          "gaps": [],
+          "conflicts": []
+        },
+        {
+          "n": 4,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [
+            {
+              "claimId": "snitcher-c3",
+              "versionId": "snitcher-v3",
+              "predicate": "integration.action",
+              "subject": {},
+              "conditions": {},
+              "value": {
+                "type": "text",
+                "text": "Send identified companies to HubSpot as new companies"
+              },
+              "vendorWording": "Send identified companies to HubSpot as new companies",
+              "kind": "rule",
+              "firstConfirmedAt": "2026-12-20",
+              "lastConfirmedAt": "2026-12-24",
+              "evidence": [
+                {
+                  "evidenceId": "snitcher-e3",
+                  "url": "https://snitcher.example/page-3",
+                  "quote": "Send identified companies to HubSpot as new companies",
+                  "authorType": "vendor",
+                  "materialType": "product_page"
+                }
+              ]
+            }
+          ],
+          "gaps": [],
+          "conflicts": []
+        }
+      ],
+      "events": []
+    },
+    "leadfeeder": {
+      "productId": "leadfeeder",
+      "name": "Leadfeeder",
+      "formerNames": [],
+      "vendor": {
+        "id": "v-leadfeeder",
+        "name": "Leadfeeder"
+      },
+      "domains": [
+        "leadfeeder.example"
+      ],
+      "asOf": "2026-12-24",
+      "sections": [
+        {
+          "n": 1,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [
+            {
+              "claimId": "leadfeeder-c6",
+              "versionId": "leadfeeder-v6",
+              "predicate": "product.buyer",
+              "subject": {},
+              "conditions": {},
+              "value": {
+                "type": "text",
+                "text": "Sales and marketing teams at B2B companies"
+              },
+              "vendorWording": "Sales and marketing teams at B2B companies",
+              "kind": "rule",
+              "firstConfirmedAt": "2026-12-20",
+              "lastConfirmedAt": "2026-12-24",
+              "evidence": [
+                {
+                  "evidenceId": "leadfeeder-e6",
+                  "url": "https://leadfeeder.example/page-6",
+                  "quote": "Sales and marketing teams at B2B companies",
+                  "authorType": "vendor",
+                  "materialType": "product_page"
+                }
+              ]
+            },
+            {
+              "claimId": "leadfeeder-c7",
+              "versionId": "leadfeeder-v7",
+              "predicate": "product.job",
+              "subject": {},
+              "conditions": {},
+              "value": {
+                "type": "text",
+                "text": "Reveal anonymous website visitors at company level"
+              },
+              "vendorWording": "Reveal anonymous website visitors at company level",
+              "kind": "rule",
+              "firstConfirmedAt": "2026-12-20",
+              "lastConfirmedAt": "2026-12-24",
+              "evidence": [
+                {
+                  "evidenceId": "leadfeeder-e7",
+                  "url": "https://leadfeeder.example/page-7",
+                  "quote": "Reveal anonymous website visitors at company level",
+                  "authorType": "vendor",
+                  "materialType": "product_page"
+                }
+              ]
+            }
+          ],
+          "gaps": [],
+          "conflicts": []
+        },
+        {
+          "n": 2,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [],
+          "gaps": [],
+          "conflicts": []
+        },
+        {
+          "n": 3,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [],
+          "gaps": [],
+          "conflicts": []
+        },
+        {
+          "n": 4,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [
+            {
+              "claimId": "leadfeeder-c8",
+              "versionId": "leadfeeder-v8",
+              "predicate": "integration.action",
+              "subject": {},
+              "conditions": {},
+              "value": {
+                "type": "text",
+                "text": "Sync visiting companies to the CRM"
+              },
+              "vendorWording": "Sync visiting companies to the CRM",
+              "kind": "rule",
+              "firstConfirmedAt": "2026-12-20",
+              "lastConfirmedAt": "2026-12-24",
+              "evidence": [
+                {
+                  "evidenceId": "leadfeeder-e8",
+                  "url": "https://leadfeeder.example/page-8",
+                  "quote": "Sync visiting companies to the CRM",
+                  "authorType": "vendor",
+                  "materialType": "product_page"
+                }
+              ]
+            }
+          ],
+          "gaps": [],
+          "conflicts": []
+        }
+      ],
+      "events": []
+    },
+    "rb2b": {
+      "productId": "rb2b",
+      "name": "RB2B",
+      "formerNames": [],
+      "vendor": {
+        "id": "v-rb2b",
+        "name": "RB2B"
+      },
+      "domains": [
+        "rb2b.example"
+      ],
+      "asOf": "2026-12-24",
+      "sections": [
+        {
+          "n": 1,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [
+            {
+              "claimId": "rb2b-c9",
+              "versionId": "rb2b-v9",
+              "predicate": "product.buyer",
+              "subject": {},
+              "conditions": {},
+              "value": {
+                "type": "text",
+                "text": "B2B sales teams"
+              },
+              "vendorWording": "B2B sales teams",
+              "kind": "rule",
+              "firstConfirmedAt": "2026-12-20",
+              "lastConfirmedAt": "2026-12-24",
+              "evidence": [
+                {
+                  "evidenceId": "rb2b-e9",
+                  "url": "https://rb2b.example/page-9",
+                  "quote": "B2B sales teams",
+                  "authorType": "vendor",
+                  "materialType": "product_page"
+                }
+              ]
+            },
+            {
+              "claimId": "rb2b-c10",
+              "versionId": "rb2b-v10",
+              "predicate": "product.job",
+              "subject": {},
+              "conditions": {
+                "region": "US"
+              },
+              "value": {
+                "type": "text",
+                "text": "Identify individual people who visit your website"
+              },
+              "vendorWording": "Identify individual people who visit your website",
+              "kind": "rule",
+              "firstConfirmedAt": "2026-12-20",
+              "lastConfirmedAt": "2026-12-24",
+              "evidence": [
+                {
+                  "evidenceId": "rb2b-e10",
+                  "url": "https://rb2b.example/page-10",
+                  "quote": "Identify individual people who visit your website",
+                  "authorType": "vendor",
+                  "materialType": "product_page"
+                }
+              ]
+            },
+            {
+              "claimId": "rb2b-c11",
+              "versionId": "rb2b-v11",
+              "predicate": "product.market",
+              "subject": {},
+              "conditions": {},
+              "value": {
+                "type": "text",
+                "text": "Person-level identification works for US traffic only"
+              },
+              "vendorWording": "Person-level identification works for US traffic only",
+              "kind": "rule",
+              "firstConfirmedAt": "2026-12-20",
+              "lastConfirmedAt": "2026-12-24",
+              "evidence": [
+                {
+                  "evidenceId": "rb2b-e11",
+                  "url": "https://rb2b.example/page-11",
+                  "quote": "Person-level identification works for US traffic only",
+                  "authorType": "vendor",
+                  "materialType": "product_page"
+                }
+              ]
+            }
+          ],
+          "gaps": [],
+          "conflicts": []
+        },
+        {
+          "n": 2,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [],
+          "gaps": [],
+          "conflicts": []
+        },
+        {
+          "n": 3,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [],
+          "gaps": [],
+          "conflicts": []
+        },
+        {
+          "n": 4,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [],
+          "gaps": [],
+          "conflicts": []
+        }
+      ],
+      "events": []
+    },
+    "snitcherApi": {
+      "productId": "snitcher-api",
+      "name": "Snitcher API",
+      "formerNames": [],
+      "vendor": {
+        "id": "v-snitcher-api",
+        "name": "Snitcher API"
+      },
+      "domains": [
+        "snitcher-api.example"
+      ],
+      "asOf": "2026-12-24",
+      "sections": [
+        {
+          "n": 1,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [
+            {
+              "claimId": "snitcher-api-c12",
+              "versionId": "snitcher-api-v12",
+              "predicate": "product.buyer",
+              "subject": {},
+              "conditions": {},
+              "value": {
+                "type": "text",
+                "text": "Developers and data teams"
+              },
+              "vendorWording": "Developers and data teams",
+              "kind": "rule",
+              "firstConfirmedAt": "2026-12-20",
+              "lastConfirmedAt": "2026-12-24",
+              "evidence": [
+                {
+                  "evidenceId": "snitcher-api-e12",
+                  "url": "https://snitcher-api.example/page-12",
+                  "quote": "Developers and data teams",
+                  "authorType": "vendor",
+                  "materialType": "product_page"
+                }
+              ]
+            },
+            {
+              "claimId": "snitcher-api-c13",
+              "versionId": "snitcher-api-v13",
+              "predicate": "product.job",
+              "subject": {},
+              "conditions": {},
+              "value": {
+                "type": "text",
+                "text": "Enrich IP addresses with company data inside your own product"
+              },
+              "vendorWording": "Enrich IP addresses with company data inside your own product",
+              "kind": "rule",
+              "firstConfirmedAt": "2026-12-20",
+              "lastConfirmedAt": "2026-12-24",
+              "evidence": [
+                {
+                  "evidenceId": "snitcher-api-e13",
+                  "url": "https://snitcher-api.example/page-13",
+                  "quote": "Enrich IP addresses with company data inside your own product",
+                  "authorType": "vendor",
+                  "materialType": "product_page"
+                }
+              ]
+            }
+          ],
+          "gaps": [],
+          "conflicts": []
+        },
+        {
+          "n": 2,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [],
+          "gaps": [],
+          "conflicts": []
+        },
+        {
+          "n": 3,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [],
+          "gaps": [],
+          "conflicts": []
+        },
+        {
+          "n": 4,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [],
+          "gaps": [],
+          "conflicts": []
+        }
+      ],
+      "events": []
+    },
+    "hubspotIntent": {
+      "productId": "hubspot",
+      "name": "HubSpot",
+      "formerNames": [],
+      "vendor": {
+        "id": "v-hubspot",
+        "name": "HubSpot"
+      },
+      "domains": [
+        "hubspot.example"
+      ],
+      "asOf": "2026-12-24",
+      "sections": [
+        {
+          "n": 1,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [
+            {
+              "claimId": "hubspot-c14",
+              "versionId": "hubspot-v14",
+              "predicate": "product.buyer",
+              "subject": {
+                "module": "Buyer Intent"
+              },
+              "conditions": {},
+              "value": {
+                "type": "text",
+                "text": "Marketing and sales teams on HubSpot"
+              },
+              "vendorWording": "Marketing and sales teams on HubSpot",
+              "kind": "rule",
+              "firstConfirmedAt": "2026-12-20",
+              "lastConfirmedAt": "2026-12-24",
+              "evidence": [
+                {
+                  "evidenceId": "hubspot-e14",
+                  "url": "https://hubspot.example/page-14",
+                  "quote": "Marketing and sales teams on HubSpot",
+                  "authorType": "vendor",
+                  "materialType": "product_page"
+                }
+              ]
+            },
+            {
+              "claimId": "hubspot-c15",
+              "versionId": "hubspot-v15",
+              "predicate": "product.job",
+              "subject": {
+                "module": "Buyer Intent"
+              },
+              "conditions": {},
+              "value": {
+                "type": "text",
+                "text": "See which companies research your site inside HubSpot"
+              },
+              "vendorWording": "See which companies research your site inside HubSpot",
+              "kind": "rule",
+              "firstConfirmedAt": "2026-12-20",
+              "lastConfirmedAt": "2026-12-24",
+              "evidence": [
+                {
+                  "evidenceId": "hubspot-e15",
+                  "url": "https://hubspot.example/page-15",
+                  "quote": "See which companies research your site inside HubSpot",
+                  "authorType": "vendor",
+                  "materialType": "product_page"
+                }
+              ]
+            }
+          ],
+          "gaps": [],
+          "conflicts": []
+        },
+        {
+          "n": 2,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [
+            {
+              "claimId": "hubspot-c16",
+              "versionId": "hubspot-v16",
+              "predicate": "plan.eligibility",
+              "subject": {},
+              "conditions": {},
+              "value": {
+                "type": "text",
+                "text": "Buyer Intent requires Marketing Hub Professional or Enterprise"
+              },
+              "vendorWording": "Buyer Intent requires Marketing Hub Professional or Enterprise",
+              "kind": "rule",
+              "firstConfirmedAt": "2026-12-20",
+              "lastConfirmedAt": "2026-12-24",
+              "evidence": [
+                {
+                  "evidenceId": "hubspot-e16",
+                  "url": "https://hubspot.example/page-16",
+                  "quote": "Buyer Intent requires Marketing Hub Professional or Enterprise",
+                  "authorType": "vendor",
+                  "materialType": "product_page"
+                }
+              ]
+            }
+          ],
+          "gaps": [],
+          "conflicts": []
+        },
+        {
+          "n": 3,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [],
+          "gaps": [],
+          "conflicts": []
+        },
+        {
+          "n": 4,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [],
+          "gaps": [],
+          "conflicts": []
+        }
+      ],
+      "events": []
+    },
+    "noBuyer": {
+      "productId": "nobuyer",
+      "name": "Mystery Visitor",
+      "formerNames": [],
+      "vendor": {
+        "id": "v-nobuyer",
+        "name": "Mystery Visitor"
+      },
+      "domains": [
+        "nobuyer.example"
+      ],
+      "asOf": "2026-12-24",
+      "sections": [
+        {
+          "n": 1,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [
+            {
+              "claimId": "nobuyer-c17",
+              "versionId": "nobuyer-v17",
+              "predicate": "product.job",
+              "subject": {},
+              "conditions": {},
+              "value": {
+                "type": "text",
+                "text": "Find out which companies visit your website"
+              },
+              "vendorWording": "Find out which companies visit your website",
+              "kind": "rule",
+              "firstConfirmedAt": "2026-12-20",
+              "lastConfirmedAt": "2026-12-24",
+              "evidence": [
+                {
+                  "evidenceId": "nobuyer-e17",
+                  "url": "https://nobuyer.example/page-17",
+                  "quote": "Find out which companies visit your website",
+                  "authorType": "vendor",
+                  "materialType": "product_page"
+                }
+              ]
+            }
+          ],
+          "gaps": [],
+          "conflicts": []
+        },
+        {
+          "n": 2,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [],
+          "gaps": [],
+          "conflicts": []
+        },
+        {
+          "n": 3,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [],
+          "gaps": [],
+          "conflicts": []
+        },
+        {
+          "n": 4,
+          "status": {
+            "answered": 0,
+            "limited": 0,
+            "gaps": 0,
+            "conflicts": 0,
+            "unchecked": 0
+          },
+          "facts": [],
+          "gaps": [],
+          "conflicts": []
+        }
+      ],
+      "events": []
+    }
+  }
+}

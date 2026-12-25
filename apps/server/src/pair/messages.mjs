@@ -106,13 +106,30 @@ function lastText(message) {
   return { text: texts.at(-1)?.text };
 }
 
-export async function callPairStage({
-  client, stage, input, allowed, settings, budget, jobId, workspaceId, productId,
+export async function callPairStage({ stage, allowed, ...options }) {
+  const purpose = PURPOSE[stage];
+  if (!purpose) throw new TypeError(`Unknown pair stage: ${stage}`);
+  return callModelStage({
+    ...options,
+    purpose,
+    system: () => getInstruction(stage),
+    schema: () => getModelSchema(stage),
+    validate: (value) => validateModelResponse(stage, value, allowed),
+  });
+}
+
+// The shared rules of one paid call without tools: explicit settings, no workspace data in the input,
+// a reserved worst case, one structured answer and a UsageRecord for every response that came back.
+// `system` and `schema` are read only after the settings checks; `validate` throws with `path` on a bad answer.
+export async function callModelStage({
+  client, purpose, system: readSystem, schema: readSchema, validate, input, settings, budget, jobId, workspaceId, productId,
   now = () => new Date(), createCallId = randomUUID, signal,
   onUsage = async () => {}, onUnknownUsage = async () => {},
 }) {
-  const purpose = PURPOSE[stage];
-  if (!purpose) throw new TypeError(`Unknown pair stage: ${stage}`);
+  if (!["build", "verify"].includes(purpose)) throw new TypeError(`Unknown model purpose: ${purpose}`);
+  if (typeof readSystem !== "function" || typeof readSchema !== "function" || typeof validate !== "function") {
+    throw new TypeError("Stage instruction, schema and validator are required");
+  }
   // Paid execution needs explicit settings: a model, an output limit, a time limit and a tariff.
   if (!settings || typeof settings.model !== "string" || !settings.model.trim() ||
       !Number.isSafeInteger(settings.maxTokens) || settings.maxTokens < 1 ||
@@ -134,11 +151,11 @@ export async function callPairStage({
   const leak = forbiddenPath(input);
   if (leak) throw new PairCallError("forbidden_input", { path: leak });
 
-  const system = getInstruction(stage);
+  const system = readSystem();
   const content = JSON.stringify(input);
   // The workspace and job must not reach the model under any other key either.
   if (content.includes(workspaceId) || content.includes(jobId)) throw new PairCallError("forbidden_input", { path: "" });
-  const schema = getModelSchema(stage);
+  const schema = readSchema();
   const request = {
     model: settings.model,
     max_tokens: settings.maxTokens,
@@ -198,7 +215,7 @@ export async function callPairStage({
     throw new PairCallError("invalid_json", { callId, record });
   }
   try {
-    validateModelResponse(stage, value, allowed);
+    validate(value);
   } catch (error) {
     throw new PairCallError("schema_error", { callId, record, path: error.path });
   }
