@@ -177,3 +177,15 @@ test("behind a proxy only the configured header from a trusted peer counts", () 
   assert.throws(() => createVisitorResolver({ trustedProxies: ["10.0.0.2"] }), /address header/);
   assert.throws(() => createVisitorResolver({ trustedProxies: ["not-an-ip"], addressHeader: "x-real-ip" }), /trusted proxy/);
 });
+
+test("per-address limits use the IPv4 address and the IPv6 /64 block", async () => {
+  const { addressLimitKey } = await import("../src/http/visitor.mjs");
+  assert.equal(addressLimitKey("203.0.113.7"), "203.0.113.7");
+  assert.equal(addressLimitKey("::ffff:203.0.113.7"), "203.0.113.7");
+  assert.equal(addressLimitKey("2001:db8:1:2:aa::1"), "2001:db8:1:2::/64");
+  assert.equal(addressLimitKey("2001:DB8:1:2:ffff:ffff:ffff:ffff"), "2001:db8:1:2::/64");
+  assert.equal(addressLimitKey("2001:db8::1"), "2001:db8:0:0::/64");
+  assert.equal(addressLimitKey("2001:db8:0:0:1::"), "2001:db8:0:0::/64");
+  assert.notEqual(addressLimitKey("2001:db8:1:3::1"), addressLimitKey("2001:db8:1:2::1"));
+  assert.throws(() => addressLimitKey("not-an-ip"), /canonical visitor address/);
+});

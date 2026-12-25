@@ -63,3 +63,18 @@ export function createVisitorResolver({ trustedProxies = [], addressHeader } = {
     return visitor;
   };
 }
+
+/**
+ * Key for per-address limits: an IPv4 address as is, an IPv6 address by its /64 block, since one
+ * subscriber usually receives a whole /64 and could otherwise rotate addresses within it.
+ */
+export function addressLimitKey(address) {
+  const canonical = canonicalAddress(address);
+  if (!canonical) throw new TypeError("A canonical visitor address is required");
+  if (!canonical.includes(":")) return canonical;
+  const [head, tail] = canonical.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail === undefined ? [] : tail ? tail.split(":") : [];
+  const groups = tail === undefined ? left : [...left, ...Array(8 - left.length - right.length).fill("0"), ...right];
+  return `${groups.slice(0, 4).join(":")}::/64`;
+}

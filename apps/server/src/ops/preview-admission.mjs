@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { withTransaction } from "../db/pool.mjs";
+import { addressLimitKey } from "../http/visitor.mjs";
 
 const fingerprintPattern = /^[0-9a-f]{64}$/;
 // Distinct from migrate.mjs (1945319403) and terms.mjs (1945319404).
@@ -24,8 +25,9 @@ export function admissionConfig({ addressKeys, dailyAddressLimit }) {
 }
 
 export function addressHashes(config, address) {
-  if (typeof address !== "string" || address.length === 0) throw new TypeError("A canonical visitor address is required");
-  return config.addressKeys.map((key) => createHmac("sha256", key).update(address, "utf8").digest());
+  // IPv6 visitors are limited per /64 block; IPv4 per address.
+  const key = addressLimitKey(address);
+  return config.addressKeys.map((secret) => createHmac("sha256", secret).update(key, "utf8").digest());
 }
 
 /**

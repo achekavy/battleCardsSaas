@@ -234,3 +234,13 @@ test("admission refuses expired confirmations, keeps its own lock and survives a
     assert.deepEqual(results.map((result) => result.status), ["admitted", "rate_limited"]);
   });
 });
+
+test("addresses of one IPv6 /64 share one limit fingerprint", async () => {
+  const { addressHashes } = await import("../src/ops/preview-admission.mjs");
+  const config = admissionConfig({ addressKeys: [keyNew, keyOld], dailyAddressLimit: 2 });
+  const same = (a, b) => addressHashes(config, a).every((hash, index) => hash.equals(addressHashes(config, b)[index]));
+  assert.ok(same("2001:db8:1:2::1", "2001:db8:1:2:dead:beef:0:7"));
+  assert.ok(!same("2001:db8:1:2::1", "2001:db8:1:3::1"));
+  assert.ok(!same("198.51.100.1", "198.51.100.2"));
+  assert.ok(same("198.51.100.1", "::ffff:198.51.100.1"));
+});
