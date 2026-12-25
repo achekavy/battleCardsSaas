@@ -1,4 +1,5 @@
 import { validatePairContract } from "../contracts/pair.mjs";
+import { validateModelResponse } from "./model-schemas.mjs";
 import { escapeMarkdown } from "../materials/fragments.mjs";
 import { linkField } from "../materials/links.mjs";
 import { factsOf, rowKey } from "./conditions.mjs";
@@ -57,11 +58,19 @@ export function briefRows(snapshot) {
 }
 
 // Which rows must be written again: new, changed or removed bases. Unchanged rows keep their text.
+// current.considered lists every row offered before, written or not, so a row the
+// model left out is not offered again until its bases change. A written row whose
+// links rest on a version or event that left the snapshot is written again too.
 export function planBriefUpdate(current, rows) {
   if (!current) return { changed: rows.map(({ locator }) => locator), removed: [] };
-  const before = new Map(current.rows.map((row) => [row.locator, row.versionIds.join(" ")]));
-  const after = new Map(rows.map((row) => [row.locator, row.versionIds.join(" ")]));
-  const changed = rows.filter((row) => before.get(row.locator) !== after.get(row.locator)).map(({ locator }) => locator);
+  const signature = (row) => row.versionIds.join(" ");
+  const before = new Map((current.considered ?? current.rows).map((row) => [row.locator, signature(row)]));
+  const after = new Map(rows.map((row) => [row.locator, signature(row)]));
+  const present = new Set(rows.flatMap(({ versionIds }) => versionIds));
+  const stale = new Set(current.rows
+    .filter(({ links }) => links.some(({ claimVersionIds, eventIds = [] }) => [...claimVersionIds, ...eventIds].some((id) => !present.has(id))))
+    .map(({ locator }) => locator));
+  const changed = rows.filter((row) => before.get(row.locator) !== after.get(row.locator) || stale.has(row.locator)).map(({ locator }) => locator);
   const removed = [...before.keys()].filter((locator) => !after.has(locator));
   return { changed, removed };
 }
@@ -131,8 +140,10 @@ export function briefInput(snapshot, locators) {
       events: new Set(snapshot.events.map(({ eventId }) => eventId)),
     },
   };
-  return { input, allowed, context, conditions };
+  return { input, allowed, context, conditions, sectionsInScope };
 }
+
+const NOT_REVIEWED = "Gap: not reviewed yet.";
 
 function sectionMarkdown(section, rows, gaps) {
   const lines = [];
@@ -146,7 +157,7 @@ function sectionMarkdown(section, rows, gaps) {
   return lines.join("\n").trim();
 }
 
-// snapshot: ProfileSnapshot of the seller. current: { versionId, rows, gaps } of
+// snapshot: ProfileSnapshot of the seller. current: { rows, gaps, considered } of
 // the workspace's own brief, if any. call: ({ stage, input, allowed }) → model value.
 export async function buildBrief({ snapshot, sellerProductId, current, call, draftId, workspaceId }) {
   if (snapshot?.productId !== sellerProductId) throw new BriefError("foreign_product");
@@ -154,67 +165,66 @@ export async function buildBrief({ snapshot, sellerProductId, current, call, dra
   const plan = planBriefUpdate(current, rows);
   if (plan.changed.length === 0 && plan.removed.length === 0) return { unchanged: true };
 
-  const { input, allowed, context, conditions } = briefInput(snapshot, current ? plan.changed : undefined);
-  const value = await call({ stage: "brief", input, allowed });
+  // Only removed rows: nothing to write, no call.
+  const { input, allowed, context, conditions, sectionsInScope } = briefInput(snapshot, current ? plan.changed : undefined);
+  const value = plan.changed.length > 0 ? await call({ stage: "brief", input, allowed }) : { rows: [], gaps: [] };
+  validateModelResponse("brief", value, allowed);
 
   const facts = new Map(rows.map((row) => [row.locator, row]));
   const written = value.rows.map((row) => {
     const locator = row.key;
-    const linked = linkField({ materialKey: "brief", base: locator, parts: row.parts, context });
     const basis = facts.get(locator);
+    if (basis.section !== row.section) throw new BriefError("wrong_section", { locator });
+    const linked = linkField({ materialKey: "brief", base: locator, parts: row.parts, context });
     return {
       section: row.section,
       locator,
       markdown: linked.markdown,
       links: linked.links,
       evidence: linked.evidence,
-      versionIds: basis?.versionIds ?? [],
-      exclusion: (basis?.facts ?? []).some(({ value: factValue }) => isExclusion(factValue)),
+      versionIds: basis.versionIds,
+      exclusion: basis.facts.some(({ value: factValue }) => isExclusion(factValue)),
     };
   });
-  for (const row of written) {
-    const offered = facts.get(row.locator);
-    if (offered && offered.section !== row.section) throw new BriefError("wrong_section", { locator: row.locator });
-  }
 
-  // Unchanged rows keep their verified text; removed rows disappear.
-  const removed = new Set(plan.removed);
-  const rewritten = new Set(written.map(({ locator }) => locator));
-  const kept = (current?.rows ?? []).filter(({ locator }) => !removed.has(locator) && !rewritten.has(locator));
+  // A gap may only cover a section shown to the model and cite that section's questions.
+  // It keeps the stable question IDs: offered keys are local to one call.
+  const offeredConditions = new Map(conditions.map((condition) => [condition.key, condition]));
+  const newGaps = value.gaps.map((gap) => {
+    if (!sectionsInScope.has(gap.section)) throw new BriefError("wrong_section", { section: gap.section });
+    const questions = gap.conditionKeys.map((key) => offeredConditions.get(key));
+    if (questions.some(({ section }) => section !== gap.section)) throw new BriefError("wrong_section", { section: gap.section });
+    return { section: gap.section, code: gap.code, explanation: gap.explanation, questionIds: questions.map(({ questionId }) => questionId) };
+  });
+
+  // Unchanged rows keep their verified text. A changed row the model did not write
+  // again and a removed row disappear: old text never outlives its bases.
+  const replaced = new Set([...plan.changed, ...plan.removed]);
+  const kept = (current?.rows ?? []).filter(({ locator }) => !replaced.has(locator));
   const allRows = [...kept, ...written].sort((a, b) => a.section - b.section || (a.locator < b.locator ? -1 : a.locator > b.locator ? 1 : 0));
-  const gapsBySection = new Map();
-  for (const gap of value.gaps) {
-    if (!gapsBySection.has(gap.section)) gapsBySection.set(gap.section, []);
-    gapsBySection.get(gap.section).push(gap);
-  }
-  const keptGaps = (current?.gaps ?? []).filter(({ section }) => !value.rows.some((row) => row.section === section) && !gapsBySection.has(section));
-  for (const gap of keptGaps) {
-    if (!gapsBySection.has(gap.section)) gapsBySection.set(gap.section, []);
-    gapsBySection.get(gap.section).push(gap);
-  }
+  // Sections shown to the model get its new gaps; the others keep theirs.
+  const allGaps = [...(current?.gaps ?? []).filter(({ section }) => !sectionsInScope.has(section)), ...newGaps];
 
   // A partial update carries only the sections it touched.
-  const touched = new Set([...written.map(({ section }) => section), ...value.gaps.map(({ section }) => section),
-    ...(current?.rows ?? []).filter(({ locator }) => removed.has(locator)).map(({ section }) => section)]);
+  const touched = new Set([...sectionsInScope, ...(current?.rows ?? []).filter(({ locator }) => replaced.has(locator)).map(({ section }) => section)]);
   const sections = [1, 2, 3, 4, 5, 6, 7, 8]
     .filter((n) => !current || touched.has(n))
-    .map((n) => ({ n, markdown: sectionMarkdown(n, allRows.filter(({ section }) => section === n), gapsBySection.get(n) ?? []) }))
-    .filter(({ markdown }) => markdown !== "");
+    .map((n) => ({ n, markdown: sectionMarkdown(n, allRows.filter(({ section }) => section === n), allGaps.filter(({ section }) => section === n)) || NOT_REVIEWED }));
 
-  const considered = new Set([...allRows.map(({ section }) => section), ...gapsBySection.keys()]);
-  const theses = written.flatMap(({ links }) => links);
+  const considered = new Set([...allRows, ...allGaps].map(({ section }) => section));
   const usable = allRows.some(({ links }) => links.length > 0);
-  const openConditions = [...gapsBySection.values()].flat().flatMap(({ conditionKeys }) => conditionKeys)
-    .map((key) => conditions.find((condition) => condition.key === key)).filter(Boolean);
+  // Questions of the seller still open in this snapshot and cited by a gap.
+  const open = new Map(snapshot.sections.flatMap(({ n, gaps }) => gaps.map(({ questionId, text }) => [questionId, { questionId, section: n, text }])));
+  const openConditions = [...new Set(allGaps.flatMap(({ questionIds }) => questionIds))].filter((id) => open.has(id)).map((id) => open.get(id));
   let state = "ready";
   if (!usable) state = "not_ready";
-  else if (gapsBySection.size > 0 || [1, 2, 3, 4, 5, 6, 7, 8].some((n) => !considered.has(n))) state = "partial";
+  else if (allGaps.length > 0 || [1, 2, 3, 4, 5, 6, 7, 8].some((n) => !considered.has(n))) state = "partial";
 
   const draft = {
     draftId,
     workspaceId,
-    ...(sections.length > 0 ? { brief: { sections } } : {}),
-    theses,
+    brief: { sections },
+    theses: written.flatMap(({ links }) => links),
     calculations: [],
     topicGaps: [],
     questions: [],
@@ -226,7 +236,9 @@ export async function buildBrief({ snapshot, sellerProductId, current, call, dra
   return {
     draft,
     rows: allRows,
-    gaps: [...gapsBySection.entries()].flatMap(([section, list]) => list.map((gap) => ({ ...gap, section }))),
+    gaps: allGaps,
+    // Every row offered so far with its bases: the next update compares against it.
+    considered: rows.map(({ locator, versionIds }) => ({ locator, versionIds })),
     openConditions,
     changed: plan.changed,
     removed: plan.removed,
@@ -240,6 +252,6 @@ export function renderBrief(rows, gaps, sourcesMarkdown) {
     const body = section === 9
       ? sourcesMarkdown
       : sectionMarkdown(section, rows.filter((row) => row.section === section), gaps.filter((gap) => gap.section === section));
-    return `## ${section}. ${title}\n\n${body || "Gap: not reviewed yet."}`;
+    return `## ${section}. ${title}\n\n${body || NOT_REVIEWED}`;
   }).join("\n\n");
 }

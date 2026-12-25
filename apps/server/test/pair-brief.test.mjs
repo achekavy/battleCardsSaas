@@ -42,7 +42,10 @@ const build = (options) => buildBrief({ sellerProductId: sellerId, draftId: "dra
 
 test("the brief is built from the seller snapshot alone", async () => {
   const calls = [];
-  const result = await build({ snapshot: seller(), call: fakeModel({ calls }) });
+  const snapshot = seller();
+  // A fact filed under section 9 is never offered: sources are code, not model text.
+  snapshot.sections[8].facts.push({ ...snapshot.sections[0].facts[0], claimId: "c:s9", versionId: "v:a.sources" });
+  const result = await build({ snapshot, call: fakeModel({ calls }) });
   assert.equal(calls.length, 1);
   const [input] = calls;
   assert.equal(input.stage, "brief");
@@ -51,6 +54,8 @@ test("the brief is built from the seller snapshot alone", async () => {
   const text = JSON.stringify(input);
   for (const forbidden of ["Lead Forensics\":", "prod-leadfeeder", "W_A", "leadTask", "market", "competitor"]) assert.ok(!text.includes(forbidden), forbidden);
   assert.ok(input.rows.every(({ section }) => section >= 1 && section <= 8), "the model is never asked for section 9");
+  assert.equal(input.rows.flatMap(({ supports }) => supports).length, snapshot.sections.slice(0, 8).flatMap(({ facts }) => facts).length);
+  assert.ok(!input.sections.includes(9));
   assert.ok(input.rows.every(({ supports }) => supports.every(({ key }) => /^k\d+$/.test(key))));
 
   const { draft } = result;
@@ -59,6 +64,7 @@ test("the brief is built from the seller snapshot alone", async () => {
   assert.deepEqual(draft.basis, { sellerAsOf: profiles.asOf });
   assert.ok(draft.theses.every(({ materialKey }) => materialKey === "brief"));
   assert.ok(draft.theses.every(({ claimVersionIds, eventIds }) => claimVersionIds.every((id) => id.startsWith("v:a.")) && (eventIds ?? []).every((id) => id.startsWith("ev:a."))));
+  assert.ok(draft.theses.every(({ claimVersionIds }) => !claimVersionIds.includes("v:a.sources")));
   assert.equal(draft.state, "partial", "the open chat question keeps the brief partial");
   assert.deepEqual(result.openConditions.map(({ questionId }) => questionId), ["q-chat-time"]);
 });
@@ -152,4 +158,73 @@ test("rows, offered keys and the not-ready state", async () => {
   const { draft } = await build({ snapshot: seller(), call: empty });
   assert.equal(draft.state, "not_ready");
   assert.equal(typeof draft.notReadyReason, "string");
+});
+
+const scalePriceSupport = (input) => input.rows.find(({ key }) => key === "s2.row:plan.price").supports.find(({ value }) => value.amount === 249);
+
+test("an update never keeps text whose bases changed or left the snapshot", async () => {
+  const first = await build({ snapshot: seller(), call: fakeModel() });
+  // The model leaves out the changed row: the old $249 text goes, it is not kept.
+  const omitted = await build({ snapshot: seller({ scalePrice: 259 }), current: first, call: fakeModel({ override: (value) => ({ ...value, rows: value.rows.filter(({ key }) => key !== "s2.row:plan.price") }) }) });
+  assert.equal(omitted.rows.find(({ locator }) => locator === "s2.row:plan.price"), undefined);
+  assert.ok(omitted.rows.every(({ links }) => links.every(({ claimVersionIds }) => !claimVersionIds.includes("v:a.scale12.price"))));
+  assert.deepEqual(omitted.draft.brief.sections.map(({ n }) => n), [2]);
+
+  // A row that also cites a fact of another row is written again when that fact changes.
+  const withCitation = await build({ snapshot: seller(), call: async (request) => {
+    const value = await fakeModel()(request);
+    value.rows.find(({ key }) => key === "s2.row:plan.free").parts.push(part("; Scale is $249", [scalePriceSupport(request.input).key]));
+    return value;
+  } });
+  const calls = [];
+  await build({ snapshot: seller({ scalePrice: 259 }), current: withCitation, call: fakeModel({ calls }) });
+  assert.deepEqual(calls[0].rows.map(({ key }) => key), ["s2.row:plan.free", "s2.row:plan.price"]);
+
+  // A stored row resting on a version outside this snapshot (another product) is not kept.
+  const foreign = structuredClone(first);
+  foreign.rows.find(({ locator }) => locator === "s4.row:hubspot:company:send-to").links[0].claimVersionIds.push("v:b.crm");
+  const rebuilt = [];
+  const fixed = await build({ snapshot: seller(), current: foreign, call: fakeModel({ calls: rebuilt }) });
+  assert.deepEqual(rebuilt[0].rows.map(({ key }) => key), ["s4.row:hubspot:company:send-to"]);
+  assert.ok(fixed.rows.every(({ links }) => links.every(({ claimVersionIds }) => !claimVersionIds.includes("v:b.crm"))));
+});
+
+test("no paid call without rows to write", async () => {
+  // A row the model left out is not offered again while its bases stay the same.
+  const first = await build({ snapshot: seller(), call: fakeModel({ override: (value) => ({ ...value, rows: value.rows.filter(({ key }) => key !== "s5.row:iso-27001") }) }) });
+  const none = [];
+  assert.deepEqual(await build({ snapshot: seller(), current: first, call: fakeModel({ calls: none }) }), { unchanged: true });
+  assert.equal(none.length, 0);
+
+  // A removed fact only drops its row: no call, the section is re-rendered.
+  const snapshot = seller();
+  snapshot.sections[4].facts = snapshot.sections[4].facts.filter(({ versionId }) => versionId !== "v:a.hosting");
+  const removedRow = first.rows.find(({ versionIds }) => versionIds.includes("v:a.hosting")).locator;
+  const calls = [];
+  const update = await build({ snapshot, current: first, call: fakeModel({ calls }) });
+  assert.equal(calls.length, 0);
+  assert.deepEqual(update.removed, [removedRow]);
+  assert.ok(!update.rows.some(({ locator }) => locator === removedRow));
+  assert.deepEqual(update.draft.brief.sections.map(({ n }) => n), [5]);
+  assert.deepEqual(update.draft.theses, []);
+});
+
+test("open conditions survive a partial update and gaps stay in their sections", async () => {
+  const first = await build({ snapshot: seller(), call: fakeModel() });
+  const update = await build({ snapshot: seller({ scalePrice: 259 }), current: first, call: fakeModel() });
+  assert.deepEqual(update.openConditions.map(({ questionId }) => questionId), ["q-chat-time"]);
+  assert.match(update.gaps.find(({ section }) => section === 7).explanation, /response time not published/);
+
+  // A gap for a section the model was not shown would wipe its gaps: rejected.
+  const unseen = fakeModel({ override: (value) => ({ ...value, gaps: [{ section: 7, code: "missing_data", explanation: "Nothing about chat.", conditionKeys: [] }] }) });
+  await assert.rejects(build({ snapshot: seller({ scalePrice: 259 }), current: first, call: unseen }), { code: "wrong_section" });
+  // A question of section 7 cannot back a gap of section 2.
+  const misplaced = fakeModel({ override: (value) => ({ ...value, gaps: [{ section: 2, code: "missing_data", explanation: "Chat time.", conditionKeys: ["q7.1"] }] }) });
+  await assert.rejects(build({ snapshot: seller(), call: misplaced }), { code: "wrong_section" });
+
+  // A question closed in the profile is no longer reported as open.
+  const closed = seller({ scalePrice: 259 });
+  closed.sections[6].gaps = [];
+  const after = await build({ snapshot: closed, current: first, call: fakeModel() });
+  assert.deepEqual(after.openConditions, []);
 });
