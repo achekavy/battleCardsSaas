@@ -15,6 +15,20 @@ const DOC_SECTION = { 1: 1, 2: 5, 3: 6, 4: 6, 5: 6, 6: 6, 7: 6, 8: 8 };
 const GAP_SECTION = { summary: 2, price: 5, reputation: 8, feature: 6, integrations: 6, security: 6, implementation: 6, support: 6 };
 export const CONCLUSION_SECTIONS = [2, 3, 4, 7];
 
+const GROUP_OF_TOPIC = { feature: "features", integrations: "integrations", security: "security", implementation: "implementation", support: "support" };
+
+// Which document rows a card of this topic may rest on: price → 5, reputation → 1 and 8,
+// summary → the conclusions of section 2, narrow topics → their own group of section 6.
+export function rowFits(topic, offered) {
+  if (topic === "price") return offered.section === 5;
+  if (topic === "reputation") return offered.section === 1 || offered.section === 8;
+  if (topic === "summary") return offered.section === 2;
+  return offered.section === 6 && offered.group === GROUP_OF_TOPIC[topic];
+}
+
+const fail = (code, details = {}) => Object.assign(new Error(code), { code, ...details });
+const mentionsAny = (text, names) => typeof text === "string" && names.some((name) => name && text.toLowerCase().includes(name.toLowerCase()));
+
 export const slugOf = (key) => key.toLowerCase().split(/[^a-z0-9-]+/).filter((part) => part && part !== "-").join(":");
 const EVENTS_ROW = "s8.row:events";
 
@@ -31,8 +45,9 @@ function supportOf(basis) {
 
 export function documentInput(prepared) {
   const { request, rows, events, price, situations, jobs, missing, names } = prepared;
+  const outside = prepared.outsideNames ?? [];
   const supports = new Map();
-  const quotes = new Map([...prepared.brief.facts, ...factsOf(prepared.competitor)].map((fact) => [fact.versionId, fact]));
+  const factsById = new Map([...prepared.brief.facts, ...factsOf(prepared.competitor)].map((fact) => [fact.versionId, fact]));
   const offered = new Map();
 
   const issue = (support) => {
@@ -51,10 +66,13 @@ export function documentInput(prepared) {
       sides[side] = row[side].map((basis) => {
         const supportKey = issue({ side, versionIds: [basis.versionId], evidenceIds: basis.evidenceIds });
         supportKeys.push(supportKey);
-        const fact = quotes.get(basis.versionId);
-        return { ...supportOf(basis), key: supportKey, vendorWording: fact?.vendorWording, quotes: (fact?.evidence ?? []).map(({ quote }) => quote) };
+        const fact = factsById.get(basis.versionId);
+        const vendorWording = mentionsAny(fact?.vendorWording, outside) ? undefined : fact?.vendorWording;
+        const quotes = (fact?.evidence ?? []).map(({ quote }) => quote).filter((quote) => !mentionsAny(quote, outside));
+        return { ...supportOf(basis), key: supportKey, vendorWording, quotes };
       });
     }
+    if (offered.has(key)) throw fail("row_key_collision", { key });
     offered.set(key, { section, profileSection: row.section, group, supportKeys, row });
     return { key, section, group, seller: sides.seller, competitor: sides.competitor, notes: row.notes };
   });
@@ -93,6 +111,8 @@ export function documentInput(prepared) {
     return { key, side: entry.side, section: entry.section, predicate: entry.predicate, subject: entry.subject };
   });
 
+  const write = rowsToWrite(request, offered, situations);
+
   const input = {
     stage: "pair",
     seller: { name: names.seller },
@@ -107,6 +127,7 @@ export function documentInput(prepared) {
     conditions,
     assumptions: [...assumptions].map(([key, text]) => ({ key, text })),
     firstCardOnly: Boolean(request.scope.firstCardOnly),
+    ...(write ? { rowsToWrite: [...write.rows] } : {}),
   };
   const allowed = {
     supportKeys: [...supports.keys()],
@@ -129,23 +150,62 @@ export function documentInput(prepared) {
       events: new Set(events.map(({ eventId }) => eventId)),
     },
   };
-  return { input, allowed, context, offered, calculations, questions, assumptions };
+  return { input, allowed, context, offered, calculations, questions, assumptions, write };
+}
+
+const SIDES = ["seller", "competitor", "both"];
+
+// null — the whole document is written. Otherwise the rows named by the document
+// target plus the rows that fit the targeted cards' topics: a card always rests on
+// rows checked in the same operation ("brief → document → card").
+function rowsToWrite(request, offered, situations) {
+  if (!request.targets) return null;
+  const docKey = `doc:${request.competitor.key}`;
+  const target = request.targets.find(({ materialKey }) => materialKey === docKey);
+  if (target && !target.locators) return null;
+  const locators = new Set();
+  const rows = new Set();
+  for (const locator of target?.locators ?? []) {
+    const side = locator.split(":").at(-1);
+    const key = offered.has(locator) ? locator : SIDES.includes(side) ? locator.slice(0, -side.length - 1) : null;
+    if (!key || !offered.has(key)) throw fail("unknown_locator", { locator });
+    locators.add(locator);
+    rows.add(key);
+  }
+  for (const situation of situations) {
+    for (const [key, entry] of offered) if (rowFits(situation.topic, entry)) rows.add(key);
+  }
+  return { rows, locators };
 }
 
 const locatorOf = (row) => (row.side === "both" ? row.key : `${row.key}:${row.side}`);
 
-export function assembleDocument(value, plan, prepared, target = null) {
+export function writtenRows(value, plan, prepared) {
   const materialKey = `doc:${prepared.request.competitor.key}`;
-  const written = value.rows.map((row) => {
-    const offered = plan.offered.get(row.key);
-    if (!offered || offered.section !== row.section) throw Object.assign(new Error("wrong_section"), { code: "wrong_section", key: row.key });
-    const linked = linkField({ materialKey, base: locatorOf(row), parts: row.parts, context: plan.context });
-    return { ...row, locator: locatorOf(row), offered, ...linked };
-  });
+  return value.rows
+    .filter((row) => !plan.write || plan.write.rows.has(row.key))
+    .map((row) => {
+      const offered = plan.offered.get(row.key);
+      if (!offered || offered.section !== row.section) throw fail("wrong_section", { key: row.key });
+      // A fact cell of one side rests on that side only; comparisons are written as "both".
+      if (offered.row && row.side !== "both") {
+        for (const part of row.parts) {
+          for (const key of part.supportKeys) {
+            if (plan.context.supports.get(key)?.side !== row.side) throw fail("wrong_side", { key: row.key, side: row.side });
+          }
+        }
+      }
+      const linked = linkField({ materialKey, base: locatorOf(row), parts: row.parts, context: plan.context });
+      return { ...row, locator: locatorOf(row), offered, ...linked };
+    });
+}
 
+// cardRowKeys: rows the built cards rest on; in a targeted rebuild they travel with the cards.
+export function assembleDocument(written, value, plan, prepared, cardRowKeys = new Set()) {
+  const materialKey = `doc:${prepared.request.competitor.key}`;
   // A targeted rebuild keeps only the named rows; unchanged text is never copied into the draft.
-  if (target && target.locators !== null) {
-    const kept = written.filter((row) => target.locators.has(row.locator) || target.locators.has(row.key));
+  if (plan.write) {
+    const kept = written.filter((row) => plan.write.locators.has(row.locator) || plan.write.locators.has(row.key) || cardRowKeys.has(row.key));
     const sections = [...new Set(kept.map(({ section }) => section))].sort((a, b) => a - b)
       .map((n) => ({ n, markdown: kept.filter(({ section }) => section === n).map(({ markdown }) => `- ${markdown}`).join("\n") }));
     return { sections, links: kept.flatMap(({ links }) => links), evidence: kept.flatMap(({ evidence }) => evidence), rows: kept, complete: false };

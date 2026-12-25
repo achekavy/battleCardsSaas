@@ -4,7 +4,8 @@ import { pairEvents } from "./events.mjs";
 import { comparePairCost, parseVolume, planSideCost } from "./pricing.mjs";
 import { assignSituationIds, situationKey, SituationError } from "./situations.mjs";
 import { assembleCards } from "./cards.mjs";
-import { assembleDocument, documentInput } from "./document.mjs";
+import { assembleDocument, documentInput, writtenRows } from "./document.mjs";
+import { validateModelResponse } from "./model-schemas.mjs";
 
 // One pair: the request, the exact verified brief version and the competitor
 // snapshot → one MaterialDraft with document and cards from a single build
@@ -26,6 +27,7 @@ const PRICE_KIND = {
   "plan.renewal": "renewal", "plan.cancellation": "renewal", "plan.commitment": "commitment",
   "plan.fee": "extras", "plan.minimum": "minimum", "plan.discount": "discount",
 };
+const CASE_DETAILS = new Set(["case.reason", "case.outcome", "case.period"]);
 const TOPIC_OF_SECTION = { 3: "feature", 4: "integrations", 5: "security", 6: "implementation", 7: "support" };
 
 // Situations the facts could support. The model writes cards only for some of
@@ -88,11 +90,24 @@ export function preparePair({ request, brief, competitor, competitorName, seller
   if (competitor.asOf !== request.asOf) throw new PairError("snapshot_date");
 
   const context = request.context;
-  const { rows, limitations, missing } = comparisonRows({ brief, competitor, context });
+  const compared = comparisonRows({ brief, competitor, context });
+  const { missing } = compared;
   const update = missingFromBrief(missing, brief, sellerSnapshot);
   if (update.length > 0) return { needsBriefUpdate: update };
 
   const { events, excluded } = pairEvents({ sellerId: request.sellerProductId, brief, competitor, evidence });
+  // Reason, outcome and period of a case travel only with a story usable in this pair:
+  // a switch from a third product is not a story against this competitor.
+  const caseVersions = new Set(events.flatMap(({ details }) => [...details.reason, ...details.outcome, ...details.period]));
+  const limitations = [...compared.limitations];
+  const keep = (basis) => {
+    if (!CASE_DETAILS.has(basis.predicate) || caseVersions.has(basis.versionId)) return true;
+    limitations.push({ side: basis.side, versionId: basis.versionId, reason: "story_outside_pair" });
+    return false;
+  };
+  const rows = compared.rows
+    .map((row) => ({ ...row, seller: row.seller.filter(keep), competitor: row.competitor.filter(keep) }))
+    .filter((row) => row.seller.length + row.competitor.length > 0);
   const jobs = jobCandidates({ brief, competitor, context });
   const price = priceCalculations(request, brief, competitor);
   const topics = new Set(request.scope.topics);
@@ -116,14 +131,6 @@ export function preparePair({ request, brief, competitor, competitorName, seller
   };
 }
 
-// Which document rows a targeted rebuild may rewrite: null means the whole document.
-function documentTarget(request) {
-  if (!request.targets) return null;
-  const target = request.targets.find(({ materialKey }) => materialKey === `doc:${request.competitor.key}`);
-  if (!target) return { locators: new Set() };
-  return { locators: target.locators ? new Set(target.locators) : null };
-}
-
 // The whole pair in one build call. call: ({ stage, input, allowed }) → model value.
 // sourcesOf: (links, evidence) → card sources, the same function the release uses.
 export async function buildPair({ prepared, call, sourcesOf, draftId, workspaceId }) {
@@ -131,17 +138,22 @@ export async function buildPair({ prepared, call, sourcesOf, draftId, workspaceI
   const { request } = prepared;
   const plan = documentInput(prepared);
   const value = await call({ stage: "pair", input: plan.input, allowed: plan.allowed });
+  // The adapter checks the answer too; checked again here against the keys of this call.
+  validateModelResponse("pair", value, plan.allowed);
 
   // Third-product names never enter the text, whatever the model wrote.
-  const written = JSON.stringify(value);
+  const answerText = JSON.stringify(value).toLowerCase();
   for (const name of prepared.outsideNames) {
-    if (name && written.toLowerCase().includes(name.toLowerCase())) throw new PairError("foreign_text", { name });
+    if (name && answerText.includes(name.toLowerCase())) throw new PairError("foreign_text", { name });
   }
   if (request.scope.firstCardOnly && value.cards.length > 1) throw new PairError("too_many_cards");
 
-  const document = assembleDocument(value, plan, prepared, documentTarget(request));
-  const cards = assembleCards(value, plan, prepared, sourcesOf);
-  const state = cards.cards.length === 0 ? "not_ready" : document.complete && cards.complete ? "ready" : "partial";
+  const written = writtenRows(value, plan, prepared);
+  const cards = assembleCards(value, plan, prepared, sourcesOf, written);
+  const document = assembleDocument(written, value, plan, prepared, cards.rowKeys);
+  // A targeted draft changes a part of the pair: the state of the whole comes from
+  // overlaying it on the current release (task 17), never "not ready" from a part.
+  const state = request.targets ? "partial" : cards.cards.length === 0 ? "not_ready" : document.complete && cards.complete ? "ready" : "partial";
   const reason = state === "not_ready"
     ? (value.gaps.find(({ code }) => code === "no_shared_job")?.explanation ?? value.gaps[0]?.explanation ?? "No proven comparison yet.")
     : undefined;

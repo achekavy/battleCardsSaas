@@ -1,25 +1,15 @@
 import { checkDerivedParts, linkField } from "../materials/links.mjs";
-import { CONCLUSION_SECTIONS } from "./document.mjs";
+import { rowFits } from "./document.mjs";
 
 // Cards of one pair from the same build answer as the document. A card rests
-// only on the rows it names, and those rows must sit in the section of its topic:
-// price → 5, reputation → 1 and 8, narrow topics → their group of section 6,
-// summary → the conclusions of section 2.
+// only on the rows it names, those rows must sit in the section of its topic
+// (see rowFits), and the card may use only the supports those rows actually
+// used in the document written in this operation ("already chosen bases").
 
-const GROUP_OF_TOPIC = { feature: "features", integrations: "integrations", security: "security", implementation: "implementation", support: "support" };
-
-function rowFits(topic, offered) {
-  if (topic === "price") return offered.section === 5;
-  if (topic === "reputation") return offered.section === 1 || offered.section === 8;
-  if (topic === "summary") return offered.section === 2;
-  return offered.section === 6 && offered.group === GROUP_OF_TOPIC[topic];
-}
-
-export function assembleCards(value, plan, prepared, sourcesOf) {
+export function assembleCards(value, plan, prepared, sourcesOf, written) {
   const situations = new Map(prepared.situations.map((situation) => [situation.key, situation]));
-  // Supports a conclusion row actually used become available to cards built on it.
   const usedByRow = new Map();
-  for (const row of value.rows) {
+  for (const row of written) {
     const used = usedByRow.get(row.key) ?? new Set();
     for (const part of row.parts) for (const key of part.supportKeys) used.add(key);
     usedByRow.set(row.key, used);
@@ -30,12 +20,12 @@ export function assembleCards(value, plan, prepared, sourcesOf) {
   const evidence = [];
   for (const card of value.cards) {
     const situation = situations.get(card.situationKey);
+    if (!situation) throw Object.assign(new Error("unknown_situation"), { code: "unknown_situation", key: card.situationKey });
     const allowed = new Set();
     for (const rowKey of card.rowKeys) {
       const offered = plan.offered.get(rowKey);
       if (!rowFits(situation.topic, offered)) throw Object.assign(new Error("wrong_section"), { code: "wrong_section", card: situation.id, rowKey });
-      for (const key of offered.supportKeys) allowed.add(key);
-      if (CONCLUSION_SECTIONS.includes(offered.section)) for (const key of usedByRow.get(rowKey) ?? []) allowed.add(key);
+      for (const key of usedByRow.get(rowKey) ?? []) allowed.add(key);
     }
     const fields = [["say", card.say], ...card.points.map((point, index) => [`points[${index}]`, point.parts]), ["ask", card.ask]];
     const cardLinks = [];
@@ -69,5 +59,6 @@ export function assembleCards(value, plan, prepared, sourcesOf) {
   const covered = new Set([...cards.map(({ topic }) => topic), ...value.gaps.map(({ topic }) => topic)]);
   const blocking = value.gaps.some(({ code }) => code === "missing_data" || code === "conflict");
   const complete = prepared.request.scope.topics.every((topic) => covered.has(topic)) && !blocking;
-  return { cards, links, evidence, complete, situations: cards.map(({ id, topic }) => ({ id, topic, key: [...situations.values()].find((entry) => entry.id === id).key })) };
+  const rowKeys = new Set(value.cards.filter(({ situationKey }) => situations.has(situationKey)).flatMap(({ rowKeys: keys }) => keys));
+  return { cards, links, evidence, complete, rowKeys, situations: cards.map(({ id, topic }) => ({ id, topic, key: [...situations.values()].find((entry) => entry.id === id).key })) };
 }

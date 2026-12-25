@@ -6,7 +6,7 @@ import { TABLE_GROUPS } from "../src/pair/document.mjs";
 import { validateModelResponse } from "../src/pair/model-schemas.mjs";
 import { fixtureEvidence, fixtureSnapshot, loadPairFixtures } from "./helpers/pair.mjs";
 
-const { profiles, expected } = loadPairFixtures();
+const { profiles, expected, scenarios: fixtureScenarios } = loadPairFixtures();
 const snapshot = (key, claims = expected.snapshots[key].facts) => fixtureSnapshot(profiles, key, { claims, events: expected.snapshots[key].events });
 const ids = Object.fromEntries(Object.entries(profiles.products).map(([key, { productId }]) => [key, productId]));
 const evidence = fixtureEvidence(profiles);
@@ -49,15 +49,16 @@ function fakeModel({ calls, edit } = {}) {
   return async ({ stage, input, allowed }) => {
     calls?.push(structuredClone(input));
     const rows = [];
-    for (const row of input.rows) {
+    const writes = (key) => !input.rowsToWrite || input.rowsToWrite.includes(key);
+    for (const row of input.rows.filter(({ key }) => writes(key))) {
       for (const side of ["seller", "competitor"]) {
         if (row[side].length > 0) rows.push({ section: row.section, key: row.key, side, parts: [part(`${side === "seller" ? input.seller.name : input.competitor.name}: ${row.key.split(":").at(-1)}`, row[side].map(({ key }) => key))] });
       }
     }
-    if (input.events.length > 0) rows.push({ section: 8, key: "s8.row:events", side: "both", parts: input.events.map((event, index) => part(`${index ? "; " : ""}${event.customer} ${event.kind}`, [event.key])) });
+    if (input.events.length > 0 && writes("s8.row:events")) rows.push({ section: 8, key: "s8.row:events", side: "both", parts: input.events.map((event, index) => part(`${index ? "; " : ""}${event.customer} ${event.kind}`, [event.key])) });
     const anyRow = input.rows.find((row) => row.seller.length > 0 && row.competitor.length > 0);
     const summaryKey = "s2.row:summary:shortlist";
-    if (allowed.rowKeys.includes(summaryKey)) {
+    if (allowed.rowKeys.includes(summaryKey) && writes(summaryKey) && anyRow) {
       rows.push({ section: 2, key: summaryKey, side: "both", parts: [part("Both identify visiting companies", [anyRow.seller[0].key, anyRow.competitor[0].key])] });
     }
     const cards = [];
@@ -206,12 +207,117 @@ test("a targeted rebuild rewrites only the named card or document rows", async (
   const { draft } = await build(cardOnly, fakeModel({ calls }));
   assert.deepEqual(calls[0].situations.map(({ key }) => key), ["integrations:hubspot/company/create-in"]);
   assert.deepEqual(draft.cards.map(({ id }) => id), ["leadfeeder.integrations.hubspot"]);
-  assert.ok(!("document" in draft), "unchanged document text is not copied");
-  assert.ok(draft.theses.every(({ materialKey }) => materialKey === "leadfeeder.integrations.hubspot"));
+  // Only the card and the integration rows it rests on: no other document text is copied.
+  assert.deepEqual(draft.document.sections.map(({ n }) => n), [6]);
+  assert.ok(draft.theses.every(({ materialKey, locator }) => materialKey === "leadfeeder.integrations.hubspot" || locator.startsWith("s6.row:integrations:")));
 
   const rowOnly = prepare({ request: { targets: [{ materialKey: "doc:leadfeeder", locators: ["s6.row:security:iso-27001:competitor"] }] } });
   const rows = await build(rowOnly, fakeModel());
   assert.deepEqual(rows.draft.cards, []);
   assert.deepEqual(rows.draft.document.sections.map(({ n }) => n), [6]);
   assert.deepEqual([...new Set(rows.draft.theses.map(({ locator }) => locator))], ["s6.row:security:iso-27001:competitor"]);
+});
+
+// Review of task 13: each case below was reproduced on commit ae73c2a.
+
+test("no text of a product outside the pair reaches the model, stories outside the pair give no rows", async () => {
+  for (const [name, pair] of Object.entries(fixtureScenarios.pairs)) {
+    const calls = [];
+    const prepared = preparePair({
+      request: request({ workspaceId: pair.workspace, sellerProductId: ids[pair.seller], competitor: { key: pair.competitorKey, kind: "product", productId: ids[pair.competitor] }, context: pair.context }),
+      brief: briefOf(pair.seller), competitor: snapshot(pair.competitor), sellerName: "Seller", evidence,
+    });
+    await build(prepared, fakeModel({ calls }), { workspaceId: pair.workspace }).catch(() => {});
+    const text = JSON.stringify(calls[0] ?? {}).toLowerCase();
+    for (const marker of pair.thirdProductMarkers) assert.ok(!text.includes(marker.toLowerCase()), `${name}: ${marker}`);
+  }
+  // A against C: the Waylay switch is from B, its reason must not become a story against C.
+  const charlie = preparePair({
+    request: request({ competitor: { key: "lead-forensics", kind: "product", productId: ids.charlie }, context: { assumed: true } }),
+    brief: briefOf("alpha"), competitor: snapshot("charlie"), sellerName: "Snitcher", evidence,
+  });
+  const versions = charlie.rows.flatMap((row) => [...row.seller, ...row.competitor]).map(({ versionId }) => versionId);
+  assert.ok(!versions.includes("v:a.waylay.reason") && !versions.includes("v:a.waylay.outcome"), "Waylay case facts");
+  assert.ok(charlie.limitations.some(({ versionId, reason }) => versionId === "v:a.waylay.reason" && reason === "story_outside_pair"));
+  // A against B keeps them: the switch is between the two.
+  assert.ok(prepare().rows.some((row) => row.seller.some(({ versionId }) => versionId === "v:a.waylay.reason")));
+});
+
+test("a card rests only on supports its rows actually used in the document", async () => {
+  // The model did not write the known-visitors row, yet the card cites it.
+  const unwritten = fakeModel({ edit: (value) => ({ ...value, rows: value.rows.filter(({ key }) => key !== "s6.row:features:known-visitors") }) });
+  await assert.rejects(build(prepare(), unwritten), { code: "support_outside_rows" });
+  // The row was written with one support; the card cites another offered support of that row.
+  const narrowed = fakeModel({ edit: (value, input) => {
+    const offered = input.rows.find(({ key }) => key === "s6.row:security:iso-27001");
+    const competitorKeys = offered.competitor.map(({ key }) => key);
+    const row = value.rows.find(({ key, side }) => key === "s6.row:security:iso-27001" && side === "seller");
+    const card = value.cards.find(({ situationKey }) => situationKey === "security:document=iso-27001");
+    value.rows = value.rows.filter((entry) => !(entry.key === "s6.row:security:iso-27001" && entry.side === "competitor"));
+    card.rowKeys = ["s6.row:security:iso-27001"];
+    card.points[1].parts = [part("They hold the same certificate", [competitorKeys[0]])];
+    card.points[0].parts = [part("We hold it", [row.parts[0].supportKeys[0]])];
+    card.say = [part("Both certified", [row.parts[0].supportKeys[0]])];
+    return value;
+  } });
+  await assert.rejects(build(prepare(), narrowed), { code: "support_outside_rows" });
+});
+
+test("a one-side cell cites only its own side", async () => {
+  const swapped = fakeModel({ edit: (value, input) => {
+    const offered = input.rows.find(({ key }) => key === "s6.row:security:iso-27001");
+    const row = value.rows.find(({ key, side }) => key === "s6.row:security:iso-27001" && side === "seller");
+    row.parts = [part("Snitcher holds ISO 27001", [offered.competitor[0].key])];
+    return value;
+  } });
+  await assert.rejects(build(prepare(), swapped), { code: "wrong_side" });
+});
+
+test("narrow topics stay in their own table group", async () => {
+  const wrong = fakeModel({ edit: (value) => {
+    const card = value.cards.find(({ topic }) => topic === "security");
+    card.rowKeys = ["s6.row:features:known-visitors"];
+    return value;
+  } });
+  await assert.rejects(build(prepare(), wrong), { code: "wrong_section" });
+});
+
+test("a targeted rebuild asks only for the rows it needs and keeps the pair partial", async () => {
+  const calls = [];
+  const { draft } = await build(prepare({ request: { targets: [{ materialKey: "leadfeeder.integrations.hubspot" }] } }), fakeModel({ calls }));
+  assert.ok(Array.isArray(calls[0].rowsToWrite), "the model is told which rows to write");
+  assert.ok(calls[0].rowsToWrite.every((key) => key.startsWith("s6.row:integrations:")), calls[0].rowsToWrite.join(" "));
+  assert.equal(draft.state, "partial");
+  // The card rests on rows rebuilt in the same operation; they travel with it, nothing else.
+  const card = draft.cards[0];
+  const docRows = new Set(draft.theses.filter(({ materialKey }) => materialKey === "doc:leadfeeder").map(({ locator }) => locator.split(":").slice(0, -1).join(":")));
+  assert.ok(docRows.size > 0 && [...docRows].every((key) => key.startsWith("s6.row:integrations:")), [...docRows].join(" "));
+  assert.ok(card);
+
+  const rowOnly = await build(prepare({ request: { targets: [{ materialKey: "doc:leadfeeder", locators: ["s6.row:security:iso-27001:competitor"] }] } }), fakeModel({ calls }));
+  assert.deepEqual(calls[1].rowsToWrite, ["s6.row:security:iso-27001"]);
+  assert.equal(rowOnly.draft.state, "partial", "a row update does not make the pair not ready");
+  assert.ok(!("notReadyReason" in rowOnly.draft));
+  await assert.rejects(build(prepare({ request: { targets: [{ materialKey: "doc:leadfeeder", locators: ["s6.row:nothing"] }] } }), fakeModel()), { code: "unknown_locator" });
+});
+
+test("the answer is checked against the offered keys even if the caller did not", async () => {
+  const unchecked = async () => ({ scenarios: [], rows: [], cards: [{ situationKey: "feature:invented", topic: "feature", feature: "invented", rowKeys: [], title: "\"x\"", leadSays: [], say: [], points: [], ask: [] }], gaps: [] });
+  await assert.rejects(build(prepare(), unchecked), { name: "ModelResponseError" });
+});
+
+test("first card only rejects a second card as such", async () => {
+  const prepared = prepare({ request: { scope: { brief: false, document: true, topics: ["integrations", "summary"], firstCardOnly: true } } });
+  const two = fakeModel({ edit: (value, input) => {
+    const other = input.situations.find(({ key }) => key !== value.cards[0].situationKey && key.startsWith("integrations:hubspot/company/send-to"));
+    return { ...value, cards: [value.cards[0], { ...value.cards[0], situationKey: other.key, topic: other.topic, rowKeys: ["s6.row:integrations:hubspot:company:send-to"] }] };
+  } });
+  await assert.rejects(build(prepared, two), { code: "too_many_cards" });
+});
+
+test("an ID from the pair history is kept even when it differs from the default", async () => {
+  const history = [{ key: "integrations:hubspot/company/create-in", id: "leadfeeder.integrations.hubspot-crm" }];
+  const { draft, situations } = await build(prepare({ history }), fakeModel());
+  assert.equal(situations.find(({ key }) => key === history[0].key)?.id, history[0].id);
+  assert.ok(draft.cards.some(({ id }) => id === history[0].id));
 });
