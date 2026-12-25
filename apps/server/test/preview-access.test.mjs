@@ -25,6 +25,15 @@ async function notFound(promise) {
   });
 }
 
+async function waitForBlockedLock(owner) {
+  for (let i = 0; i < 250; i += 1) {
+    const { rows: [{ blocked }] } = await owner.query("SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted) AS blocked");
+    if (blocked) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error("The open never waited for a lock");
+}
+
 async function linkTimes(owner, workspaceId) {
   const { rows: [row] } = await owner.query(`
     SELECT l.created_at, l.last_used_at, l.expires_at, w.expires_at AS root_expires_at
@@ -173,7 +182,13 @@ test("a preview link opens only its own preview and fails identically otherwise"
     assert.equal(rowCount, 0);
 
     await assert.rejects(createPreview(worker, { domain: "h.example", receivedAt }, () => ({ ...fixed, previewId: randomUUID() })), (error) => error.code === "23505");
-    await assert.rejects(createPreview(worker, { domain: "bad domain", receivedAt }), /Invalid domain/);
+    // Only a unique-key collision retries; any other failure stops at the first set.
+    let generated = 0;
+    await assert.rejects(createPreview(worker, { domain: "bad domain", receivedAt }, () => {
+      generated += 1;
+      return newAccessSecret();
+    }), /Invalid domain/);
+    assert.equal(generated, 1);
   });
 });
 
@@ -193,4 +208,62 @@ test("one connection is reused safely after a refused link and a callback failur
   });
   const run = await withPreviewAccess(worker, b, {}, (client) => readPreviewRun(client));
   assert.equal(run.domain, "b.example");
+});
+
+test("opening locks root before link and checks the expiry after the wait", async (t) => {
+  const { pools } = await startTestPostgres(t, { maxConnections: 2 });
+  const { migration: owner, ws_worker: worker } = pools;
+
+  await t.test("an expiry committed while the open waits for the root is seen", async () => {
+    const a = await createPreview(worker, { domain: "a.example", receivedAt });
+    const holder = await owner.connect();
+    try {
+      await holder.query("BEGIN");
+      await holder.query("SELECT 1 FROM ws.workspace WHERE id = $1 FOR UPDATE", [a.workspaceId]);
+      let ran = false;
+      const opening = withPreviewAccess(worker, a, { open: true }, async () => {
+        ran = true;
+      });
+      opening.catch(() => {});
+      await waitForBlockedLock(owner);
+      await holder.query(`
+        UPDATE ws.access_link SET created_at = created_at - interval '31 days',
+          last_used_at = last_used_at - interval '31 days', expires_at = expires_at - interval '31 days'
+        WHERE workspace_id = $1
+      `, [a.workspaceId]);
+      await holder.query("UPDATE ws.workspace SET expires_at = expires_at - interval '31 days' WHERE id = $1", [a.workspaceId]);
+      await holder.query("COMMIT");
+      const expired = await linkTimes(owner, a.workspaceId);
+      await notFound(opening);
+      assert.equal(ran, false);
+      assert.deepEqual(await linkTimes(owner, a.workspaceId), expired);
+    } finally {
+      await holder.query("ROLLBACK").catch(() => {});
+      holder.release();
+    }
+  });
+
+  await t.test("while the open waits for the link it holds the root and then sees a revocation", async () => {
+    const b = await createPreview(worker, { domain: "b.example", receivedAt });
+    const holder = await owner.connect();
+    try {
+      await holder.query("BEGIN");
+      await holder.query("SELECT 1 FROM ws.access_link WHERE workspace_id = $1 FOR UPDATE", [b.workspaceId]);
+      const opening = withPreviewAccess(worker, b, { open: true }, async () => "opened");
+      opening.catch(() => {});
+      await waitForBlockedLock(owner);
+      await assert.rejects(
+        owner.query("SELECT 1 FROM ws.workspace WHERE id = $1 FOR UPDATE NOWAIT", [b.workspaceId]),
+        (error) => error.code === "55P03",
+      );
+      await holder.query("UPDATE ws.access_link SET revoked_at = now() WHERE workspace_id = $1", [b.workspaceId]);
+      await holder.query("COMMIT");
+      const revoked = await linkTimes(owner, b.workspaceId);
+      await notFound(opening);
+      assert.deepEqual(await linkTimes(owner, b.workspaceId), revoked);
+    } finally {
+      await holder.query("ROLLBACK").catch(() => {});
+      holder.release();
+    }
+  });
 });

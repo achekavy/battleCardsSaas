@@ -89,9 +89,11 @@ export async function withPreviewAccess(pool, { previewId, accessToken }, { open
       await client.query("SELECT 1 FROM ws.workspace WHERE id = ws.current_workspace_id() FOR UPDATE");
       await client.query("SELECT 1 FROM ws.access_link WHERE workspace_id = ws.current_workspace_id() FOR UPDATE");
     }
+    // One clock reading serves both the expiry check and the extension.
     const { rows: [granted] } = await client.query(`
-      SELECT coalesce($3::timestamptz, clock_timestamp()) AS checked_at
-      FROM ws.workspace AS w
+      WITH clock AS MATERIALIZED (SELECT coalesce($3::timestamptz, clock_timestamp()) AS at)
+      SELECT clock.at AS checked_at
+      FROM clock, ws.workspace AS w
       JOIN ws.access_link AS l ON l.workspace_id = w.id
       JOIN ws.preview_run AS r ON r.workspace_id = w.id
       WHERE w.id = ws.current_workspace_id()
@@ -99,8 +101,8 @@ export async function withPreviewAccess(pool, { previewId, accessToken }, { open
         AND r.preview_id = $1::uuid
         AND l.token_hash = $2
         AND l.revoked_at IS NULL
-        AND l.expires_at > coalesce($3::timestamptz, clock_timestamp())
-        AND w.expires_at > coalesce($3::timestamptz, clock_timestamp())
+        AND l.expires_at > clock.at
+        AND w.expires_at > clock.at
     `, [previewId, tokenHash(secret), at]);
     if (!granted) throw new PreviewNotFound();
 
