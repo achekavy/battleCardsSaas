@@ -1,6 +1,9 @@
 import pg from "pg";
 
 const { Pool } = pg;
+
+// A calendar day stays "YYYY-MM-DD". As a JS Date it would be local midnight and could shift by a day.
+pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
 const workerRoles = new Set(["kb_writer", "ws_worker", "impact_reader", "ops_worker"]);
 
 export function createPool(role, config) {
