@@ -20,6 +20,11 @@ const pages = {
     "Starter: from $29 per seat per month.",
     "Starter includes onboarding.",
     "Enterprise pricing is available on request.",
+    "Team pricing is available on request. Contact us.",
+    "Basic costs $19 per seat per month or $190 per seat per year.",
+    "US Basic costs $19 per seat per month.",
+    "Team: $39+ per seat per month.",
+    "Pro includes automatic PDF export.",
   ].join("\n"),
   [integrations]: [
     "You can push contacts to HubSpot automatically.",
@@ -27,6 +32,11 @@ const pages = {
     "Syncs companies with HubSpot.",
     "Salesforce integration is not available on Starter.",
     "You can create deals in Pipedrive automatically.",
+    "HubSpot integration isn't available on Basic.",
+    "Basic doesn't support Salesforce.",
+    "HubSpot integration is not yet available on Team.",
+    "Salesforce integration will be available on Team soon.",
+    "Team includes the HubSpot integration (beta).",
   ].join("\n"),
   [support]: "We aim to respond to chat within 4 hours.",
 };
@@ -43,6 +53,16 @@ const quotes = {
   noSalesforce: [integrations, "Salesforce integration is not available on Starter."],
   pipedrive: [integrations, "You can create deals in Pipedrive automatically."],
   aim: [support, "We aim to respond to chat within 4 hours."],
+  contactUs: [pricing, "Team pricing is available on request. Contact us."],
+  twoPeriods: [pricing, "Basic costs $19 per seat per month or $190 per seat per year."],
+  usBasic: [pricing, "US Basic costs $19 per seat per month."],
+  plus: [pricing, "Team: $39+ per seat per month."],
+  pdfPro: [pricing, "Pro includes automatic PDF export."],
+  isnt: [integrations, "HubSpot integration isn't available on Basic."],
+  doesnt: [integrations, "Basic doesn't support Salesforce."],
+  notYet: [integrations, "HubSpot integration is not yet available on Team."],
+  willBe: [integrations, "Salesforce integration will be available on Team soon."],
+  beta: [integrations, "Team includes the HubSpot integration (beta)."],
 };
 
 const price = (key, plan, amount, extra = {}) => ({
@@ -183,6 +203,61 @@ test("claim observations are checked against their quotes before any version", a
     assert.equal(result.accepted.length, 0);
     const { rows } = await writer.query("SELECT name FROM kb.plan WHERE product_id = 'p1' ORDER BY name");
     assert.deepEqual(rows.map(({ name }) => name), ["Enterprise", "Pro", "Starter"]);
+  });
+
+  await t.test("negations, announcements, omitted plans and regions, and a distant period are refused", async () => {
+    // Expected outcomes follow the design: negation and announcements never give "yes",
+    // a condition is not carried to other plans or regions, and the rate keeps its own period.
+    const connection = (key, evidence, plan, system, state, extra = {}) => ({
+      key, section: 4, predicate: "integration.connection", subject: { plan, system }, conditions: {},
+      value: { type: "availability", state }, vendorWording: quotes[evidence][1], kind: "rule", evidenceKeys: [evidence], ...extra,
+    });
+    const basic = (key, evidence, amount, period, extra = {}) => ({
+      key, section: 2, predicate: "plan.price", subject: { plan: "Basic", meter: "seat" }, conditions: { currency: "USD" },
+      value: { type: "money", amount, currency: "USD", unit: "seat", period }, vendorWording: quotes[evidence][1], kind: "rule",
+      evidenceKeys: [evidence], ...extra,
+    });
+    const pdf = (key, subject) => ({
+      key, section: 3, predicate: "feature.action", subject: { capability: "PDF export", action: "export", mode: "automatic", ...subject },
+      conditions: {}, value: { type: "availability", state: "yes" }, vendorWording: quotes.pdfPro[1], kind: "rule", evidenceKeys: ["pdfPro"],
+    });
+    const result = await intake(writer, [
+      connection("isnt-yes", "isnt", "Basic", "HubSpot", "yes"),
+      connection("isnt-excluded", "isnt", "Basic", "HubSpot", "excluded"),
+      connection("doesnt-yes", "doesnt", "Basic", "Salesforce", "yes"),
+      connection("doesnt-excluded", "doesnt", "Basic", "Salesforce", "excluded"),
+      connection("not-yet-yes", "notYet", "Team", "HubSpot", "yes"),
+      connection("will-be-yes", "willBe", "Team", "Salesforce", "yes"),
+      connection("beta-yes", "beta", "Team", "HubSpot", "yes"),
+      connection("beta-conditional", "beta", "Team", "HubSpot", "conditional", { value: { type: "availability", state: "conditional", condition: "beta" } }),
+      basic("yearly-as-monthly", "twoPeriods", 190, "month"),
+      basic("yearly", "twoPeriods", 190, "year"),
+      basic("monthly", "twoPeriods", 19, "month"),
+      basic("us-without-region", "usBasic", 19, "month"),
+      basic("us-with-region", "usBasic", 19, "month", { conditions: { currency: "USD", region: "US" } }),
+      {
+        key: "contact-us", section: 2, predicate: "plan.price", subject: { plan: "Team" }, conditions: { region: "us" },
+        value: { type: "closed_price" }, vendorWording: quotes.contactUs[1], kind: "rule", evidenceKeys: ["contactUs"],
+      },
+      { ...basic("plus", "plus", 39, "month"), subject: { plan: "Team", meter: "seat" }, vendorWording: "Team: $39 per seat per month." },
+      pdf("pdf-without-plan", {}),
+      pdf("pdf-on-pro", { plan: "Pro" }),
+    ], { scope: ["2", "3", "4"] });
+    assert.deepEqual(reasons(result), {
+      "isnt-yes": "availability_not_supported",
+      "doesnt-yes": "availability_not_supported",
+      "not-yet-yes": "availability_not_supported",
+      "will-be-yes": "announcement_not_availability",
+      "beta-yes": "announcement_not_availability",
+      "yearly-as-monthly": "period_not_supported",
+      "us-without-region": "missing_region_condition",
+      "contact-us": "region_not_supported",
+      plus: "missing_price_bound",
+      "pdf-without-plan": "missing_plan",
+    });
+    assert.deepEqual(result.accepted.map(({ key }) => key).sort(), [
+      "beta-conditional", "doesnt-excluded", "isnt-excluded", "monthly", "pdf-on-pro", "us-with-region", "yearly",
+    ]);
   });
 
   await t.test("an attempt scoped to prices cannot support an integration", async () => {

@@ -6,13 +6,19 @@ const commercialSources = new Set(["pricing", "terms"]);
 const opinionAuthors = new Set(["customer", "analyst", "reviewer", "media"]);
 const termIndex = new Map(seedTerms.map((term) => [`${term.kind}:${term.key}`, term]));
 
-const exclusion = /\b(?:not (?:available|included|supported|offered|enabled)|unavailable|unsupported|disabled|discontinued|does not (?:include|offer|support|allow)|cannot|can.t (?:create|send|use|export|connect)|do(?:es)? not (?:create|send|export)|no longer (?:available|supported|includes?|supports?|creates?))\b/iu;
+const exclusion = /\b(?:not (?:(?:yet|currently) )?(?:available|included|supported|offered|enabled)|(?:is|are|does|do)n['’]t (?:(?:yet|currently) )?(?:available|included|supported|offered|enabled|include|offer|support|allow)|unavailable|unsupported|disabled|discontinued|does not (?:include|offer|support|allow)|cannot|can.t (?:create|send|use|export|connect)|do(?:es)? not (?:create|send|export)|no longer (?:available|supported|includes?|supports?|creates?))\b/iu;
+// Any negation in the quote rules out "yes" and "conditional"; "excluded" needs the explicit phrase above.
+const negation = /\b(?:not|never|cannot|no longer|unavailable|unsupported|disabled|discontinued)\b|n['’]t\b/iu;
+// Announcements and betas never prove unconditional availability.
+const announcement = /\b(?:beta|early access|coming soon|upcoming|planned|on (?:the|our) roadmap|will be (?:available|included|supported|offered|launched))\b/iu;
 const aspiration = /\b(?:aim|strive|hope|intend|target|try)\s+to\b/iu;
 const available = /\b(?:can|available|includ(?:e|es|ed)|support(?:s|ed)?|offer(?:s|ed)?|provide(?:s|d)?|sync(?:s|ed|ing)?|click|enable|allows?|integrates?)\b/iu;
 const standardSla = /\b(?:guarantee[ds]?|will respond within|service[ -]level agreement|sla)\b/iu;
 const closedPrice = /\b(?:pric(?:e|es|ing)\s+(?:(?:is|are)\s+)?(?:available\s+)?on request|(?:request|contact (?:us|sales) for|ask (?:us|sales) for) (?:a quote|a price|pricing)|custom (?:pricing|quote))\b/iu;
 const lowerBound = /\b(?:from|starts?\s+at|starting\s+(?:at|from)|as low as|at least)\s+(?:(?:[A-Z]{3}\s*)?[\p{Sc}]\s*\d|[A-Z]{3}\s+\d|\d+(?:[.,]\d+)?\s+[A-Z]{3}\b)/iu;
 const preservedBound = /\b(?:from|starts?\s+at|starting\s+(?:at|from)|as low as|at least)\b/iu;
+// "$29+" is a starting price as well.
+const plusBound = /\d\+(?![\p{L}\p{N}])/u;
 const discount = /\b(?:discount|off|saves?|saving[s]?)\b/iu;
 const periods = {
   day: /\b(?:per|each|every|a)\s+day\b|\/\s*day\b|\bdaily\b/iu,
@@ -50,15 +56,27 @@ function escaped(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 }
 
-function words(text, value) {
+// Abbreviations such as "US" or "EU" match only in capitals, so "contact us" names no region.
+function words(text, value, { exactCase = false } = {}) {
   if (typeof value !== "string" || !value.trim()) return false;
-  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped(value.trim()).replace(/\s+/gu, "\\s+")}(?![\\p{L}\\p{N}])`, "iu").test(text);
+  const name = value.trim();
+  const flags = exactCase || /^\p{Lu}{2,5}$/u.test(name) ? "u" : "iu";
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped(name).replace(/\s+/gu, "\\s+")}(?![\\p{L}\\p{N}])`, flags).test(text);
+}
+
+// A known term is matched by its dictionary names, which already cover the collector's word.
+function termNames(kind, key, original) {
+  const term = termIndex.get(`${kind}:${key}`);
+  return term ? [term.label, ...term.aliases] : [original, key];
 }
 
 function containsTerm(text, kind, key, original) {
-  const term = termIndex.get(`${kind}:${key}`);
-  const names = term ? [term.label, ...term.aliases, original] : [original, key];
-  return names.some((name) => words(text, name));
+  return termNames(kind, key, original).some((name) => words(text, name));
+}
+
+// Dictionary terms of one kind that the text names.
+function namedTerms(text, kind) {
+  return seedTerms.filter((term) => term.kind === kind && termNames(kind, term.key).some((name) => words(text, name)));
 }
 
 function inScope(scope, section, predicate) {
@@ -105,20 +123,32 @@ function parsedNumber(token) {
 // Other currencies written with a dollar sign. A bare "$" means USD only when none of them is present.
 const otherDollar = /\b(?:CAD|AUD|NZD|SGD|HKD|MXN|ARS|CLP|COP|TWD)\b|\b(?:CA|AU|NZ|S|HK|MX|NT)\s*\$|\bC\$|\bA\$|\b(?:Canadian|Australian|New Zealand|Singapore|Hong Kong) dollars?\b/iu;
 
-function hasMoney(text, { amount, currency }) {
-  let marker = explicitCurrency[currency] ?? escaped(currency);
-  if (currency === "USD" && !otherDollar.test(text)) marker = `${marker}|(?<![\\p{L}])\\$`;
-  const pattern = new RegExp(
-    `(?<![\\p{L}\\p{N}])(?:(?:${marker})\\s*(${currencyAmount})|(${currencyAmount})\\s*(?:${marker}))(?![\\p{L}\\p{N}]|[.,]\\d)`,
-    "giu",
-  );
-  return Array.from(text.matchAll(pattern), (match) => parsedNumber(match[1] ?? match[2])).includes(amount);
+function spans(text, pattern) {
+  return Array.from(text.matchAll(pattern), (match) => ({
+    start: match.index, end: match.index + match[0].length, amount: parsedNumber(match[1] ?? match[2] ?? match[0]),
+  }));
 }
 
-function hasQuantity(text, { amount, unit }) {
-  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${currencyAmount}(?![\\p{L}\\p{N}])`, "gu");
-  return Array.from(text.matchAll(pattern)).some((match) => parsedNumber(match[0]) === amount &&
-    containsTerm(text.slice(match.index + match[0].length, match.index + match[0].length + 28), "meter", unit));
+function moneySpans(text, { currency }) {
+  let marker = explicitCurrency[currency] ?? escaped(currency);
+  if (currency === "USD" && !otherDollar.test(text)) marker = `${marker}|(?<![\\p{L}])\\$`;
+  return spans(text, new RegExp(
+    `(?<![\\p{L}\\p{N}])(?:(?:${marker})\\s*(${currencyAmount})|(${currencyAmount})\\s*(?:${marker}))(?![\\p{L}\\p{N}]|[.,]\\d)`,
+    "giu",
+  ));
+}
+
+function numberSpans(text) {
+  return spans(text, new RegExp(`(?<![\\p{L}\\p{N}])${currencyAmount}(?![\\p{L}\\p{N}])`, "gu"));
+}
+
+// The period belongs to the amount: it follows it before the next amount, or precedes it
+// when nothing after the amount names a period. "$49 per month or $490 per year" keeps both apart.
+function periodOf(text, all, index, period) {
+  const after = text.slice(all[index].end, all[index + 1]?.start ?? text.length);
+  if (periods[period].test(after)) return true;
+  const before = text.slice(all[index - 1]?.end ?? 0, all[index].start);
+  return !Object.values(periods).some((pattern) => pattern.test(after)) && periods[period].test(before);
 }
 
 function hasDate(text, date) {
@@ -130,7 +160,7 @@ function hasDate(text, date) {
   return words(text, date) || words(text, namedDate);
 }
 
-function qualifierIssue(text, observation, normalized) {
+function qualifierIssue(text, observation, normalized, planNames = []) {
   const { subject, conditions } = normalized;
   if (subject.plan && !words(text, observation.subject.plan)) return "plan_not_supported";
   // Every word of the subject is part of the claim key, so the quote must name each of them.
@@ -151,6 +181,15 @@ function qualifierIssue(text, observation, normalized) {
   if (conditions.billing && !billingPhrases[conditions.billing].test(text)) return "billing_not_supported";
   if (conditions.volume && !words(text, observation.conditions.volume) && !words(text, conditions.volume)) {
     return "volume_not_supported";
+  }
+  // A plan or region named in the quote but left out of the claim would carry it to other plans and regions.
+  // Names that are part of the answer itself, such as a list of markets, are not qualifiers.
+  const answer = [observation.value?.text, observation.value?.condition].filter(Boolean).join(" ");
+  for (const [field, reason] of [["region", "missing_region_condition"], ["customerType", "missing_customer_type_condition"]]) {
+    if (!conditions[field] && namedTerms(text, field).some((term) => !namedTerms(answer, field).includes(term))) return reason;
+  }
+  if (!subject.plan && planNames.some((name) => words(text, name, { exactCase: true }) && !words(answer, name, { exactCase: true }))) {
+    return "missing_plan";
   }
   for (const date of [observation.effectiveFrom, observation.effectiveTo]) {
     if (date && !hasDate(text, date)) return "date_not_supported";
@@ -206,21 +245,32 @@ function valueIssue(text, observation, normalized) {
   switch (value.type) {
     case "closed_price":
       return closedPrice.test(text) ? null : "closed_price_not_supported";
-    case "money":
-      if (!hasMoney(text, value)) return "amount_or_currency_not_supported";
+    case "money": {
+      const all = moneySpans(text, value);
+      const matches = all.flatMap((span, index) => (span.amount === value.amount ? [index] : []));
+      if (!matches.length) return "amount_or_currency_not_supported";
       if (!containsTerm(text, "meter", value.unit, observation.value.unit)) return "unit_not_supported";
-      if (!periods[value.period].test(text)) return "period_not_supported";
+      if (!matches.some((index) => periodOf(text, all, index, value.period))) return "period_not_supported";
       if (!conditions.billing && Object.values(billingPhrases).some((pattern) => pattern.test(text))) {
         return "missing_billing_condition";
       }
-      if (lowerBound.test(text) && !preservedBound.test(observation.vendorWording)) return "missing_price_bound";
+      const wording = observation.vendorWording ?? "";
+      if ((lowerBound.test(text) || plusBound.test(text)) && !preservedBound.test(wording) && !plusBound.test(wording)) {
+        return "missing_price_bound";
+      }
       return null;
-    case "quantity":
-      if (!hasQuantity(text, value)) return "quantity_not_supported";
-      return !value.period || periods[value.period].test(text) ? null : "period_not_supported";
+    }
+    case "quantity": {
+      const all = numberSpans(text);
+      const matches = all.flatMap((span, index) => (span.amount === value.amount &&
+        containsTerm(text.slice(span.end, span.end + 28), "meter", value.unit, observation.value.unit) ? [index] : []));
+      if (!matches.length) return "quantity_not_supported";
+      return !value.period || matches.some((index) => periodOf(text, all, index, value.period)) ? null : "period_not_supported";
+    }
     case "availability":
-      if ((value.state === "excluded") !== exclusion.test(text)) return "availability_not_supported";
-      if (value.state !== "excluded" && !available.test(text)) return "availability_not_supported";
+      if (value.state === "excluded") return exclusion.test(text) ? null : "availability_not_supported";
+      if (negation.test(text) || !available.test(text)) return "availability_not_supported";
+      if (value.state === "yes" && announcement.test(text)) return "announcement_not_availability";
       if (value.state === "conditional" && !words(text, value.condition)) return "condition_not_supported";
       return null;
     case "date":
@@ -243,7 +293,7 @@ function evidenceGroups(items) {
 
 // Quote checks are conservative. Intake supplies the product, scope and read provenance.
 export function checkClaim(productId, observation, evidenceMap, options = {}) {
-  const { resolveTerm, resolvePlan, isOfficial, allowedScope, expectedClaimId, getAttemptScope } = options;
+  const { resolveTerm, resolvePlan, isOfficial, allowedScope, expectedClaimId, getAttemptScope, planNames } = options;
   const normalized = normalizeClaim(productId, observation, { resolveTerm, resolvePlan });
   if (!normalized.ok) {
     return { ok: false, reason: normalized.reason, field: normalized.field };
@@ -261,7 +311,7 @@ export function checkClaim(productId, observation, evidenceMap, options = {}) {
     const item = evidenceMap.get(key);
     if (!item?.quote?.trim()) return { ok: false, reason: "missing_evidence" };
     const scope = item.scope ?? getAttemptScope?.(item.attemptKey);
-    if (!inScope(scope, section, predicate)) return { ok: false, reason: "out_of_scope" };
+    if (!Array.isArray(scope) || !inScope(scope, section, predicate)) return { ok: false, reason: "out_of_scope" };
     if (!allowableSource(productId, observation, item, isOfficial)) {
       return { ok: false, reason: "unsupported_source" };
     }
@@ -275,7 +325,7 @@ export function checkClaim(productId, observation, evidenceMap, options = {}) {
 
   for (const quotes of evidenceGroups(evidence)) {
     const text = quotes.join("\n");
-    const reason = qualifierIssue(text, observation, normalized) ||
+    const reason = qualifierIssue(text, observation, normalized, planNames) ||
       actionIssue(text, observation, normalized) || valueIssue(text, observation, normalized);
     if (reason) return { ok: false, reason };
   }

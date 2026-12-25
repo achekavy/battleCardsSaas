@@ -99,11 +99,19 @@ export async function checkObservations(tx, productId, observations, recorded, o
   const { createId = randomUUID, allowedScope } = options;
   const attemptScopes = new Map([...recorded.attempts.values()].map(({ key, scope }) => [key, scope]));
   const evidence = new Map([...recorded.evidence].map(([key, item]) => [key, { ...item, scope: attemptScopes.get(item.attemptKey) }]));
+  // Plans already known for the product and plans named anywhere in the batch: a quote naming one of
+  // them cannot support a claim without a plan, whatever the order of the claims.
+  const { rows } = await tx.query("SELECT name, former_names FROM kb.plan WHERE product_id = $1", [productId]);
+  const planNames = [...new Set([
+    ...rows.flatMap(({ name, former_names: former }) => [name, ...former]),
+    ...observations.map(({ subject }) => subject?.plan).filter((name) => typeof name === "string" && name.trim()),
+  ].map((name) => name.trim()))];
   const accepted = [];
   const rejected = [];
   for (const observation of observations) {
     const checked = await checkOne(tx, productId, observation, evidence, {
       allowedScope,
+      planNames,
       // Vendor authorship was already tied to the vendor's own site when the quote was verified.
       isOfficial: (_, item) => item.authorType === "vendor",
     }, createId);
