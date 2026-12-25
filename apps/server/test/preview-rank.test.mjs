@@ -70,7 +70,7 @@ test("the Snitcher example ranks proven events first and keeps every product onc
   assert.equal(leadfeeder.origins, 3, "snitcher.com, adacta.si and leadfeeder.com");
   // The switch keeps its historical direction: from Leadfeeder to Snitcher.
   assert.deepEqual(leadfeeder.directions, [{ eventId: "waylay", from: "leadfeeder", to: "snitcher" }]);
-  assert.equal(leadfeeder.why, "1 confirmed switch from Leadfeeder to Snitcher; 1 confirmed evaluation of both products.");
+  assert.equal(leadfeeder.why, "Leadfeeder serves the same buyer and job: 1 confirmed switch from Leadfeeder to Snitcher; 1 confirmed evaluation of both products.");
   // Adacta is a joint evaluation for Albacross; the logo and the nameless aggregate do not count.
   assert.deepEqual(albacross.eventIds, ["adacta"]);
   assert.deepEqual(albacross.directions, []);
@@ -79,7 +79,7 @@ test("the Snitcher example ranks proven events first and keeps every product onc
   assert.deepEqual(reserve.map((entry) => [entry.productId, entry.hypothesis]), [
     ["hubspot", false], ["rb2b", false], ["clearbit", true], [null, true],
   ]);
-  assert.equal(reserve.find((entry) => entry.productId === "rb2b").when, "Consider when: Person-level identification works for US traffic only");
+  assert.equal(reserve.find((entry) => entry.productId === "rb2b").when, "Narrower fit; consider when the buyer matches this public limit: Person-level identification works for US traffic only");
   assert.match(reserve.find((entry) => entry.productId === "clearbit").when, /^Hypothesis:/);
   assert.ok(!reserve.some((entry) => main.some((shown) => shown.productId === entry.productId)));
   assert.ok(![...main, ...reserve].some((entry) => entry.productId === "snitcher-api" || entry.productId === "snitcher"));
@@ -94,7 +94,7 @@ test("the Snitcher example ranks proven events first and keeps every product onc
 test("the order does not depend on the order of answers", () => {
   const expected = rankAlternatives({ seller, candidates, events, objections });
   for (const seed of [1, 7, 42, 1234]) {
-    const actual = rankAlternatives({ seller, candidates: shuffle(candidates, seed), events: shuffle(events, seed + 1), objections });
+    const actual = rankAlternatives({ seller, candidates: shuffle(candidates, seed), events: shuffle(events, seed + 1), objections: shuffle(objections, seed + 2) });
     assert.deepEqual(actual, expected, `seed ${seed}`);
   }
 });
@@ -110,7 +110,7 @@ test("switches count in both directions and the direction follows the event, not
   const swapped = [event("e1", "switched", [["snitcher", "from"], ["b", "to"]]), event("e2", "switched", [["b", "from"], ["snitcher", "to"]])];
   const { main } = rankAlternatives({ seller, candidates: [{ productId: "b", name: "B", fit: fit("direct"), comparisons: [] }], events: swapped });
   assert.deepEqual(main[0].directions, [{ eventId: "e1", from: "snitcher", to: "b" }, { eventId: "e2", from: "b", to: "snitcher" }]);
-  assert.equal(main[0].why, "1 confirmed switch from B to Snitcher; 1 confirmed switch from Snitcher to B.");
+  assert.equal(main[0].why, "B serves the same buyer and job: 1 confirmed switch from B to Snitcher; 1 confirmed switch from Snitcher to B.");
 
   // Seen from B as the seller, the same events keep their historical direction.
   const reverse = rankAlternatives({ seller: { productId: "b", name: "B" }, candidates: [{ productId: "snitcher", name: "Snitcher", fit: fit("direct"), comparisons: [] }], events: swapped });
@@ -131,4 +131,48 @@ test("a narrow fit without a public condition is not offered, even as reserve", 
 test("entries of one product must carry the same registry name and address", () => {
   const a = { productId: "leadfeeder", name: "Leadfeeder", url: "https://www.leadfeeder.com/", fit: fit("direct"), comparisons: [] };
   assert.throws(() => rankAlternatives({ seller, candidates: [a, { ...a, name: "Dealfront" }] }), /disagree/);
+});
+
+test("objection contexts do not depend on arrival order and keep one key per kind", () => {
+  const forward = rankAlternatives({ seller, candidates: [], objections });
+  const backward = rankAlternatives({ seller, candidates: [], objections: [...objections].reverse() });
+  assert.deepEqual(backward.objections, forward.objections);
+  assert.deepEqual(forward.objections.map((entry) => entry.key), ["build", "status-quo"]);
+  assert.throws(() => rankAlternatives({ seller, candidates: [], objections: [...objections, { kind: "build", condition: "Other", evidenceIds: [] }] }), /one objection context per kind/);
+});
+
+test("a name without a confirmed product stays a hypothesis even with a comparison", () => {
+  const mention = { mentionId: "m-9", name: "Unknown Tool", fit: fit("direct"), comparisons: [comparison("m9-1", "review.com")] };
+  const { main, reserve } = rankAlternatives({ seller, candidates: [mention] });
+  assert.deepEqual(main, []);
+  assert.deepEqual(reserve.map((entry) => [entry.productId, entry.mentionId, entry.hypothesis]), [[null, "m-9", true]]);
+});
+
+test("a confirmed job fit without an event or a vendor comparison is a hypothesis in the reserve", () => {
+  const { main, reserve } = rankAlternatives({ seller, candidates: [{ productId: "b", name: "B", fit: fit("direct"), comparisons: [] }] });
+  assert.deepEqual(main, []);
+  assert.deepEqual(reserve.map((entry) => [entry.productId, entry.hypothesis]), [["b", true]]);
+  assert.match(reserve[0].when, /^Hypothesis:/);
+});
+
+test("an indirect replacement with a joint evaluation names its type, whichever product was chosen", () => {
+  const chose = [event("e1", "chose", [["b", "chosen"], ["snitcher", "considered"]])];
+  const { main } = rankAlternatives({ seller, candidates: [{ productId: "b", name: "B", fit: fit("indirect"), comparisons: [] }], events: chose });
+  assert.deepEqual(main.map((entry) => [entry.group, entry.cases, entry.directions]), [[1, 1, []]]);
+  assert.equal(main[0].why, "B solves the same buyer job another way: 1 confirmed evaluation of both products.");
+});
+
+test("entries of one product must carry the same checked fit", () => {
+  const a = { productId: "b", name: "B", fit: fit("unclear"), comparisons: [comparison("b1", "vendor.com")] };
+  const b = { ...a, fit: fit("direct"), comparisons: [comparison("b2", "review.com")] };
+  assert.throws(() => rankAlternatives({ seller, candidates: [a, b] }), /disagree on the checked fit/);
+  assert.throws(() => rankAlternatives({ seller, candidates: [b, a] }), /disagree on the checked fit/);
+});
+
+test("a narrow reserve condition comes from the candidate's limit, never the seller's", () => {
+  const limited = { ...fit("narrow", ["x-v2"]), witnesses: { buyer: [], job: [], limit: [ref("seller", "s-v1"), ref("candidate", "x-v2")], evidence: [] } };
+  const texts = { "s-v1": "Seller works in the EU only", "x-v2": "Works for US traffic only" };
+  const { reserve } = rankAlternatives({ seller, candidates: [{ productId: "x", name: "X", fit: limited, comparisons: [], limitTexts: texts }] });
+  assert.equal(reserve[0].when, "Narrower fit; consider when the buyer matches this public limit: Works for US traffic only");
+  assert.deepEqual(reserve[0].basis, [ref("candidate", "x-v2")]);
 });

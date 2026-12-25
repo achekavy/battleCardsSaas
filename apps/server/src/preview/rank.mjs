@@ -6,6 +6,7 @@
 
 const REPLACEMENTS = new Set(["direct", "indirect"]);
 const JOINT = new Set(["evaluated", "chose"]);
+const HYPOTHESIS = "Hypothesis: not yet confirmed as an alternative for this buyer job.";
 
 function byId(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -58,10 +59,16 @@ function mergeCandidates(candidates) {
     if (current && (current.name !== candidate.name || current.url !== candidate.url)) {
       throw new TypeError(`Candidates of ${id} disagree on the registry name or address`);
     }
+    // Task 12 gives one checked fit per product and basis; keeping either one would depend on arrival order.
+    const verdict = (value) => JSON.stringify([value.fit, value.witnesses, value.modules]);
+    if (current?.fit && candidate.fit && verdict(current.fit) !== verdict(candidate.fit)) {
+      throw new TypeError(`Candidates of ${id} disagree on the checked fit`);
+    }
     if (!current) {
-      merged.set(id, { ...candidate, comparisons: [...(candidate.comparisons ?? [])] });
+      merged.set(id, { ...candidate, comparisons: [...(candidate.comparisons ?? [])], limitTexts: { ...candidate.limitTexts } });
       continue;
     }
+    Object.assign(current.limitTexts, candidate.limitTexts);
     const known = new Set(current.comparisons.map((comparison) => comparison.evidenceId));
     current.comparisons.push(...(candidate.comparisons ?? []).filter((comparison) => !known.has(comparison.evidenceId)));
     current.coverage = Math.max(current.coverage ?? 0, candidate.coverage ?? 0);
@@ -71,6 +78,8 @@ function mergeCandidates(candidates) {
 }
 
 function whyText(seller, candidate, group, cases) {
+  // The replacement type stays visible in every reason («Тип замены виден в причине»).
+  const way = candidate.fit.fit === "indirect" ? "solves the same buyer job another way" : "serves the same buyer and job";
   if (group === 1) {
     const switches = cases.filter((item) => item.basis === "switch");
     const toSeller = switches.filter((item) => item.direction.to === seller.productId).length;
@@ -80,9 +89,8 @@ function whyText(seller, candidate, group, cases) {
     if (toSeller) parts.push(`${toSeller} confirmed switch${toSeller > 1 ? "es" : ""} from ${candidate.name} to ${seller.name}`);
     if (fromSeller) parts.push(`${fromSeller} confirmed switch${fromSeller > 1 ? "es" : ""} from ${seller.name} to ${candidate.name}`);
     if (joint) parts.push(`${joint} confirmed evaluation${joint > 1 ? "s" : ""} of both products`);
-    return `${parts.join("; ")}.`;
+    return `${candidate.name} ${way}: ${parts.join("; ")}.`;
   }
-  const way = candidate.fit.fit === "indirect" ? "solves the same buyer job another way" : "serves the same buyer and job";
   return `${candidate.name} ${way}; a vendor comparison of both products is public.`;
 }
 
@@ -91,7 +99,7 @@ function whyText(seller, candidate, group, cases) {
  * @param candidates [{ productId?, mentionId?, name, url?, fit, comparisons: [{ evidenceId, origins }], coverage, limitTexts }]
  *   `name` and `url` are the registry's current values; `fit` is the checked result of task 12; `limitTexts` maps limit version IDs to their public wording.
  * @param events public customer events with participants and evidence origins.
- * @param objections [{ kind: "build" | "status_quo", condition, evidenceIds }]
+ * @param objections [{ kind: "build" | "status_quo", condition, evidenceIds }] — at most one per kind.
  * @returns { main, reserve, objections } — `main` in rank order (the caller shows up to four).
  */
 export function rankAlternatives({ seller, candidates, events = [], objections = [] }) {
@@ -102,19 +110,27 @@ export function rankAlternatives({ seller, candidates, events = [], objections =
     const fit = candidate.fit?.fit;
     if (fit === "none") continue;
 
-    if (fit === "narrow") {
-      const limits = candidate.fit.witnesses.limit.map((ref) => candidate.limitTexts?.[ref.versionId]).filter(Boolean);
-      if (limits.length === 0) continue; // A reserve condition must be checkable.
-      reserve.push({ productId: candidate.productId, name: candidate.name, url: candidate.url, hypothesis: false, when: `Consider when: ${limits.join("; ")}`, basis: candidate.fit.witnesses.limit });
+    if (!candidate.productId) {
+      // A name without a confirmed product cannot get a pair: never guess a domain from a name.
+      reserve.push({ productId: null, mentionId: candidate.mentionId, name: candidate.name, url: candidate.url, hypothesis: true, when: HYPOTHESIS, basis: [] });
       continue;
     }
 
-    const cases = candidate.productId ? pairEvents(events, seller.productId, candidate.productId) : [];
+    if (fit === "narrow") {
+      // The reserve condition is a limit of the candidate, not of the seller (task 12).
+      const basis = candidate.fit.witnesses.limit.filter((ref) => ref.side === "candidate" && candidate.limitTexts?.[ref.versionId]);
+      const limits = basis.map((ref) => candidate.limitTexts[ref.versionId]);
+      if (limits.length === 0) continue; // A reserve condition must be checkable.
+      reserve.push({ productId: candidate.productId, name: candidate.name, url: candidate.url, hypothesis: false, when: `Narrower fit; consider when the buyer matches this public limit: ${limits.join("; ")}`, basis });
+      continue;
+    }
+
+    const cases = pairEvents(events, seller.productId, candidate.productId);
     const replacement = REPLACEMENTS.has(fit);
     const group = replacement && cases.length > 0 ? 1 : replacement && candidate.comparisons.length > 0 ? 2 : null;
     if (group === null) {
       // A catalog name or a possible alternative without proof stays a marked hypothesis outside the first three.
-      reserve.push({ productId: candidate.productId ?? null, name: candidate.name, url: candidate.url, hypothesis: true, when: "Hypothesis: not yet confirmed as an alternative for this buyer job.", basis: [] });
+      reserve.push({ productId: candidate.productId, name: candidate.name, url: candidate.url, hypothesis: true, when: HYPOTHESIS, basis: [] });
       continue;
     }
     main.push({
@@ -142,9 +158,12 @@ export function rankAlternatives({ seller, candidates, events = [], objections =
   const reserveOnce = reserve
     .filter((entry) => !entry.productId || !shown.has(entry.productId))
     .sort((a, b) => Number(a.hypothesis) - Number(b.hypothesis) || Number(!a.productId) - Number(!b.productId)
-      || byId(a.productId ?? a.name, b.productId ?? b.name));
+      || byId(a.productId ?? a.name, b.productId ?? b.name) || byId(a.mentionId ?? "", b.mentionId ?? ""));
 
-  const objectionEntries = objections.map((objection) => ({
+  // One context per kind: its key is part of card IDs. Sorted so arrival order does not matter.
+  const kinds = objections.map((objection) => objection.kind);
+  if (new Set(kinds).size !== kinds.length) throw new TypeError("At most one objection context per kind");
+  const objectionEntries = [...objections].sort((a, b) => byId(a.kind, b.kind)).map((objection) => ({
     key: objection.kind === "build" ? "build" : "status-quo",
     kind: objection.kind,
     objectionContext: objection.condition,
