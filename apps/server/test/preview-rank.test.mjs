@@ -1,0 +1,134 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { rankAlternatives } from "../src/preview/rank.mjs";
+
+const seller = { productId: "snitcher", name: "Snitcher" };
+const ref = (side, versionId) => ({ side, claimId: versionId.replace("v", "c"), versionId });
+const fit = (verdict, limits = []) => ({
+  fit: verdict,
+  witnesses: { buyer: [], job: [], limit: limits.map((id) => ref("candidate", id)), evidence: [] },
+  modules: [],
+});
+const comparison = (evidenceId, publisher) => ({ evidenceId, origins: [{ evidenceId, publisher }] });
+const event = (eventId, kind, participants, { confirmation = "vendor_case", customer = `Customer ${eventId}`, publishers = ["snitcher.com"] } = {}) => ({
+  eventId, kind, customer, confirmation,
+  evidenceIds: publishers.map((publisher) => `${eventId}-${publisher}`),
+  origins: publishers.map((publisher) => ({ evidenceId: `${eventId}-${publisher}`, publisher })),
+  participants: participants.map(([productId, role]) => ({ productId, name: productId, role })),
+});
+
+// The manual Snitcher example of docs/battlecards/snitcher/competitors.md, as synthetic evidence.
+const candidates = [
+  { productId: "leadfeeder", name: "Leadfeeder", url: "https://www.leadfeeder.com/", fit: fit("direct"), comparisons: [comparison("cmp-lf-1", "snitcher.com")], coverage: 2 },
+  // Found again under the former name Dealfront: the registry resolved it to the same product and its current name.
+  { productId: "leadfeeder", name: "Leadfeeder", url: "https://www.leadfeeder.com/", fit: fit("direct"), comparisons: [comparison("cmp-lf-2", "g2.com")], coverage: 1 },
+  { productId: "albacross", name: "Albacross", url: "https://albacross.com/", fit: fit("direct"), comparisons: [comparison("cmp-al", "snitcher.com")], coverage: 1 },
+  { productId: "rb2b", name: "RB2B", url: "https://www.rb2b.com/", fit: fit("narrow", ["rb2b-v3"]), comparisons: [], limitTexts: { "rb2b-v3": "Person-level identification works for US traffic only" } },
+  { productId: "hubspot", name: "HubSpot", url: "https://www.hubspot.com/", fit: fit("narrow", ["hubspot-v16"]), comparisons: [], limitTexts: { "hubspot-v16": "Buyer Intent requires Marketing Hub Professional or Enterprise" } },
+  { productId: "snitcher-api", name: "Snitcher API", fit: fit("none"), comparisons: [] },
+  { productId: "warmly", name: "Warmly", url: "https://www.warmly.ai/", fit: fit("indirect"), comparisons: [comparison("cmp-wa", "warmly.ai")], coverage: 1 },
+  { productId: "clearbit", name: "Clearbit Reveal", fit: fit("unclear"), comparisons: [] },
+  { mentionId: "m-1", name: "Some catalog tool", fit: fit("direct"), comparisons: [] },
+  { productId: "snitcher", name: "Snitcher", fit: fit("direct"), comparisons: [] },
+];
+const events = [
+  // Adacta chose Snitcher after considering Leadfeeder and Albacross: one joint evaluation, no switch.
+  event("adacta", "chose", [["snitcher", "chosen"], ["leadfeeder", "considered"], ["albacross", "considered"]], { publishers: ["snitcher.com", "adacta.si"] }),
+  // Waylay moved from Leadfeeder to Snitcher.
+  event("waylay", "switched", [["leadfeeder", "from"], ["snitcher", "to"]]),
+  // The same case found on the other vendor's site is one event in kb, listed twice here.
+  event("waylay", "switched", [["leadfeeder", "from"], ["snitcher", "to"]], { publishers: ["leadfeeder.com"] }),
+  event("logo", "evaluated", [["snitcher", "considered"], ["albacross", "considered"]], { confirmation: "logo_only" }),
+  event("aggregate", "switched", [["albacross", "from"], ["snitcher", "to"]], { customer: "" }),
+];
+const objections = [
+  { kind: "build", condition: "An engineering team can script reverse IP lookups.", evidenceIds: [] },
+  { kind: "status_quo", condition: "Reps already review form fills in the CRM.", evidenceIds: ["sq-e1"] },
+];
+
+function shuffle(items, seed) {
+  const copy = [...items];
+  let state = seed;
+  for (let index = copy.length - 1; index > 0; index -= 1) {
+    state = (state * 1103515245 + 12345) % 2147483648;
+    const other = state % (index + 1);
+    [copy[index], copy[other]] = [copy[other], copy[index]];
+  }
+  return copy;
+}
+
+test("the Snitcher example ranks proven events first and keeps every product once", () => {
+  const { main, reserve, objections: context } = rankAlternatives({ seller, candidates, events, objections });
+  assert.deepEqual(main.map((entry) => [entry.rank, entry.productId, entry.group, entry.cases]), [
+    [1, "leadfeeder", 1, 2],
+    [2, "albacross", 1, 1],
+    [3, "warmly", 2, 0],
+  ]);
+  const [leadfeeder, albacross, warmly] = main;
+  assert.equal(leadfeeder.name, "Leadfeeder");
+  assert.deepEqual(leadfeeder.eventIds, ["adacta", "waylay"]);
+  assert.equal(leadfeeder.origins, 3, "snitcher.com, adacta.si and leadfeeder.com");
+  // The switch keeps its historical direction: from Leadfeeder to Snitcher.
+  assert.deepEqual(leadfeeder.directions, [{ eventId: "waylay", from: "leadfeeder", to: "snitcher" }]);
+  assert.equal(leadfeeder.why, "1 confirmed switch from Leadfeeder to Snitcher; 1 confirmed evaluation of both products.");
+  // Adacta is a joint evaluation for Albacross; the logo and the nameless aggregate do not count.
+  assert.deepEqual(albacross.eventIds, ["adacta"]);
+  assert.deepEqual(albacross.directions, []);
+  assert.equal(warmly.why, "Warmly solves the same buyer job another way; a vendor comparison of both products is public.");
+
+  assert.deepEqual(reserve.map((entry) => [entry.productId, entry.hypothesis]), [
+    ["hubspot", false], ["rb2b", false], ["clearbit", true], [null, true],
+  ]);
+  assert.equal(reserve.find((entry) => entry.productId === "rb2b").when, "Consider when: Person-level identification works for US traffic only");
+  assert.match(reserve.find((entry) => entry.productId === "clearbit").when, /^Hypothesis:/);
+  assert.ok(!reserve.some((entry) => main.some((shown) => shown.productId === entry.productId)));
+  assert.ok(![...main, ...reserve].some((entry) => entry.productId === "snitcher-api" || entry.productId === "snitcher"));
+
+  assert.deepEqual(context, [
+    { key: "build", kind: "build", objectionContext: "An engineering team can script reverse IP lookups.", hypothesis: true, evidenceIds: [] },
+    { key: "status-quo", kind: "status_quo", objectionContext: "Reps already review form fills in the CRM.", hypothesis: false, evidenceIds: ["sq-e1"] },
+  ]);
+  assert.ok(context.every((entry) => !("productId" in entry) && !("url" in entry)));
+});
+
+test("the order does not depend on the order of answers", () => {
+  const expected = rankAlternatives({ seller, candidates, events, objections });
+  for (const seed of [1, 7, 42, 1234]) {
+    const actual = rankAlternatives({ seller, candidates: shuffle(candidates, seed), events: shuffle(events, seed + 1), objections });
+    assert.deepEqual(actual, expected, `seed ${seed}`);
+  }
+});
+
+test("a reposted source does not add an origin; independent origins raise the rank", () => {
+  const twoOrigins = { productId: "b", name: "B", fit: fit("direct"), comparisons: [comparison("b1", "vendor.com"), comparison("b2", "review.com")] };
+  const repost = { productId: "c", name: "C", fit: fit("direct"), comparisons: [comparison("c1", "vendor.com"), comparison("c2", "vendor.com")] };
+  const { main } = rankAlternatives({ seller, candidates: [repost, twoOrigins] });
+  assert.deepEqual(main.map((entry) => [entry.productId, entry.origins]), [["b", 2], ["c", 1]]);
+});
+
+test("switches count in both directions and the direction follows the event, not the seller", () => {
+  const swapped = [event("e1", "switched", [["snitcher", "from"], ["b", "to"]]), event("e2", "switched", [["b", "from"], ["snitcher", "to"]])];
+  const { main } = rankAlternatives({ seller, candidates: [{ productId: "b", name: "B", fit: fit("direct"), comparisons: [] }], events: swapped });
+  assert.deepEqual(main[0].directions, [{ eventId: "e1", from: "snitcher", to: "b" }, { eventId: "e2", from: "b", to: "snitcher" }]);
+  assert.equal(main[0].why, "1 confirmed switch from B to Snitcher; 1 confirmed switch from Snitcher to B.");
+
+  // Seen from B as the seller, the same events keep their historical direction.
+  const reverse = rankAlternatives({ seller: { productId: "b", name: "B" }, candidates: [{ productId: "snitcher", name: "Snitcher", fit: fit("direct"), comparisons: [] }], events: swapped });
+  assert.deepEqual(reverse.main[0].directions, main[0].directions);
+});
+
+test("wider segment coverage breaks equal evidence, then the canonical ID", () => {
+  const same = (productId, coverage) => ({ productId, name: productId, fit: fit("direct"), comparisons: [comparison(`${productId}-1`, "vendor.com")], coverage });
+  const { main } = rankAlternatives({ seller, candidates: [same("zeta", 1), same("alpha", 1), same("mid", 3)] });
+  assert.deepEqual(main.map((entry) => entry.productId), ["mid", "alpha", "zeta"]);
+});
+
+test("a narrow fit without a public condition is not offered, even as reserve", () => {
+  const { main, reserve } = rankAlternatives({ seller, candidates: [{ productId: "x", name: "X", fit: fit("narrow", ["x-v1"]), comparisons: [], limitTexts: {} }] });
+  assert.deepEqual([main, reserve], [[], []]);
+});
+
+test("entries of one product must carry the same registry name and address", () => {
+  const a = { productId: "leadfeeder", name: "Leadfeeder", url: "https://www.leadfeeder.com/", fit: fit("direct"), comparisons: [] };
+  assert.throws(() => rankAlternatives({ seller, candidates: [a, { ...a, name: "Dealfront" }] }), /disagree/);
+});
