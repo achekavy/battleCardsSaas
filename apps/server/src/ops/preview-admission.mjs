@@ -2,7 +2,8 @@ import { createHmac } from "node:crypto";
 import { withTransaction } from "../db/pool.mjs";
 
 const fingerprintPattern = /^[0-9a-f]{64}$/;
-const advisoryNamespace = 1945319404;
+// Distinct from migrate.mjs (1945319403) and terms.mjs (1945319404).
+const advisoryNamespace = 1945319405;
 
 function requireSecretKey(key, name) {
   if (!Buffer.isBuffer(key) || key.length < 32) throw new TypeError(`${name} must be at least 32 bytes`);
@@ -34,6 +35,7 @@ export function addressHashes(config, address) {
  * Any failure rolls everything back, so a refused or failed request leaves no record and no job.
  *
  * Result: { status: "admitted", job } | { status: "rate_limited" } | { status: "replayed" }.
+ * `replayed` means the confirmation is already used or has expired by the database clock.
  * `now` replaces the database clock in tests only.
  */
 export async function admitPreview(pool, config, { address, confirmation }, enqueue, { now = null } = {}) {
@@ -52,11 +54,14 @@ export async function admitPreview(pool, config, { address, confirmation }, enqu
       "SELECT coalesce($1::timestamptz, clock_timestamp()) AS current",
       [at],
     );
-    // All requests from one address share the current-key hash, so they queue on one lock.
-    await client.query(
-      "SELECT pg_catalog.pg_advisory_xact_lock($1, ('x' || substr(encode($2, 'hex'), 1, 8))::bit(32)::int)",
-      [advisoryNamespace, hashes[0]],
-    );
+    // A confirmation that expired before this transaction could be replayed once its row looks stale.
+    if (expiresAt <= current) return { status: "replayed" };
+    // Lock the fingerprint under every listed key in one order: during a rolling key change
+    // processes with either key first still queue on a shared lock.
+    const lockKeys = [...new Set(hashes.map((hash) => hash.readInt32BE(0)))].sort((a, b) => a - b);
+    for (const key of lockKeys) {
+      await client.query("SELECT pg_catalog.pg_advisory_xact_lock($1, $2)", [advisoryNamespace, key]);
+    }
     const { rows: [{ accepted }] } = await client.query(`
       SELECT count(*)::int AS accepted FROM ops.preview_admission
       WHERE address_hash = ANY($1::bytea[]) AND accepted_at > $2::timestamptz - interval '24 hours'

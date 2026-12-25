@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import test from "node:test";
 import { admissionConfig, admitPreview, cleanAdmission } from "../src/ops/preview-admission.mjs";
 import { startTestPostgres } from "./helpers/postgres.mjs";
@@ -171,5 +171,66 @@ test("admission limits addresses, reserves confirmations once and stays atomic",
         assert.equal(granted.any, false, `${role} on ${table}`);
       }
     }
+  });
+});
+
+test("admission refuses expired confirmations, keeps its own lock and survives a rolling key change", async (t) => {
+  const { pools } = await startTestPostgres(t, { maxConnections: 3 });
+  const { migration: owner, ops_worker: ops } = pools;
+  const noJob = async () => "job";
+  const config = admissionConfig({ addressKeys: [keyNew], dailyAddressLimit: 2 });
+
+  await t.test("a confirmation already expired by the database clock is never admitted, even twice", async () => {
+    // Siteverify passed by the server clock, but the admission transaction starts after the token expired.
+    const late = confirmation("late-token", new Date(t0));
+    for (const [address, at] of [["198.51.100.70", t0], ["198.51.100.71", t0 + 1]]) {
+      assert.equal((await admitPreview(ops, config, { address, confirmation: late }, noJob, { now: at })).status, "replayed");
+    }
+    const { rows: [left] } = await owner.query(`
+      SELECT (SELECT count(*) FROM ops.preview_admission)::int AS admissions,
+        (SELECT count(*) FROM ops.preview_confirmation)::int AS confirmations
+    `);
+    assert.deepEqual(left, { admissions: 0, confirmations: 0 });
+  });
+
+  await t.test("a held lock of the term dictionary does not delay admission", async () => {
+    const address = "198.51.100.80";
+    const key = createHmac("sha256", keyNew).update(address).digest().readInt32BE(0);
+    const holder = await owner.connect();
+    try {
+      await holder.query("BEGIN");
+      // src/db/terms.mjs locks (1945319404, hashtext(kind)); a kind hashing to `key` would look like this.
+      await holder.query("SELECT pg_advisory_xact_lock(1945319404, $1)", [key]);
+      const result = await Promise.race([
+        admitPreview(ops, config, { address, confirmation: confirmation() }, noJob),
+        new Promise((resolve) => { setTimeout(() => resolve({ status: "blocked" }), 1_000); }),
+      ]);
+      assert.equal(result.status, "admitted");
+    } finally {
+      await holder.query("ROLLBACK");
+      holder.release();
+    }
+  });
+
+  await t.test("processes on both sides of a key change share the lock of one address", async () => {
+    // Rolling rotation: some processes still hash with the old key first, others already with the new one.
+    const before = admissionConfig({ addressKeys: [keyOld, keyNew], dailyAddressLimit: 1 });
+    const after = admissionConfig({ addressKeys: [keyNew, keyOld], dailyAddressLimit: 1 });
+    const address = "198.51.100.90";
+    let entered;
+    const inside = new Promise((resolve) => { entered = resolve; });
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const holder = admitPreview(ops, before, { address, confirmation: confirmation() }, async () => {
+      entered();
+      await gate;
+      return "job";
+    }, { now: t0 + 600 * hour });
+    await inside;
+    const contender = admitPreview(ops, after, { address, confirmation: confirmation() }, noJob, { now: t0 + 600 * hour });
+    await new Promise((resolve) => { setTimeout(resolve, 150); });
+    release();
+    const results = await Promise.all([holder, contender]);
+    assert.deepEqual(results.map((result) => result.status), ["admitted", "rate_limited"]);
   });
 });
