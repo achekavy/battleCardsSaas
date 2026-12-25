@@ -1,0 +1,287 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { withTransaction } from "../src/db/pool.mjs";
+import { seedCatalogTerms } from "../src/db/terms.mjs";
+import { prepareEvidence, recordEvidence } from "../src/intake/evidence.mjs";
+import { applyIdentity, saveMentions } from "../src/registry/identify.mjs";
+import { lookupAlternative, lookupName, lookupUrl, requestProduct, resolveDomainBindings } from "../src/registry/lookup.mjs";
+import { startTestPostgres } from "./helpers/postgres.mjs";
+
+const readAt = "2026-03-01T10:00:00Z";
+let runNumber = 0;
+
+async function lookup() {
+  return [{ address: "93.184.216.34", family: 4 }];
+}
+
+// One identify batch: pages with their texts, quotes on those pages, and the collector's Identity.
+function identifyBatch({ pages, quotes, identity, mentions = [] }) {
+  runNumber += 1;
+  const id = `run-${runNumber}`;
+  const attempts = pages.map(({ url }, index) => ({
+    key: `read-${index}`, url, scope: ["1"], outcome: "read",
+    startedAt: "2026-03-01T09:59:00Z", finishedAt: "2026-03-01T10:01:00Z",
+  }));
+  const evidence = quotes.map(({ key, url, quote, authorType = "vendor" }) => ({
+    key, url, quote, authorType, materialType: "about",
+    attemptKey: attempts[pages.findIndex((page) => page.url === url)].key,
+  }));
+  const batch = {
+    batchId: `batch-${runNumber}`, taskId: `task-${runNumber}`, runId: id, collector: "checklist@1",
+    identity, pages: pages.map((page) => ({ ...page, readAt })), attempts, evidence,
+    claims: [], events: [], gaps: [], mentions,
+  };
+  const run = {
+    id, batch_id: batch.batchId, collector: "checklist@1",
+    task: { taskId: batch.taskId, mode: "identify", target: { url: pages[0]?.url ?? "https://x.example.org/" } },
+  };
+  return { batch, run };
+}
+
+async function intake(writer, { batch, run }, vendorHosts) {
+  const prepared = await prepareEvidence(batch, run, { lookup, vendorHosts });
+  return withTransaction(writer, async (tx) => {
+    const recorded = await recordEvidence(tx, prepared);
+    const identity = await applyIdentity(tx, batch, recorded);
+    const mentions = await saveMentions(tx, batch, recorded);
+    return { ...identity, mentionIds: mentions.ids, recorded };
+  });
+}
+
+const product = (name, urls, extra = {}) => ({ name, formerNames: [], urls, buyer: "", job: "", isMain: false, ...extra });
+
+const relaySite = {
+  pages: [
+    { url: "https://relay.example.org/", text: "Relay Platform helps sales teams route leads." },
+    { url: "https://relay.example.org/api", text: "Relay API gives developers programmatic access." },
+  ],
+  quotes: [
+    { key: "platform", url: "https://relay.example.org/", quote: "Relay Platform helps sales teams route leads." },
+    { key: "api", url: "https://relay.example.org/api", quote: "Relay API gives developers programmatic access." },
+  ],
+};
+
+test("registry finds products and registers only proven ones", async (t) => {
+  const { pools } = await startTestPostgres(t, { maxConnections: 6 });
+  const writer = pools.kb_writer;
+  await seedCatalogTerms(writer);
+  const count = async (table, where = "true") => (await writer.query(`SELECT count(*)::int AS n FROM kb.${table} WHERE ${where}`)).rows[0].n;
+
+  await t.test("two requests for one new domain create one identify job", async () => {
+    const options = (taskId) => ({
+      lookup, taskId, priority: "interactive", reason: "preview", now: new Date("2026-03-01T09:00:00Z"),
+      budget: { maxSearches: 2, maxFetches: 5, deadline: "2026-03-01T10:00:00Z" },
+    });
+    const [left, right] = await Promise.all([
+      requestProduct({ kb: writer, ops: pools.ops_worker }, "Relay.example.org", options("request-a")),
+      requestProduct({ kb: writer, ops: pools.ops_worker }, "https://relay.example.org/?utm_source=ad", options("request-b")),
+    ]);
+    assert.equal(left.state, "identifying");
+    assert.equal(left.jobId, right.jobId);
+    const { rows } = await pools.ops_worker.query("SELECT count(*)::int AS n FROM ops.job");
+    assert.equal(rows[0].n, 1);
+    await assert.rejects(requestProduct({ kb: writer, ops: pools.ops_worker }, "http://10.0.0.1/", options("c")),
+      { code: "non_public_url" });
+  });
+
+  let platform;
+  let api;
+  await t.test("a platform and its API on one domain stay apart; no main means a choice", async () => {
+    const result = await intake(writer, identifyBatch({
+      ...relaySite,
+      identity: {
+        vendor: { name: "Relay Inc", domain: "relay.example.org" }, verdict: "several_products",
+        evidenceKeys: ["platform", "api"],
+        products: [
+          product("Relay Platform", ["https://relay.example.org/"], { buyer: "Sales teams", job: "Route leads" }),
+          product("Relay API", ["https://relay.example.org/api"]),
+        ],
+      },
+    }), ["relay.example.org"]);
+    assert.equal(result.state, "registered");
+    [platform, api] = result.products.map(({ productId }) => productId);
+    assert.notEqual(platform, api);
+    assert.deepEqual(await lookupUrl(writer, "https://relay.example.org/api"), { state: "found", productId: api });
+    assert.deepEqual(await lookupUrl(writer, "https://relay.example.org/api/v2/docs"), { state: "found", productId: api });
+    for (const path of ["/", "/apiary", "/pricing"]) {
+      const found = await lookupUrl(writer, `https://relay.example.org${path}`);
+      assert.equal(found.state, "candidates", path);
+      assert.deepEqual(found.candidates.map(({ productId }) => productId).sort(), [platform, api].sort());
+    }
+    // Each product has its own questions; nothing about plans is shared.
+    assert.equal(await count("question", `product_id = '${platform}'`), 77);
+    assert.equal(await count("question", `product_id = '${api}'`), 77);
+    assert.equal(await count("plan"), 0);
+    // Section 1 facts are candidates for claim intake, backed only by each product's own quotes.
+    assert.deepEqual(result.candidates.map(({ predicate, evidenceKeys }) => [predicate, evidenceKeys]), [
+      ["product.vendor", ["platform"]], ["product.name", ["platform"]], ["product.buyer", ["platform"]],
+      ["product.job", ["platform"]], ["product.vendor", ["api"]], ["product.name", ["api"]],
+    ]);
+    assert.equal(await count("claim"), 0);
+    assert.equal(await count("claim_version"), 0);
+  });
+
+  await t.test("a confirmed main product answers the root, but not an unknown path", async () => {
+    const result = await intake(writer, identifyBatch({
+      pages: [
+        { url: "https://beacon.example.org/", text: "Beacon CRM is our main product." },
+        { url: "https://beacon.example.org/mail", text: "Beacon Mail sends campaigns." },
+      ],
+      quotes: [
+        { key: "crm", url: "https://beacon.example.org/", quote: "Beacon CRM is our main product." },
+        { key: "mail", url: "https://beacon.example.org/mail", quote: "Beacon Mail sends campaigns." },
+      ],
+      identity: {
+        vendor: { name: "Beacon", domain: "beacon.example.org" }, verdict: "several_products", evidenceKeys: ["crm", "mail"],
+        products: [
+          product("Beacon CRM", ["https://beacon.example.org/"], { isMain: true }),
+          product("Beacon Mail", ["https://beacon.example.org/mail"]),
+        ],
+      },
+    }), ["beacon.example.org"]);
+    const [crm, mail] = result.products.map(({ productId }) => productId);
+    assert.deepEqual(await lookupUrl(writer, "https://beacon.example.org/"), { state: "found", productId: crm });
+    assert.deepEqual(await lookupUrl(writer, "https://beacon.example.org/mail/x"), { state: "found", productId: mail });
+    assert.equal((await lookupUrl(writer, "https://beacon.example.org/mailbox")).state, "candidates");
+  });
+
+  await t.test("a repeated identify reuses the registered products", async () => {
+    const before = [await count("product"), await count("vendor"), await count("question")];
+    const result = await intake(writer, identifyBatch({
+      ...relaySite,
+      identity: {
+        vendor: { name: "Relay Inc", domain: "relay.example.org" }, verdict: "several_products",
+        evidenceKeys: ["platform", "api"],
+        products: [product("Relay Platform", ["https://relay.example.org/"]), product("Relay API", ["https://relay.example.org/api"])],
+      },
+    }), ["relay.example.org"]);
+    assert.deepEqual(result.products, [{ productId: platform, created: false }, { productId: api, created: false }]);
+    assert.deepEqual([await count("product"), await count("vendor"), await count("question")], before);
+  });
+
+  await t.test("two products with one name from different vendors stay different", async () => {
+    const result = await intake(writer, identifyBatch({
+      pages: [{ url: "https://relay.example.net/", text: "Relay Platform is a freight tracking tool." }],
+      quotes: [{ key: "p", url: "https://relay.example.net/", quote: "Relay Platform is a freight tracking tool." }],
+      identity: {
+        vendor: { name: "Relay Logistics", domain: "relay.example.net" }, verdict: "one_product", evidenceKeys: ["p"],
+        products: [product("Relay Platform", ["https://relay.example.net/"])],
+      },
+    }), ["relay.example.net"]);
+    const [namesake] = result.products.map(({ productId }) => productId);
+    assert.notEqual(namesake, platform);
+    const byName = await lookupName(writer, "relay platform");
+    assert.equal(byName.state, "candidates");
+    assert.deepEqual(byName.candidates.map(({ productId }) => productId).sort(), [platform, namesake].sort());
+  });
+
+  await t.test("a redirect binds only the page that was actually read", async () => {
+    const result = await intake(writer, identifyBatch({
+      pages: [{ url: "https://signal.example.com/", text: "Signal Desk answers customer tickets." }],
+      quotes: [{ key: "s", url: "https://signal.example.com/", quote: "Signal Desk answers customer tickets." }],
+      identity: {
+        vendor: { name: "Signal", domain: "signal.example.com" }, verdict: "one_product", evidenceKeys: ["s"],
+        products: [product("Signal Desk", [
+          "https://signal.example.com/", "https://old-signal.example.com/", "https://signal.example.com/unread",
+        ])],
+      },
+    }), ["signal.example.com", "old-signal.example.com"]);
+    assert.equal(result.state, "registered");
+    assert.deepEqual(await lookupUrl(writer, "https://old-signal.example.com/"), { state: "unknown" });
+    assert.equal((await lookupUrl(writer, "https://signal.example.com/")).state, "found");
+    const { rows } = await writer.query(
+      "SELECT host, path_prefix FROM kb.product_domain WHERE product_id = $1", [result.products[0].productId],
+    );
+    assert.deepEqual(rows, [{ host: "signal.example.com", path_prefix: "/" }]);
+  });
+
+  await t.test("a partner page does not create the partner's product", async () => {
+    const before = [await count("product"), await count("vendor")];
+    const result = await intake(writer, identifyBatch({
+      pages: [{ url: "https://agency.example.com/partners", text: "We resell Orbit Analytics by Orbit Labs." }],
+      quotes: [{
+        key: "partner", url: "https://agency.example.com/partners", quote: "We resell Orbit Analytics by Orbit Labs.",
+        authorType: "other",
+      }],
+      identity: {
+        vendor: { name: "Orbit Labs", domain: "orbit.example.com" }, verdict: "one_product", evidenceKeys: ["partner"],
+        products: [product("Orbit Analytics", ["https://orbit.example.com/"])],
+      },
+    }), ["agency.example.com"]);
+    assert.equal(result.state, "unknown");
+    assert.deepEqual(result.rejected, [{ key: "identity", reason: "vendor_site_not_read" }]);
+    assert.deepEqual([await count("product"), await count("vendor")], before);
+    assert.equal(result.mentions.length, 1);
+    const { rows } = await writer.query("SELECT name, candidate_ids FROM kb.mention WHERE id = $1", [result.mentions[0]]);
+    assert.deepEqual(rows, [{ name: "Orbit Analytics", candidate_ids: [] }]);
+  });
+
+  await t.test("an unestablished site creates nothing", async () => {
+    const before = [await count("product"), await count("vendor"), await count("mention")];
+    for (const verdict of ["not_a_product", "unreachable"]) {
+      const result = await intake(writer, identifyBatch({
+        pages: [{ url: "https://parked.example.com/", text: "This domain is for sale." }], quotes: [],
+        identity: { vendor: { name: "Parked", domain: "parked.example.com" }, verdict, evidenceKeys: [], products: [] },
+      }), ["parked.example.com"]);
+      assert.equal(result.state, verdict);
+    }
+    const missing = identifyBatch({ pages: [], quotes: [], identity: undefined });
+    delete missing.batch.identity;
+    missing.batch.attempts = [{
+      key: "a", url: "https://down.example.com/", scope: ["1"], outcome: "unreachable",
+      startedAt: "2026-03-01T09:59:00Z", finishedAt: "2026-03-01T10:01:00Z",
+    }];
+    assert.equal((await intake(writer, missing, ["down.example.com"])).state, "unreachable");
+    assert.deepEqual([await count("product"), await count("vendor"), await count("mention")], before);
+  });
+
+  await t.test("a verdict that contradicts its products is rejected", async () => {
+    const result = await intake(writer, identifyBatch({
+      pages: [{ url: "https://twin.example.com/", text: "Twin One and Twin Two." }],
+      quotes: [{ key: "t", url: "https://twin.example.com/", quote: "Twin One and Twin Two." }],
+      identity: {
+        vendor: { name: "Twin", domain: "twin.example.com" }, verdict: "one_product", evidenceKeys: ["t"],
+        products: [product("Twin One", ["https://twin.example.com/"]), product("Twin Two", ["https://twin.example.com/"])],
+      },
+    }), ["twin.example.com"]);
+    assert.equal(result.state, "unknown");
+    assert.deepEqual(result.rejected, [{ key: "identity", reason: "invalid_identity" }]);
+    assert.equal(await count("vendor", "main_domain = 'twin.example.com'"), 0);
+  });
+
+  await t.test("mentions keep their context and get candidates, never a product", async () => {
+    const before = await count("product");
+    const result = await intake(writer, identifyBatch({
+      pages: [{ url: "https://beacon.example.org/compare", text: "Unlike Relay Platform, Beacon CRM is simple." }],
+      quotes: [{ key: "m", url: "https://beacon.example.org/compare", quote: "Unlike Relay Platform, Beacon CRM is simple." }],
+      identity: { vendor: { name: "Beacon", domain: "beacon.example.org" }, verdict: "unreachable", evidenceKeys: [], products: [] },
+      mentions: [
+        { key: "m1", name: "Relay Platform", context: "comparison page", evidenceKeys: ["m"] },
+        { key: "m2", name: "Ghost", context: "no proof", evidenceKeys: ["missing"] },
+      ],
+    }), ["beacon.example.org"]);
+    assert.equal(result.mentionIds.length, 1);
+    const { rows } = await writer.query("SELECT name, context, candidate_ids FROM kb.mention WHERE id = $1", [result.mentionIds[0]]);
+    assert.equal(rows[0].context, "comparison page");
+    assert.equal(rows[0].candidate_ids.length, 2);
+    assert.equal(await count("product"), before);
+  });
+
+  await t.test("build and keep-as-is are alternatives without a vendor", async () => {
+    const before = await count("vendor");
+    assert.deepEqual(lookupAlternative("build"), { state: "alternative", kind: "build" });
+    assert.deepEqual(lookupAlternative("status_quo"), { state: "alternative", kind: "status_quo" });
+    assert.throws(() => lookupAlternative("vendor"));
+    assert.equal(await count("vendor"), before);
+  });
+});
+
+test("domain bindings use whole path segments", () => {
+  const bindings = [
+    { host: "a.example.com", path_prefix: "/", product_id: "p", url: "https://a.example.com/", name: "P", is_main: true },
+    { host: "a.example.com", path_prefix: "/api", product_id: "q", url: "https://a.example.com/api", name: "Q", is_main: true },
+  ];
+  assert.deepEqual(resolveDomainBindings("https://a.example.com/api/x", bindings), { state: "found", productId: "q" });
+  assert.equal(resolveDomainBindings("https://a.example.com/apiary", bindings).state, "candidates");
+  assert.deepEqual(resolveDomainBindings("https://b.example.com/", bindings), { state: "unknown" });
+});
