@@ -1,0 +1,13 @@
+{
+  "comment": "Bench configuration from docs/design/domain-preview.md «Бюджеты заданий». Values change after the paid measurement; they do not authorize paid calls.",
+  "fastStageMs": 120000,
+  "work": {
+    "sellerIdentify": { "maxSearches": 1, "maxFetches": 3, "timeMs": 15000 },
+    "alternatives": { "maxSearches": 5, "maxFetches": 6, "timeMs": 24000 },
+    "sellerQuestions": { "maxSearches": 1, "maxFetches": 3, "timeMs": 24000 },
+    "candidateIdentify": { "maxSearches": 1, "maxFetches": 2, "timeMs": 12000 },
+    "candidateResearch": { "maxSearches": 1, "maxFetches": 3, "timeMs": 14000 },
+    "gapQuestion": { "maxSearches": 1, "maxFetches": 2, "timeMs": 15000 },
+    "background": { "maxSearches": 5, "maxFetches": 10, "timeMs": 180000 }
+  }
+}
