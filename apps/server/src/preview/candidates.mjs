@@ -1,4 +1,5 @@
-import { lookupAlternative, lookupName } from "../registry/lookup.mjs";
+import { normalizePublicUrl } from "../intake/public-url.mjs";
+import { currentBindings, lookupAlternative, lookupName, resolveDomainBindings } from "../registry/lookup.mjs";
 import { originOf, readOrigins } from "./origins.mjs";
 
 const minimumAlternatives = 3;
@@ -68,6 +69,9 @@ async function relevantMentions(db, seller) {
       OR m.evidence_ids && ARRAY(
         SELECT DISTINCT ea.evidence_id FROM kb.check_attempt a
         JOIN kb.evidence_attempt ea ON ea.check_attempt_id = a.id WHERE a.product_id = ANY($1::text[])
+        UNION
+        SELECT e.id FROM kb.source s JOIN kb.evidence e ON e.source_id = s.id
+        WHERE split_part(split_part(s.url, '://', 2), '/', 1) = ANY($3::text[])
       )
     )
     ORDER BY m.id
@@ -94,13 +98,37 @@ async function relevantEvents(db, productIds, mentionIds) {
   return rows;
 }
 
-function isComparison(proof, left, right) {
+function isComparison(proof, left, right, siblingNames) {
   const leftNames = left.names.map(namePattern).join("|");
   const rightNames = right.names.map(namePattern).join("|");
   // Two distinct spans: "Snitcher Data API" alone does not also name Snitcher.
   const pair = new RegExp(`(?:${leftNames}).*?(?:${rightNames})|(?:${rightNames}).*?(?:${leftNames})`, "iu");
-  return proof.authorType === "vendor" && proof.materialType === "comparison"
-    && passages(proof).some((text) => comparisonWords.test(text) && allowsReplacement(text) && pair.test(text));
+  const nested = siblingNames.filter((name) => !registryName(left, name) && !registryName(right, name)
+    && (new RegExp(leftNames, "iu").test(name) || new RegExp(rightNames, "iu").test(name)));
+  const siblings = nested.length ? new RegExp(nested.map(namePattern).join("|"), "giu") : null;
+  return passages(proof).some((text) => comparisonWords.test(text) && allowsReplacement(text)
+    && pair.test(siblings ? text.replace(siblings, " ") : text));
+}
+
+function switchIsSupported(participants, texts) {
+  const from = participants.filter(({ role }) => role === "from");
+  const to = participants.filter(({ role }) => role === "to");
+  // All exported directions must be explicit. Intake can accept additional named sides.
+  return from.length > 0 && to.length > 0 && from.every((a) => to.every((b) => {
+    if (a.product && a.product === b.product) return false;
+    const direction = new RegExp(`\\b(?:switched|migrated|moved)\\b[^.!?]*?\\bfrom\\s+${namePattern(a.name)}[^.!?]*?\\bto\\s+${namePattern(b.name)}`, "iu");
+    return texts.some((text) => direction.test(text) && !/\b(?:never|not)\s+(?:switched|migrated|moved)\b/iu.test(text));
+  }));
+}
+
+function rolesAreSupported(event, participants, proofs) {
+  const texts = proofs.flatMap(passages);
+  if (event.kind === "switched") return switchIsSupported(participants, texts);
+  if (event.kind !== "chose") return true;
+  return participants.filter(({ role }) => role === "chosen").every(({ name }) => {
+    const choice = new RegExp(`\\b(?:selected|chose|picked|went with|opted for|decided on)\\s+${namePattern(name)}`, "iu");
+    return texts.some((text) => choice.test(text) && !/\b(?:never|not)\s+(?:selected|chose|picked|went with|opted for|decided on)\b/iu.test(text));
+  });
 }
 
 function isCounterpart(event, side, sellerSides) {
@@ -136,35 +164,75 @@ async function collect(db, productId) {
   const mentions = await relevantMentions(db, seller);
   const byMention = new Map(mentions.map((mention) => [mention.id, mention]));
   const mentionedProducts = new Map();
-  async function resolveMention(mention) {
-    if (mention.resolvedId) return product(mention.resolvedId);
-    // A name alone is a lead. On a shared host match the specific registry name,
-    // without the default-product preference used for a visitor entering the bare domain.
-    if (!mention.domain) return undefined;
+  async function namedProduct(mention) {
+    const linked = await product(mention.resolvedId);
+    if (linked && registryName(linked, mention.name) && (!mention.domain || linked.hosts.includes(mention.domain))) return linked;
     const { candidates = [] } = await lookupName(db, mention.name);
     const matching = [];
     for (const { productId: id } of candidates) {
       const other = await product(id);
-      if (other?.hosts.includes(mention.domain) && registryName(other, mention.name)) matching.push(other);
+      if (other && registryName(other, mention.name) && (!mention.domain || other.hosts.includes(mention.domain))) matching.push(other);
     }
     return matching.length === 1 ? matching[0] : undefined;
   }
   async function mentionedProduct(mention) {
+    if (!mention) return undefined;
     if (!mentionedProducts.has(mention.id)) {
-      mentionedProducts.set(mention.id, await resolveMention(mention));
+      mentionedProducts.set(mention.id, await namedProduct(mention));
     }
     return mentionedProducts.get(mention.id);
   }
 
+  const bindings = new Map();
+  async function hostBindings(host) {
+    if (!bindings.has(host)) bindings.set(host, await currentBindings(db, host));
+    return bindings.get(host);
+  }
+  async function siteProduct(url) {
+    const { hostname, pathname } = new URL(url);
+    const rows = await hostBindings(hostname);
+    // An official host with a single offer can publish comparisons outside its landing path.
+    // On a shared host require a specific binding; a visitor's default is irrelevant here.
+    const ids = new Set();
+    for (const { product_id: id } of rows) ids.add((await product(id)).productId);
+    if (ids.size === 1) return product(ids.values().next().value);
+    const found = resolveDomainBindings(url, rows.filter(({ path_prefix: prefix }) => prefix !== "/"
+      && (pathname === prefix || pathname.startsWith(`${prefix}/`)))
+      .map((row) => ({ ...row, is_main_product: false })));
+    return found.state === "found" ? product(found.productId) : undefined;
+  }
+
+  async function siblingNames(left, right) {
+    const rows = (await Promise.all([...new Set([...left.hosts, ...right.hosts])].map(hostBindings))).flat();
+    const products = await Promise.all([...new Set(rows.map(({ product_id: id }) => id))].map(product));
+    return [...new Set(products.flatMap(({ names }) => names))].sort((a, b) => b.length - a.length);
+  }
+
+  async function quotedAddress(proof, other, host) {
+    let match = false;
+    for (const text of passages(proof)) {
+      if (!other.names.some((name) => hasName(text, name))) continue;
+      for (const raw of text.match(/https?:\/\/[^\s<>"()]+/giu) ?? []) {
+        let url;
+        try {
+          url = normalizePublicUrl(raw.replace(/[.,;!?]+$/u, ""), { external: false });
+        } catch {
+          continue;
+        }
+        const hostname = new URL(url).hostname;
+        if (host ? hostname !== host : !other.hosts.includes(hostname)) continue;
+        const registered = await siteProduct(url);
+        if (registered?.productId !== other.productId) return "conflict";
+        match = true;
+      }
+    }
+    return match ? "confirmed" : "missing";
+  }
+
   const sellerMentions = new Set();
-  const reverseMentions = new Set();
   for (const mention of mentions) {
-    if ((await mentionedProduct(mention))?.productId === seller.productId) {
+    if ((mention.domain || mention.resolvedId) && (await mentionedProduct(mention))?.productId === seller.productId) {
       sellerMentions.add(mention.id);
-      reverseMentions.add(mention.id);
-    } else if (!mention.domain && registryName(seller, mention.name)) {
-      const { candidates } = await lookupName(db, mention.name);
-      if (candidates?.length === 1 && candidates[0].productId === seller.productId) reverseMentions.add(mention.id);
     }
   }
 
@@ -199,7 +267,6 @@ async function collect(db, productId) {
     candidate.evidenceIds.push(...evidenceIds.filter((id) => !candidate.evidenceIds.includes(id)));
   }
   function addComparison(other, proof) {
-    if (!isComparison(proof, seller, other)) return;
     const candidate = addCandidate({ product: other });
     if (!candidate) return;
     if (!candidate.comparisons.some(({ evidenceId }) => evidenceId === proof.evidenceId)) {
@@ -215,12 +282,15 @@ async function collect(db, productId) {
     if (proofs.length !== event.evidenceIds.length || !proofs.length) continue;
     const participants = [];
     for (const { productId: id, mentionId, name, role } of event.participants) {
-      const other = id ? await product(id) : await mentionedProduct(byMention.get(mentionId));
+      const mention = byMention.get(mentionId);
+      let other = await product(id);
+      if (!id && (mention?.domain || mention?.resolvedId)) other = await mentionedProduct(mention);
       // A host can point to a different offer. Keep that discrepancy out of the pair proof.
       if (other && !registryName(other, name)) continue;
       participants.push({ product: other, mentionId, name, role });
     }
     if (participants.length !== event.participants.length) continue;
+    if (!rolesAreSupported(event, participants, proofs)) continue;
     const sellerSides = participants.filter((side) => side.product?.productId === seller.productId);
     if (!sellerSides.length) continue;
     let linked = false;
@@ -247,31 +317,39 @@ async function collect(db, productId) {
   }
 
   for (const mention of mentions) {
-    const other = await mentionedProduct(mention);
+    if (mention.context === "customer event") continue;
+    const named = await mentionedProduct(mention);
     for (const id of mention.evidenceIds) {
       const proof = origins.get(id);
       if (!proof) continue;
-      if (reverseMentions.has(mention.id)) {
-        // On the other side, the accepted attempt supplies the source product.
-        // The quote still needs to compare both products on that product's site.
-        for (const sourceId of proof.productIds) {
-          const source = await product(sourceId);
-          if (source?.productId !== seller.productId && source?.hosts.includes(new URL(proof.url).hostname)) {
-            addComparison(source, proof);
-          }
-        }
-      } else if (proof.productIds.some((id) => seller.ids.includes(id))) {
+      const address = named && await quotedAddress(proof, named, mention.domain);
+      const site = proof.materialType === "comparison" && await siteProduct(proof.url);
+      // The publisher's offer comes from the page, independent of who read it.
+      // The same accepted mention and quote establish the pair in either direction.
+      const counterpart = site?.productId === seller.productId ? named : named?.productId === seller.productId ? site : undefined;
+      if (counterpart && site.productId !== named.productId && address !== "conflict"
+        && isComparison(proof, site, named, await siblingNames(site, named))) {
+        if (counterpart.status === "closed") addCandidate({ product: await product(counterpart.successorId) });
+        else if (proof.authorType === "vendor") addComparison(counterpart, proof);
+        else addEvidence(addCandidate({ product: counterpart }), [id]);
+        continue;
+      }
+      if (named?.productId !== seller.productId && proof.productIds.some((id) => seller.ids.includes(id))) {
         const quoted = passages(proof).find((text) => hasName(text, mention.name));
         if (quoted && addObjection(objections, mention, proof, quoted)) continue;
         if (!passages(proof).some((text) => hasName(text, mention.name) && allowsReplacement(text)
           && (comparisonWords.test(text) || candidateWords.test(text)))) continue;
+        // A proposed host (notably in a catalog) is not a verified product link.
+        const sellerInQuote = passages(proof).some((text) => hasName(text, mention.name)
+          && seller.names.some((name) => hasName(text, name)));
+        const other = (address === "confirmed" || named?.status === "closed")
+          && (sellerInQuote || (await siteProduct(proof.url))?.productId === seller.productId) ? named : undefined;
         if (other?.status === "closed") {
           const successor = await product(other.successorId);
           if (successor) addCandidate({ product: successor });
           continue;
         }
         addEvidence(addCandidate({ product: other, mentionId: mention.id, name: mention.name }), [id]);
-        if (other && seller.hosts.includes(new URL(proof.url).hostname)) addComparison(other, proof);
       }
     }
   }
