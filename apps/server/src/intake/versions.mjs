@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { recordChange } from "./changes.mjs";
-import { decideNewValue as decideDispute, resolveOnConfirm, resolveSplits } from "./conflicts.mjs";
+import { decideNewValue as decideDispute, resolveOnConfirm, resolveSplits, strength } from "./conflicts.mjs";
 import { ensureClaim, insertObservation } from "./observations.mjs";
 
 function time(value) {
@@ -35,8 +35,6 @@ function canonical(value) {
   }
   return value;
 }
-
-const strength = { rule: 3, vendor_claim: 2, customer_experience: 1, opinion: 1 };
 
 // The same meaning: value with its units and period, and the vendor's own dates.
 // Wording, address and layout do not matter. A reading without a start date on or after

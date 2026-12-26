@@ -2,6 +2,9 @@ import { randomUUID } from "node:crypto";
 import { recordChange } from "./changes.mjs";
 import { claimQuestion } from "./questions.mjs";
 
+// How far a source may go (design "Что даёт право на ответ"); weaker ones never outweigh stronger ones.
+export const strength = { rule: 3, vendor_claim: 2, customer_experience: 1, opinion: 1 };
+
 function normalizeText(text) {
   return (text ?? "").replace(/\s+/gu, " ").trim();
 }
@@ -9,6 +12,10 @@ function normalizeText(text) {
 function day(value) {
   if (!value) return null;
   return value instanceof Date ? value.toISOString().slice(0, 10) : value.slice(0, 10);
+}
+
+function startDay(version) {
+  return day(version.effective_from) ?? day(version.first_confirmed_at);
 }
 
 export async function openConflict(tx, claimId) {
@@ -19,10 +26,10 @@ export async function openConflict(tx, claimId) {
   return rows[0];
 }
 
-// Quotes behind a version, with the latest known text of each page.
+// Quotes behind a version, with the latest known text of each page and the strength of each reading.
 async function supportOf(tx, versionId) {
   const { rows } = await tx.query(`
-    SELECT DISTINCT e.id AS evidence_id, e.quote, s.id AS source_id, s.last_text
+    SELECT DISTINCT e.id AS evidence_id, e.quote, s.id AS source_id, s.last_text, o.kind
     FROM kb.observation o JOIN kb.evidence e ON e.id = o.evidence_id JOIN kb.source s ON s.id = e.source_id
     WHERE o.version_id = $1
   `, [versionId]);
@@ -32,6 +39,12 @@ async function supportOf(tx, versionId) {
 // A page still supports a quote when its latest successful text contains it.
 function stillShown({ quote, last_text: text }) {
   return normalizeText(text).includes(normalizeText(quote));
+}
+
+// Pages that still show a version and are at least as strong as the new reading. The new reading's
+// own page counts too: a page that shows both values at once contradicts itself.
+async function stillShowing(tx, versionId, row) {
+  return (await supportOf(tx, versionId)).filter((item) => strength[item.kind] >= strength[row.kind] && stillShown(item));
 }
 
 async function sourceOf(tx, evidenceId) {
@@ -101,9 +114,8 @@ export async function decideNewValue(tx, { claimId, claim, current, row, pending
     };
   }
 
-  const rowSource = await sourceOf(tx, row.evidenceId);
-  const others = (await supportOf(tx, current.id)).filter((item) => item.source_id !== rowSource && stillShown(item));
-  // Same page, new text, and no other page still showing the old value: a replacement.
+  const others = await stillShowing(tx, current.id, row);
+  // No page of equal or greater strength still shows the old value: a replacement.
   if (!conflict && !others.length) return "replace";
 
   const version = await insertVersion(tx, claimId, row, { status: "disputed", previous: current, recordedAt, createId });
@@ -138,15 +150,24 @@ export async function resolveOnConfirm(tx, { claimId, claim, version, row, recor
   const rowSource = await sourceOf(tx, row.evidenceId);
   const losers = [];
   for (const id of conflict.version_ids.filter((item) => item !== version.id)) {
+    if ((await stillShowing(tx, id, row)).length) return [];
     const support = await supportOf(tx, id);
-    if (support.some(stillShown)) return [];
     losers.push({ id, corrected: support.some(({ source_id: source }) => source === rowSource) });
   }
   const status = day(version.effective_from) && day(version.effective_from) > day(row.observedAt) ? "scheduled" : "active";
   await tx.query("UPDATE kb.claim_version SET status = $2 WHERE id = $1", [version.id, status]);
-  for (const loser of losers) {
-    // The page that said it now says otherwise: a direct correction refutes it.
-    await tx.query("UPDATE kb.claim_version SET status = $2 WHERE id = $1", [loser.id, loser.corrected ? "refuted" : "superseded"]);
+  const { rows: loserRows } = await tx.query("SELECT * FROM kb.claim_version WHERE id = ANY($1)", [losers.map(({ id }) => id)]);
+  for (const loser of loserRows) {
+    // A loser that was in force before the winner started ends when the winner starts. One that
+    // started with or after it never applies: a direct correction on its own page refutes it.
+    const boundary = [startDay(loser), startDay(version)].sort().at(-1);
+    const corrected = losers.find(({ id }) => id === loser.id).corrected && startDay(loser) >= startDay(version);
+    await tx.query(`
+      UPDATE kb.claim_version SET status = $2,
+        replacement_recorded_at = CASE WHEN replacement_from <= $3 THEN replacement_recorded_at ELSE $4 END,
+        replacement_from = CASE WHEN replacement_from <= $3 THEN replacement_from ELSE $3 END
+      WHERE id = $1
+    `, [loser.id, corrected ? "refuted" : "superseded", boundary, recordedAt]);
   }
   await tx.query(`
     UPDATE kb.conflict SET resolved_at = $2, resolution = 'corrected_by_source', resolution_evidence_ids = $3 WHERE id = $1
@@ -171,13 +192,24 @@ export async function resolveSplits(tx, claimIds, { recordedAt, createId = rando
     WHERE c.product_id = nc.product_id AND c.predicate = nc.predicate AND c.subject = nc.subject
       AND nc.conditions @> c.conditions AND nc.conditions <> c.conditions
   `, [claimIds]);
+  // The narrow claim keeps every condition of the broad one and adds at least one more.
+  const narrower = (item, claim) => Object.keys(item.conditions).length > Object.keys(claim.conditions).length
+    && Object.entries(claim.conditions).every(([field, value]) => JSON.stringify(item.conditions[field]) === JSON.stringify(value));
   for (const claim of broad) {
     const { rows: disputed } = await tx.query("SELECT id, value FROM kb.claim_version WHERE id = ANY($1)", [claim.version_ids]);
     const proofs = disputed.map((version) => narrow.find((item) => item.product_id === claim.product_id
       && item.predicate === claim.predicate && JSON.stringify(item.subject) === JSON.stringify(claim.subject)
-      && JSON.stringify(item.value) === JSON.stringify(version.value)));
+      && narrower(item, claim) && JSON.stringify(item.value) === JSON.stringify(version.value)));
     if (proofs.some((proof) => !proof) || new Set(proofs.map(({ id }) => id)).size !== proofs.length) continue;
-    await tx.query("UPDATE kb.claim_version SET status = 'superseded' WHERE id = ANY($1)", [claim.version_ids]);
+    // The broad key never held as such: its versions end on their own first day.
+    await tx.query(`
+      UPDATE kb.claim_version SET status = 'superseded',
+        replacement_recorded_at = CASE
+          WHEN replacement_from <= COALESCE(effective_from, (first_confirmed_at AT TIME ZONE 'UTC')::date)
+          THEN replacement_recorded_at ELSE $2 END,
+        replacement_from = LEAST(replacement_from, COALESCE(effective_from, (first_confirmed_at AT TIME ZONE 'UTC')::date))
+      WHERE id = ANY($1)
+    `, [claim.version_ids, recordedAt]);
     await tx.query(`
       UPDATE kb.conflict SET resolved_at = $2, resolution = $3 WHERE id = $1
     `, [claim.conflict_id, recordedAt, `split_conditions:${proofs.map(({ id }) => id).sort().join(",")}`]);
@@ -196,6 +228,9 @@ export async function checkMissingQuotes(tx, recorded, { productId, recordedAt =
   const opened = [];
   for (const attempt of recorded.attempts.values()) {
     if (attempt.outcome !== "read" || !attempt.page || !attempt.sourceId) continue;
+    // A late delivery of an older read says nothing about what the page shows now.
+    const { rows: [source] } = await tx.query("SELECT last_read_at FROM kb.source WHERE id = $1", [attempt.sourceId]);
+    if (source.last_read_at && source.last_read_at.getTime() > Date.parse(attempt.page.readAt)) continue;
     const text = normalizeText(attempt.page.text);
     const { rows } = await tx.query(`
       SELECT v.id AS version_id, v.claim_id, array_agg(DISTINCT e.quote) AS quotes, array_agg(DISTINCT e.id) AS evidence_ids
