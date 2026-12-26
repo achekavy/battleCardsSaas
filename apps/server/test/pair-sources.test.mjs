@@ -85,6 +85,19 @@ test("an old release replays its own dates; preliminary and final sources match 
     history: [...history, laterQuote], asOf: "2026-12-23T08:59:59Z" }), { code: "unconfirmed_on_day" });
 });
 
+test("a stronger proof on another URL preserves the originally checked source", () => {
+  const links = [link("c.price.volume", "say", ["v-scale"])];
+  const chosen = [choose("c.price.volume", "say", ["e-scale"])];
+  const rows = [
+    { ...row("v-scale", "e-scale", PRICING, "2026-12-21T09:00:00Z"), strength: 2 },
+    { ...row("v-scale", "e-new", CRM, "2026-12-24T09:00:00Z"), strength: 3 },
+    { ...row("v-scale", "e-weak", PRICING, "2026-12-25T09:00:00Z"), strength: 1 },
+  ];
+  const expected = [{ url: PRICING, checkedAt: "2026-12-21", kind: "public" }];
+  assert.deepEqual(cardSources({ links, chosen, history: rows, day: "2026-12-23" }), expected);
+  assert.deepEqual(cardSources({ links, chosen, history: rows, day: "2026-12-26" }), expected);
+});
+
 test("a source used by both sides has one label and one section 9 entry", () => {
   const { markdown, labels } = labelSources({
     markdown: "Price[[e:e-scale]], other price[[e:e-starter]]",

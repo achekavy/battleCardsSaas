@@ -1,4 +1,5 @@
 import { parseLocator } from "../materials/fragments.mjs";
+import { namedSubject } from "../pair/conditions.mjs";
 import { addressKey } from "./evidence.mjs";
 
 // The independent check of meaning. The verifier gets all new text in reading
@@ -12,11 +13,16 @@ const RANK = { foreign: 4, disputed: 3, stale: 2, unsupported: 1, supported: 0 }
 export function verifyInput({ draft, texts, bases, lead }) {
   const supports = new Map();
   const byBasis = new Map();
-  const issue = (basisKey, value) => {
-    if (byBasis.has(basisKey)) return byBasis.get(basisKey);
-    const key = `v${supports.size + 1}`;
-    supports.set(key, value);
-    byBasis.set(basisKey, key);
+  const issue = (basis, evidenceIds, address, input) => {
+    const basisKey = JSON.stringify([basis, [...evidenceIds].sort()]);
+    let key = byBasis.get(basisKey);
+    if (!key) {
+      key = `v${supports.size + 1}`;
+      supports.set(key, { addresses: new Set() });
+      byBasis.set(basisKey, key);
+      supportInput.push({ key, ...input });
+    }
+    supports.get(key).addresses.add(address);
     return key;
   };
   const linksAt = new Map();
@@ -31,19 +37,30 @@ export function verifyInput({ draft, texts, bases, lead }) {
     const [materialKey, locator] = address.split("|");
     const links = (linksAt.get(address) ?? []).map((link) => {
       const keys = [];
+      const linkAddress = addressKey(link.materialKey, link.locator);
+      const selected = new Set(bases.evidence?.get(linkAddress) ?? []);
       for (const versionId of link.claimVersionIds) {
         const version = bases.versions.get(versionId);
-        const fresh = !byBasis.has(versionId);
-        const key = issue(versionId, { versionId });
-        if (fresh && version) supportInput.push({ key, side: version.productId === bases.sellerProductId ? "seller" : "competitor", status: version.status, predicate: version.fact.predicate, subject: version.fact.subject, conditions: version.fact.conditions, value: version.fact.value, quotes: (version.fact.evidence ?? []).map(({ quote }) => quote) });
-        keys.push(key);
+        if (!version) continue;
+        const evidence = (version.fact.evidence ?? []).filter(({ evidenceId }) => selected.has(evidenceId));
+        if (evidence.length === 0) continue;
+        keys.push(issue(versionId, evidence.map(({ evidenceId }) => evidenceId), linkAddress, {
+          side: version.productId === bases.sellerProductId ? "seller" : "competitor",
+          status: version.status, predicate: version.fact.predicate, subject: namedSubject(version.fact.subject, bases.planNames),
+          conditions: version.fact.conditions, value: version.fact.value, quotes: evidence.map(({ quote }) => quote),
+        }));
       }
       for (const eventId of link.eventIds ?? []) {
         const event = bases.events.get(eventId);
-        const fresh = !byBasis.has(eventId);
-        const key = issue(eventId, { eventId });
-        if (fresh && event) supportInput.push({ key, story: { kind: event.kind, customer: event.customer, roles: event.participants.map(({ productId, role }) => ({ product: productId === bases.sellerProductId ? bases.names.seller : productId === bases.competitorProductId ? bases.names.competitor : "another product", role })) } });
-        keys.push(key);
+        if (!event) continue;
+        const evidenceIds = event.evidenceIds.filter((id) => selected.has(id) && bases.eventEvidence?.has(id));
+        if (evidenceIds.length === 0) continue;
+        keys.push(issue(eventId, evidenceIds, linkAddress, {
+          story: { kind: event.kind, customer: event.customer, roles: event.participants.map(({ productId, role }) => ({
+            product: productId === bases.sellerProductId ? bases.names.seller : productId === bases.competitorProductId ? bases.names.competitor : "another product", role,
+          })) },
+          quotes: evidenceIds.map((id) => bases.eventEvidence.get(id)),
+        }));
       }
       return { range: link.locator.includes("@") ? link.locator.split("@")[1] : "all", supportKeys: keys, ...(link.calculationKey ? { calculationKey: link.calculationKey } : {}), ...(link.assumption ? { assumption: link.assumption } : {}) };
     });
@@ -80,14 +97,10 @@ function occurrences(text, fragment) {
 }
 
 function extraSupport(fragment, hit, supports) {
-  const linked = new Set(hit.flatMap(({ link }) => [...link.claimVersionIds, ...(link.eventIds ?? [])]));
+  const linked = hit.map(({ link }) => addressKey(link.materialKey, link.locator));
   const calculations = new Set(hit.map(({ link }) => link.calculationKey).filter(Boolean));
   if (fragment.calculationKey !== "" && !calculations.has(fragment.calculationKey)) return true;
-  return fragment.supportKeys.some((key) => {
-    const basis = supports.get(key);
-    const id = basis?.versionId ?? basis?.eventId;
-    return !id || !linked.has(id);
-  });
+  return fragment.supportKeys.some((key) => !linked.some((address) => supports.get(key)?.addresses.has(address)));
 }
 
 // reviews: the verifier's answer, already schema-checked. codeTheses: verdicts of task 15.

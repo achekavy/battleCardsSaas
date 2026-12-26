@@ -102,7 +102,14 @@ const clausesOf = (text) => text.split(/[;.!?]\s|[;!?]$|\.$|\bwhile\b|\bwhereas\
 
 function clauseProblems(clause, bases, pair, problems) {
   const named = new Set([...(pair.plans ?? [])].filter((plan) => new RegExp(`\\b${escape(plan)}\\b`).test(clause)));
-  const linkedPlans = new Set(bases.facts.map(({ subject }) => subject?.plan).filter(Boolean));
+  // A fact about the whole product may itself name a plan ("14-day trial of Pro").
+  // A fact of one plan speaks for that plan only, whatever else its quote mentions.
+  const said = bases.facts.filter(({ subject }) => !subject?.plan)
+    .flatMap(({ value, vendorWording, evidence = [] }) => [value?.text, value?.condition, vendorWording, ...evidence.map(({ quote }) => quote)]).filter(Boolean);
+  const linkedPlans = new Set([
+    ...bases.facts.map(({ subject }) => subject?.plan).filter(Boolean),
+    ...[...named].filter((plan) => said.some((text) => new RegExp(`\\b${escape(plan)}\\b`).test(text))),
+  ]);
   for (const plan of named) if (!linkedPlans.has(plan)) problems.push("plan_unsupported");
 
   // Bases of the plans named in this clause; plan-wide facts always count.
@@ -137,6 +144,10 @@ function clauseProblems(clause, bases, pair, problems) {
   // The object and the action of an integration: companies are not contacts, sending is not syncing.
   const objects = new Set(subjects.map(({ object }) => object).filter(Boolean));
   if (objects.size > 0) {
+    // One accepted wording may list several objects: "create companies, deals or tasks".
+    for (const { vendorWording } of facts) {
+      for (const word of vendorWording?.toLowerCase().match(/\b[a-z]+\b/g) ?? []) if (Object.hasOwn(OBJECTS, word)) objects.add(OBJECTS[word]);
+    }
     for (const word of clause.toLowerCase().match(/\b[a-z]+\b/g) ?? []) {
       if (Object.hasOwn(OBJECTS, word) && !objects.has(OBJECTS[word])) problems.push("object_unsupported");
     }
@@ -204,6 +215,7 @@ export function fragmentProblems(text, bases, pair) {
 export function inapplicable(fact, context = {}) {
   const region = fact.conditions?.region;
   if (region && context.region && region !== context.region) return "region";
+  if (region && context.marketUnresolved) return "market_unresolved";
   const customerType = fact.conditions?.customerType;
   if (customerType && context.customerType && customerType !== context.customerType) return "customer_type";
   return null;

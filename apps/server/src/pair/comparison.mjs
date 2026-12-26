@@ -1,10 +1,11 @@
+import { isDeepStrictEqual } from "node:util";
 import { validateComparisonRequest, validatePairContract } from "../contracts/pair.mjs";
 import { comparisonRows, factsOf, jobCandidates, rowKey } from "./conditions.mjs";
 import { pairEvents } from "./events.mjs";
 import { comparePairCost, parseVolume, planSideCost } from "./pricing.mjs";
 import { assignSituationIds, situationKey, SituationError } from "./situations.mjs";
 import { assembleCards } from "./cards.mjs";
-import { assembleDocument, documentInput, writtenRows } from "./document.mjs";
+import { assembleDocument, documentInput, mentionsAny, writtenRows } from "./document.mjs";
 import { validateModelResponse } from "./model-schemas.mjs";
 import { lookupTerm } from "../catalog/catalog.mjs";
 import { overlayFragments } from "../materials/versions.mjs";
@@ -83,7 +84,14 @@ function missingFromBrief(missing, brief, sellerSnapshot) {
     .map(({ versionId }) => versionId);
 }
 
-export function preparePair({ request, brief, competitor, competitorName, sellerName, sellerSnapshot, history = [], evidence = new Map() }) {
+// sellerSnapshot: the seller profile, only to notice facts the brief lacks. With
+// briefFinal they are not asked for again, and never become a public question.
+// reconsider: topics of a targeted rebuild where new situations may appear.
+// otherNames: products outside the pair known to the server.
+export function preparePair({
+  request, brief, competitor, competitorName, sellerName, sellerSnapshot, briefFinal = false, history = [], evidence = new Map(),
+  reconsider = [], previousLocators, planNames, otherNames = [], applicable,
+}) {
   validateComparisonRequest(request);
   if (request.competitor.kind !== "product") throw new PairError("not_a_product_pair");
   if (competitor.productId !== request.competitor.productId) throw new PairError("foreign_snapshot");
@@ -91,15 +99,18 @@ export function preparePair({ request, brief, competitor, competitorName, seller
   if (!brief?.versionId) throw new PairError("brief_required");
   if (competitor.asOf !== request.asOf) throw new PairError("snapshot_date");
 
-  const context = {
+  const context = applicable ?? {
     ...request.context,
     region: request.context.market && lookupTerm("region", request.context.market),
     customerType: request.context.segment && lookupTerm("customerType", request.context.segment),
   };
   const compared = comparisonRows({ brief, competitor, context });
-  const { missing } = compared;
-  const update = missingFromBrief(missing, brief, sellerSnapshot);
-  if (update.length > 0) return { needsBriefUpdate: update };
+  const update = missingFromBrief(compared.missing, brief, sellerSnapshot);
+  if (update.length > 0 && !briefFinal) return { needsBriefUpdate: update };
+  const omitted = new Set(update);
+  const known = new Set((sellerSnapshot ? factsOf(sellerSnapshot) : []).filter(({ versionId }) => omitted.has(versionId))
+    .map((fact) => `${fact.section}|${rowKey(fact)}`));
+  const missing = compared.missing.filter(({ side, section, rowKey: key }) => side !== "seller" || !known.has(`${section}|${key}`));
 
   const { events, excluded } = pairEvents({ sellerId: request.sellerProductId, brief, competitor, evidence });
   // Reason, outcome and period of a case travel only with a story usable in this pair:
@@ -124,13 +135,16 @@ export function preparePair({ request, brief, competitor, competitorName, seller
   });
   // A targeted rebuild only rewrites the named cards; other cards stay as they are.
   const targetedCards = new Set((request.targets ?? []).map(({ materialKey }) => materialKey).filter((key) => key.split(".").length === 3));
-  const situations = request.targets ? assigned.filter(({ id }) => targetedCards.has(id)) : assigned;
+  const situations = request.targets ? assigned.filter(({ id, topic, feature }) => targetedCards.has(id)
+    || reconsider.some((entry) => entry.topic === topic && (!entry.feature || entry.feature === feature))) : assigned;
   // Names of products outside the pair that appear in the stories; they must not reach the text.
-  const outsideNames = [...new Set([...brief.events, ...competitor.events]
+  const outsideNames = [...new Set([...otherNames, ...[...brief.events, ...competitor.events]
     .flatMap(({ participants }) => participants)
     .filter(({ productId }) => productId !== request.sellerProductId && productId !== competitor.productId)
-    .map(({ name }) => name))];
+    .map(({ name }) => name)])];
+  const plansOf = (facts) => new Set(facts.map(({ subject }) => subject?.plan).filter(Boolean)).size;
   return {
+    reconsider, previousLocators, planNames, planCounts: { seller: plansOf(brief.facts), competitor: plansOf(factsOf(competitor)) },
     request, brief, competitor, rows, limitations, missing, events, excludedEvents: excluded,
     jobs, price, situations, outsideNames, names: { seller: sellerName, competitor: competitorName ?? competitor.name },
     evidenceQuotes: new Map([...evidence].map(([id, { quote }]) => [id, quote])),
@@ -148,26 +162,39 @@ export async function buildPair({ prepared, call, sourcesOf, draftId, workspaceI
   validateModelResponse("pair", value, plan.allowed);
 
   // Third-product names never enter the text, whatever the model wrote.
-  const answerText = JSON.stringify(value).toLowerCase();
-  for (const name of prepared.outsideNames) {
-    if (name && answerText.includes(name.toLowerCase())) throw new PairError("foreign_text", { name });
-  }
+  const answerText = JSON.stringify(value);
+  for (const name of prepared.outsideNames) if (mentionsAny(answerText, [name])) throw new PairError("foreign_text", { name });
   if (request.scope.firstCardOnly && value.cards.length > 1) throw new PairError("too_many_cards");
 
   const written = writtenRows(value, plan, prepared);
   const cards = assembleCards(value, plan, prepared, sourcesOf, written);
   let document = assembleDocument(written, value, plan, prepared, cards.rowKeys);
-  if (request.targets && current?.draft.document && current.rows.length && document.rows.length) {
-    const completeRows = overlayFragments(current.rows, document.rows);
-    const topics = new Set(request.scope.topics);
-    const carriedGaps = current.draft.topicGaps.flatMap((gap, index) => topics.has(gap.topic) ? [] : [{
-      ...gap, explanation: gap.reason, code: current.gapDetails?.[index]?.code ?? "unproven",
+  let gaps = value.gaps;
+  if (request.targets && current?.draft.document) {
+    // Old rows survive only while every basis is still in force on its own side;
+    // a rewritten subject replaces all of its old cells.
+    const { seller, competitor, events } = plan.context.allowed;
+    const holds = ({ claimVersionIds, eventIds = [] }) => claimVersionIds.every((id) => seller.has(id) || competitor.has(id)) && eventIds.every((id) => events.has(id));
+    const rewritten = new Set(document.rows.map(({ key }) => key));
+    const replaced = current.rows.filter((row) => rewritten.has(row.key) || !row.links.every(holds)).map(({ locator }) => locator);
+    const completeRows = overlayFragments(current.rows, document.rows, replaced);
+    // Gaps of topics that were not reconsidered as a whole still stand. Their
+    // questions are matched by content: local keys belong to one call.
+    const reviewed = new Set(prepared.reconsider.filter(({ feature }) => !feature).map(({ topic }) => topic));
+    const sameQuestion = (old) => [...plan.questions.values()].find((question) =>
+      question.productId === old?.productId && question.predicate === old.predicate && isDeepStrictEqual(question.subject, old.subject));
+    const oldQuestions = new Map(current.draft.questions.map((question) => [question.key, question]));
+    const carriedGaps = current.draft.topicGaps.flatMap((gap, index) => reviewed.has(gap.topic)
+      || value.gaps.some(({ topic, feature }) => topic === gap.topic && feature === (gap.feature ?? "")) ? [] : [{
+      topic: gap.topic, feature: gap.feature ?? "", explanation: gap.reason, code: current.gapDetails?.[index]?.code ?? "unproven",
+      conditionKeys: gap.questionKeys.map((key) => sameQuestion(oldQuestions.get(key))?.key).filter(Boolean),
     }]);
+    gaps = [...carriedGaps, ...value.gaps];
     const calculations = new Map([
       ...current.draft.calculations.map((calculation) => [calculation.key, calculation]),
       ...plan.calculations.map((calculation) => [calculation.key, calculation]),
     ]);
-    document = assembleDocument(completeRows, { ...value, gaps: [...carriedGaps, ...value.gaps] },
+    document = assembleDocument(completeRows, { ...value, gaps },
       { ...plan, calculations: [...calculations.values()], write: null }, prepared);
     plan.calculations = [...calculations.values()];
   }
@@ -186,20 +213,27 @@ export async function buildPair({ prepared, call, sourcesOf, draftId, workspaceI
     cards: cards.cards,
     theses: [...document.links, ...cards.links],
     calculations: plan.calculations,
-    topicGaps: value.gaps.map((gap) => ({
+    topicGaps: gaps.map((gap) => ({
       topic: gap.topic,
       ...(gap.feature ? { feature: gap.feature } : {}),
       reason: gap.explanation,
       questionKeys: gap.conditionKeys.filter((key) => plan.questions.has(key)),
     })),
-    questions: [...new Set(value.gaps.flatMap(({ conditionKeys }) => conditionKeys))].filter((key) => plan.questions.has(key)).map((key) => plan.questions.get(key)),
+    questions: [...new Set(gaps.flatMap(({ conditionKeys }) => conditionKeys))].filter((key) => plan.questions.has(key)).map((key) => plan.questions.get(key)),
     basis: { sellerAsOf: prepared.brief.asOf ?? request.asOf, competitorAsOf: prepared.competitor.asOf, briefVersionId: prepared.brief.versionId },
     state,
     ...(reason ? { notReadyReason: reason } : {}),
   };
-  validatePairContract("MaterialDraft", draft);
+  try {
+    validatePairContract("MaterialDraft", draft);
+  } catch (error) {
+    // A card that breaks the card rules (31 words, a repeated point) is a slip of
+    // the answer, not a failure of the server: the one repair names the places.
+    if (!error.issues?.length || !error.issues.every(({ path }) => path.startsWith("/cards/"))) throw error;
+    throw new PairError("card_format", { where: [...new Set(error.issues.map(({ path }) => path))].slice(0, 10).join(", ") });
+  }
   return {
     draft, evidence: [...document.evidence, ...cards.evidence], rows: document.rows, situations: cards.situations,
-    gapDetails: value.gaps.map(({ code }) => ({ code })),
+    gapDetails: gaps.map(({ code }) => ({ code })),
   };
 }

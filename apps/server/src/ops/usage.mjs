@@ -132,7 +132,7 @@ export async function saveUsage(pool, attemptId, record) {
     }
     const { rowCount } = await client.query(
       `INSERT INTO ops.usage (attempt_id, run_id, job_id, at, purpose, product_id, record)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       VALUES ($1, $2, (SELECT id FROM ops.job WHERE id = $3), $4, $5, $6, $7)
        ON CONFLICT (attempt_id) DO NOTHING`,
       [attemptId, record.runId, jobId, record.at, record.purpose, record.productId, record],
     );

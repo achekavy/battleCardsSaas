@@ -3,6 +3,7 @@ import test from "node:test";
 import { isDeepStrictEqual } from "node:util";
 import { getPredicate } from "../src/catalog/catalog.mjs";
 import { buildBatch, intakePairFixtures, loadPairFixtures, productBatch, productOfKey, situationProblems, variantBatch } from "./helpers/pair.mjs";
+import { namedSubject } from "../src/pair/conditions.mjs";
 import { startTestPostgres } from "./helpers/postgres.mjs";
 
 const { profiles, scenarios, expected } = loadPairFixtures();
@@ -16,6 +17,9 @@ const forPair = (pairKey) => {
 test("the real intake and dated snapshots carry the control facts, history and dispute", async (t) => {
   const { pools } = await startTestPostgres(t);
   const { results, snapshots, productIds } = await intakePairFixtures(pools, profiles);
+  const planNames = new Map((await pools.kb_writer.query("SELECT id, name FROM kb.plan")).rows.map(({ id, name }) => [id, name]));
+  // Intake keeps a document under its dictionary form.
+  const stored = (subject) => ({ ...subject, ...(subject.document && { document: subject.document.toLowerCase().replaceAll(" ", "-") }) });
   assert.deepEqual(Object.fromEntries(Object.entries(results).map(([key, result]) => [key, result.rejected])),
     { alpha: [], bravo: [], charlie: [], delta: [] });
   for (const [key, snapshot] of Object.entries(snapshots)) {
@@ -29,9 +33,18 @@ test("the real intake and dated snapshots carry the control facts, history and d
       const quotes = claim.evidenceKeys.map((evidenceKey) => profiles.evidence[evidenceKey].quote);
       const fact = facts.find((item) => item.predicate === claim.predicate
         && isDeepStrictEqual(item.value, claim.value)
+        && isDeepStrictEqual(namedSubject(item.subject, planNames), stored(claim.subject))
+        && isDeepStrictEqual(item.conditions, claim.conditions)
         && item.evidence.some(({ quote }) => quotes.includes(quote)));
       assert.ok(fact, `${key}: ${claimKey}`);
-      assert.deepEqual(fact.value, claim.value, claimKey);
+    }
+    for (const gapKey of want.gaps) {
+      const { predicate, section, text } = profiles.gaps[gapKey];
+      const { rows } = await pools.kb_writer.query(`
+        SELECT h.text FROM kb.question q JOIN kb.question_history h ON h.question_id = q.id
+        WHERE q.product_id = $1 AND q.section = $2 AND q.predicate = $3
+      `, [productIds[key], section, predicate]);
+      assert.ok(rows.some((row) => row.text === text), `${gapKey}: a recorded search`);
     }
     assert.equal(snapshot.sections.flatMap(({ conflicts }) => conflicts).length, want.conflicts.length);
     for (const disputed of want.conflicts.flat()) {

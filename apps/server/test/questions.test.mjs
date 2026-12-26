@@ -17,9 +17,7 @@ const hubspotCompany = {
   subject: { system: "hubspot", object: "company", action: "create-in", mode: "automatic" },
   ask: "plans",
 };
-// Written by hand from the catalog question and the dictionary labels, in the design's field order.
-const hubspotCompanyText = "What object can be read, sent, created or updated, in which direction and on which plan?"
-  + " Which plans apply? For system HubSpot, object Company, action Create in, mode Automatic.";
+const hubspotCompanyText = "On which plans can a company be created automatically in HubSpot?";
 
 const priceQuestion = {
   key: "price-key",

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { realpath, readFile } from "node:fs/promises";
 import { relative, isAbsolute, sep } from "node:path";
@@ -10,16 +10,17 @@ import { withWorkspace } from "../db/workspace.mjs";
 import { traceFragment } from "../materials/history.mjs";
 import { dispatchPending } from "../ops/dispatch.mjs";
 import { processPairJob } from "../ops/pair-worker.mjs";
+import { finishPairAttempt, registerPairBuild } from "../ops/pair-attempts.mjs";
 import { cleanRebuildJobs } from "../ops/rebuild.mjs";
 import { saveUsage } from "../ops/usage.mjs";
-import { callPairStage, createBudget } from "../pair/messages.mjs";
+import { createBudget, pairCaller } from "../pair/messages.mjs";
 import { prepareComparison } from "../pair/request.mjs";
 import { runComparisons } from "../pair/run.mjs";
 import { exportRelease } from "../release/export.mjs";
 import { readRelease } from "../release/read.mjs";
 import { TOPICS } from "../pair/situations.mjs";
 
-const commands = new Map([["create", 1], ["build", 2], ["work", 0], ["show", 1], ["trace", 4], ["export", 2]]);
+const commands = new Map([["create", 1], ["build", 2], ["work", 0], ["show", 1], ["trace", 4], ["export", 2], ["settle", 2]]);
 const fail = (code) => { throw Object.assign(new Error(code), { code }); };
 
 async function contextFile(path) {
@@ -31,6 +32,16 @@ async function contextFile(path) {
   const input = JSON.parse(await readFile(absolute, "utf8"));
   if (input === null || typeof input !== "object" || Array.isArray(input)) fail("invalid_context");
   return input;
+}
+
+// The same command after an interruption continues its saved stages instead of
+// paying again. A new release or an attempt that ended unproven starts a new one.
+async function buildKey(ws, workspaceId, input) {
+  const { rows: [state] } = await withWorkspace(ws, workspaceId, (client) => client.query(`
+    SELECT (SELECT coalesce(max(n), 0) FROM ws.release WHERE workspace_id = $1) AS release,
+      (SELECT count(*) FROM ws.material_version WHERE workspace_id = $1 AND status = 'failed') AS failed
+  `, [workspaceId]));
+  return `build:${createHash("sha256").update(JSON.stringify([workspaceId, input, state])).digest("hex").slice(0, 32)}`;
 }
 
 export async function runPairCommand(argv, deps) {
@@ -61,9 +72,15 @@ export async function runPairCommand(argv, deps) {
         const { request } = await prepareComparison(deps.ws, first, { ...input, asOf: now().toISOString().slice(0, 10) });
         return { state: "planned", competitorKey: request.competitor.key };
       }
-      const call = deps.makeCall?.(first);
+      const operationKey = await buildKey(deps.ws, first, input);
+      const call = deps.makeCall?.(first, operationKey);
       if (!call) fail("not_configured");
-      return runComparisons(deps, first, [input], { operationKey: randomUUID(), call, now, questionBudget: deps.questionBudget });
+      await prepareComparison(deps.ws, first, { ...input, asOf: now().toISOString().slice(0, 10) });
+      await registerPairBuild(deps.ops, first, operationKey, now());
+      const result = await runComparisons(deps, first, [input], { operationKey, call, now, questionBudget: deps.questionBudget });
+      await deps.ops.query("UPDATE ops.job SET status = 'done', finished_at = $2, result = $3 WHERE id = $1 AND kind = 'pair_build'",
+        [operationKey, now(), { releaseN: result.release?.n ?? null }]);
+      return result;
     }
     case "work": {
       const dispatched = await dispatchPending(deps, { now: now() });
@@ -72,10 +89,14 @@ export async function runPairCommand(argv, deps) {
       if (!deps.makeCall) fail("not_configured");
       const worked = [];
       for (;;) {
-        const result = await processPairJob(deps, { makeCall: deps.makeCall, questionBudget: deps.questionBudget, now });
+        const result = await processPairJob(deps, {
+          makeCall: deps.makeCall, questionBudget: deps.questionBudget, now, ...(deps.leaseMs && { leaseMs: deps.leaseMs }),
+        });
         if (result.state === "idle") return { dispatched: dispatched.length, cleaned, worked };
         worked.push(result);
-        if (result.state === "failed" || result.state === "lost") return { dispatched: dispatched.length, cleaned, worked };
+        // One company's unproven text must not hold the others. Any other failure
+        // (budget, provider, settings) would repeat: leave the rest in the queue.
+        if (result.state === "lost" || (result.state === "failed" && result.code !== "unproven")) return { dispatched: dispatched.length, cleaned, worked };
       }
     }
     case "show": {
@@ -90,6 +111,11 @@ export async function runPairCommand(argv, deps) {
     case "trace":
       if (!/^[1-9][0-9]*$/.test(second) || !Number.isSafeInteger(Number(second))) fail("invalid_release");
       return traceFragment(deps.ws, first, Number(second), third, fourth);
+    // A call that was sent but never answered stops paid runs of its workspace.
+    // The operator checks the provider's usage and then lifts the stop by call ID.
+    case "settle":
+      if (!await finishPairAttempt(deps.ops, first, second)) fail("attempt_unavailable");
+      return { settled: second };
     case "export":
       return exportRelease(deps.ws, first, second, { now: now() });
   }
@@ -113,10 +139,13 @@ async function main(argv) {
         tariff: process.env.PAIR_TARIFF_FILE && JSON.parse(readFileSync(process.env.PAIR_TARIFF_FILE, "utf8")),
       };
       const budget = createBudget(Number(process.env.PAIR_BUDGET_USD));
-      deps.makeCall = (workspaceId, jobId) => async (args) => (await callPairStage({
-        ...args, workspaceId, jobId, client, settings, budget,
+      // A claimed job must outlive its longest call.
+      if (Number.isSafeInteger(settings.timeoutMs)) deps.leaseMs = settings.timeoutMs + 60_000;
+      deps.makeCall = (workspaceId, jobId) => pairCaller({
+        client, settings, budget, workspaceId, jobId,
         onUsage: ({ callId, record }) => saveUsage(deps.ops, callId, record),
-      })).value;
+        onUnknownUsage: ({ callId, error }) => process.stderr.write(`usage_unknown ${callId} ${error}: check the provider's usage before the next paid run\n`),
+      });
       if (process.env.PAIR_QUESTION_MAX_FETCHES) {
         deps.questionBudget = {
           maxSearches: Number(process.env.PAIR_QUESTION_MAX_SEARCHES ?? 0),
@@ -134,7 +163,7 @@ async function main(argv) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   main(process.argv.slice(2)).catch((error) => {
-    process.stderr.write(`${error.code ?? "pair_command_failed"}\n`);
+    process.stderr.write(`${error.code ?? "pair_command_failed"}${error.code === "usage_unknown" && error.callId ? ` ${error.callId}` : ""}\n`);
     process.exitCode = 1;
   });
 }

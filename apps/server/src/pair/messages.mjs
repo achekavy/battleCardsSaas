@@ -106,6 +106,12 @@ function lastText(message) {
   return { text: texts.at(-1)?.text };
 }
 
+// The call used by the build stages: fixed client, settings and budget; the stage
+// adds its input and the product it is about. Every known cost is saved.
+export function pairCaller({ client, settings, budget, workspaceId, jobId, now, onUsage, onUnknownUsage }) {
+  return async (args) => (await callPairStage({ client, settings, budget, workspaceId, jobId, now, onUsage, onUnknownUsage, ...args })).value;
+}
+
 export async function callPairStage({ stage, allowed, ...options }) {
   const purpose = PURPOSE[stage];
   if (!purpose) throw new TypeError(`Unknown pair stage: ${stage}`);

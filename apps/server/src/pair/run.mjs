@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { withWorkspace } from "../db/workspace.mjs";
+import { lookupTerm } from "../catalog/catalog.mjs";
 import { withTransaction } from "../db/pool.mjs";
 import { lockProductFacts } from "../intake/changes.mjs";
 import { ComparisonError } from "../materials/context.mjs";
@@ -10,6 +11,7 @@ import { publishRelease } from "../release/publish.mjs";
 import { readReleaseRow, releaseMaterials } from "../release/read.mjs";
 import { cardSources, loadSourceHistory } from "../release/sources.mjs";
 import { addressKey, verifyEvidence } from "../verify/evidence.mjs";
+import { beginPairAttempt, finishPairAttempt } from "../ops/pair-attempts.mjs";
 import { verifyDraft } from "../verify/verify.mjs";
 import { checkCardFormat } from "../verify/format.mjs";
 import { buildBrief } from "./brief.mjs";
@@ -17,7 +19,8 @@ import { buildPair, preparePair } from "./comparison.mjs";
 import { factsOf } from "./conditions.mjs";
 import { submitPairGaps } from "./gaps.mjs";
 import { prepareComparison } from "./request.mjs";
-import { buildVerified } from "./repair.mjs";
+import { buildVerified, isPairContentError } from "./repair.mjs";
+import { PairCallError } from "./messages.mjs";
 import { pairState } from "./readiness.mjs";
 
 const sorted = (values) => [...new Set(values)].sort();
@@ -29,7 +32,10 @@ function canonical(input) {
   return input;
 }
 const fingerprint = (input) => createHash("sha256").update(JSON.stringify(canonical(input))).digest("hex");
-const fail = (code) => { throw new ComparisonError(code); };
+const fail = (code, cause) => { throw Object.assign(new ComparisonError(code), cause && { cause }); };
+// A bad answer costs only its own pair. A "foreign" verdict is about access to data
+// and stops the whole operation, like any technical failure.
+const PAIR_ONLY_FAILURES = new Set(["refusal", "max_tokens", "schema_error", "invalid_response", "unexpected_stop_reason", "foreign_text"]);
 
 function snapshotKey(snapshot) {
   return fingerprint({
@@ -39,7 +45,9 @@ function snapshotKey(snapshot) {
   });
 }
 
-function verificationBases({ seller, competitor, brief, evidence, names, context, usage, outside = [], events }) {
+const linkHolds = ({ claim_version_ids: versions, event_ids: events }, known) => [...versions, ...events].every((id) => known.has(id));
+
+function verificationBases({ seller, competitor, brief, evidence, names, context, usage, outside = [], events, eventEvidence, planNames }) {
   const versions = new Map([seller, competitor].filter(Boolean).flatMap((snapshot) =>
     factsOf(snapshot).map((fact) => [fact.versionId, {
       fact, productId: snapshot.productId, status: "active", effectiveFrom: fact.effectiveFrom, effectiveTo: fact.effectiveTo,
@@ -48,6 +56,7 @@ function verificationBases({ seller, competitor, brief, evidence, names, context
     sellerProductId: seller.productId, competitorProductId: competitor?.productId,
     briefVersionIds: new Set(brief?.facts.map(({ versionId }) => versionId)),
     asOf: seller.asOf, names, context, usage, versions, otherNames: outside,
+    planNames, plans: new Set(planNames?.values()), eventEvidence,
     events: new Map((events ?? []).map((event) => [event.eventId, { ...event, usable: true }])),
     evidence: new Map(evidence.map(({ materialKey, locator, evidenceIds }) => [addressKey(materialKey, locator), evidenceIds])),
   };
@@ -77,37 +86,69 @@ function reviewedTexts(artifact) {
 
 // Store the output before the paid verification, then store its verdict before
 // publishing. A resumed stage only calls the model for the missing half.
-async function checkedStage({ ws, workspaceId, rootKey, build, basesFor, call, beforeCall }) {
+async function checkedStage({ deps, workspaceId, operationKey, rootKey, build, basesFor, call, beforeCall, lead, now }) {
+  const { ws, ops } = deps;
   let sequence = 0;
   let current;
+  const load = (key) => withWorkspace(ws, workspaceId, (client) => loadMaterialStage(client, workspaceId, key));
+  async function guarded(stageKey, phase, complete, work) {
+    await beforeCall?.({ stageKey, phase });
+    const id = await beginPairAttempt(deps, workspaceId, operationKey, stageKey, phase, now());
+    let clear = true;
+    let received = false;
+    const invoke = async (args) => {
+      clear = false;
+      try {
+        const value = await call({ ...args, createCallId: () => id });
+        received = true;
+        return value;
+      } catch (error) {
+        clear = error instanceof PairCallError && (!error.callId || Boolean(error.record));
+        throw error;
+      }
+    };
+    try {
+      const saved = await load(stageKey);
+      if (complete(saved)) return { saved };
+      const outcome = await work(invoke);
+      if (outcome.saved) clear = true;
+      return outcome;
+    } catch (error) {
+      if (received && isPairContentError(error)) clear = true;
+      throw error;
+    } finally {
+      if (clear) await finishPairAttempt(ops, workspaceId, id);
+    }
+  }
   const run = await buildVerified({
     async build({ errors }) {
       const stageKey = `${rootKey}:${++sequence}`;
-      const cached = await withWorkspace(ws, workspaceId, (client) => loadMaterialStage(client, workspaceId, stageKey));
-      if (cached) {
-        current = { stageKey, ...cached };
-        return current.artifact;
-      }
-      await beforeCall?.({ stageKey, phase: "build" });
-      const artifact = await build((args) => call({
-        ...args, input: errors ? { ...args.input, correction: errors } : args.input,
-      }), randomUUID());
-      const saved = await saveMaterialDraft(ws, workspaceId, stageKey, artifact);
+      const cached = await load(stageKey);
+      const { saved } = cached ? { saved: cached } : await guarded(stageKey, "build", Boolean, async (invoke) => {
+        const artifact = await build((args) => invoke({
+          ...args, input: errors ? { ...args.input, correction: errors } : args.input,
+        }), randomUUID());
+        return { saved: await saveMaterialDraft(ws, workspaceId, stageKey, artifact) };
+      });
       current = { stageKey, ...saved };
       return saved.artifact;
     },
     async verify(artifact) {
-      if (current.verification) {
-        return {
-          result: current.verification,
-          ...(current.verification.theses.some(({ verdict }) => verdict === "foreign") && { stopped: "foreign" }),
-          ...(current.verification.formatErrors.includes("verification_failed") && { technical: "call_failed" }),
-        };
-      }
-      await beforeCall?.({ stageKey: current.stageKey, phase: "verify" });
-      const checked = await verifyDraft({ draft: artifact.draft, texts: reviewedTexts(artifact), bases: basesFor(artifact), call });
-      current = { stageKey: current.stageKey, ...await saveMaterialVerification(ws, workspaceId, current.stageKey, checked.result) };
-      return checked;
+      const stageKey = current.stageKey;
+      const { saved, checked } = current.verification ? { saved: current } : await guarded(
+        stageKey, "verify", (stage) => Boolean(stage?.verification), async (invoke) => {
+          const result = await verifyDraft({
+            draft: artifact.draft, texts: reviewedTexts(artifact), bases: basesFor(artifact), call: invoke, lead,
+          });
+          if (result.technical) return { checked: result };
+          return { checked: result, saved: await saveMaterialVerification(ws, workspaceId, stageKey, result.result) };
+        },
+      );
+      if (saved) current = { stageKey, ...saved };
+      return checked ?? {
+        result: current.verification,
+        ...(current.verification.theses.some(({ verdict }) => verdict === "foreign") && { stopped: "foreign" }),
+      };
     },
     async recheck(remainder) {
       const keep = new Set(remainder.theses.map(({ materialKey, locator }) => addressKey(materialKey, locator)));
@@ -125,35 +166,67 @@ async function checkedStage({ ws, workspaceId, rootKey, build, basesFor, call, b
       return { result };
     },
   });
-  if (!run.ok) fail(run.code ?? run.failure);
-  return current;
+  if (run.ok) return current;
+  // Two content failures: there is no text to release, but the operation goes on.
+  if (run.failure === "unproven") return { unproven: true };
+  return fail(run.code ?? run.failure, run.cause);
 }
 
-function asBrief(material, seller, artifact = material.basis.artifact) {
+// The pair knows only what the brief's text rests on: its facts and its stories.
+function asBrief(versionId, seller, artifact) {
   const supported = new Set(artifact.draft.theses.flatMap(({ claimVersionIds }) => claimVersionIds));
+  const told = new Set(artifact.draft.theses.flatMap(({ eventIds = [] }) => eventIds));
   return {
-    versionId: material.id, asOf: seller.asOf, facts: factsOf(seller).filter(({ versionId }) => supported.has(versionId)), events: seller.events,
+    versionId, asOf: seller.asOf, facts: factsOf(seller).filter(({ versionId: id }) => supported.has(id)),
+    events: seller.events.filter(({ eventId }) => told.has(eventId)),
   };
 }
 
-// Omission by the model never removes a card. An explicit verified gap can
-// retire a feature if the matched facts prove the same action and conditions.
-function confirmedRemovals(old, materials, artifact, prepared) {
-  const gaps = artifact.draft.topicGaps.filter(({ topic }, index) =>
-    topic === "feature" && artifact.gapDetails?.[index]?.code === "no_difference");
+// The comparison row a situation is about: [profile section, row key].
+function rowOfSituation(situation) {
+  const at = situation?.indexOf(":") ?? -1;
+  const topic = situation?.slice(0, at);
+  const subject = situation?.slice(at + 1);
+  if (topic === "feature") return [3, subject];
+  if (topic === "integrations") return [4, subject];
+  if (topic === "security") return [5, subject.replace(/^document=/, "")];
+  if (topic === "implementation") return [6, subject];
+  if (topic === "support") return [7, subject.startsWith("channel=") ? `support.channel:${subject.slice(8)}` : subject];
+  return null;
+}
+
+// Omission by the model never removes a card. A verified gap can retire one
+// if the matched facts prove the same action and conditions on both sides.
+function confirmedRemovals(old, artifact, prepared, situations) {
+  const gaps = artifact.draft.topicGaps.filter((_, index) => artifact.gapDetails?.[index]?.code === "no_difference");
   const replaceIds = new Set((artifact.draft.cards ?? []).map(({ id }) => id));
   const used = new Set(artifact.draft.theses.filter(({ materialKey }) => materialKey.startsWith("doc:"))
     .flatMap(({ claimVersionIds }) => claimVersionIds));
   const meaning = ({ predicate, subject, conditions, value }) => canonical({ predicate, subject, conditions, value });
-  return (old?.cards ?? []).filter(({ id, versionId }) => {
+  return (old?.cards ?? []).filter(({ id }) => {
     if (replaceIds.has(id)) return false;
-    const { feature } = materials.get(versionId)?.content ?? {};
-    if (!feature || !gaps.some((gap) => gap.feature === feature)) return false;
-    const row = prepared.rows.find(({ section, key }) => section === 3 && key === feature);
+    const [section, key] = rowOfSituation(situations.get(id)) ?? [];
+    const topic = id.split(".")[1];
+    if (!gaps.some((gap) => gap.topic === topic && (topic !== "feature" || gap.feature === key))) return false;
+    const row = prepared.rows.find((entry) => entry.section === section && entry.key === key);
     return row?.seller.length === 1 && row.competitor.length === 1
       && [...row.seller, ...row.competitor].every((fact) => fact.kind === "rule" && used.has(fact.versionId))
       && isDeepStrictEqual(meaning(row.seller[0]), meaning(row.competitor[0]));
   }).map(({ id }) => id);
+}
+
+// Products a text about this pair must never name: other participants of the
+// stories and the other competitors of the workspace, with their former names.
+// A CRM named as an integration is not a rival.
+async function namesOutsidePair(client, workspaceId, pair, participants) {
+  const { rows } = await client.query(`
+    SELECT p.id, p.name, n.name AS other FROM kb.product p LEFT JOIN kb.product_name n ON n.product_id = p.id
+    WHERE p.id = ANY($2::text[])
+      OR p.id IN (SELECT product_id FROM ws.competitor WHERE workspace_id = $1 AND product_id IS NOT NULL)
+  `, [workspaceId, [...pair, ...participants]]);
+  const own = new Set(rows.filter(({ id }) => pair.includes(id)).flatMap(({ name, other }) => [name, other]));
+  return sorted(rows.filter(({ id }) => !pair.includes(id)).flatMap(({ name, other }) => [name, other]))
+    .filter((name) => name && !own.has(name) && !lookupTerm("system", name));
 }
 
 async function loadPairEvidence(ws, workspaceId, seller, competitor) {
@@ -163,8 +236,19 @@ async function loadPairEvidence(ws, workspaceId, seller, competitor) {
     const history = await loadSourceHistory(client, { versionIds, eventIds });
     const { rows } = await client.query("SELECT id,quote,origin_key FROM kb.evidence WHERE id = ANY($1::text[])",
       [sorted(history.map(({ evidenceId }) => evidenceId))]);
-    return { history, evidence: new Map(rows.map(({ id, quote, origin_key: originKey }) => [id, { quote, originKey }])) };
+    const pair = [seller.productId, competitor.productId];
+    const participants = [...seller.events, ...competitor.events].flatMap((event) => event.participants.map(({ productId }) => productId)).filter(Boolean);
+    return { otherNames: await namesOutsidePair(client, workspaceId, pair, participants), history, evidence: new Map(rows.map(({ id, quote, origin_key: originKey }) => [id, { quote, originKey }])) };
   }, { repeatableRead: true });
+}
+
+async function loadEventQuotes(ws, workspaceId, events) {
+  const ids = sorted(events.flatMap(({ evidenceIds }) => evidenceIds));
+  if (!ids.length) return new Map();
+  return withWorkspace(ws, workspaceId, async (client) => {
+    const { rows } = await client.query("SELECT id, quote FROM kb.evidence WHERE id = ANY($1::text[])", [ids]);
+    return new Map(rows.map(({ id, quote }) => [id, quote]));
+  });
 }
 
 async function deliverQuestions(deps, workspaceId, stageKeys, budget, now) {
@@ -193,17 +277,16 @@ export async function runComparisons(deps, workspaceId, inputs, {
     };
   });
   if (published.completed) {
-    if (published.completed.n !== published.current?.n) return { release: published.completed.content, changed: false, repeated: true };
-    const versions = await withWorkspace(ws, workspaceId, (client) =>
-      releaseMaterials(client, workspaceId, published.completed.material_version_ids));
-    const stages = [...versions.values()].filter(({ basis }) => basis.artifact?.draft.competitorKey && basis.artifact.draft.topicGaps.length)
+    const stillCurrent = new Set(published.completed.material_version_ids);
+    const stages = [...published.materials.values()].filter(({ id, basis }) => stillCurrent.has(id)
+      && basis.artifact?.draft.competitorKey && basis.artifact.draft.topicGaps.length)
       .map(({ basis }) => basis.stageKey);
     const pending = await deliverQuestions(deps, workspaceId, stages, questionBudget, now());
     return { release: published.completed.content, changed: false, repeated: true, ...(pending.length && { questionsPending: pending.length }) };
   }
   const asOf = now().toISOString().slice(0, 10);
   const requests = [];
-  for (const input of inputs) requests.push(await prepareComparison(ws, workspaceId, { ...input, asOf }));
+  for (const { rebuild, ...input } of inputs) requests.push({ ...await prepareComparison(ws, workspaceId, { ...input, asOf }), rebuild });
   const seller = requests[0].sellerSnapshot;
   const sellerKey = snapshotKey(seller);
   const oldBrief = published.materials.get(published.current?.content.brief?.versionId);
@@ -218,61 +301,89 @@ export async function runComparisons(deps, workspaceId, inputs, {
     }
   }
   if (requests.some(({ sellerSnapshot }) => snapshotKey(sellerSnapshot) !== sellerKey)) fail("inputs_changed");
-  let brief;
-  let briefId;
-  if (oldBrief?.basis.artifact?.inputKey === sellerKey) {
-    brief = asBrief(oldBrief, seller);
-    briefId = oldBrief.id;
-  } else {
+  const planNames = new Map(requests.flatMap(({ planNames: names }) => [...names]));
+  const writeBrief = async (previous, required = []) => {
     const names = { seller: seller.name };
+    const eventEvidence = await loadEventQuotes(ws, workspaceId, seller.events);
     const stage = await checkedStage({
-      ws, workspaceId, rootKey: fingerprint([operationKey, "brief", sellerKey]), call, beforeCall,
+      deps, workspaceId, operationKey, now, rootKey: fingerprint([operationKey, "brief", sellerKey, ...required]), beforeCall,
+      call: (args) => call({ ...args, productId: seller.productId }),
       async build(invoke, draftId) {
-        const request = { snapshot: seller, sellerProductId: seller.productId, call: invoke, draftId, workspaceId };
-        let result = await buildBrief({ ...request, current: oldBrief?.basis.artifact });
+        const request = { snapshot: seller, sellerProductId: seller.productId, call: invoke, draftId, workspaceId, planNames };
+        let result = await buildBrief({ ...request, current: previous?.artifact, required });
         if (result.unchanged) result = await buildBrief(request);
-        if (oldBrief) {
-          const sections = new Map(oldBrief.content.sections.map((section) => [section.n, section]));
+        if (previous) {
+          const sections = new Map(previous.artifact.draft.brief.sections.map((section) => [section.n, section]));
           for (const section of result.draft.brief.sections) sections.set(section.n, section);
           result.draft.brief.sections = [...sections.values()].sort((a, b) => a.n - b.n);
           result.draft.theses = result.rows.flatMap(({ links }) => links);
         }
-        return { ...result, inputKey: sellerKey, sellerName: seller.name, evidence: result.rows.flatMap(({ evidence }) => evidence) };
+        return {
+          ...result, inputKey: sellerKey, sellerName: seller.name, offered: sorted([...(previous?.artifact.offered ?? []), ...required]),
+          evidence: result.rows.flatMap(({ evidence }) => evidence),
+        };
       },
-      basesFor: (artifact) => verificationBases({ seller, names, evidence: artifact.evidence, events: seller.events }),
+      basesFor: (artifact) => verificationBases({ seller, names, evidence: artifact.evidence, events: seller.events, eventEvidence, planNames }),
     });
-    briefId = stage.versions.find(({ key }) => key === "brief").id;
-    brief = asBrief({ id: briefId, basis: { artifact: stage.artifact } }, seller);
+    if (stage.unproven) fail("brief_unproven");
+    return { id: stage.versions.find(({ key }) => key === "brief").id, artifact: stage.artifact };
+  };
+  let written = oldBrief && { id: oldBrief.id, artifact: oldBrief.basis.artifact };
+  if (written?.artifact?.inputKey !== sellerKey) written = await writeBrief(written);
+  let brief = asBrief(written.id, seller, written.artifact);
+
+  // A fact the profile has and some pair needs goes into the brief first, once
+  // for all pairs. If the model leaves it out again, the pair does without it.
+  const required = sorted(requests.flatMap(({ request, competitorSnapshot: competitor, context }) =>
+    preparePair({ request, brief, competitor, sellerName: seller.name, sellerSnapshot: seller, applicable: context }).needsBriefUpdate ?? []));
+  const offeredBefore = new Set(written.artifact.offered ?? []);
+  if (required.some((id) => !offeredBefore.has(id))) {
+    written = await writeBrief(written, required);
+    brief = asBrief(written.id, seller, written.artifact);
   }
+  const briefId = written.id;
+  const briefKey = fingerprint([sorted(brief.facts.map(({ versionId }) => versionId)), sorted(brief.events.map(({ eventId }) => eventId))]);
 
   const successors = [];
   const gapStages = [];
-  for (const { request, competitorSnapshot: competitor, context, volume } of requests) {
-    const pairKey = request.competitor.key;
+  const unproven = [];
+  for (const { request: asked, competitorSnapshot: competitor, context, volume, rebuild } of requests) {
+    const pairKey = asked.competitor.key;
     const old = published.current?.content.competitors.find(({ key }) => key === pairKey);
     const oldDocument = published.materials.get(old?.documentVersionId);
     const rivalKey = snapshotKey(competitor);
-    const inputKey = fingerprint([briefId, rivalKey, request.context, request.scope.document, request.scope.topics, request.scope.firstCardOnly]);
-    if (!request.targets && oldDocument?.basis.artifact?.inputKey === inputKey) {
+    const inputKey = fingerprint([briefKey, rivalKey, asked.context, asked.scope.document, asked.scope.topics, asked.scope.firstCardOnly]);
+    if (!asked.targets && oldDocument?.basis.artifact?.inputKey === inputKey) {
       if (oldDocument.basis.artifact.draft.topicGaps.length) gapStages.push(oldDocument.basis.stageKey);
       continue;
     }
     const source = await loadPairEvidence(ws, workspaceId, seller, competitor);
     const names = { seller: seller.name, competitor: competitor.name };
+    // A change rebuilds only its own places. Without a previous document there is nothing to keep.
+    const previous = oldDocument?.basis.artifact;
+    const partial = rebuild && previous?.draft.document && isDeepStrictEqual(previous.context, asked.context);
+    const request = partial ? { ...asked, targets: rebuild.targets } : asked;
     const historicalSituations = await withWorkspace(ws, workspaceId, async (client) => {
       const { rows } = await client.query(`
         SELECT v.basis->'artifact'->'situations' AS situations FROM ws.material_version v JOIN ws.material m
           ON (m.workspace_id,m.id) = (v.workspace_id,v.material_id)
-        WHERE v.workspace_id = $1 AND m.kind = 'document' AND m.key = $2 AND v.status = 'published' ORDER BY v.n
+        WHERE v.workspace_id = $1 AND m.competitor_key = $2 AND v.basis ? 'artifact' AND v.status = 'published' ORDER BY v.created_at, v.n
       `, [workspaceId, pairKey]);
       return [...new Map(rows.flatMap(({ situations }) => situations ?? []).map((entry) => [entry.key, entry])).values()];
     });
-    const prepared = preparePair({ request, brief, competitor, sellerName: seller.name, history: historicalSituations, evidence: source.evidence });
+    const prepared = preparePair({
+      request, brief, competitor, sellerName: seller.name, sellerSnapshot: seller, briefFinal: true, applicable: context,
+      history: historicalSituations, evidence: source.evidence, planNames, otherNames: source.otherNames,
+      ...(partial && { reconsider: rebuild.reconsider, previousLocators: new Set(previous.rows.flatMap(({ locator, key }) => [locator, key])) }),
+    });
     const stage = await checkedStage({
-      ws, workspaceId, rootKey: fingerprint([operationKey, pairKey, inputKey, request.targets ?? null]), call, beforeCall,
+      deps, workspaceId, operationKey, now,
+      lead: { task: request.context.leadTask, market: request.context.market, segment: request.context.segment, volume: request.context.volume, assumed: request.context.assumed },
+      rootKey: fingerprint([operationKey, pairKey, inputKey, request.targets ?? null, partial ? rebuild.reconsider : null]), beforeCall,
+      call: (args) => call({ ...args, productId: competitor.productId }),
       async build(invoke, draftId) {
         const result = await buildPair({
-          prepared, call: invoke, draftId, workspaceId, current: oldDocument?.basis.artifact,
+          prepared, call: invoke, draftId, workspaceId, current: partial ? previous : undefined,
           sourcesOf: (links, chosen) => cardSources({ links, chosen, history: source.history, asOf: now().toISOString() }),
         });
         const assumption = result.draft.theses.find(({ locator }) => locator === "s1.row:assumption");
@@ -282,50 +393,76 @@ export async function runComparisons(deps, workspaceId, inputs, {
             evidenceIds: sorted(source.history.filter(({ basis }) => assumption.claimVersionIds.includes(basis)).map(({ evidenceId }) => evidenceId)),
           });
         }
-        return { ...result, inputKey, sellerName: seller.name };
+        return { ...result, inputKey, sellerName: seller.name, context: request.context };
       },
       basesFor: (artifact) => verificationBases({
         seller, competitor, brief, names, context, usage: volume, evidence: artifact.evidence,
-        outside: prepared.outsideNames, events: [...seller.events, ...competitor.events]
+        planNames, outside: prepared.outsideNames, eventEvidence: new Map([...source.evidence].map(([id, { quote }]) => [id, quote])),
+        events: [...seller.events, ...competitor.events]
           .filter(({ eventId }) => prepared.events.some((event) => event.eventId === eventId)),
       }),
+    }).catch((error) => {
+      if (!PAIR_ONLY_FAILURES.has(error.code)) throw error;
+      return { unproven: true };
     });
+    if (stage.unproven) {
+      // Nothing of this pair could be proven. A new pair says so; a released one
+      // keeps its last edition, and reading hides whatever lost its basis.
+      unproven.push(pairKey);
+      if (!old) {
+        successors.push({
+          key: pairKey, name: competitor.name, productId: competitor.productId, cards: [],
+          state: "not_ready", reason: "No comparison could be proven against the current sources.",
+        });
+      }
+      continue;
+    }
     const { draft, gapDetails } = stage.artifact;
     const doc = stage.versions.find(({ key }) => key === `doc:${pairKey}`);
     const cards = stage.versions.filter(({ key }) => key.startsWith(`${pairKey}.`)).map(({ key, id }) => ({ id: key, versionId: id }));
+    // A card not written again stays, unless one of its bases is no longer in force.
+    const known = new Set([...brief.facts, ...factsOf(competitor)].map(({ versionId }) => versionId)
+      .concat([...brief.events, ...competitor.events].map(({ eventId }) => eventId)));
+    const outdated = (old?.cards ?? []).filter(({ versionId }) =>
+      !published.materials.get(versionId)?.links.every((link) => linkHolds(link, known))).map(({ id }) => id);
+    const situations = new Map([...historicalSituations, ...stage.artifact.situations].map(({ id, key }) => [id, key]));
     const state = pairState({
       current: (old?.cards ?? []).map((entry) => ({ ...entry, topic: entry.id.split(".")[1] })),
       changes: {
         cards: cards.map((entry) => ({ ...entry, topic: entry.id.split(".")[1] })),
-        removed: confirmedRemovals(old, published.materials, stage.artifact, prepared),
+        removed: [...outdated, ...confirmedRemovals(old, stage.artifact, prepared, situations)],
       },
       gaps: draft.topicGaps.map((gap, index) => ({ ...gap, explanation: gap.reason, code: gapDetails?.[index]?.code ?? "unproven" })),
     });
+    const keptDocument = oldDocument?.links.every((link) => linkHolds(link, known)) && old.documentVersionId;
     successors.push({
       key: pairKey, name: competitor.name, productId: competitor.productId,
-      ...((doc || old?.documentVersionId) && { documentVersionId: doc?.id ?? old.documentVersionId }),
+      ...((doc || keptDocument) && { documentVersionId: doc?.id ?? keptDocument }),
       cards: state.cards.map(({ id, versionId }) => ({ id, versionId })),
       state: state.state, ...(state.state === "not_ready" && { reason: draft.notReadyReason ?? state.reason }),
     });
     if (draft.topicGaps.length) gapStages.push(stage.stageKey);
   }
 
+  const standingGaps = [];
   for (const stageKey of gapStages) {
-    await submitPairGaps(deps, workspaceId, stageKey, { now: now() });
+    standingGaps.push(...(await submitPairGaps(deps, workspaceId, stageKey, { now: now() })).gapIds);
   }
   const result = await publish(() => withTransaction(deps.kb, async (client) => {
     await lockProductFacts(client, [
       seller.productId, ...requests.map(({ competitorSnapshot }) => competitorSnapshot.productId),
       ...(published.current?.content.competitors.map(({ productId }) => productId) ?? []),
     ]);
+    const publishedAt = now();
+    const releaseDay = publishedAt.toISOString().slice(0, 10);
     return publishRelease(ws, workspaceId, {
       operationKey, expectedReleaseN: published.current?.n ?? 0, briefVersionId: briefId,
-      competitors: successors, reason: changeIds.length ? "fact_change" : "initial", changeIds, now: now(),
+      competitors: successors, standingGaps, reason: changeIds.length ? "fact_change" : "initial", changeIds, now: publishedAt,
       async checkInputs(client) {
-        const latestSeller = await readProfileSnapshot(client, seller.productId, asOf);
+        const latestSeller = await readProfileSnapshot(client, seller.productId, releaseDay);
         if (snapshotKey(latestSeller) !== sellerKey) fail("inputs_changed");
         for (const { request, competitorId, competitorSnapshot } of requests) {
-          const latest = await readProfileSnapshot(client, competitorSnapshot.productId, asOf);
+          const latest = await readProfileSnapshot(client, competitorSnapshot.productId, releaseDay);
           if (snapshotKey(latest) !== snapshotKey(competitorSnapshot)) fail("inputs_changed");
           const { rows: [current] } = await client.query(
             "SELECT context FROM ws.comparison WHERE workspace_id = $1 AND competitor_id = $2", [workspaceId, competitorId],
@@ -336,5 +473,5 @@ export async function runComparisons(deps, workspaceId, inputs, {
     });
   }));
   const pending = await deliverQuestions(deps, workspaceId, gapStages, questionBudget, now());
-  return { ...result, ...(pending.length && { questionsPending: pending.length }) };
+  return { ...result, ...(pending.length && { questionsPending: pending.length }), ...(unproven.length && { unproven }) };
 }

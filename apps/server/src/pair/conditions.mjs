@@ -5,6 +5,13 @@
 
 const SECTIONS = [1, 2, 3, 4, 5, 6, 7, 8];
 
+// Snapshots carry plan IDs. Texts, prompts and word checks use the vendor's plan
+// name; planNames: Map plan ID → name. IDs without a name stay as they are.
+export function namedSubject(subject = {}, planNames) {
+  const name = subject.plan && planNames?.get(subject.plan);
+  return name ? { ...subject, plan: name } : subject;
+}
+
 export function factsOf(snapshot) {
   return snapshot.sections
     .filter(({ n }) => n !== 9)
@@ -56,6 +63,8 @@ function requestedPlans(facts, context) {
 function inapplicable(fact, context, plans) {
   const region = fact.conditions?.region;
   if (region && context.region && region !== context.region) return "region";
+  // A named market we could not map must not silently receive another region's terms.
+  if (region && context.marketUnresolved) return "market_unresolved";
   const customerType = fact.conditions?.customerType;
   if (customerType && context.customerType && customerType !== context.customerType) return "customer_type";
   const plan = fact.subject?.plan;
@@ -120,13 +129,20 @@ export function comparisonRows({ brief, competitor, context = {} }) {
   const missing = result
     .filter((row) => (row.seller.length === 0 || row.competitor.length === 0) && !row.key.startsWith("case:"))
     .map((row) => {
-      const present = row.seller[0] ?? row.competitor[0];
+      const side = row.seller.length === 0 ? "seller" : "competitor";
+      const known = side === "seller" ? row.competitor : row.seller;
+      const [present] = known;
+      // The way of acting is part of the question only when the other side proves a single one.
+      const modes = distinct(known, "mode");
       return {
-        side: row.seller.length === 0 ? "seller" : "competitor",
+        side,
         section: row.section,
         rowKey: row.key,
         predicate: present.predicate,
-        subject: Object.fromEntries(Object.entries(present.subject).filter(([field]) => !["plan", "mode", "method"].includes(field))),
+        subject: {
+          ...Object.fromEntries(Object.entries(present.subject).filter(([field]) => !["plan", "mode", "method"].includes(field))),
+          ...(modes.size === 1 && known.every(({ subject }) => subject.mode) && { mode: [...modes][0] }),
+        },
       };
     });
   return { rows: result, limitations, missing };

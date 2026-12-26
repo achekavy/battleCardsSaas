@@ -1,6 +1,7 @@
 import { parseLocator, slice } from "../materials/fragments.mjs";
 import { CalculationError, recalculate } from "./calculation.mjs";
 import { fragmentProblems, inapplicable } from "./applicability.mjs";
+import { namedSubject } from "../pair/conditions.mjs";
 
 // Code verdict for every address of a draft, re-derived from the bases on the
 // release date: foreign, disputed, stale, unsupported or supported. Notes are
@@ -47,6 +48,7 @@ function ownsMaterial(draft, materialKey) {
 //   evidence: Map addressKey → evidenceIds chosen for the link,
 //   texts: Map addressKey(materialKey, base locator) → field text,
 //   otherNames?: names of registry products outside the pair,
+//   planNames?: Map plan ID → name, when facts carry plan IDs; `plans` are names,
 // }
 export function verifyEvidence(draft, bases) {
   const calculations = new Map(draft.calculations.map((calculation) => [calculation.key, calculation]));
@@ -68,7 +70,7 @@ export function verifyEvidence(draft, bases) {
       if (ended) flag(...ended);
       const reason = inapplicable(version.fact, bases.context);
       if (reason) flag("unsupported", `inapplicable_${reason}`);
-      facts.push({ ...version.fact, versionId, productId: version.productId });
+      facts.push({ ...version.fact, subject: namedSubject(version.fact.subject, bases.planNames), versionId, productId: version.productId });
     }
 
     const events = [];

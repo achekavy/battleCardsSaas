@@ -51,9 +51,12 @@ export async function loadSourceHistory(client, { versionIds = [], eventIds = []
 }
 
 function lastConfirmation(history, basis, url, limit) {
-  const known = history.filter((row) => row.basis === basis && Date.parse(row.at) < limit && Date.parse(row.recordedAt) < limit);
+  // The published text was checked against this URL. Evidence elsewhere can
+  // strengthen the fact without replacing or refreshing the selected source.
+  const known = history.filter((row) => row.basis === basis && row.url === url
+    && Date.parse(row.at) < limit && Date.parse(row.recordedAt) < limit);
   const strength = Math.max(0, ...known.map((row) => row.strength ?? 0));
-  const fits = known.filter((row) => row.url === url && (row.strength ?? 0) === strength);
+  const fits = known.filter((row) => (row.strength ?? 0) === strength);
   return fits.length ? Math.max(...fits.map(({ at }) => Date.parse(at))) : null;
 }
 

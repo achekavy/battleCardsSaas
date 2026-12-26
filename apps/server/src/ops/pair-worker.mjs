@@ -3,8 +3,19 @@ import { runComparisons } from "../pair/run.mjs";
 import { finishJob, renewClaim } from "./jobs.mjs";
 import { claimRebuild, readRebuildJob, withRebuildLease } from "./rebuild.mjs";
 
-export async function processPairJob(deps, { call, makeCall, questionBudget, now = () => new Date() } = {}) {
-  const claim = await claimRebuild(deps.ops, { now: now() });
+// The inputs moved while we were building: read them again. Stages saved for the
+// same inputs are reused, so another round does not pay twice.
+const RACES = new Set(["inputs_changed", "release_changed", "40001"]);
+
+// What a job asks of one pair: exact places of its materials and topics to reconsider.
+function rebuildOf(job, key) {
+  const targets = job.targets.filter(({ materialKey }) => materialKey === `doc:${key}` || materialKey.startsWith(`${key}.`));
+  const reconsider = job.reconsider.filter(({ competitorKey }) => competitorKey === key).map(({ topic, feature }) => ({ topic, ...(feature && { feature }) }));
+  return { targets, reconsider };
+}
+
+export async function processPairJob(deps, { call, makeCall, questionBudget, now = () => new Date(), leaseMs = 120_000 } = {}) {
+  const claim = await claimRebuild(deps.ops, { now: now(), leaseMs });
   if (!claim) return { state: "idle" };
   const job = readRebuildJob(claim);
   const competitors = await withWorkspace(deps.ws, job.workspaceId, async (client) => {
@@ -20,30 +31,45 @@ export async function processPairJob(deps, { call, makeCall, questionBudget, now
       else if (materialKey.includes(".")) selected.add(materialKey.split(".")[0]);
     }
     return rows.filter(({ key }) => brief || selected.has(key))
-      .map(({ key, product_id: productId }) => ({ competitor: { key, kind: "product", productId } }));
+      .map(({ key, product_id: productId }) => ({ competitor: { key, kind: "product", productId }, rebuild: rebuildOf(job, key) }));
   });
   try {
-    const result = competitors.length ? await runComparisons(deps, job.workspaceId, competitors, {
+    const run = () => runComparisons(deps, job.workspaceId, competitors, {
       operationKey: claim.id, call: call ?? makeCall?.(job.workspaceId, claim.id), changeIds: job.changeIds, questionBudget, now,
-      beforeCall: async ({ stageKey, phase }) => {
-        if (!await renewClaim(deps.ops, claim, { now: now(), leaseMs: 120_000 })) {
+      beforeCall: async () => {
+        if (!await renewClaim(deps.ops, claim, { now: now(), leaseMs })) {
           throw Object.assign(new Error("rebuild_lease_lost"), { code: "rebuild_lease_lost" });
         }
-        // If a provider call was sent and no saved stage proves the outcome,
-        // a reclaimed worker must not pay for that call a second time.
-        const attempt = `${stageKey}:${phase}`;
-        const { rowCount } = await deps.ops.query(`
-          UPDATE ops.job SET result = COALESCE(result, '{}'::jsonb) ||
-            jsonb_build_object('callStarts', COALESCE(result->'callStarts', '[]'::jsonb) || to_jsonb($3::text))
-          WHERE id = $1 AND attempts = $2 AND status = 'running' AND lease_until > $4
-            AND NOT (COALESCE(result->'callStarts', '[]'::jsonb) ? $3)
-        `, [claim.id, claim.attempts, attempt, now()]);
-        if (!rowCount) throw Object.assign(new Error("usage_unknown"), { code: "usage_unknown" });
       },
       publish: (work) => withRebuildLease(deps.ops, claim, work, now),
-    }) : {};
-    const finished = await finishJob(deps.ops, claim, { status: "done", result: { releaseN: result.release?.n ?? null }, now: now() });
-    return { state: finished ? "done" : "lost", jobId: claim.id, releaseN: result.release?.n ?? null };
+    });
+    let result = {};
+    for (let round = 1; competitors.length; round += 1) {
+      try {
+        result = await run();
+        break;
+      } catch (error) {
+        if (!RACES.has(error.code) || round === 3) throw error;
+      }
+    }
+    if (result.questionsPending) {
+      // Keep this exact operation recoverable after publication. The other
+      // queued job for the same workspace retains its slot and its inputs.
+      const at = now();
+      const { rowCount } = await deps.ops.query(`
+        UPDATE ops.job SET lease_until = $4::timestamptz + interval '1 minute'
+        WHERE id = $1 AND attempts = $2 AND status = 'running' AND lease_until > $3
+      `, [claim.id, claim.attempts, at, at]);
+      return { state: rowCount ? "deferred" : "lost", jobId: claim.id, code: "questions_pending", releaseN: result.release?.n ?? null };
+    }
+    // A released pair that could not be proven again keeps its last edition: the job
+    // reports the places that must not be shown until a later rebuild succeeds.
+    const failed = Boolean(result.unproven?.length);
+    const finished = await finishJob(deps.ops, claim, {
+      status: failed ? "failed" : "done", ...(failed && { error: "unproven" }),
+      result: { releaseN: result.release?.n ?? null, ...(failed && { unsafe: job.unsafe, unproven: result.unproven }) }, now: now(),
+    });
+    return { state: !finished ? "lost" : failed ? "failed" : "done", jobId: claim.id, releaseN: result.release?.n ?? null, ...(failed && { code: "unproven" }) };
   } catch (error) {
     const code = typeof error.code === "string" && /^[a-z][a-z_]+$/.test(error.code) ? error.code : "pair_failed";
     const finished = await finishJob(deps.ops, claim, { status: "failed", error: code, result: { unsafe: job.unsafe }, now: now() });

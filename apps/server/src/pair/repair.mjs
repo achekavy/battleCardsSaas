@@ -4,7 +4,16 @@
 // takes their place, and the remainder is checked again as a separate draft.
 
 const BUDGET_CODES = new Set(["budget_exceeded", "usage_unknown"]);
+// Slips of the answer itself: the one repair may fix them. A broken connection,
+// a refusal or foreign text is not among them.
+const CONTENT_CODES = new Set([
+  "schema_error", "invalid_json", "wrong_section", "wrong_side", "support_outside_rows", "too_many_cards",
+  "card_without_sources", "unknown_situation", "no_sources", "ambiguous_evidence", "version_without_evidence",
+  "empty_field", "empty_part", "card_format",
+]);
 const UNPROVEN_REASON = "The claim could not be proven against the current sources.";
+
+export const isPairContentError = (error) => CONTENT_CODES.has(error.code) || error.name === "ModelResponseError";
 
 // A pass is trusted only when it agrees with its own parts and names this draft.
 export function passed(result, draft) {
@@ -33,13 +42,13 @@ function failingMaterials(draft, verification) {
 // Errors handed to the repair build: addresses and codes only.
 export function repairErrors(verification) {
   return {
-    theses: verification.theses.filter(({ verdict }) => verdict !== "supported").map(({ materialKey, locator, verdict, note }) => ({ materialKey, locator, verdict, ...(note ? { note } : {}) })),
+    theses: verification.theses.filter(({ verdict }) => verdict !== "supported").map(({ materialKey, locator, verdict, note }) => ({ materialKey, locator, verdict, ...(note ? { problem: note } : {}) })),
     formatErrors: [...verification.formatErrors],
   };
 }
 
 // Remove every card that failed and, if the document failed, the document with
-// the summary card that rests on it. Removed cards become explained gaps. The
+// every card that rests on it. Removed cards become explained gaps. The
 // remainder is a separate draft (new draftId) and is never "ready": a removed
 // situation leaves an unproven answer. `failing` lists keys that stay unresolved
 // (a failed brief cannot be cut into parts).
@@ -47,7 +56,7 @@ export function stripUnproven(draft, verification) {
   const failing = failingMaterials(draft, verification);
   const documentKey = draft.competitorKey ? `doc:${draft.competitorKey}` : null;
   const documentFailed = Boolean(documentKey && failing.has(documentKey));
-  const removed = (draft.cards ?? []).filter((card) => failing.has(card.id) || (documentFailed && card.topic === "summary"));
+  const removed = (draft.cards ?? []).filter((card) => failing.has(card.id) || documentFailed);
   const removedIds = new Set(removed.map(({ id }) => id));
   const gone = (materialKey) => removedIds.has(materialKey) || (documentFailed && materialKey === documentKey);
   const remainder = {
@@ -79,7 +88,9 @@ export async function buildVerified({ build, verify, recheck }) {
       return { value: await run() };
     } catch (error) {
       if (BUDGET_CODES.has(error.code)) return { failure: "budget", code: error.code };
-      return { failure: "technical", code: error.code ?? "call_failed" };
+      if (error.code === "foreign_text") return { failure: "foreign", code: error.code };
+      if (isPairContentError(error)) return { failure: "unproven", code: error.code ?? "schema_error", where: error.key ?? error.where ?? error.card ?? error.path };
+      return { failure: "technical", code: error.code ?? "call_failed", cause: error };
     }
   };
   // verify reports a failed call (budget included) as `technical` instead of throwing.
@@ -90,14 +101,22 @@ export async function buildVerified({ build, verify, recheck }) {
   };
 
   let built = await attempt(() => build({ errors: null }));
-  if (built.failure) return { ok: false, failure: built.failure, code: built.code };
-  let checked = await attempt(() => verify(built.value));
-  if (checked.failure) return { ok: false, failure: checked.failure, code: checked.code };
-  if (stop(checked.value)) return stop(checked.value);
-  if (passed(checked.value.result, built.value.draft)) return { ok: true, candidate: built.value, verification: checked.value.result, repairs: 0 };
+  if (built.failure && built.failure !== "unproven") return { ok: false, failure: built.failure, code: built.code, ...(built.cause && { cause: built.cause }) };
+  let checked;
+  let first;
+  if (built.failure) {
+    // The answer could not even be assembled: name the slip, there is no draft yet.
+    first = { theses: [], formatErrors: [`${built.code}${built.where ? ` ${built.where}` : ""}`] };
+    built = {};
+  } else {
+    checked = await attempt(() => verify(built.value));
+    if (checked.failure) return { ok: false, failure: checked.failure, code: checked.code };
+    if (stop(checked.value)) return stop(checked.value);
+    if (passed(checked.value.result, built.value.draft)) return { ok: true, candidate: built.value, verification: checked.value.result, repairs: 0 };
+    first = checked.value.result;
+  }
 
   // The only repair.
-  const first = checked.value.result;
   built = await attempt(() => build({ errors: repairErrors(first), previous: built.value }));
   if (built.failure) return { ok: false, failure: built.failure, code: built.code, verification: first };
   checked = await attempt(() => verify(built.value));

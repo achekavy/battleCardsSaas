@@ -66,7 +66,12 @@ export function makeQuestion({
     ...describe(conditionLabels, labels.conditions ?? {}),
   ];
   const request = actualAsk === defaultAsk ? "" : askSuffix[actualAsk];
-  const text = `${entry.question}${request}${scope.length ? ` For ${scope.join(", ")}.` : ""}`;
+  const automaticCompany = predicate === "integration.action" && actualAsk === "plans"
+    && subject.object === "company" && subject.action === "create-in" && subject.mode === "automatic"
+    && labels.subject?.system && Object.keys(subject).length === 4 && Object.keys(conditions).length === 0;
+  const text = automaticCompany
+    ? `On which plans can a company be created automatically in ${labels.subject.system}?`
+    : `${entry.question}${request}${scope.length ? ` For ${scope.join(", ")}.` : ""}`;
   const key = identityKey(productId, predicate, subject, conditions);
 
   return {

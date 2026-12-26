@@ -34,7 +34,8 @@ test("rows compare the same subject and keep different actions, modes and method
   // The missing side becomes a precise missing condition, not an absence.
   assert.deepEqual(result.missing.find(({ rowKey }) => rowKey === "hubspot/company/create-in"), {
     side: "seller", section: 4, rowKey: "hubspot/company/create-in", predicate: "integration.action",
-    subject: { system: "hubspot", object: "company", action: "create-in" },
+    // The proven side acts automatically, so the question asks about the same way of acting.
+    subject: { system: "hubspot", object: "company", action: "create-in", mode: "automatic" },
   });
   // The only proven absence on the seller side is the free plan, from a direct quote.
   assert.deepEqual(result.rows.filter(({ notes }) => notes.includes("seller_excluded")).map(({ section, key }) => [section, key]), [[2, "plan.free"]]);

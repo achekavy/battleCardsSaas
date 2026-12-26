@@ -1,14 +1,37 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { withTransaction } from "../db/pool.mjs";
 import { withWorkspace } from "../db/workspace.mjs";
 import { PublicQuestionError } from "../intake/questions.mjs";
 import { ComparisonError } from "../materials/context.mjs";
 import { loadMaterialStage } from "../materials/versions.mjs";
 import { queuePublicQuestion } from "../ops/questions.mjs";
+import { enqueueRebuild } from "../ops/rebuild.mjs";
+
+// A public change may already have been dispatched before this private gap
+// linked the question. Reconsider precisely this pair once for that answer.
+async function reconsiderAnsweredQuestion({ kb, ops }, workspaceId, gap, questionId, now) {
+  const { rows: [change] } = await kb.query(`
+    SELECT f.id FROM kb.question q
+    JOIN kb.claim c ON c.product_id = q.product_id AND c.section = q.section
+      AND (q.predicate IS NULL OR c.predicate = q.predicate)
+      AND c.subject @> q.subject AND c.conditions @> q.conditions
+    JOIN kb.claim_version v ON v.claim_id = c.id AND v.status = 'active'
+    JOIN kb.fact_change f ON f.claim_id = c.id AND f.new_version_id = v.id
+    WHERE q.id = $1 AND q.status = 'answered'
+    ORDER BY f.detected_at DESC, f.id LIMIT 1
+  `, [questionId]);
+  if (!change) return;
+  const requestKey = createHash("sha256").update(JSON.stringify([gap.gapId, questionId, change.id])).digest("hex");
+  await withTransaction(ops, (client) => enqueueRebuild(client, {
+    workspaceId, changeIds: [change.id], targets: [], unsafe: [],
+    reconsider: [{ competitorKey: gap.competitorKey, topic: gap.topic, ...(gap.feature && { feature: gap.feature }) }],
+  }, { now, requestKey }));
+}
 
 // Save the private intent first. If starting public work fails, the saved
 // stage and gap still carry their local keys for the next delivery.
 export async function submitPairGaps({ ws, kb, ops }, workspaceId, stageKey, options) {
-  const { budget, now = new Date(), onEarlyAnswer } = options;
+  const { budget, now = new Date() } = options;
   const gaps = await withWorkspace(ws, workspaceId, async (client) => {
     const stage = await loadMaterialStage(client, workspaceId, stageKey);
     if (!stage?.verification?.pass) throw new ComparisonError("version_unavailable");
@@ -40,13 +63,15 @@ export async function submitPairGaps({ ws, kb, ops }, workspaceId, stageKey, opt
         RETURNING id
       `, [workspaceId, randomUUID(), pair.id, gap.topic, gap.feature ?? null,
         reasonCode, gap.reason, situationKey, requests.map(({ key }) => key), now]);
-      result.push({ gapId: row.id, requests });
+      result.push({ gapId: row.id, requests, competitorKey: draft.competitorKey, topic: gap.topic, feature: gap.feature });
     }
     return result;
   });
   const attached = [];
-  if (!budget) return attached;
-  for (const { gapId, requests } of gaps) {
+  const gapIds = gaps.map(({ gapId }) => gapId);
+  if (!budget) return { gapIds, attached };
+  for (const gap of gaps) {
+    const { gapId, requests } = gap;
     for (const question of requests) {
       let questionId;
       try {
@@ -56,11 +81,12 @@ export async function submitPairGaps({ ws, kb, ops }, workspaceId, stageKey, opt
         attached.push({ gapId, rejected: error.code });
         continue;
       }
-      const linked = await withWorkspace(ws, workspaceId, async (client) => {
+      const open = await withWorkspace(ws, workspaceId, async (client) => {
         const { rowCount } = await client.query(`
-          UPDATE ws.topic_gap SET question_ids = array_append(question_ids, $3)
+          UPDATE ws.topic_gap SET question_ids = CASE WHEN question_ids @> ARRAY[$3]::text[]
+            THEN question_ids ELSE array_append(question_ids, $3) END
           WHERE workspace_id = $1 AND id = $2 AND resolved_at IS NULL
-            AND NOT question_ids @> ARRAY[$3]::text[] RETURNING id
+          RETURNING id
         `, [workspaceId, gapId, questionId]);
         if (!rowCount) return false;
         await client.query(`
@@ -69,10 +95,9 @@ export async function submitPairGaps({ ws, kb, ops }, workspaceId, stageKey, opt
         `, [workspaceId, questionId, gapId, question.key]);
         return true;
       });
-      const { rows: [status] } = await kb.query("SELECT status FROM kb.question WHERE id = $1", [questionId]);
-      if (linked && status?.status === "answered") await onEarlyAnswer?.({ workspaceId, gapId, questionId });
+      if (open) await reconsiderAnsweredQuestion({ kb, ops }, workspaceId, gap, questionId, now);
       attached.push({ gapId, questionId });
     }
   }
-  return attached;
+  return { gapIds, attached };
 }

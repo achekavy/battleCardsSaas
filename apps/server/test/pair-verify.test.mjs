@@ -4,6 +4,7 @@ import { factsOf } from "../src/pair/conditions.mjs";
 import { validateModelResponse } from "../src/pair/model-schemas.mjs";
 import { addressKey, verifyEvidence } from "../src/verify/evidence.mjs";
 import { verifyDraft } from "../src/verify/verify.mjs";
+import { verifyInput } from "../src/verify/meaning.mjs";
 import { fixtureSnapshot, loadPairFixtures } from "./helpers/pair.mjs";
 
 const { profiles, expected } = loadPairFixtures();
@@ -75,6 +76,29 @@ function verifier({ calls, edit } = {}) {
 
 const run = (env, call) => verifyDraft({ draft: env.draft, texts: env.texts, bases: env.bases, call });
 const review = (reviews, locator) => reviews.find((entry) => entry.locator === locator);
+
+test("verification reads exactly the citations selected for each claim or event", () => {
+  const env = setup();
+  const say = addressKey(CARD, "say");
+  const doc = addressKey(DOC, "s2.row:summary:shortlist");
+  const proof = env.bases.versions.get("v:a.crm.scale").fact.evidence[0];
+  env.bases.versions.get("v:a.crm.scale").fact = {
+    ...env.bases.versions.get("v:a.crm.scale").fact,
+    evidence: [proof, { evidenceId: "alternate", quote: "Other quote about the same fact." }],
+  };
+  env.bases.evidence.set(say, ["alternate"]);
+  env.bases.events.set("story", { kind: "switched", customer: "Northwind", participants: [], evidenceIds: ["case-one", "case-two"] });
+  env.bases.eventEvidence = new Map([["case-one", "The source we used."], ["case-two", "An unused part of the history."]]);
+  env.draft.theses.find(({ materialKey }) => materialKey === DOC).eventIds = ["story"];
+  env.bases.evidence.set(doc, [proof.evidenceId, "case-one"]);
+  const { input, supports } = verifyInput({ ...env, lead: { task: "Send companies to our CRM" } });
+  const quotes = (keys) => keys.flatMap((key) => input.supports.find((item) => item.key === key).quotes);
+  const support = (locator) => input.text.find((item) => item.locator === locator).links[0].supportKeys;
+  assert.deepEqual(quotes(support("say")), ["Other quote about the same fact."]);
+  assert.deepEqual(quotes(support("s2.row:summary:shortlist")), [proof.quote, "The source we used."]);
+  assert.deepEqual([...supports.get(support("say")[0]).addresses], [say]);
+  assert.deepEqual(input.lead, { task: "Send companies to our CRM" });
+});
 
 test("all new text goes to a separate verify request and a clean draft passes", async () => {
   const env = setup();

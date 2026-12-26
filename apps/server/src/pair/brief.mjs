@@ -1,8 +1,9 @@
+import { listQuestions } from "../catalog/catalog.mjs";
 import { validatePairContract } from "../contracts/pair.mjs";
 import { validateModelResponse } from "./model-schemas.mjs";
 import { escapeMarkdown } from "../materials/fragments.mjs";
 import { linkField } from "../materials/links.mjs";
-import { factsOf, rowKey } from "./conditions.mjs";
+import { factsOf, namedSubject, rowKey } from "./conditions.mjs";
 
 // One seller brief per workspace, built from the seller snapshot only: no
 // competitor, market of a pair or sales manager text ever enters its input.
@@ -61,7 +62,8 @@ export function briefRows(snapshot) {
 // current.considered lists every row offered before, written or not, so a row the
 // model left out is not offered again until its bases change. A written row whose
 // links rest on a version or event that left the snapshot is written again too.
-export function planBriefUpdate(current, rows) {
+// `required` versions belong to rows a pair needs: they are offered again once.
+export function planBriefUpdate(current, rows, required = []) {
   if (!current) return { changed: rows.map(({ locator }) => locator), removed: [] };
   const signature = (row) => row.versionIds.join(" ");
   const before = new Map((current.considered ?? current.rows).map((row) => [row.locator, signature(row)]));
@@ -70,14 +72,21 @@ export function planBriefUpdate(current, rows) {
   const stale = new Set(current.rows
     .filter(({ links }) => links.some(({ claimVersionIds, eventIds = [] }) => [...claimVersionIds, ...eventIds].some((id) => !present.has(id))))
     .map(({ locator }) => locator));
-  const changed = rows.filter((row) => before.get(row.locator) !== after.get(row.locator) || stale.has(row.locator)).map(({ locator }) => locator);
+  const changed = rows.filter((row) => before.get(row.locator) !== after.get(row.locator) || stale.has(row.locator)
+    || row.versionIds.some((id) => required.includes(id))).map(({ locator }) => locator);
   const removed = [...before.keys()].filter((locator) => !after.has(locator));
   return { changed, removed };
 }
 
+// The checklist and everything the collector has already looked for are public
+// knowledge. A narrower question nobody has looked into yet was just asked by some
+// workspace: the others must not learn about it.
+const CHECKLIST = new Set(listQuestions().map(({ question }) => question));
+const isPublicGap = ({ kind, text }) => kind !== "unchecked" || CHECKLIST.has(text);
+
 // Model input for the requested rows. Returns the input, the keys the model may
 // use and the context for links. Events of the seller are supports of section 8.
-export function briefInput(snapshot, locators) {
+export function briefInput(snapshot, locators, planNames) {
   const all = briefRows(snapshot);
   const wanted = new Set(locators ?? all.map(({ locator }) => locator));
   const rows = all.filter(({ locator }) => wanted.has(locator) && locator !== EVENTS_ROW);
@@ -91,7 +100,7 @@ export function briefInput(snapshot, locators) {
       return {
         key,
         predicate: fact.predicate,
-        subject: fact.subject,
+        subject: namedSubject(fact.subject, planNames),
         conditions: fact.conditions,
         value: fact.value,
         vendorWording: fact.vendorWording,
@@ -109,7 +118,7 @@ export function briefInput(snapshot, locators) {
   // Open public questions of the snapshot are the only missing conditions the model may cite.
   // A partial update only reconsiders the sections of the changed rows.
   const sectionsInScope = new Set(locators ? all.filter(({ locator }) => wanted.has(locator)).map(({ section }) => section) : [1, 2, 3, 4, 5, 6, 7, 8]);
-  const conditions = snapshot.sections.filter(({ n }) => sectionsInScope.has(n)).flatMap(({ n, gaps }) => gaps.map((gap, index) => ({ key: `q${n}.${index + 1}`, section: n, text: gap.text, questionId: gap.questionId })));
+  const conditions = snapshot.sections.filter(({ n }) => sectionsInScope.has(n)).flatMap(({ n, gaps }) => gaps.filter(isPublicGap).map((gap, index) => ({ key: `q${n}.${index + 1}`, section: n, text: gap.text, questionId: gap.questionId })));
   const input = {
     stage: "brief",
     product: { name: snapshot.name, vendor: snapshot.vendor.name },
@@ -159,14 +168,14 @@ function sectionMarkdown(section, rows, gaps) {
 
 // snapshot: ProfileSnapshot of the seller. current: { rows, gaps, considered } of
 // the workspace's own brief, if any. call: ({ stage, input, allowed }) → model value.
-export async function buildBrief({ snapshot, sellerProductId, current, call, draftId, workspaceId }) {
+export async function buildBrief({ snapshot, sellerProductId, current, call, draftId, workspaceId, planNames, required }) {
   if (snapshot?.productId !== sellerProductId) throw new BriefError("foreign_product");
   const rows = briefRows(snapshot);
-  const plan = planBriefUpdate(current, rows);
+  const plan = planBriefUpdate(current, rows, required);
   if (current && plan.changed.length === 0 && plan.removed.length === 0) return { unchanged: true };
 
   // Only removed rows: nothing to write, no call.
-  const { input, allowed, context, conditions, sectionsInScope } = briefInput(snapshot, current ? plan.changed : undefined);
+  const { input, allowed, context, conditions, sectionsInScope } = briefInput(snapshot, current ? plan.changed : undefined, planNames);
   const value = plan.changed.length > 0 ? await call({ stage: "brief", input, allowed }) : { rows: [], gaps: [] };
   validateModelResponse("brief", value, allowed);
 

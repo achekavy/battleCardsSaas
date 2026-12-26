@@ -78,7 +78,7 @@ test("one repair fixes the text and passes", async () => {
   assert.equal(outcome.repairs, 1);
   assert.equal(outcome.candidate.tag, "repaired");
   assert.equal(builds[0].errors, null);
-  assert.deepEqual(builds[1].errors.theses, [{ materialKey: "rival.price.volume", locator: "say", verdict: "unsupported", note: "meaning" }]);
+  assert.deepEqual(builds[1].errors.theses, [{ materialKey: "rival.price.volume", locator: "say", verdict: "unsupported", problem: "meaning" }]);
 });
 
 test("a second content failure strips the unproven card, keeps the rest unchanged and checks the remainder", async () => {
@@ -123,12 +123,10 @@ test("a second failure found only by the meaning check never goes out through th
   const outcome = await buildVerified({
     build: async () => candidate(),
     verify: async () => meaningOnly,
-    recheck: async (remainder) => ({ result: { draftId: remainder.draftId, pass: true, formatErrors: [], theses: [] } }),
+    recheck: async () => assert.fail("a rejected document leaves no supported cards to recheck"),
   });
-  assert.equal(outcome.ok, true);
-  assert.deepEqual(outcome.removed, ["rival.summary.shortlist", "rival.feature.ads"]);
-  assert.equal(outcome.documentRemoved, true);
-  assert.deepEqual(outcome.candidate.draft.cards.map(({ id }) => id), ["rival.price.volume"]);
+  assert.deepEqual([outcome.ok, outcome.failure], [false, "unproven"]);
+  assert.deepEqual(outcome.removed, ["rival.summary.shortlist", "rival.price.volume", "rival.feature.ads"]);
 
   // An error that names no material cannot be cut out: the same text is not rechecked into a pass.
   const unaddressed = await buildVerified({
@@ -164,12 +162,12 @@ test("a pass is trusted only when it agrees with its parts and names the draft",
   assert.ok(!lying.candidate.draft.cards.some(({ id }) => id === "rival.price.volume"));
 });
 
-test("a failed document takes the summary with it", () => {
+test("a failed document takes every card that was built from it", () => {
   const { remainder, removed, documentRemoved } = stripUnproven(candidate().draft, verdict(["doc:rival"]).result);
   assert.equal(documentRemoved, true);
   assert.ok(!("document" in remainder));
-  assert.deepEqual(removed, ["rival.summary.shortlist"]);
-  assert.deepEqual(remainder.cards.map(({ id }) => id), ["rival.price.volume", "rival.feature.ads"]);
+  assert.deepEqual(removed, ["rival.summary.shortlist", "rival.price.volume", "rival.feature.ads"]);
+  assert.deepEqual(remainder.cards, []);
 });
 
 test("no budget, a technical failure and a foreign verdict never repair", async () => {

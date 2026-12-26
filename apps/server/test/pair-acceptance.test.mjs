@@ -7,6 +7,7 @@ import { dispatchChange } from "../src/ops/dispatch.mjs";
 import { processPairJob } from "../src/ops/pair-worker.mjs";
 import { withWorkspace } from "../src/db/workspace.mjs";
 import { readRelease } from "../src/release/read.mjs";
+import { fragmentProblems } from "../src/verify/applicability.mjs";
 import { checkCardFormat } from "../src/verify/format.mjs";
 import { acceptPairBatch, buildBatch, intakePairFixtures, loadPairFixtures } from "./helpers/pair.mjs";
 import { datedNow, modelDouble, pairInput, part, smallPairWorld } from "./helpers/pair-run.mjs";
@@ -129,4 +130,38 @@ test("accepted evidence triggers a worker to add the card for a previously open 
   const { rows: [gap] } = await withWorkspace(deps.ws, "W_A", (db) =>
     db.query("SELECT resolved_at FROM ws.topic_gap WHERE topic = 'integrations'"));
   assert.ok(gap.resolved_at);
+});
+
+// False conclusions of the control situations that words alone give away. The rest
+// ("has no phone numbers", "refunds unused months") need the separate verification of
+// meaning and are checked with the real model at the acceptance.
+test("false numbers, plans, stories and names of the control situations never pass the code", () => {
+  const { profiles, scenarios } = loadPairFixtures();
+  const pair = {
+    names: { seller: "Snitcher", competitor: "Leadfeeder" }, sellerProductId: "alpha", competitorProductId: "bravo",
+    plans: new Set(["Starter", "Scale", "Pro", "Lite", "Discover", "Activate"]), otherNames: ["Lead Forensics", "TrueReveal"],
+  };
+  const sides = { a: "alpha", b: "bravo" };
+  const products = { Snitcher: "alpha", Leadfeeder: "bravo" };
+  const basesOf = ({ supports = {}, events = [] }) => ({
+    calculations: [],
+    facts: Object.values(supports).flat().map((key) => ({ ...profiles.claims[key], versionId: key, productId: sides[key[0]] })),
+    events: events.map((key) => ({ ...profiles.events[key], participants: profiles.events[key].participants.map((entry) => ({ ...entry, productId: products[entry.name] })) })),
+  });
+  for (const [key, text, problem] of [
+    ["summary:shortlist", "The Snitcher API identifies companies", "method_unsupported"],
+    ["price:free", "Lite keeps three months of visitor history", "number_unsupported"],
+    ["price:volume", "Snitcher saves €1,440 a year", "number_unsupported"],
+    ["price:volume", "Scale at $199 covers 12,000 companies", "number_unsupported"],
+    ["price:volume", "1,200 credits equal 1,200 contacts", "object_unsupported"],
+    ["support:support.staffing", "Leadfeeder replies in 1 hour", "number_unsupported"],
+    ["reputation:customer.switched", "Waylay switched from Snitcher to Leadfeeder", "story_direction"],
+    ["reputation:customer.switched", "Waylay switched from Lead Forensics", "foreign_name"],
+  ]) {
+    const situation = scenarios.situations.find((entry) => entry.key === key);
+    assert.ok(fragmentProblems(text, basesOf(situation), pair).includes(problem), `${key}: ${text}`);
+  }
+  const switched = scenarios.situations.find(({ key }) => key === "reputation:customer.switched");
+  assert.deepEqual(fragmentProblems("Waylay switched from Leadfeeder to Snitcher", basesOf(switched), pair), []);
+  assert.ok(fragmentProblems("Adacta switched from Leadfeeder to Snitcher", basesOf({ events: ["a.adacta"] }), pair).includes("story_kind"));
 });

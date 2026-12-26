@@ -47,7 +47,10 @@ function normalizeContext(input) {
 function applicableContext(context) {
   const region = context.market && lookupTerm("region", context.market);
   const customerType = context.segment && lookupTerm("customerType", context.segment);
-  return { ...context, ...(region && { region }), ...(customerType && { customerType }) };
+  return {
+    ...context, ...(region && { region }), ...(customerType && { customerType }),
+    ...(context.market && !region && { marketUnresolved: true }),
+  };
 }
 
 function matchesCurrent(expected, current) {
@@ -63,8 +66,11 @@ async function buildRequest(client, workspaceId, input) {
   if (claimedSpace !== undefined && claimedSpace !== workspaceId) throw new ComparisonError("workspace_mismatch");
   if (competitor?.kind !== "product" || !competitor.productId) throw new ComparisonError("product_pair_required");
   const { rows: [sales] } = await client.query("SELECT * FROM ws.sales_context WHERE workspace_id = $1", [workspaceId]);
-  if (!sales || (sellerProductId !== undefined && sellerProductId !== sales.seller_product_id)) throw new ComparisonError("seller_unavailable");
+  if (!sales) throw new ComparisonError("seller_unavailable");
   const seller = await canonicalProduct(client, sales.seller_product_id, asOf);
+  if (sellerProductId !== undefined && sellerProductId !== sales.seller_product_id && sellerProductId !== seller) {
+    throw new ComparisonError("seller_unavailable");
+  }
   const rival = await canonicalProduct(client, competitor.productId, asOf);
   if (seller === rival) throw new ComparisonError("same_product");
   const sellerSnapshot = await readProfileSnapshot(client, seller, asOf);
@@ -102,6 +108,9 @@ async function buildRequest(client, workspaceId, input) {
     if (rowCount !== normalized.plans.length) throw new ComparisonError("plan_unavailable");
   }
 
+  if (seller !== sales.seller_product_id) {
+    await client.query("UPDATE ws.sales_context SET seller_product_id = $2 WHERE workspace_id = $1", [workspaceId, seller]);
+  }
   const competitorId = row?.id ?? randomUUID();
   if (!row) {
     const inserted = await client.query(`
@@ -119,7 +128,9 @@ async function buildRequest(client, workspaceId, input) {
     WHERE ws.comparison.context IS DISTINCT FROM EXCLUDED.context
   `, [workspaceId, competitorId, normalized]);
   const volume = parseVolume(normalized.volume);
-  return { request, competitorId, sellerSnapshot, competitorSnapshot, context: applicableContext(normalized), volume };
+  const { rows: plans } = await client.query("SELECT id, name FROM kb.plan WHERE product_id = ANY($1::text[])", [[seller, rival]]);
+  return {
+    planNames: new Map(plans.map(({ id, name }) => [id, name])), request, competitorId, sellerSnapshot, competitorSnapshot, context: applicableContext(normalized), volume };
 }
 
 export async function prepareComparison(pool, workspaceId, input) {

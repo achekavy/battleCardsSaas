@@ -1,6 +1,6 @@
 import { escapeMarkdown } from "../materials/fragments.mjs";
 import { linkField } from "../materials/links.mjs";
-import { factsOf } from "./conditions.mjs";
+import { factsOf, namedSubject } from "./conditions.mjs";
 
 // Document of one pair. Profile sections map to document sections:
 // 1 → 1 (competitor snapshot), 2 → 5 (pricing), 3–7 → 6 (side by side, five groups),
@@ -27,16 +27,18 @@ export function rowFits(topic, offered) {
 }
 
 const fail = (code, details = {}) => Object.assign(new Error(code), { code, ...details });
-const mentionsAny = (text, names) => typeof text === "string" && names.some((name) => name && text.toLowerCase().includes(name.toLowerCase()));
+export const mentionsAny = (text, names) => typeof text === "string" && names.some((name) => name
+  && new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu").test(text));
 
 export const slugOf = (key) => key.toLowerCase().split(/[^a-z0-9-]+/).filter((part) => part && part !== "-").join(":");
 const EVENTS_ROW = "s8.row:events";
+const ASSUMPTION_ROW = "s1.row:assumption";
 
-function supportOf(basis) {
+function supportOf(basis, planNames) {
   return {
     key: basis.versionId,
     predicate: basis.predicate,
-    subject: basis.subject,
+    subject: namedSubject(basis.subject, planNames),
     conditions: basis.conditions,
     value: basis.value,
     kind: basis.kind,
@@ -69,12 +71,12 @@ export function documentInput(prepared) {
         const fact = factsById.get(basis.versionId);
         const vendorWording = mentionsAny(fact?.vendorWording, outside) ? undefined : fact?.vendorWording;
         const quotes = (fact?.evidence ?? []).map(({ quote }) => quote).filter((quote) => !mentionsAny(quote, outside));
-        return { ...supportOf(basis), key: supportKey, vendorWording, quotes };
+        return { ...supportOf(basis, prepared.planNames), key: supportKey, vendorWording, quotes };
       });
     }
     if (offered.has(key)) throw fail("row_key_collision", { key });
     offered.set(key, { section, profileSection: row.section, group, supportKeys, row });
-    return { key, section, group, seller: sides.seller, competitor: sides.competitor, notes: row.notes };
+    return { key, section, group, seller: sides.seller, competitor: sides.competitor, differences: row.notes };
   });
 
   const inputEvents = events.map((event) => {
@@ -105,13 +107,13 @@ export function documentInput(prepared) {
   const conditions = missing.map((entry, index) => {
     const key = `q${index + 1}`;
     const productId = entry.side === "seller" ? request.sellerProductId : request.competitor.productId;
-    const present = entry.row ?? rows.find((row) => row.key === entry.rowKey && row.section === entry.section);
-    const otherHasPlan = present && [...present.seller, ...present.competitor].some(({ subject }) => subject?.plan);
-    questions.set(key, { key, productId, section: entry.section, predicate: entry.predicate, subject: entry.subject, ask: otherHasPlan ? "plans" : "availability" });
+    // A capability of a product sold in several plans is only useful with its plans.
+    const byPlan = PLAN_BOUND_SECTIONS.has(entry.section) && (prepared.planCounts?.[entry.side] ?? 0) > 1;
+    questions.set(key, { key, productId, section: entry.section, predicate: entry.predicate, subject: entry.subject, ask: byPlan ? "plans" : "availability" });
     return { key, side: entry.side, section: entry.section, predicate: entry.predicate, subject: entry.subject };
   });
 
-  const write = rowsToWrite(request, offered, situations);
+  const write = rowsToWrite(prepared, offered);
 
   const input = {
     stage: "pair",
@@ -122,7 +124,7 @@ export function documentInput(prepared) {
     rows: inputRows,
     events: inputEvents,
     calculations: calculations.map(({ key, formula, result }) => ({ key, formula, result })),
-    priceLimitations: price.limitations,
+    priceLimitations: price.limitations.map((entry) => (entry.plan ? namedSubject(entry, prepared.planNames) : entry)),
     situations: situations.map(({ key, topic, feature }) => ({ key, topic, ...(feature ? { feature } : {}) })),
     conditions,
     assumptions: [...assumptions].map(([key, text]) => ({ key, text })),
@@ -153,27 +155,44 @@ export function documentInput(prepared) {
   return { input, allowed, context, offered, calculations, questions, assumptions, write };
 }
 
+const PLAN_BOUND_SECTIONS = new Set([3, 4, 7]);
 const SIDES = ["seller", "competitor", "both"];
 
 // null — the whole document is written. Otherwise the rows named by the document
 // target plus the rows that fit the targeted cards' topics: a card always rests on
 // rows checked in the same operation ("brief → document → card").
-function rowsToWrite(request, offered, situations) {
+// Reconsidered topics are written anew as a whole.
+function rowsToWrite({ request, situations, reconsider = [], previousLocators }, offered) {
   if (!request.targets) return null;
   const docKey = `doc:${request.competitor.key}`;
   const target = request.targets.find(({ materialKey }) => materialKey === docKey);
   if (target && !target.locators) return null;
   const locators = new Set();
   const rows = new Set();
-  for (const locator of target?.locators ?? []) {
+  for (const address of target?.locators ?? []) {
+    // A change points at a part of a row ("...:competitor@12-40"); the row is written as a whole.
+    const [locator] = address.split("@");
+    // The assumption is written by code every time the document is assembled.
+    if (locator === ASSUMPTION_ROW) continue;
     const side = locator.split(":").at(-1);
     const key = offered.has(locator) ? locator : SIDES.includes(side) ? locator.slice(0, -side.length - 1) : null;
-    if (!key || !offered.has(key)) throw fail("unknown_locator", { locator });
+    if (!key || !offered.has(key)) {
+      // A row whose facts are gone is no longer offered: the merge drops its old text.
+      if (previousLocators?.has(locator)) continue;
+      throw fail("unknown_locator", { locator });
+    }
     locators.add(locator);
     rows.add(key);
   }
   for (const situation of situations) {
     for (const [key, entry] of offered) if (rowFits(situation.topic, entry)) rows.add(key);
+  }
+  for (const { topic } of reconsider) {
+    for (const [key, entry] of offered) {
+      if (!rowFits(topic, entry)) continue;
+      rows.add(key);
+      locators.add(key);
+    }
   }
   return { rows, locators };
 }
@@ -219,7 +238,7 @@ export function assembleDocument(written, value, plan, prepared, cardRowKeys = n
   if (assumption) {
     lines.get(1).push(`Assumption: ${escapeMarkdown(assumption)}`);
     const jobVersions = prepared.jobs.candidates.flatMap(({ seller, competitor }) => [...seller, ...competitor]);
-    links.push({ materialKey, locator: "s1.row:assumption", claimVersionIds: [...new Set(jobVersions)].sort(), assumption });
+    links.push({ materialKey, locator: ASSUMPTION_ROW, claimVersionIds: [...new Set(jobVersions)].sort(), assumption });
   }
 
   for (const section of [1, 2, 3, 4, 5, 7, 8]) {
