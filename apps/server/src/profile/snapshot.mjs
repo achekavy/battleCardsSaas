@@ -187,7 +187,7 @@ export async function readProfileSnapshot(client, productId, asOf) {
   const conflicts = await openConflicts(client, productId, knownAt);
   const facts = await factsAt(client, productId, asOf, knownAt, conflicts, who.closedAt);
   const events = await eventsAt(client, productId, knownAt);
-  const coverage = await sectionCoverage(client, productId, { knowledgeAt: knownAt, facts, conflicts, events });
+  const coverage = await sectionCoverage(client, productId, { knowledgeAt: knownAt, identity: who, facts, conflicts, events });
   return validateProfileSnapshot({
     productId, name: who.name, formerNames: who.formerNames, vendor: who.vendor, domains: who.domains, asOf,
     sections: coverage.map(({ n, status, gaps, conflicts: open }) => ({

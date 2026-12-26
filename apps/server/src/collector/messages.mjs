@@ -65,7 +65,7 @@ function toolDelta(before, after) {
 
 export async function runCollectorMessages({
   client, task, prompt, model, maxTokens, tariff, verifyUrl,
-  runId, jobId, scope = task?.sections?.map(String) ?? (task?.mode === "identify" ? ["1"] : []),
+  runId, jobId, scope,
   questionId = task?.questionIds?.length === 1 ? task.questionIds[0] : undefined,
   now = () => new Date(), createCallId = randomUUID, signal,
   onCallStart = async () => {}, onUsage = async () => {}, onUnknownUsage = async () => {},
@@ -88,7 +88,15 @@ export async function runCollectorMessages({
   const recheck = task.mode === "recheck";
   const budget = { ...task.budget, ...(recheck && { maxSearches: 0 }) };
   const used = { searches: 0, fetches: 0 };
-  const log = createReadLog({ verifyUrl, allowedUrls: recheck ? task.sources.map(({ url }) => url) : undefined, scope, questionId });
+  const readSections = task.mode === "identify" ? [1] : [
+    ...(task.sections ?? []),
+    ...(prompt.input.questions ?? []).map(({ section }) => section),
+    ...(recheck ? prompt.input.claims ?? [] : []).map(({ section }) => section),
+  ];
+  const log = createReadLog({
+    verifyUrl, allowedUrls: recheck ? task.sources.map(({ url }) => url) : undefined,
+    scope: scope ?? [...new Set(readSections.map(String))], questionId,
+  });
   const conversation = [{ role: "user", content: JSON.stringify(prompt.input) }];
   const request = {
     model,

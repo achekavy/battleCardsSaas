@@ -13,18 +13,15 @@ function time(value) {
   return value instanceof Date ? value.getTime() : Date.parse(value);
 }
 
-// Limited answers: a proven exclusion, a quote-only price, an attributed claim or a stated limitation.
-// For identity facts the vendor is the primary source about itself: its own statement answers the question.
-// Positioning and other marketing stay attributed claims.
-const identityPredicates = new Set([
-  "product.vendor", "product.name", "product.former_name", "product.domain", "product.module", "product.status",
-  "product.successor", "product.market", "product.buyer", "product.job",
-]);
-
-function limited(fact) {
+function limited(fact, identity) {
+  // A matching registry entry establishes the supplier and current product name.
+  // Target buyers, jobs and markets still describe the vendor's positioning.
+  const registryName = fact.predicate === "product.vendor" ? identity?.vendor.name
+    : fact.predicate === "product.name" ? identity?.name : undefined;
+  const registeredName = fact.kind === "vendor_claim" && fact.value.type === "text" && fact.value.text === registryName;
   return fact.value.type === "closed_price"
     || (fact.value.type === "availability" && fact.value.state !== "yes")
-    || (fact.kind !== "rule" && !(fact.kind === "vendor_claim" && identityPredicates.has(fact.predicate)))
+    || (fact.kind !== "rule" && !registeredName)
     || Boolean(fact.limitations);
 }
 
@@ -34,7 +31,7 @@ function byOrder(left, right) {
 
 // Per section: the five counters, the gaps and the conflicts of a product's questions at a moment.
 // facts and conflicts are what the snapshot selected for that date; events feed section 9.
-export async function sectionCoverage(db, productId, { knowledgeAt, facts = [], conflicts = [], events = [] }) {
+export async function sectionCoverage(db, productId, { knowledgeAt, identity, facts = [], conflicts = [], events = [] }) {
   const known = new Date(knowledgeAt).toISOString();
   const { rows: questions } = await db.query(`
     SELECT id, section, predicate, subject, conditions, text, ask, created_at FROM kb.question
@@ -82,7 +79,7 @@ export async function sectionCoverage(db, productId, { knowledgeAt, facts = [], 
       section.status.gaps += 1;
       section.gaps.push({ questionId: question.id, text: last.text, kind: last.kind, checked: [...last.checked].sort() });
     } else if (fact) {
-      section.status[limited(fact) ? "limited" : "answered"] += 1;
+      section.status[limited(fact, identity) ? "limited" : "answered"] += 1;
     } else if (eventKinds.has(question.predicate)) {
       section.status.answered += 1;
     } else if (last?.status === "not_applicable") {
