@@ -7,7 +7,8 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "profile": "node src/cli/profile.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
