@@ -26,22 +26,17 @@ function cutoff(asOf) {
   return limit;
 }
 
-// Same order as the profile intake (versions.mjs): advertising or an opinion keeps its
-// reading with a stronger version but does not confirm it again.
-const STRENGTH = "CASE %s WHEN 'rule' THEN 3 WHEN 'vendor_claim' THEN 2 ELSE 1 END";
-
-// Confirmations of claim versions (observations at least as strong as the version) and
-// of customer stories (the successful attempt that linked the story to its evidence),
-// each with its URL, reading time and record time.
+// Keep the strength of each historical reading: promoting a version today
+// must not retroactively disqualify the proof from yesterday's release.
 export async function loadSourceHistory(client, { versionIds = [], eventIds = [] }) {
   const { rows: versions } = await client.query(`
     SELECT o.version_id AS basis, o.evidence_id AS "evidenceId", s.url, e.material_type AS "materialType",
-      o.observed_at AS at, o.recorded_at AS "recordedAt"
+      o.observed_at AS at, o.recorded_at AS "recordedAt",
+      CASE o.kind WHEN 'rule' THEN 3 WHEN 'vendor_claim' THEN 2 ELSE 1 END AS strength
     FROM kb.observation o
-    JOIN kb.claim_version v ON v.id = o.version_id
     JOIN kb.evidence e ON e.id = o.evidence_id
     JOIN kb.source s ON s.id = e.source_id
-    WHERE o.version_id = ANY($1::text[]) AND ${STRENGTH.replace("%s", "o.kind")} >= ${STRENGTH.replace("%s", "v.kind")}
+    WHERE o.version_id = ANY($1::text[])
   `, [versionIds]);
   const { rows: events } = await client.query(`
     SELECT ee.event_id AS basis, ee.evidence_id AS "evidenceId", s.url, e.material_type AS "materialType",
@@ -56,14 +51,10 @@ export async function loadSourceHistory(client, { versionIds = [], eventIds = []
 }
 
 function lastConfirmation(history, basis, url, limit) {
-  let last = null;
-  for (const row of history) {
-    if (row.basis !== basis || row.url !== url) continue;
-    const at = Date.parse(row.at);
-    if (at >= limit || Date.parse(row.recordedAt) >= limit) continue;
-    if (last === null || at > last) last = at;
-  }
-  return last;
+  const known = history.filter((row) => row.basis === basis && Date.parse(row.at) < limit && Date.parse(row.recordedAt) < limit);
+  const strength = Math.max(0, ...known.map((row) => row.strength ?? 0));
+  const fits = known.filter((row) => row.url === url && (row.strength ?? 0) === strength);
+  return fits.length ? Math.max(...fits.map(({ at }) => Date.parse(at))) : null;
 }
 
 // links: ThesisLink[] of one material; chosen: [{ materialKey, locator, evidenceIds }];

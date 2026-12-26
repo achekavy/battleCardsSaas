@@ -130,7 +130,8 @@ test("the history loader reads real observations of the profile intake", async (
   // Workspace code reads the history under its own role.
   await pools.migration.query("INSERT INTO ws.workspace (id, workspace_id, kind, name) VALUES ('W_A', 'W_A', 'company', 'A')");
   const loaded = await withWorkspace(pools.ws_worker, "W_A", (client) => loadSourceHistory(client, { versionIds: [ids.USD, ids.EUR] }));
-  assert.equal(loaded.filter(({ basis }) => basis === ids.USD).length, 2);
+  assert.equal(loaded.filter(({ basis, strength }) => basis === ids.USD && strength === 3).length, 2);
+  assert.equal(loaded.filter(({ basis, strength }) => basis === ids.USD && strength === 2).length, 1);
   assert.equal(loaded.filter(({ basis }) => basis === ids.EUR).length, 1);
 
   const evidenceOf = (versionId) => loaded.find(({ basis }) => basis === versionId).evidenceId;
