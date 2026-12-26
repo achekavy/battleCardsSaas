@@ -145,6 +145,84 @@ test("one intake path: receipts, repeats, races and partial rejections", async (
     assert.deepEqual(await counts(writer), once);
   });
 
+  const euStarter = {
+    key: "obs-eu", section: 2, predicate: "plan.price", subject: { plan: "Starter" }, conditions: { region: "EU", currency: "EUR", billing: "annual" },
+    value: { type: "money", amount: 55, currency: "EUR", unit: "seat", period: "month" }, vendorWording: expected.evidence.euAnnual55Repeat.quote,
+    kind: "rule", evidenceKeys: ["euAnnual55Repeat"],
+  };
+  const pricingPage = (task) => {
+    const delivery = fixtureBatch({
+      productId: "relay", pageKeys: ["price59"], evidenceKeys: ["usAnnual59", "euAnnual55Repeat"], claims: [usStarter("usAnnual59", 59), euStarter],
+    });
+    const { sections: _all, ...base } = delivery.run.task;
+    delivery.run.task = { ...base, ...task };
+    return delivery;
+  };
+
+  await t.test("a recheck takes only the claims its sources support", async () => {
+    const { rows: [{ id: sourceId, url }] } = await writer.query("SELECT id, url FROM kb.source WHERE url LIKE '%/relay/pricing'");
+    const delivery = fixtureBatch({ productId: "relay", pageKeys: ["price59", "support"], evidenceKeys: ["usAnnual59", "chat"], claims: [usStarter("usAnnual59", 59), chat] });
+    const { sections: _all, ...base } = delivery.run.task;
+    delivery.run.task = { ...base, mode: "recheck", sources: [{ sourceId, url }] };
+    const { result } = await accept(writer, delivery);
+    // The US price rests on the pricing page and is taken; support is another page and claim.
+    assert.deepEqual(result.rejected, [{ key: "obs-chat", reason: "out_of_scope" }]);
+  });
+
+  await t.test("a question takes only claims with its subject and conditions", async () => {
+    const { rows: [question] } = await writer.query(`
+      SELECT id FROM kb.question WHERE product_id = 'relay' AND predicate = 'plan.price' AND conditions ->> 'region' = 'us'
+    `);
+    const { result } = await accept(writer, pricingPage({ mode: "question", questionIds: [question.id] }));
+    assert.deepEqual(result.rejected, [{ key: "obs-eu", reason: "out_of_scope" }]);
+    assert.equal((await writer.query("SELECT count(*)::int AS n FROM kb.claim WHERE conditions ->> 'region' = 'eu'")).rows[0].n, 0);
+  });
+
+  await t.test("a pricing task writes no support gap and no customer event", async () => {
+    const delivery = pricingPage({ mode: "research", sections: [2] });
+    delivery.batch.gaps = [{
+      key: "support-gap", section: 7, predicate: "support.channel", subject: {}, conditions: {}, kind: "not_applicable",
+      text: "Relay offers no support channels", checked: [delivery.batch.pages[0].url], evidenceKeys: ["usAnnual59"],
+    }];
+    delivery.batch.events = [{
+      key: "event", customer: { name: "Acme" }, kind: "uses", participants: [{ name: "Relay", role: "used" }],
+      confirmation: "logo_only", evidenceKeys: ["usAnnual59"],
+    }];
+    const support = async () => (await writer.query(`
+      SELECT q.status, count(h.id)::int AS history FROM kb.question q LEFT JOIN kb.question_history h ON h.question_id = q.id
+      WHERE q.product_id = 'relay' AND q.section = 7 GROUP BY q.id ORDER BY q.id
+    `)).rows;
+    const before = { support: await support(), ...(await counts(writer)) };
+    const { result } = await accept(writer, delivery);
+    assert.deepEqual(result.rejected, [{ key: "event", reason: "out_of_scope" }, { key: "support-gap", reason: "out_of_scope" }]);
+    assert.deepEqual(await support(), before.support);
+    assert.equal((await counts(writer)).customer_event, before.customer_event);
+  });
+
+  await t.test("two deliveries for one product with gaps in opposite order both commit", async () => {
+    const gap = (letter, url) => ({ key: `gap-${letter}`, section: 3, kind: "unclear", text: `Unclear item ${letter} on any plan`, checked: [url] });
+    for (let round = 0; round < 10; round += 1) {
+      const delivery = (page, letters) => {
+        const built = fixtureBatch({ productId: "relay", pageKeys: [page] });
+        built.batch.gaps = letters.map((letter) => gap(letter, built.batch.pages[0].url));
+        return built;
+      };
+      const results = await Promise.all([
+        accept(writer, delivery("support", ["A", "B", "C", "D"])), accept(writer, delivery("price49", ["D", "C", "B", "A"])),
+      ]);
+      assert.deepEqual(results.map(({ result }) => result.accepted.gaps), [4, 4]);
+    }
+  });
+
+  await t.test("a gap that names nothing it checked is still recorded", async () => {
+    const delivery = fixtureBatch({ productId: "relay", pageKeys: ["support"] });
+    delivery.batch.gaps = [{ key: "unclear", section: 6, kind: "unclear", text: "Unclear whether onboarding is included", checked: [] }];
+    const { result } = await accept(writer, delivery);
+    assert.equal(result.accepted.gaps, 1);
+    const { rows: [question] } = await writer.query("SELECT checked FROM kb.question WHERE text LIKE '%onboarding is included%'");
+    assert.deepEqual(question.checked, []);
+  });
+
   await t.test("a proven closure with its successor is applied by the registry, terms stay behind", async () => {
     await writer.query("INSERT INTO kb.product (id, vendor_id, name) VALUES ('flow', 'northstar', 'Northstar Flow')");
     const closure = fixtureBatch({

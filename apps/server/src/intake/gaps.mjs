@@ -97,7 +97,7 @@ export async function recordGaps(tx, batch, recorded, { productId = batch.produc
     // A gap, not_applicable included, does not take back an answer; a conflict gap alone changes no value.
     const status = current.status === "answered" ? "answered" : gap.kind === "not_applicable" ? "not_applicable" : "open";
     await tx.query(`
-      UPDATE kb.question SET status = $2, checked = (SELECT array_agg(DISTINCT x) FROM unnest(checked || $3::text[]) x),
+      UPDATE kb.question SET status = $2, checked = coalesce((SELECT array_agg(DISTINCT x) FROM unnest(checked || $3::text[]) x), '{}'),
         last_attempt_at = greatest(last_attempt_at, $4)
       WHERE id = $1
     `, [question.id, status, checked, attempt?.finishedAt ?? null]);

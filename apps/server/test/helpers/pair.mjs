@@ -80,8 +80,8 @@ export function variantBatch(profiles, variantKey) {
   return productBatch(profiles, variant.product, { batchId: `batch:${variantKey}`, removeClaims: variant.removeClaims, removeEvidence: variant.removeEvidence });
 }
 
-export function acceptPairBatch(writer, batch, { target, mode = "initial" } = {}) {
-  const task = { taskId: batch.taskId, mode, ...(target ? { target } : { productId: batch.productId }) };
+export function acceptPairBatch(writer, batch, { target, mode = "research" } = {}) {
+  const task = { taskId: batch.taskId, mode, ...(target ? { target } : { productId: batch.productId, sections: [1, 2, 3, 4, 5, 6, 7, 8, 9] }) };
   const run = { id: batch.runId, batch_id: batch.batchId, task, collector: batch.collector };
   const lastRead = Math.max(...batch.pages.map(({ readAt }) => Date.parse(readAt)));
   return acceptBatch(writer, batch, run, {

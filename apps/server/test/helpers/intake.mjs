@@ -28,7 +28,7 @@ export function buildBatch({ productId, pages, quotes = [], claims = [], collect
       .map(({ url, readAt, text }) => ({ url, readAt, text })),
     attempts, evidence, claims, events: [], gaps: [], mentions: [],
   };
-  const run = { id: batch.runId, batch_id: batch.batchId, collector, task: { taskId: batch.taskId, productId, mode: "research" } };
+  const run = { id: batch.runId, batch_id: batch.batchId, collector, task: { taskId: batch.taskId, productId, mode: "research", sections: [1, 2, 3, 4, 5, 6, 7, 8, 9] } };
   return { batch, run };
 }
 

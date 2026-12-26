@@ -57,19 +57,78 @@ async function vendorHostsFor(db, task) {
   return [...new Set(rows.map(({ host }) => host))];
 }
 
-// The sections and predicates a task allows intake to change.
-async function allowedScope(db, task) {
-  if (task.mode === "identify") return ["1"];
-  if (task.mode === "question" || (task.questionIds?.length && !task.sections?.length)) {
-    const { rows } = await db.query(
-      "SELECT DISTINCT section, predicate FROM kb.question WHERE id = ANY($1) AND product_id = $2",
-      [task.questionIds ?? [], task.productId],
+// What a task lets intake change: whole sections, the areas of its questions, and for recheck
+// the claims and events its sources support. A page read or a predicate elsewhere widens nothing.
+async function taskAreas(tx, task) {
+  if (task.mode === "identify") return [{ section: 1 }];
+  const areas = (task.sections ?? []).map((section) => ({ section }));
+  if (task.questionIds?.length) {
+    const { rows } = await tx.query(
+      "SELECT section, predicate, subject, conditions FROM kb.question WHERE id = ANY($1) AND product_id = $2",
+      [task.questionIds, task.productId],
     );
-    const scope = rows.flatMap(({ section, predicate }) => (predicate ? [String(section), predicate] : [String(section)]));
-    return scope.length ? [...new Set(scope)] : ["none"];
+    areas.push(...rows);
   }
-  if (task.sections?.length) return task.sections.map(String);
-  return undefined;
+  if (task.mode === "recheck") {
+    const sourceIds = task.sources.map(({ sourceId }) => sourceId);
+    const { rows } = await tx.query(`
+      SELECT DISTINCT c.section, c.predicate, c.identity_key AS "identityKey"
+      FROM kb.claim c JOIN kb.observation o ON o.claim_id = c.id JOIN kb.evidence e ON e.id = o.evidence_id
+      WHERE c.product_id = $1 AND e.source_id = ANY($2)
+      UNION
+      SELECT DISTINCT 8, 'customer.' || ce.kind, NULL
+      FROM kb.customer_event ce JOIN kb.event_participant p ON p.event_id = ce.id
+      JOIN kb.event_evidence ee ON ee.event_id = ce.id JOIN kb.evidence e ON e.id = ee.evidence_id
+      WHERE p.product_id = $1 AND e.source_id = ANY($2)
+    `, [task.productId, sourceIds]);
+    areas.push(...rows.map((row) => ({ ...row, sourceIds })));
+  }
+  return areas;
+}
+
+const contains = (whole, part = {}) => Object.entries(part ?? {}).every(([field, value]) => whole?.[field] === value);
+const inArea = (area, section, predicate) => area.section === section && (!area.predicate || area.predicate === predicate);
+const inAreas = (areas, section, predicate) => areas.some((area) => inArea(area, section, predicate));
+
+// A claim is in the task when one area takes its predicate, subject, conditions and sources.
+function claimInAreas(areas) {
+  return (observation, normalized, evidence) => areas.some((area) => inArea(area, observation.section, observation.predicate)
+    && contains(normalized.subject, area.subject) && contains(normalized.conditions, area.conditions)
+    && (!area.identityKey || area.identityKey === normalized.identityKey)
+    && (!area.sourceIds || evidence.every(({ sourceId }) => area.sourceIds.includes(sourceId))));
+}
+
+// Attempt scopes cut to the task's sections and predicates: a pricing task never reopens a
+// support question because its page lost a support quote.
+function boundedAttempts(recorded, areas) {
+  const sections = [...new Set(areas.map(({ section }) => String(section)))];
+  const predicates = areas.every(({ predicate }) => predicate) ? [...new Set(areas.map(({ predicate }) => predicate))] : [];
+  const cut = (own, bound) => (!own.length ? bound : !bound.length ? own : own.filter((item) => bound.includes(item)));
+  const attempts = new Map([...recorded.attempts].map(([key, attempt]) => {
+    const own = attempt.scope ?? [];
+    const ownSections = cut(own.filter((item) => /^[1-9]$/u.test(item)), sections);
+    const ownPredicates = cut(own.filter((item) => !/^[1-9]$/u.test(item)), predicates);
+    const empty = !areas.length || !ownSections.length
+      || (own.some((item) => !/^[1-9]$/u.test(item)) && predicates.length && !ownPredicates.length);
+    return [key, { ...attempt, scope: empty ? ["none"] : [...ownSections, ...ownPredicates] }];
+  }));
+  return { ...recorded, attempts };
+}
+
+// Events and gaps outside the task are refused like out-of-scope claims.
+function within(items, areas, place, rejected) {
+  return items.filter((item) => {
+    const [section, predicate] = place(item);
+    if (inAreas(areas, section, predicate)) return true;
+    rejected.push({ key: item.key, reason: "out_of_scope" });
+    return false;
+  });
+}
+
+// Products in ID order, after the pages: deliveries for one product queue up here instead of
+// deadlocking on its questions, claims and events.
+async function lockProducts(tx, productIds) {
+  await tx.query("SELECT id FROM kb.product WHERE id = ANY($1) ORDER BY id FOR NO KEY UPDATE", [[...new Set(productIds)]]);
 }
 
 // The single path of facts into kb: one FindingBatch from a confirmed run, one transaction.
@@ -81,7 +140,6 @@ export async function acceptBatch(kbWriter, batch, run, { lookup, now = () => ne
   if (known?.result) return stored(known, hash);
 
   const vendorHosts = await vendorHostsFor(kbWriter, run.task);
-  const scope = await allowedScope(kbWriter, run.task);
   const prepared = await prepareEvidence(batch, run, { lookup, vendorHosts });
 
   return withTransaction(kbWriter, async (tx) => {
@@ -97,6 +155,9 @@ export async function acceptBatch(kbWriter, batch, run, { lookup, now = () => ne
     }
     const recordedAt = now();
     const recorded = await recordEvidence(tx, prepared, { createId });
+    if (batch.productId) await lockProducts(tx, [batch.productId]);
+    const areas = await taskAreas(tx, run.task);
+    const scope = claimInAreas(areas);
     const rejected = [...recorded.rejected];
     const changes = [];
     let observations = 0;
@@ -118,9 +179,10 @@ export async function acceptBatch(kbWriter, batch, run, { lookup, now = () => ne
       registry = await applyIdentity(tx, batch, recorded, { createId });
       rejected.push(...registry.rejected);
       changes.push(...(registry.changes ?? []));
+      await lockProducts(tx, registry.products.map(({ productId }) => productId));
       for (const product of registry.products) {
         if (product.created) await linkEventMentions(tx, product.productId);
-        await applyClaims(product.productId, product.claims, ["1"]);
+        await applyClaims(product.productId, product.claims, scope);
       }
     } else {
       await applyClaims(batch.productId, batch.claims, scope);
@@ -129,11 +191,16 @@ export async function acceptBatch(kbWriter, batch, run, { lookup, now = () => ne
     if (failAfterVersions) await failAfterVersions();
     const mentions = await saveMentions(tx, batch, recorded, { createId });
     rejected.push(...mentions.rejected);
-    if (batch.productId) await checkMissingQuotes(tx, recorded, { productId: batch.productId, recordedAt, createId });
-    const events = await recordEvents(tx, batch, recorded, { recordedAt, createId });
+    if (batch.productId) await checkMissingQuotes(tx, boundedAttempts(recorded, areas), { productId: batch.productId, recordedAt, createId });
+    const scoped = {
+      ...batch,
+      events: within(batch.events, areas, ({ kind }) => [8, `customer.${kind}`], rejected),
+      gaps: within(batch.gaps, areas, ({ section, predicate }) => [section, predicate], rejected),
+    };
+    const events = await recordEvents(tx, scoped, recorded, { recordedAt, createId });
     rejected.push(...events.rejected);
     changes.push(...events.changes);
-    const gaps = batch.productId ? await recordGaps(tx, batch, recorded, { recordedAt, createId }) : { accepted: [], rejected: [] };
+    const gaps = batch.productId ? await recordGaps(tx, scoped, recorded, { recordedAt, createId }) : { accepted: [], rejected: [] };
     rejected.push(...gaps.rejected);
     changes.push(...await markAnswered(tx, claimIds, changes, { recordedAt, createId }));
 
