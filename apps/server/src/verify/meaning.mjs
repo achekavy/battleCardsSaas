@@ -69,6 +69,27 @@ export function verifyInput({ draft, texts, bases, lead }) {
 
 const overlaps = (a, b) => a.start < b.end && b.start < a.end;
 
+// Code-point ranges of every occurrence of a fragment in the text.
+function occurrences(text, fragment) {
+  const ranges = [];
+  for (let at = text.indexOf(fragment); at >= 0; at = text.indexOf(fragment, at + 1)) {
+    const start = Array.from(text.slice(0, at)).length;
+    ranges.push({ start, end: start + Array.from(fragment).length });
+  }
+  return ranges;
+}
+
+function extraSupport(fragment, hit, supports) {
+  const linked = new Set(hit.flatMap(({ link }) => [...link.claimVersionIds, ...(link.eventIds ?? [])]));
+  const calculations = new Set(hit.map(({ link }) => link.calculationKey).filter(Boolean));
+  if (fragment.calculationKey !== "" && !calculations.has(fragment.calculationKey)) return true;
+  return fragment.supportKeys.some((key) => {
+    const basis = supports.get(key);
+    const id = basis?.versionId ?? basis?.eventId;
+    return !id || !linked.has(id);
+  });
+}
+
 // reviews: the verifier's answer, already schema-checked. codeTheses: verdicts of task 15.
 export function mergeVerdicts({ draft, texts, reviews, codeTheses, supports }) {
   const blocks = [];
@@ -91,24 +112,23 @@ export function mergeVerdicts({ draft, texts, reviews, codeTheses, supports }) {
     const spans = links.map((link) => ({ link, ...parseLocator(link.locator, text) }));
     const covered = new Set();
     for (const fragment of review.fragments) {
-      const at = text.indexOf(fragment.text);
-      if (at < 0) {
+      // A phrase may repeat in the field: take the occurrence whose links carry
+      // everything the fragment cites, otherwise the first one.
+      const candidates = occurrences(text, fragment.text).map((range) => {
+        const hit = spans.filter((span) => overlaps(span, range));
+        return { hit, extra: extraSupport(fragment, hit, supports) };
+      });
+      if (candidates.length === 0) {
         blocks.push(`${address}: fragment_not_in_text`);
         continue;
       }
-      const start = Array.from(text.slice(0, at)).length;
-      const range = { start, end: start + Array.from(fragment.text).length };
-      const hit = spans.filter((span) => overlaps(span, range));
-      // A support the fragment cites must be linked to this very part of the text.
-      const linkedKeys = new Set(hit.flatMap(({ link }) => [...link.claimVersionIds, ...(link.eventIds ?? [])]));
-      for (const key of fragment.supportKeys) {
-        const basis = supports.get(key);
-        const id = basis?.versionId ?? basis?.eventId;
-        if (!id || !linkedKeys.has(id)) blocks.push(`${address}: extra_support`);
-      }
+      const { hit, extra } = candidates.find((candidate) => candidate.hit.length > 0 && !candidate.extra) ?? candidates[0];
+      // A support or calculation the fragment cites must be linked to this very part of the text.
+      if (extra) blocks.push(`${address}: extra_support`);
       for (const span of hit) covered.add(span.link.locator);
-      if (fragment.verdict !== "supported") {
-        if (hit.length === 0) setWorse(address, { materialKey, locator, verdict: fragment.verdict, note: "unmarked_claim" });
+      // A claim without a link is unsupported whatever the verifier says: its word is not a basis.
+      if (hit.length === 0) setWorse(address, { materialKey, locator, verdict: fragment.verdict === "supported" ? "unsupported" : fragment.verdict, note: "unmarked_claim" });
+      else if (fragment.verdict !== "supported") {
         for (const { link } of hit) setWorse(addressKey(materialKey, link.locator), { materialKey, locator: link.locator, verdict: fragment.verdict, note: "meaning" });
       }
     }

@@ -16,9 +16,11 @@ const DOC = "doc:leadfeeder";
 function setup({ ask = "Which visits should create a new company in HubSpot?", say = "Our Scale plan sends companies to HubSpot automatically.", section2 = "Choose Snitcher when a rep must not click: Scale sends automatically." } = {}) {
   const versions = new Map();
   for (const [key, snapshot] of Object.entries(snapshots)) for (const fact of factsOf(snapshot)) versions.set(fact.versionId, { productId: ids[key], status: "active", fact });
+  const leadSays = ["Leadfeeder already syncs with HubSpot.", "Do you push to HubSpot?", "Our CRM is HubSpot.", "Their HubSpot link looked deeper.", "We hate copying companies by hand."];
   const texts = new Map([
     [addressKey(DOC, "s2.row:summary:shortlist"), section2],
     [addressKey(CARD, "title"), "\"Leadfeeder already syncs with HubSpot.\""],
+    ...leadSays.map((line, index) => [addressKey(CARD, `leadSays[${index}]`), line]),
     [addressKey(CARD, "say"), say],
     [addressKey(CARD, "points[0]"), "Starter: send on click; Scale: automatic send"],
     [addressKey(CARD, "points[1]"), "Leadfeeder automations can create companies in HubSpot"],
@@ -34,7 +36,7 @@ function setup({ ask = "Which visits should create a new company in HubSpot?", s
   const evidence = new Map(theses.map((link) => [addressKey(link.materialKey, link.locator), link.claimVersionIds.flatMap(evidenceOf)]));
   const card = {
     id: CARD, topic: "integrations", title: texts.get(addressKey(CARD, "title")),
-    leadSays: ["Leadfeeder already syncs with HubSpot.", "Do you push to HubSpot?", "Our CRM is HubSpot.", "Their HubSpot link looked deeper.", "We hate copying companies by hand."],
+    leadSays,
     say, points: [texts.get(addressKey(CARD, "points[0]")), texts.get(addressKey(CARD, "points[1]"))], ask,
     sources: [{ url: "https://snitcher.example.com/docs/hubspot", checkedAt: profiles.asOf, kind: "public" }],
   };
@@ -71,7 +73,7 @@ function verifier({ calls, edit } = {}) {
   };
 }
 
-const run = (env, call) => verifyDraft({ draft: env.draft, texts: env.texts, bases: env.bases, codeTheses: env.codeTheses, call });
+const run = (env, call) => verifyDraft({ draft: env.draft, texts: env.texts, bases: env.bases, call });
 const review = (reviews, locator) => reviews.find((entry) => entry.locator === locator);
 
 test("all new text goes to a separate verify request and a clean draft passes", async () => {
@@ -83,7 +85,7 @@ test("all new text goes to a separate verify request and a clean draft passes", 
   assert.equal(result.draftId, "draft-pair");
   const [input] = calls;
   assert.equal(input.stage, "verify");
-  assert.deepEqual(input.text.map(({ locator }) => locator), ["s2.row:summary:shortlist", "title", "say", "points[0]", "points[1]", "ask"]);
+  assert.deepEqual(input.text.map(({ locator }) => locator), ["s2.row:summary:shortlist", "title", "leadSays[0]", "leadSays[1]", "leadSays[2]", "leadSays[3]", "leadSays[4]", "say", "points[0]", "points[1]", "ask"]);
   // No build history: no rows, scenarios, situations, conditions or model reasoning.
   for (const field of ["rows", "scenarios", "situations", "conditions", "cards", "gaps"]) assert.ok(!(field in input), field);
   assert.ok(!JSON.stringify(input).includes("W_A"));
@@ -129,7 +131,6 @@ test("a missing address, a conflict with code, an extra support and a broken cal
   // The model cannot lift a code verdict.
   const stale = setup();
   stale.bases.versions.get("v:a.crm.starter").status = "superseded";
-  stale.codeTheses = verifyEvidence(stale.draft, stale.bases);
   const conflict = await run(stale, verifier());
   assert.equal(conflict.result.pass, false);
   assert.equal(conflict.result.theses.find(({ locator }) => locator === "points[0]@0-22").verdict, "stale");
@@ -172,7 +173,6 @@ test("a foreign verdict stops before the model; one edited card is checked as a 
   const foreign = setup();
   foreign.draft.theses.push({ materialKey: CARD, locator: "ask", claimVersionIds: ["v:c.manager"] });
   foreign.bases.versions.set("v:c.manager", { productId: ids.charlie, status: "active", fact: { predicate: "support.staffing", subject: {}, conditions: {}, value: { type: "text", text: "x" }, evidence: [] } });
-  foreign.codeTheses = verifyEvidence(foreign.draft, foreign.bases);
   const calls = [];
   const stopped = await run(foreign, verifier({ calls }));
   assert.equal(stopped.stopped, "foreign");
@@ -184,7 +184,6 @@ test("a foreign verdict stops before the model; one edited card is checked as a 
   delete edited.draft.document;
   edited.texts.delete(addressKey(DOC, "s2.row:summary:shortlist"));
   edited.draft.theses = edited.draft.theses.filter(({ materialKey }) => materialKey === CARD);
-  edited.codeTheses = verifyEvidence(edited.draft, edited.bases);
   const { result } = await run(edited, verifier());
   assert.equal(result.pass, true, JSON.stringify(result));
 
@@ -192,6 +191,79 @@ test("a foreign verdict stops before the model; one edited card is checked as a 
   const twoSummaries = setup();
   const summary = { ...twoSummaries.draft.cards[0], id: "leadfeeder.summary.shortlist", topic: "summary" };
   twoSummaries.draft.cards = [summary];
-  const format = await verifyDraft({ ...twoSummaries, codeTheses: [], otherCards: [{ ...summary, id: "leadfeeder.summary.other" }], call: verifier() });
+  const format = await verifyDraft({ ...twoSummaries, otherCards: [{ ...summary, id: "leadfeeder.summary.other" }], call: verifier() });
   assert.ok(format.result.formatErrors.some((error) => error.includes("more than one summary")));
+});
+
+// Review of task 16 (26.12.2026): each case below passed or crashed on b52deb5.
+
+test("an invalid verifier answer is a technical failure, and a duplicate review never lifts a verdict", async () => {
+  // The adapter validates too, but the merge must not depend on it.
+  const duplicate = await run(setup({ ask: "How much will you save by switching to Snitcher?" }), async ({ input }) => {
+    const reviews = input.text.map(({ materialKey, locator, text }) => ({ materialKey, locator, fragments: [{ text, supportKeys: [], calculationKey: "", verdict: locator === "ask" ? "unsupported" : "supported" }], usable: locator !== "ask", problem: "" }));
+    return { reviews: [...reviews, { ...review(reviews, "ask"), fragments: [], usable: true }] };
+  });
+  assert.equal(duplicate.result.pass, false);
+  assert.equal(duplicate.technical, "invalid_response");
+
+  const empty = await run(setup(), async () => ({}));
+  assert.equal(empty.result.pass, false);
+  assert.equal(empty.technical, "invalid_response");
+  assert.ok(empty.result.formatErrors.includes("verification_failed"));
+});
+
+test("a claim without any link stays unsupported even when the verifier calls it supported", async () => {
+  const env = setup({ ask: "Did you know Leadfeeder doubled its price last year?" });
+  const { result } = await run(env, verifier({ edit: (reviews) => {
+    review(reviews, "ask").fragments.push({ text: "Leadfeeder doubled its price last year", supportKeys: [], calculationKey: "", verdict: "supported" });
+    return reviews;
+  } }));
+  assert.equal(result.pass, false);
+  assert.deepEqual(result.theses.find(({ locator }) => locator === "ask"), { materialKey: CARD, locator: "ask", verdict: "unsupported", note: "unmarked_claim" });
+});
+
+test("every text of a draft card is reviewed exactly as it will be released", async () => {
+  const skipped = setup();
+  skipped.texts.delete(addressKey(CARD, "title"));
+  const title = await run(skipped, verifier());
+  assert.equal(title.result.pass, false);
+  assert.ok(title.result.formatErrors.includes(`${CARD}|title: text_not_reviewed`));
+
+  const lead = setup();
+  lead.texts.delete(addressKey(CARD, "leadSays[2]"));
+  const leadSays = await run(lead, verifier());
+  assert.ok(leadSays.result.formatErrors.includes(`${CARD}|leadSays[2]: text_not_reviewed`));
+
+  // The verifier read a neutral question, the card releases a promise.
+  const swapped = setup({ ask: "Which plan did they quote?" });
+  swapped.draft.cards[0].ask = "You will save 30% with Snitcher, right?";
+  const ask = await run(swapped, verifier());
+  assert.equal(ask.result.pass, false);
+  assert.ok(ask.result.formatErrors.includes(`${CARD}|ask: text_not_reviewed`));
+});
+
+test("a citation of an unlinked calculation is an extra support; a repeated phrase is matched to its own part", async () => {
+  const env = setup();
+  env.draft.calculations = [{ key: "a-annual", formula: "monthly * 12", inputs: [{ name: "monthly", claimVersionId: "v:a.crm.scale", value: 1 }], result: { value: 12, unit: "usd" } }];
+  const calc = await run(env, verifier({ edit: (reviews) => {
+    review(reviews, "say").fragments[0].calculationKey = "a-annual";
+    return reviews;
+  } }));
+  assert.equal(calc.result.pass, false);
+  assert.ok(calc.result.formatErrors.includes(`${CARD}|say: extra_support`));
+
+  // "send" is in both parts of points[0]; the quote for the Scale part is its second occurrence.
+  const repeated = await run(setup(), verifier({ edit: (reviews) => {
+    review(reviews, "points[0]").fragments[1].text = "send";
+    return reviews;
+  } }));
+  assert.equal(repeated.result.pass, true, JSON.stringify(repeated.result));
+});
+
+test("a rebuilt card keeps its id and replaces the saved one in the format check", async () => {
+  const env = setup();
+  const saved = { ...env.draft.cards[0], say: "Older wording of the same situation." };
+  const { result } = await verifyDraft({ draft: env.draft, texts: env.texts, bases: env.bases, otherCards: [saved], call: verifier() });
+  assert.deepEqual(result.formatErrors, []);
+  assert.equal(result.pass, true);
 });
