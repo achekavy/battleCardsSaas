@@ -78,6 +78,21 @@ test("an old release replays its own dates; preliminary and final sources match 
   const preliminary = cardSources({ links, chosen, history, day: "2026-12-24" });
   const final = cardSources({ links, chosen, history: [...history], day: "2026-12-24" });
   assert.deepEqual(final, preliminary);
+  assert.equal(cardSources({ links, chosen, history, asOf: "2026-12-23T08:59:59Z" })[0].checkedAt, "2026-12-21");
+  assert.equal(cardSources({ links, chosen, history, asOf: "2026-12-23T09:00:00Z" })[0].checkedAt, "2026-12-23");
+  const laterQuote = row("v-scale", "e-later", PRICING, "2026-12-23T09:00:00Z");
+  assert.throws(() => cardSources({ links, chosen: [choose("c.price.volume", "say", ["e-later"])],
+    history: [...history, laterQuote], asOf: "2026-12-23T08:59:59Z" }), { code: "unconfirmed_on_day" });
+});
+
+test("a source used by both sides has one label and one section 9 entry", () => {
+  const { markdown, labels } = labelSources({
+    markdown: "Price[[e:e-scale]], other price[[e:e-starter]]",
+    history, sides: new Map([["v-scale", "seller"], ["v-starter", "competitor"]]),
+    names: { seller: "Snitcher", competitor: "Leadfeeder" },
+  });
+  assert.equal(markdown, "Price[S1], other price[S1]");
+  assert.equal(labels.length, 1);
 });
 
 test("empty, unconfirmed or foreign evidence gives no source", () => {
@@ -108,6 +123,7 @@ test("the history loader reads real observations of the profile intake", async (
   const first = await deliver(writer, buildBatch({ productId: "relay", pages: [page("2026-12-21T09:00:00Z")], quotes: [quote("us", "US Starter — USD 49 per seat per month, billed annually."), quote("eu", "EU Starter — EUR 55 per seat per month, billed annually.")], claims: [us, eu] }), { recordedAt: new Date("2026-12-21T09:05:00Z") });
   assert.deepEqual(first.rejected, []);
   await deliver(writer, buildBatch({ productId: "relay", pages: [page("2026-12-23T09:00:00Z")], quotes: [quote("us", "US Starter — USD 49 per seat per month, billed annually.")], claims: [us] }), { recordedAt: new Date("2026-12-23T09:05:00Z") });
+  await deliver(writer, buildBatch({ productId: "relay", pages: [page("2026-12-24T09:00:00Z")], quotes: [quote("us", "US Starter — USD 49 per seat per month, billed annually.")], claims: [{ ...us, kind: "vendor_claim" }] }), { recordedAt: new Date("2026-12-24T09:05:00Z") });
 
   const { rows: versions } = await writer.query(`SELECT v.id, c.conditions ->> 'currency' AS currency FROM kb.claim_version v JOIN kb.claim c ON c.id = v.claim_id ORDER BY 2`);
   const ids = Object.fromEntries(versions.map(({ id, currency }) => [currency, id]));
