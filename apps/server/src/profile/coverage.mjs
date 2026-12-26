@@ -1,4 +1,6 @@
+import { getPredicate } from "../catalog/catalog.mjs";
 import { identityKey } from "../catalog/normalize.mjs";
+import { defaultQuestionAsk } from "../intake/questions.mjs";
 
 const gapKinds = new Set(["not_found", "unclear", "conflict"]);
 const emptyStatus = () => ({ answered: 0, limited: 0, gaps: 0, conflicts: 0, unchecked: 0 });
@@ -45,10 +47,14 @@ export async function sectionCoverage(db, productId, { knowledgeAt, facts = [], 
     : { rows: [] };
   const keyOf = new Map(claims.map(({ id, identity_key: key }) => [id, key]));
   const factByKey = new Map(facts.map((fact) => [keyOf.get(fact.claimId), fact]));
+  // Section 8: a selected customer event answers the customer.* question of its kind.
+  const eventKinds = new Set(events.map(({ kind }) => `customer.${kind}`));
   const conflictByKey = new Map(conflicts.map((conflict) => [keyOf.get(conflict.claimId), conflict]));
 
   // Catalog questions exist from registration; variants and gap questions from when they were recorded.
-  const general = (question) => question.predicate && isEmpty(question.subject) && isEmpty(question.conditions);
+  // A general scope with another ask (a question from a pair) is a variant, not a second catalog question.
+  const general = (question) => question.predicate && isEmpty(question.subject) && isEmpty(question.conditions)
+    && question.ask === defaultQuestionAsk(getPredicate(question.predicate));
   const visible = questions.filter((question) => general(question) || time(question.created_at) <= time(known));
   const narrowed = new Set(visible.filter((question) => question.predicate && !general(question)).map(({ predicate }) => predicate));
 
@@ -70,6 +76,8 @@ export async function sectionCoverage(db, productId, { knowledgeAt, facts = [], 
       section.gaps.push({ questionId: question.id, text: last.text, kind: last.kind, checked: [...last.checked].sort() });
     } else if (fact) {
       section.status[limited(fact) ? "limited" : "answered"] += 1;
+    } else if (eventKinds.has(question.predicate)) {
+      section.status.answered += 1;
     } else if (last?.status === "not_applicable") {
       section.status.limited += 1;
       section.gaps.push({ questionId: question.id, text: last.text, kind: "not_applicable", checked: [...last.checked].sort() });

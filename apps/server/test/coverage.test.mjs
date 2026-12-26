@@ -5,7 +5,8 @@ import { seedCatalogTerms } from "../src/db/terms.mjs";
 import { prepareEvidence, recordEvidence } from "../src/intake/evidence.mjs";
 import { recordGaps } from "../src/intake/gaps.mjs";
 import { checkObservations } from "../src/intake/observations.mjs";
-import { createInitialQuestions, markAnswered } from "../src/intake/questions.mjs";
+import { openClaimQuestion } from "../src/intake/conflicts.mjs";
+import { createInitialQuestions, makeQuestion, markAnswered, saveQuestion } from "../src/intake/questions.mjs";
 import { applyObservations } from "../src/intake/versions.mjs";
 import { sectionCoverage } from "../src/profile/coverage.mjs";
 import { startTestPostgres } from "./helpers/postgres.mjs";
@@ -177,6 +178,74 @@ test("coverage counts every question once and explains every gap", async (t) => 
     const again = await withTransaction(writer, (tx) => markAnswered(tx, [claim.id], [], { recordedAt: new Date("2026-03-05T00:00:00Z") }));
     assert.deepEqual(again, []);
     assert.equal((await writer.query("SELECT count(*)::int AS n FROM kb.question_history")).rows[0].n, before);
+  });
+
+  await t.test("an open dispute outranks a gap, and a lost quote's gap outranks its fact", async () => {
+    const { rows: claims } = await writer.query(`
+      SELECT c.id, c.product_id AS "productId", c.section, c.predicate, c.subject, c.conditions, c.conditions->>'region' AS region
+      FROM kb.claim c WHERE c.predicate = 'plan.price' ORDER BY region
+    `);
+    const [eu, us] = claims;
+    await withTransaction(writer, (tx) => openClaimQuestion(tx, eu,
+      { kind: "not_found", text: "The earlier quote is no longer on this page; another source is needed.", checked: [pricing.url] },
+      { recordedAt: new Date("2026-03-06T00:00:00Z") }));
+    const facts = await factsNow(writer);
+    const conflicts = [{ claimId: us.id, versionIds: ["v-b", "v-a"] }];
+    const sections = await sectionCoverage(writer, "relay", { knowledgeAt: later, facts, conflicts });
+    assert.deepEqual(sections[1].status, { answered: 0, limited: 0, gaps: 1, conflicts: 1, unchecked: sections[1].status.unchecked });
+    assert.deepEqual(sections[1].conflicts, [{ claimId: us.id, versionIds: ["v-a", "v-b"] }]);
+    assert.deepEqual(sections[1].gaps.filter(({ kind }) => kind !== "unchecked").map(({ kind, checked }) => [kind, checked]),
+      [["not_found", [pricing.url]]]);
+    // Without the dispute the US price is a full answer again.
+    assert.equal((await sectionCoverage(writer, "relay", { knowledgeAt: later, facts })).at(1).status.answered, 1);
+  });
+
+  await t.test("customer events answer the section 8 question of their kind", async () => {
+    const events = [{ eventId: "ev-adacta", kind: "chose", evidenceIds: ["ev-proof"] }];
+    const facts = await factsNow(writer);
+    const without = await sectionCoverage(writer, "relay", { knowledgeAt: later, facts });
+    const sections = await sectionCoverage(writer, "relay", { knowledgeAt: later, facts, events });
+    assert.equal(sections[7].status.answered, without[7].status.answered + 1);
+    assert.equal(sections[7].status.unchecked, without[7].status.unchecked - 1);
+    assert.ok(!sections[7].gaps.some(({ text }) => text === "Who chose it over which candidates?"));
+    assert.ok(sections[7].gaps.some(({ text }) => text === "Who migrated from which product to which other one?"));
+    // The event's link to its evidence adds four source checks.
+    assert.equal(sections[8].status.answered, without[8].status.answered + 4);
+  });
+
+  await t.test("a section 9 gap without a predicate is refused like a computed question", async () => {
+    const page = { url: "https://northstar.example.com/relay/legal", readAt: "2026-03-07T09:00:00Z", text: "Legal notice." };
+    const before = total(await coverage());
+    const result = await deliver(writer, { pages: [page], gaps: [
+      { key: "source", section: 9, kind: "not_found", text: "Publication date of the pricing page is unknown.", checked: [page.url] },
+    ] });
+    assert.deepEqual(result.rejected.map(({ key, reason }) => [key, reason]), [["source", "computed_question"]]);
+    assert.equal(total(await coverage()), before);
+  });
+
+  await t.test("not_applicable does not take back an answer, so a repeat signals nothing", async () => {
+    const { rows: [us] } = await writer.query("SELECT id FROM kb.claim WHERE predicate = 'plan.price' AND conditions->>'region' = 'us'");
+    const page = { url: "https://northstar.example.com/relay/regions", readAt: "2026-03-08T09:00:00Z", text: "Relay is sold in every region." };
+    const result = await deliver(writer, {
+      pages: [page], quotes: [{ key: "regions", page: 0, quote: page.text, materialType: "about" }],
+      gaps: [{ key: "na", section: 2, predicate: "plan.price", subject: { plan: "Starter" }, conditions: { region: "US", currency: "USD", billing: "annual" },
+        kind: "not_applicable", text: "Not applicable.", checked: [page.url], evidenceKeys: ["regions"] }],
+    });
+    assert.deepEqual(result.rejected, []);
+    const { rows: [question] } = await writer.query("SELECT status FROM kb.question WHERE id = $1", [result.gaps.accepted[0].questionId]);
+    assert.equal(question.status, "answered");
+    assert.deepEqual(await withTransaction(writer, (tx) => markAnswered(tx, [us.id], [], { recordedAt: new Date("2026-03-09T00:00:00Z") })), []);
+  });
+
+  await t.test("a general-scope question with another ask is not a catalog question", async () => {
+    const before = await coverage();
+    await withTransaction(writer, (tx) => saveQuestion(tx,
+      makeQuestion({ productId: "relay", section: 2, predicate: "plan.trial", ask: "conditions" }),
+      { createdAt: new Date("2026-06-01T00:00:00Z") }));
+    // It refines the catalog question instead of adding a second general one.
+    assert.equal(total(await coverage()), total(before));
+    const past = await sectionCoverage(writer, "relay", { knowledgeAt: "2026-02-01T00:00:00Z", facts: [] });
+    assert.ok(!past[1].gaps.some(({ text }) => text.includes("What conditions or exceptions apply?")));
   });
 
   await t.test("the columns always add up to the questions", async () => {

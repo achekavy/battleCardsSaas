@@ -32,6 +32,8 @@ async function resolvers(tx, productId, gap) {
 // The question a gap is about: its structural variant, or a separate one for the section that
 // keeps a fingerprint of the public text. Free wording never closes a catalog question.
 async function questionFor(tx, productId, gap, createId, createdAt) {
+  // Section 9 is computed from evidence links; no gap, structural or not, adds a question there.
+  if (gap.section === 9) return { reason: "computed_question" };
   if (gap.predicate) {
     const entry = getPredicate(gap.predicate);
     if (!entry || entry.section !== gap.section) return { reason: "unknown_predicate" };
@@ -92,8 +94,8 @@ export async function recordGaps(tx, batch, recorded, { productId = batch.produc
       continue;
     }
     const { rows: [current] } = await tx.query("SELECT status, checked FROM kb.question WHERE id = $1 FOR UPDATE", [question.id]);
-    // A gap does not reopen an answered question, and a conflict gap alone changes no value.
-    const status = gap.kind === "not_applicable" ? "not_applicable" : current.status === "answered" ? "answered" : "open";
+    // A gap, not_applicable included, does not take back an answer; a conflict gap alone changes no value.
+    const status = current.status === "answered" ? "answered" : gap.kind === "not_applicable" ? "not_applicable" : "open";
     await tx.query(`
       UPDATE kb.question SET status = $2, checked = (SELECT array_agg(DISTINCT x) FROM unnest(checked || $3::text[]) x),
         last_attempt_at = greatest(last_attempt_at, $4)
