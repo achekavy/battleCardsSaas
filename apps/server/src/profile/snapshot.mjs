@@ -28,40 +28,70 @@ function knowledgeBoundary(asOf, startedAt) {
   return asOf < today ? `${asOf}T23:59:59.999Z` : iso(startedAt);
 }
 
-async function identity(db, productId, knownAt) {
+// Name on the day: the registered name, then each rename the registry had decided by the boundary
+// and whose own date has come. The name rows alone carry the vendor's date, not when the base learned it.
+async function namesAt(db, productId, asOf, knownAt) {
+  const { rows: [registered] } = await db.query(`
+    SELECT n.name, n.valid_from FROM kb.product_name n
+    LEFT JOIN kb.identity_decision d ON d.kind = 'register' AND d.product_ids[1] = n.product_id AND d.evidence_ids[1] = n.evidence_id
+    WHERE n.product_id = $1 ORDER BY (d.id IS NULL), n.valid_from, n.name LIMIT 1
+  `, [productId]);
+  // Before the product was established there is no profile.
+  if (!registered || iso(registered.valid_from) > knownAt) throw new SnapshotError("not_established");
+  const { rows: renames } = await db.query(`
+    SELECT previous_binding ->> 'name' AS former, new_binding ->> 'name' AS name, new_binding ->> 'effectiveFrom' AS starts
+    FROM kb.identity_decision WHERE kind = 'rename' AND product_ids[1] = $1 AND decided_at <= $2
+    ORDER BY new_binding ->> 'effectiveFrom', decided_at, id
+  `, [productId, knownAt]);
+  let name = registered.name;
+  const former = new Set();
+  for (const rename of renames.filter(({ starts }) => starts <= asOf)) {
+    former.add(rename.former);
+    name = rename.name;
+  }
+  former.delete(name);
+  return { name, formerNames: [...former].sort() };
+}
+
+async function identity(db, productId, asOf, knownAt) {
   const { rows: [product] } = await db.query(`
     SELECT p.*, v.name AS vendor_name FROM kb.product p JOIN kb.vendor v ON v.id = p.vendor_id WHERE p.id = $1
   `, [productId]);
   if (!product) throw new SnapshotError("unknown_product");
-  const { rows: names } = await db.query(`
-    SELECT name, valid_from, valid_to FROM kb.product_name WHERE product_id = $1 AND valid_from <= $2 ORDER BY valid_from, name
-  `, [productId, knownAt]);
-  // Before the product was established there is no profile.
-  if (!names.length) throw new SnapshotError("not_established");
-  const current = names.filter(({ valid_to: to }) => !to || iso(to) > knownAt).at(-1) ?? names.at(-1);
-  const formerNames = [...new Set(names.filter((row) => row !== current && row.valid_to && iso(row.valid_to) <= knownAt)
-    .map(({ name }) => name))].sort();
+  const { name, formerNames } = await namesAt(db, productId, asOf, knownAt);
   const { rows: domains } = await db.query(`
     SELECT DISTINCT url FROM kb.product_domain
     WHERE product_id = $1 AND valid_from <= $2 AND (valid_to IS NULL OR valid_to > $2) ORDER BY url
   `, [productId, knownAt]);
   const { rows: closures } = await db.query(`
-    SELECT new_binding FROM kb.identity_decision
+    SELECT new_binding, decided_at FROM kb.identity_decision
     WHERE kind = 'close' AND product_ids[1] = $1 AND decided_at <= $2 ORDER BY decided_at DESC LIMIT 1
   `, [productId, knownAt]);
+  // Without the vendor's date a closure ends the offer from the day the registry decided it.
+  const closure = closures[0];
   return {
-    name: current.name, formerNames, vendor: { id: product.vendor_id, name: product.vendor_name },
-    domains: domains.map(({ url }) => url), closedAt: closures[0]?.new_binding?.closedAt ?? null,
+    name, formerNames, vendor: { id: product.vendor_id, name: product.vendor_name },
+    domains: domains.map(({ url }) => url),
+    closedAt: closure ? closure.new_binding?.closedAt ?? iso(closure.decided_at).slice(0, 10) : null,
   };
 }
 
+// opened_at and resolved_at are reading times. The base learned of the dispute when the second disputed
+// version was recorded, and of the resolution when the resolving reading was recorded.
 async function openConflicts(db, productId, knownAt) {
   const { rows } = await db.query(`
-    SELECT f.claim_id, f.version_ids FROM kb.conflict f JOIN kb.claim c ON c.id = f.claim_id
-    WHERE c.product_id = $1 AND f.opened_at <= $2 AND (f.resolved_at IS NULL OR f.resolved_at > $2)
-    ORDER BY f.claim_id
+    SELECT claim_id, version_ids FROM (
+      SELECT f.claim_id,
+        ARRAY(SELECT v.id FROM kb.claim_version v WHERE v.id = ANY(f.version_ids) AND v.recorded_at <= $2 ORDER BY v.id) AS version_ids,
+        GREATEST(f.opened_at, (SELECT max(v.recorded_at) FROM kb.claim_version v WHERE v.id = ANY(f.version_ids[1:2]))) AS opened_known,
+        GREATEST(f.resolved_at, (SELECT min(o.recorded_at) FROM kb.observation o WHERE o.claim_id = f.claim_id
+          AND o.evidence_id = ANY(f.resolution_evidence_ids) AND o.observed_at = f.resolved_at)) AS resolved_known
+      FROM kb.conflict f JOIN kb.claim c ON c.id = f.claim_id WHERE c.product_id = $1
+    ) f
+    WHERE opened_known <= $2 AND (resolved_known IS NULL OR resolved_known > $2)
+    ORDER BY claim_id
   `, [productId, knownAt]);
-  return rows.map(({ claim_id: claimId, version_ids: versionIds }) => ({ claimId, versionIds: [...versionIds].sort() }));
+  return rows.map(({ claim_id: claimId, version_ids: versionIds }) => ({ claimId, versionIds }));
 }
 
 // Versions known at the boundary that apply on the day, outside disputes and with public evidence.
@@ -76,7 +106,8 @@ async function factsAt(db, productId, asOf, knownAt, conflicts, closedAt) {
   const chosen = new Map();
   for (const version of versions) {
     if (disputedClaims.has(version.claim_id)) continue;
-    // A version lost in a resolved dispute never applied; an explicit cancellation keeps its boundary.
+    // Intake always gives a refuted version its boundary, so dates decide. One without a boundary
+    // (written outside intake) has no date to keep and never applies.
     if (version.status === "refuted" && !version.replacement_from) continue;
     if (closedAt && asOf >= closedAt && offerSections.has(version.section)) continue;
     const applies = versionAppliesOn({
@@ -152,7 +183,7 @@ export async function readProfileSnapshot(client, productId, asOf) {
   if (!/^\d{4}-\d{2}-\d{2}$/u.test(asOf)) throw new TypeError("asOf must be YYYY-MM-DD");
   const { rows: [{ started }] } = await client.query("SELECT transaction_timestamp() AS started");
   const knownAt = knowledgeBoundary(asOf, started);
-  const who = await identity(client, productId, knownAt);
+  const who = await identity(client, productId, asOf, knownAt);
   const conflicts = await openConflicts(client, productId, knownAt);
   const facts = await factsAt(client, productId, asOf, knownAt, conflicts, who.closedAt);
   const events = await eventsAt(client, productId, knownAt);

@@ -1,3 +1,5 @@
+const day = (value) => (value ? new Date(value).toISOString().slice(0, 10) : null);
+
 // Evidence ID -> where it came from: page, passage, author, dates and every reading that saw it.
 // A service command for local checks: no client API, no network, no writes.
 export async function traceEvidence(db, evidenceId) {
@@ -13,7 +15,9 @@ export async function traceEvidence(db, evidenceId) {
     WHERE ea.evidence_id = $1 ORDER BY a.read_at, a.id
   `, [evidenceId]);
   const { rows: claims } = await db.query(`
-    SELECT DISTINCT o.claim_id, o.version_id FROM kb.observation o WHERE o.evidence_id = $1 ORDER BY o.claim_id, o.version_id
+    SELECT DISTINCT o.claim_id, o.version_id, v.effective_from, v.effective_to
+    FROM kb.observation o LEFT JOIN kb.claim_version v ON v.id = o.version_id
+    WHERE o.evidence_id = $1 ORDER BY o.claim_id, o.version_id
   `, [evidenceId]);
   const normalize = (text) => (text ?? "").replace(/\s+/gu, " ").trim();
   return {
@@ -31,7 +35,9 @@ export async function traceEvidence(db, evidenceId) {
       attemptId: row.id, runId: row.run_id, batchId: row.batch_id,
       readAt: row.read_at?.toISOString() ?? null, outcome: row.outcome, scope: row.scope,
     })),
-    supports: claims.map(({ claim_id: claimId, version_id: versionId }) => ({ claimId, versionId })),
+    supports: claims.map(({ claim_id: claimId, version_id: versionId, effective_from: from, effective_to: to }) => ({
+      claimId, versionId, effectiveFrom: day(from), effectiveTo: day(to),
+    })),
     // Whether the latest stored text of the page still contains the quote.
     stillOnPage: normalize(evidence.last_text).includes(normalize(evidence.quote)),
     lastReadAt: evidence.last_read_at?.toISOString() ?? null,

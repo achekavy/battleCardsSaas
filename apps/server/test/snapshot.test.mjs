@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import dns from "node:dns";
 import test from "node:test";
 import { withTransaction } from "../src/db/pool.mjs";
 import { seedCatalogTerms } from "../src/db/terms.mjs";
 import { acceptBatch } from "../src/intake/accept.mjs";
+import { recordEvents } from "../src/intake/events.mjs";
+import { createInitialQuestions } from "../src/intake/questions.mjs";
 import { prepareEvidence, recordEvidence } from "../src/intake/evidence.mjs";
 import { profileSnapshot } from "../src/profile/snapshot.mjs";
 import { traceEvidence } from "../src/profile/trace.mjs";
@@ -24,12 +27,8 @@ const accept = (writer, { batch, run }) => acceptBatch(writer, batch, run, {
   lookup, now: () => new Date(Date.parse(batch.pages.at(-1)?.readAt ?? batch.attempts.at(-1).finishedAt) + 120_000),
 });
 
-test("the profile on a date shows only what was provable on that date", async (t) => {
-  const { pools } = await startTestPostgres(t);
-  const writer = pools.kb_writer;
-  await seedCatalogTerms(writer);
-
-  // Registration on February 27 from the platform page.
+// Registration on February 27 from the platform page.
+async function registerRelay(writer) {
   const identify = fixtureBatch({ productId: undefined, pageKeys: ["platform"], evidenceKeys: ["initialPlatform"] });
   delete identify.batch.productId;
   identify.batch.identity = {
@@ -38,7 +37,14 @@ test("the profile on a date shows only what was provable on that date", async (t
   };
   identify.run.task = { taskId: identify.batch.taskId, mode: "identify", target: { url: "https://northstar.example.com/relay" } };
   const registered = await accept(writer, identify);
-  const productId = registered.registry.products[0].productId;
+  return registered.registry.products[0].productId;
+}
+
+test("the profile on a date shows only what was provable on that date", async (t) => {
+  const { pools } = await startTestPostgres(t);
+  const writer = pools.kb_writer;
+  await seedCatalogTerms(writer);
+  const productId = await registerRelay(writer);
   await writer.query("INSERT INTO kb.vendor (id, name, main_domain) VALUES ('flow-vendor', 'Northstar Software', 'flow.example.com')");
   await writer.query("INSERT INTO kb.product (id, vendor_id, name) VALUES ('flow', 'flow-vendor', 'Northstar Flow')");
 
@@ -153,7 +159,13 @@ test("the profile on a date shows only what was provable on that date", async (t
   await t.test("reading twice gives the same JSON and writes nothing", async () => {
     const before = (await writer.query("SELECT (SELECT count(*) FROM kb.question_history) + (SELECT count(*) FROM kb.fact_change) AS n")).rows[0].n;
     const left = await profileSnapshot(writer, productId, "2026-03-18");
-    const right = await profileSnapshot(writer, productId, "2026-03-18");
+    // The repeat runs with the network refused: reading needs only the database.
+    const saved = [globalThis.fetch, dns.lookup, dns.promises.lookup];
+    const refuse = () => { throw new Error("network is off"); };
+    [globalThis.fetch, dns.lookup, dns.promises.lookup] = [refuse, refuse, refuse];
+    const right = await profileSnapshot(writer, productId, "2026-03-18").finally(() => {
+      [globalThis.fetch, dns.lookup, dns.promises.lookup] = saved;
+    });
     assert.equal(JSON.stringify(left), JSON.stringify(right));
     assert.equal((await writer.query("SELECT (SELECT count(*) FROM kb.question_history) + (SELECT count(*) FROM kb.fact_change) AS n")).rows[0].n, before);
   });
@@ -186,6 +198,166 @@ test("the profile on a date shows only what was provable on that date", async (t
     assert.equal(trace.quote, expected.evidence.correctedUsAnnual69.quote);
     assert.deepEqual(trace.readings.map(({ readAt }) => readAt), ["2026-03-18T10:00:00.000Z"]);
     assert.equal(trace.stillOnPage, true);
+    assert.deepEqual(trace.supports.find(({ versionId }) => versionId === fact.versionId),
+      { claimId: fact.claimId, versionId: fact.versionId, effectiveFrom: "2026-03-15", effectiveTo: null });
     assert.equal(await traceEvidence(writer, "missing"), null);
   });
+});
+
+// Review of task 18: what the base received later must not rewrite an earlier day.
+test("late deliveries, announced renames and an undated closure do not rewrite a day", async (t) => {
+  const { pools } = await startTestPostgres(t);
+  const writer = pools.kb_writer;
+  await seedCatalogTerms(writer);
+  const productId = await registerRelay(writer);
+  const at = (batch, receivedAt) => acceptBatch(writer, batch.batch, batch.run, { lookup, now: () => new Date(receivedAt) });
+  const record = async (pages, quotes, decide) => {
+    const built = buildBatch({ productId, pages, quotes });
+    const prepared = await prepareEvidence(built.batch, built.run, { lookup, vendorHosts: ["northstar.example.com"] });
+    await withTransaction(writer, async (tx) => decide(tx, (await recordEvidence(tx, prepared)).evidence, built.batch.runId));
+  };
+
+  // The February 28 rename reached the registry only on March 5.
+  await record([fixturePages.rename], [{ key: "rename", page: 0, quote: expected.evidence.rename.quote, materialType: "news" }],
+    (tx, evidence, runId) => renameProduct(tx, {
+      productId, formerName: "Northstar Router", newName: "Relay", effectiveFrom: "2026-02-28",
+      evidence: [evidence.get("rename")], runId, decidedAt: "2026-03-05T09:00:00Z",
+    }));
+
+  const deliveries = [
+    [fixtureBatch({ productId, pageKeys: ["price49"], evidenceKeys: ["usAnnual49", "usMonthly65"], claims: [
+      rate("usAnnual49", "Starter", usAnnual, usd(49)),
+      rate("usMonthly65", "Starter", { region: "US", currency: "USD", billing: "monthly" }, usd(65)),
+    ] }), "2026-03-01T09:05:00Z"],
+    [fixtureBatch({ productId, pageKeys: ["priceFuture"], evidenceKeys: ["usAnnual69"], claims: [
+      rate("usAnnual69", "Starter", usAnnual, usd(69), { effectiveFrom: "2026-03-15" })] }), "2026-03-07T09:05:00Z"],
+    // Read on March 16, received on March 20.
+    [fixtureBatch({ productId, pageKeys: ["priceConflict"], evidenceKeys: ["usAnnual79"], claims: [
+      rate("usAnnual79", "Starter", usAnnual, usd(79), { effectiveFrom: "2026-03-15" })] }), "2026-03-20T09:00:00Z"],
+    // Read on March 18, received on March 25.
+    [fixtureBatch({ productId, pageKeys: ["priceCorrection"], evidenceKeys: ["correctedUsAnnual69"], claims: [
+      rate("correctedUsAnnual69", "Starter", usAnnual, usd(69), { effectiveFrom: "2026-03-15" })] }), "2026-03-25T09:00:00Z"],
+  ];
+  for (const [batch, receivedAt] of deliveries) assert.deepEqual((await at(batch, receivedAt)).result.rejected, []);
+  const monthly = expected.evidence.usMonthly65.quote;
+  const news = { url: "https://northstar.example.com/relay/blog/plans", readAt: "2026-03-03T09:00:00Z", text: monthly };
+  assert.deepEqual((await at(buildBatch({ productId, pages: [news], quotes: [{ key: "news", page: 0, quote: monthly, materialType: "news" }],
+    claims: [rate("usMonthly65", "Starter", { region: "US", currency: "USD", billing: "monthly" }, usd(65),
+      { key: "obs-news", kind: "vendor_claim", evidenceKeys: ["news"] })] }), "2026-03-03T09:05:00Z")).result.rejected, []);
+
+  // An explicit cancellation read on March 10 that applies from March 20.
+  const connection = (key, state, text, extra = {}) => ({
+    key, section: 4, predicate: "integration.connection", subject: { system: "HubSpot", plan: "Starter" }, conditions: {},
+    value: { type: "availability", state }, vendorWording: text, kind: "rule", evidenceKeys: [key], ...extra,
+  });
+  const supported = { url: "https://northstar.example.com/relay/docs/crm", readAt: "2026-03-02T09:00:00Z", text: "Relay Starter supports the HubSpot integration." };
+  await at(buildBatch({ productId, pages: [supported], quotes: [{ key: "yes", page: 0, quote: supported.text, materialType: "docs" }],
+    claims: [connection("yes", "yes", supported.text)] }), "2026-03-02T09:05:00Z");
+  const { rows: [{ id: hubspotClaim }] } = await writer.query("SELECT id FROM kb.claim WHERE product_id = $1 AND predicate = 'integration.connection'", [productId]);
+  const cancelled = { url: "https://northstar.example.com/relay/changelog", readAt: "2026-03-10T09:00:00Z", text: "From March 20, 2026, the HubSpot integration is no longer available on Relay Starter." };
+  const refutation = await at(buildBatch({ productId, pages: [cancelled], quotes: [{ key: "no", page: 0, quote: cancelled.text, materialType: "changelog" }],
+    claims: [connection("no", "excluded", cancelled.text, { claimId: hubspotClaim, effectiveFrom: "2026-03-20" })] }), "2026-03-10T09:05:00Z");
+  assert.deepEqual(refutation.result.rejected, []);
+
+  // A closure without a date, read and received on March 28.
+  const closure = { url: "https://northstar.example.com/relay/announcements/end", readAt: "2026-03-28T09:00:00Z", text: "Northstar Software has discontinued Relay." };
+  const closed = await at(buildBatch({ productId, pages: [closure], quotes: [{ key: "end", page: 0, quote: closure.text, materialType: "news" }],
+    claims: [{ key: "end", section: 1, predicate: "product.status", subject: {}, conditions: {}, value: { type: "text", text: "Discontinued" },
+      vendorWording: closure.text, kind: "vendor_claim", evidenceKeys: ["end"] }] }), "2026-03-28T09:05:00Z");
+  assert.deepEqual(closed.result.rejected, []);
+
+  const starterOn = async (asOf) => {
+    const snapshot = await profileSnapshot(writer, productId, asOf);
+    const fact = snapshot.sections[1].facts.find((item) => item.conditions.billing === "annual");
+    return { amount: fact?.value.amount ?? null, last: fact?.lastConfirmedAt ?? null, conflict: snapshot.sections[1].conflicts.length > 0 };
+  };
+  await t.test("a dispute counts from when the base received it, and so does its resolution", async () => {
+    assert.deepEqual(await starterOn("2026-03-17"), { amount: 69, last: "2026-03-07T09:00:00.000Z", conflict: false });
+    assert.deepEqual(await starterOn("2026-03-19"), { amount: 69, last: "2026-03-07T09:00:00.000Z", conflict: false });
+    assert.deepEqual(await starterOn("2026-03-21"), { amount: null, last: null, conflict: true });
+    assert.deepEqual(await starterOn("2026-03-24"), { amount: null, last: null, conflict: true });
+    assert.deepEqual(await starterOn("2026-03-25"), { amount: 69, last: "2026-03-18T10:00:00.000Z", conflict: false });
+  });
+
+  await t.test("a weaker repeat keeps the rule's confirmation dates", async () => {
+    const fact = (await profileSnapshot(writer, productId, "2026-03-05")).sections[1].facts.find((item) => item.conditions.billing === "monthly");
+    assert.equal(fact.lastConfirmedAt, "2026-03-01T09:00:00.000Z");
+    assert.equal(fact.evidence.length, 2);
+  });
+
+  await t.test("a cancellation with a later date keeps the old answer until that date", async () => {
+    const hubspotOn = async (asOf) => (await profileSnapshot(writer, productId, asOf)).sections[3].facts
+      .filter(({ predicate }) => predicate === "integration.connection").map(({ value }) => value.state);
+    assert.deepEqual(await hubspotOn("2026-03-09"), ["yes"]);
+    assert.deepEqual(await hubspotOn("2026-03-12"), ["yes"]);
+    assert.deepEqual(await hubspotOn("2026-03-19"), ["yes"]);
+    assert.deepEqual(await hubspotOn("2026-03-20"), ["excluded"]);
+  });
+
+  await t.test("an undated closure ends the offer from when it is known", async () => {
+    assert.ok((await profileSnapshot(writer, productId, "2026-03-27")).sections[1].facts.length > 0);
+    const after = await profileSnapshot(writer, productId, "2026-03-28");
+    assert.equal(after.sections.slice(1, 7).reduce((sum, { facts }) => sum + facts.length, 0), 0);
+  });
+
+  await t.test("a name counts from when the registry decided it and from its own date", async () => {
+    const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const page = { url: "https://northstar.example.com/relay/announcements/beacon", readAt: new Date(Date.now() - 60_000).toISOString(),
+      text: `Relay will be renamed to Beacon on ${day(10)}.` };
+    await record([page], [{ key: "beacon", page: 0, quote: page.text, materialType: "news" }], (tx, evidence, runId) => renameProduct(tx, {
+      productId, formerName: "Relay", newName: "Beacon", effectiveFrom: day(10), evidence: [evidence.get("beacon")], runId, decidedAt: new Date().toISOString(),
+    }));
+    const names = async (asOf) => {
+      const { name, formerNames } = await profileSnapshot(writer, productId, asOf);
+      return { name, formerNames };
+    };
+    assert.deepEqual(await names("2026-03-01"), { name: "Northstar Router", formerNames: [] });
+    assert.deepEqual(await names("2026-03-05"), { name: "Relay", formerNames: ["Northstar Router"] });
+    assert.deepEqual(await names(day(0)), { name: "Relay", formerNames: ["Northstar Router"] });
+    assert.deepEqual(await names(day(20)), { name: "Beacon", formerNames: ["Northstar Router", "Relay"] });
+  });
+});
+
+test("section 8 shows proven customer events known on the day, never a logo", async (t) => {
+  const { pools } = await startTestPostgres(t);
+  const writer = pools.kb_writer;
+  await writer.query(`
+    INSERT INTO kb.vendor (id, name, main_domain) VALUES ('v-snitcher', 'Snitcher', 'snitcher.example.com'),
+      ('v-leadfeeder', 'Leadfeeder', 'leadfeeder.example.com');
+    INSERT INTO kb.product (id, vendor_id, name) VALUES ('snitcher', 'v-snitcher', 'Snitcher'), ('leadfeeder', 'v-leadfeeder', 'Leadfeeder');
+  `);
+  const [adacta, waylay] = expected.customers.events;
+  const pageKeys = ["logo", "adacta", "waylay"];
+  const { batch, run } = buildBatch({ productId: "snitcher", pages: pageKeys.map((key) => fixturePages[key]), quotes: [
+    { key: "logo", page: 0, quote: expected.evidence.logo.quote, materialType: "other" },
+    { key: "adacta", page: 1, quote: expected.evidence.adacta.quote, materialType: "case_study" },
+    { key: "waylay", page: 2, quote: expected.evidence.waylay.quote, materialType: "case_study" },
+  ] });
+  batch.events = [
+    { key: "adacta", customer: { name: "Adacta" }, kind: "chose", participants: adacta.participants, confirmation: "vendor_case", evidenceKeys: ["adacta"] },
+    { key: "waylay", customer: { name: "Waylay" }, kind: "switched", participants: waylay.participants, confirmation: "vendor_case", evidenceKeys: ["waylay"] },
+    { key: "windward", customer: { name: "Windward" }, kind: "uses", participants: [{ name: "Snitcher", role: "used" }], confirmation: "logo_only", evidenceKeys: ["logo"] },
+  ];
+  const prepared = await prepareEvidence(batch, run, { lookup, vendorHosts: ["snitcher.example.com"] });
+  await withTransaction(writer, async (tx) => {
+    const recorded = await recordEvidence(tx, prepared);
+    assert.deepEqual(recorded.rejected, []);
+    const events = await recordEvents(tx, batch, recorded, { recordedAt: new Date(fixturePages.waylay.readAt) });
+    assert.deepEqual(events.rejected, []);
+    await tx.query("INSERT INTO kb.product_name (product_id, name, valid_from, evidence_id) VALUES ('snitcher', 'Snitcher', '2026-03-01', $1)",
+      [recorded.evidence.get("adacta").id]);
+    await createInitialQuestions(tx, "snitcher", {});
+  });
+
+  assert.deepEqual((await profileSnapshot(writer, "snitcher", "2026-03-09")).events, []);
+  const { events, sections } = await profileSnapshot(writer, "snitcher", "2026-03-10");
+  assert.deepEqual(events.map(({ customer, kind, participants }) => ({ customer, kind, participants })), [
+    { customer: "Adacta", kind: "chose", participants: [
+      { productId: "snitcher", name: "Snitcher", role: "chosen" }, { name: "Lead Forensics", role: "considered" },
+      { productId: "leadfeeder", name: "Leadfeeder", role: "considered" }] },
+    { customer: "Waylay", kind: "switched", participants: [
+      { productId: "leadfeeder", name: "Leadfeeder", role: "from" }, { productId: "snitcher", name: "Snitcher", role: "to" }] },
+  ].sort((left, right) => events.findIndex(({ customer }) => customer === left.customer) - events.findIndex(({ customer }) => customer === right.customer)));
+  assert.ok(events.every(({ evidenceIds }) => evidenceIds.length === 1));
+  assert.equal(sections[8].status.answered, 4 * 2);
 });
