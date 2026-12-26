@@ -53,18 +53,24 @@ export async function resolveSeller({ kb, ops }, { url, taskId, budget }, { dail
   return fromRegistry(started) ?? started;
 }
 
-/** After the identify job: the registry decides; a finished job without a product is a failed attempt. */
+/**
+ * After the identify job: the registry decides; a finished job without a product is a failed attempt.
+ * A failed or vanished job is our own failure (deadline, worker error), not proof that the site is down.
+ */
 export async function afterIdentify({ kb, ops }, { url, jobId }) {
   const job = await getJob(ops, jobId);
   const known = fromRegistry(await lookupUrl(kb, url));
   if (known) return known;
-  if (!job || job.status === "queued" || job.status === "running") return { state: "identifying", jobId };
-  return { state: "failed", reason: job.status === "failed" ? "site_unreachable" : "product_not_identified" };
+  if (job && (job.status === "queued" || job.status === "running")) return { state: "identifying", jobId };
+  return { state: "failed", reason: job?.status === "done" ? "product_not_identified" : "identify_failed" };
 }
 
-/** An opaque, repeatable task ID: the collector never sees the workspace or the preview. */
-export function identifyTaskId(workspaceId, step, night = false) {
-  return createHash("sha256").update(`preview-identify\u0000${workspaceId}\u0000${step}\u0000${night ? "night" : "day"}`).digest("hex").slice(0, 32);
+/**
+ * An opaque, repeatable task ID. It is derived from the random preview ID that only ws.preview_run holds:
+ * ops keeps the workspace ID of private jobs, so a hash of that ID would link the research to the preview.
+ */
+export function identifyTaskId(previewId, step, night = false) {
+  return createHash("sha256").update(`preview-identify\u0000${previewId}\u0000${step}\u0000${night ? "night" : "day"}`).digest("hex").slice(0, 32);
 }
 
 function openWait(timings, kind, at) {
@@ -77,7 +83,10 @@ export function closeWait(timings, kind, at) {
   return { ...timings, waits: (timings.waits ?? []).map((wait) => (wait.kind === kind && !wait.to ? { ...wait, to: at } : wait)) };
 }
 
-function decide(run, result, now) {
+// A night identify runs in the background; its preview is followed at the background pace.
+const backgroundStage = "identifying_background";
+
+function decide(run, result, now, { background = false } = {}) {
   const at = now.toISOString();
   switch (result.state) {
     case "found":
@@ -88,7 +97,7 @@ function decide(run, result, now) {
         actions: ["choice_wake"],
       };
     case "identifying":
-      return { changes: { state: "identifying", stage: "identifying", awaitingJobIds: [result.jobId] }, actions: ["identify"] };
+      return { changes: { state: "identifying", stage: background ? backgroundStage : "identifying", awaitingJobIds: [result.jobId] }, actions: ["identify"] };
     case "deferred":
       return {
         changes: { state: "deferred", stage: "deferred", deferredUntil: result.deferredUntil, reasons: ["deferred_until_night"], timings: openWait(run.timings, "deferred", at) },
@@ -102,24 +111,31 @@ function decide(run, result, now) {
 }
 
 /**
- * Step handlers for advancePreview: `identify` resolves the address or follows its identify job,
- * `night_start` restarts a deferred preview at 02:00 without the daily ceiling, `choice_wake` is the
+ * Step handlers for advancePreview: `start` (the first job of a preview) and `identify` resolve the address
+ * or follow its identify job — once a second, every five seconds in the background — `night_start` restarts
+ * a deferred preview at 02:00 without the daily ceiling, `choice_wake` is the
  * backup wake of a preview waiting for a choice (it repeats rarely and changes nothing else).
  */
-export function identifyHandlers({ kb, ops }, { dailyCeiling, budget, lookup, choiceWakeMs = 10 * 60_000, identifyPollMs = 1_000 }) {
+export function identifyHandlers({ kb, ops }, {
+  dailyCeiling, budget, lookup, choiceWakeMs = 10 * 60_000, identifyPollMs = 1_000, backgroundPollMs = 5_000,
+}) {
   const target = (run) => run.selectedUrl ?? run.domain;
   const resolve = (run, now, night) => {
     if (run.awaitingJobIds.length > 0) return afterIdentify({ kb, ops }, { url: target(run), jobId: run.awaitingJobIds[0] });
-    return resolveSeller({ kb, ops }, { url: target(run), taskId: identifyTaskId(run.workspaceId, run.step, night), budget: budget(now) }, { dailyCeiling, now, night, lookup });
+    return resolveSeller({ kb, ops }, { url: target(run), taskId: identifyTaskId(run.previewId, run.step, night), budget: budget(now) }, { dailyCeiling, now, night, lookup });
+  };
+  const identify = {
+    run: async ({ run, now }) => decide(run, await resolve(run, now, false), now, { background: run.stage === backgroundStage }),
+    schedule: (run, now) => (run.stage === backgroundStage
+      ? { runAfter: new Date(now.getTime() + backgroundPollMs), priority: "background" }
+      : { runAfter: new Date(now.getTime() + identifyPollMs), priority: "interactive" }),
   };
   return {
-    identify: {
-      run: async ({ run, now }) => decide(run, await resolve(run, now, false), now),
-      schedule: (_run, now) => ({ runAfter: new Date(now.getTime() + identifyPollMs), priority: "interactive" }),
-    },
+    start: identify,
+    identify,
     night_start: {
       run: async ({ run, now }) => {
-        const decision = decide({ ...run, timings: closeWait(run.timings, "deferred", now.toISOString()) }, await resolve({ ...run, awaitingJobIds: [] }, now, true), now);
+        const decision = decide({ ...run, timings: closeWait(run.timings, "deferred", now.toISOString()) }, await resolve({ ...run, awaitingJobIds: [] }, now, true), now, { background: true });
         return { ...decision, changes: { deferredUntil: null, reasons: [], timings: closeWait(run.timings, "deferred", now.toISOString()), ...decision.changes } };
       },
       schedule: (run) => ({ runAfter: run.deferredUntil, priority: "background" }),
