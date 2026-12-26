@@ -58,3 +58,21 @@ npm run profile -- work --live                                 # обработ�
 Чего-то не хватает — задание остаётся в очереди, вызова нет.
 
 Лимиты запуска задают флаги `--max-searches`, `--max-fetches` и `--minutes`. После `identify` исследование нового продукта получает только доказанный остаток лимитов. Если исполнитель упал после записи приёма, повторный `work` берёт результат из квитанции и API не вызывает. Если расход вызова неизвестен (обрыв связи), запуск остаётся неполным и вслепую не повторяется.
+
+## Батлкарты из двух профилей
+
+Команды запускаются из `apps/server` после миграций. Для `ws_worker` и `impact_reader` задаются свои пароли подключения, `PGPASSWORD_WS_WORKER` и `PGPASSWORD_IMPACT_READER`.
+
+```sh
+npm run pair -- create <sellerProductId>
+npm run pair -- build <workspaceId> <competitorProductId>
+npm run pair -- build <workspaceId> <competitorProductId> --context <localJson> --live
+npm run pair -- work --live
+npm run pair -- show <workspaceId>
+npm run pair -- trace <workspaceId> <releaseN> <materialKey> <locator>
+npm run pair -- export <workspaceId> <newDirectory>
+```
+
+Файл контекста лежит вне репозитория. Можно указать `leadTask`, `segment`, `market`, `plans` и `volume` (например, `1000 identified-company/month`). `--first-card-only` ограничивает выдачу одной карточкой. Выгрузка создаёт новый каталог вне репозитория.
+
+Для платной сборки с `--live` нужны `ANTHROPIC_API_KEY`, `PAIR_MODEL`, `PAIR_MAX_TOKENS`, `PAIR_TIMEOUT_MS`, `PAIR_TARIFF_FILE` и `PAIR_BUDGET_USD`. `PAIR_QUESTION_MAX_FETCHES` и `PAIR_QUESTION_MAX_SEARCHES` задают лимиты публичных заданий по пробелам. Их выполняет отдельная очередь сборщика. Обычный `build` регистрирует пару и готовит запрос без вызовов модели.

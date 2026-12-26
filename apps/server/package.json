@@ -7,6 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "pair": "node src/cli/pair.mjs",
     "test": "node --test",
     "profile": "node src/cli/profile.mjs"
   },
