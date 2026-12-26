@@ -64,10 +64,10 @@ test("customer events keep both sides, their direction and one record per case",
     const result = await deliverEvents(writer, {
       productId: "snitcher", vendorHost: "snitcher.example.com", pageKeys: ["adacta", "waylay"],
       evidence: [{ key: "adacta" }, { key: "adactaReason" }, { key: "waylay" }, { key: "waylayReason" }, { key: "waylayOutcome" }],
-      events: [adactaEvent(["adacta", "adactaReason"]), waylayEvent(["waylay", "waylayOutcome"])],
+      events: [adactaEvent(["adacta", ...adacta.reasonEvidence]), waylayEvent(["waylay", ...waylay.reasonEvidence, ...waylay.outcomeEvidence])],
     });
     assert.deepEqual(result.rejected, []);
-    assert.deepEqual(result.accepted.map(({ created }) => created), [true, true]);
+    assert.deepEqual(result.accepted.map(({ created, unsupported }) => [created, unsupported]), [[true, []], [true, []]]);
     const events = await eventsWithSides(writer);
     assert.equal(events.length, customers.eventCount);
     const [first, second] = events;
@@ -78,8 +78,8 @@ test("customer events keep both sides, their direction and one record per case",
       { name: "Lead Forensics", role: "considered", product: null, mention: true },
       { name: "Leadfeeder", role: "considered", product: "leadfeeder", mention: false },
     ]);
-    assert.deepEqual({ kind: second.kind, period: second.period, outcome: second.outcome, confirmation: second.confirmation },
-      { kind: waylay.kind, period: waylay.period, outcome: waylay.outcome, confirmation: waylay.confirmation });
+    assert.deepEqual({ kind: second.kind, reason: second.reason, period: second.period, outcome: second.outcome, confirmation: second.confirmation },
+      { kind: waylay.kind, reason: waylay.reason, period: waylay.period, outcome: waylay.outcome, confirmation: waylay.confirmation });
     assert.deepEqual(second.sides.map(({ role, product }) => [role, product]), [["from", "leadfeeder"], ["to", "snitcher"]]);
     // A new case signals section 8 once per product involved.
     assert.deepEqual(result.changes.map(({ productId, predicate, section, kind }) => [kind, section, predicate, productId]), [
@@ -103,7 +103,8 @@ test("customer events keep both sides, their direction and one record per case",
     for (const [event, fixture] of [[events[0], adacta], [events[1], waylay]]) {
       assert.equal(await independentCases(writer, event.id), fixture.independentCases);
       const { rows } = await writer.query("SELECT count(*)::int AS n FROM kb.event_evidence WHERE event_id = $1", [event.id]);
-      assert.equal(rows[0].n, 3);
+      // The case page, its reason and outcome quotes, and the reprint.
+      assert.equal(rows[0].n, new Set([...fixture.evidence, ...fixture.reasonEvidence, ...(fixture.outcomeEvidence ?? [])]).size);
     }
   });
 
@@ -178,5 +179,140 @@ test("customer events keep both sides, their direction and one record per case",
       events: [{ ...waylayEvent(["waylay"]), key: "turned", participants: [{ name: "Snitcher", role: "from" }, { name: "Leadfeeder", role: "to" }] }],
     });
     assert.deepEqual(result.rejected, [{ key: "turned", reason: "direction_not_supported" }]);
+  });
+});
+
+// One page, one quote: a synthetic case as the collector would send it.
+let page = 0;
+async function sendCase(writer, { productId = "snitcher", vendorHost = "snitcher.example.com", host = vendorHost, authorType = "vendor", text, events }) {
+  page += 1;
+  const read = { url: `https://${host}/cases/${page}`, readAt: "2026-03-14T09:00:00Z", text };
+  const { batch, run } = buildBatch({ productId, pages: [read], quotes: [{ key: "q", page: 0, quote: text, authorType, materialType: "case_study" }] });
+  batch.events = events.map((event) => ({ evidenceKeys: ["q"], confirmation: "vendor_case", ...event }));
+  const prepared = await prepareEvidence(batch, run, { lookup, vendorHosts: [vendorHost] });
+  return withTransaction(writer, async (tx) => recordEvents(tx, batch, await recordEvidence(tx, prepared)));
+}
+const switched = (customer, extra = {}) => ({
+  key: customer.name, customer, kind: "switched", participants: [{ name: "Leadfeeder", role: "from" }, { name: "Snitcher", role: "to" }], ...extra,
+});
+const casesOf = async (writer, customer) => (await writer.query(
+  "SELECT id, confirmation, period, reason, outcome FROM kb.customer_event WHERE customer = $1 ORDER BY period NULLS FIRST", [customer],
+)).rows;
+
+test("one case from both sides, proven details, the logo rule and registry links", async (t) => {
+  const { pools } = await startTestPostgres(t);
+  const writer = pools.kb_writer;
+  await writer.query(`
+    INSERT INTO kb.vendor (id, name, main_domain) VALUES ('v-snitcher', 'Snitcher', 'snitcher.example.com'),
+      ('v-leadfeeder', 'Leadfeeder', 'leadfeeder.example.com'), ('v-other', 'Other', 'other.example.com');
+    INSERT INTO kb.product (id, vendor_id, name) VALUES ('snitcher', 'v-snitcher', 'Snitcher'), ('leadfeeder', 'v-leadfeeder', 'Leadfeeder');
+  `);
+  const media = { host: "news.example.org", authorType: "media" };
+
+  await t.test("a customer domain known on one side only is still one customer", async () => {
+    await sendCase(writer, { text: "Omega switched from Leadfeeder to Snitcher.", events: [switched({ name: "Omega" })] });
+    const again = await sendCase(writer, { ...media, text: "Omega switched from Leadfeeder to Snitcher.", events: [switched({ name: "Omega", domain: "omega.example.org" })] });
+    assert.deepEqual(again.accepted.map(({ created }) => created), [false]);
+    assert.equal((await casesOf(writer, "Omega")).length, 1);
+  });
+
+  await t.test("the other side naming fewer candidates is the same choice, not a second win", async () => {
+    await sendCase(writer, {
+      text: "Beta evaluated Leadfeeder and Lead Forensics and selected Snitcher.",
+      events: [{ key: "b", customer: { name: "Beta" }, kind: "chose", participants: [{ name: "Snitcher", role: "chosen" }, { name: "Leadfeeder", role: "considered" }, { name: "Lead Forensics", role: "considered" }] }],
+    });
+    const again = await sendCase(writer, {
+      ...media, text: "Beta selected Snitcher over Leadfeeder.",
+      events: [{ key: "b", customer: { name: "Beta" }, kind: "chose", participants: [{ name: "Snitcher", role: "chosen" }, { name: "Leadfeeder", role: "considered" }] }],
+    });
+    assert.deepEqual(again.accepted.map(({ created }) => created), [false]);
+    assert.deepEqual(again.changes, []);
+    const [beta] = await casesOf(writer, "Beta");
+    const { rows } = await writer.query("SELECT count(*)::int AS n FROM kb.event_participant WHERE event_id = $1", [beta.id]);
+    assert.equal(rows[0].n, 3);
+  });
+
+  await t.test("a logo link becomes a confirmed case only when a case arrives, and then signals once", async () => {
+    const logo = await sendCase(writer, { text: "Logos: Gamma.", events: [{ key: "g", customer: { name: "Gamma" }, kind: "uses", participants: [{ name: "Snitcher", role: "used" }], confirmation: "logo_only" }] });
+    assert.deepEqual(logo.changes, []);
+    const confirmed = await sendCase(writer, { text: "Gamma uses Snitcher to see visiting accounts.", events: [{ key: "g", customer: { name: "Gamma" }, kind: "uses", participants: [{ name: "Snitcher", role: "used" }] }] });
+    assert.deepEqual(confirmed.changes.map(({ kind, section, predicate, productId }) => [kind, section, predicate, productId]), [["new", 8, "customer.uses", "snitcher"]]);
+    assert.deepEqual((await casesOf(writer, "Gamma")).map(({ confirmation }) => confirmation), ["vendor_case"]);
+    const repeat = await sendCase(writer, { ...media, text: "Gamma uses Snitcher to see visiting accounts.", events: [{ key: "g", customer: { name: "Gamma" }, kind: "uses", participants: [{ name: "Snitcher", role: "used" }], confirmation: "independent" }] });
+    assert.deepEqual(repeat.changes, []);
+  });
+
+  await t.test("reason, outcome and period are kept only when the event's quotes contain them", async () => {
+    const result = await sendCase(writer, {
+      text: "Delta switched from Leadfeeder to Snitcher.",
+      events: [switched({ name: "Delta" }, { reason: "Cheaper", outcome: "Tripled pipeline", period: "2019-05" })],
+    });
+    assert.deepEqual(result.accepted.map(({ unsupported }) => unsupported), [["period", "reason", "outcome"]]);
+    assert.deepEqual((await casesOf(writer, "Delta")).map(({ period, reason, outcome }) => [period, reason, outcome]), [[null, null, null]]);
+  });
+
+  await t.test("an unproven period does not make another episode", async () => {
+    await sendCase(writer, { text: "Eps switched from Leadfeeder to Snitcher in May 2025.", events: [switched({ name: "Eps" }, { period: "2025-05" })] });
+    const again = await sendCase(writer, { ...media, text: "Eps switched from Leadfeeder to Snitcher.", events: [switched({ name: "Eps" }, { period: "2024-01" })] });
+    assert.deepEqual(again.accepted.map(({ created }) => created), [false]);
+    assert.deepEqual((await casesOf(writer, "Eps")).map(({ period }) => period), ["2025-05"]);
+  });
+
+  await t.test("a case without a period between two episodes is kept as evidence, not counted", async () => {
+    await sendCase(writer, { text: "Zeta switched from Leadfeeder to Snitcher in May 2025.", events: [switched({ name: "Zeta" }, { period: "2025-05" })] });
+    await sendCase(writer, { text: "Zeta switched from Leadfeeder to Snitcher in June 2023.", events: [switched({ name: "Zeta" }, { period: "2023-06" })] });
+    const unclear = await sendCase(writer, { ...media, text: "Zeta switched from Leadfeeder to Snitcher.", events: [switched({ name: "Zeta" })] });
+    assert.deepEqual(unclear.rejected, [{ key: "Zeta", reason: "ambiguous_case" }]);
+    assert.deepEqual(unclear.changes, []);
+    assert.equal((await casesOf(writer, "Zeta")).length, 2);
+  });
+
+  await t.test("namesakes stay a mention on a third-party page and when a former name is shared", async () => {
+    await writer.query("INSERT INTO kb.product (id, vendor_id, name) VALUES ('snitcher-other', 'v-other', 'Snitcher')");
+    await sendCase(writer, { ...media, text: "Eta switched from Leadfeeder to Snitcher.", events: [switched({ name: "Eta" })] });
+    const { rows: eta } = await writer.query(`
+      SELECT p.role, p.product_id, p.mention_id IS NOT NULL AS mention FROM kb.event_participant p
+      JOIN kb.customer_event e ON e.id = p.event_id WHERE e.customer = 'Eta' ORDER BY p.role
+    `);
+    assert.deepEqual(eta, [{ role: "from", product_id: "leadfeeder", mention: false }, { role: "to", product_id: null, mention: true }]);
+    await writer.query("UPDATE kb.product SET status = 'merged', merged_into_id = 'snitcher' WHERE id = 'snitcher-other'");
+
+    await sendCase(writer, {
+      text: "Theta evaluated Vizi and selected Snitcher.",
+      events: [{ key: "t", customer: { name: "Theta" }, kind: "chose", participants: [{ name: "Snitcher", role: "chosen" }, { name: "Vizi", role: "considered" }] }],
+    });
+    const { rows: [evidence] } = await writer.query("SELECT id FROM kb.evidence ORDER BY id LIMIT 1");
+    await writer.query("INSERT INTO kb.product (id, vendor_id, name) VALUES ('renamed', 'v-other', 'Renamed'), ('vizi', 'v-other', 'Vizi')");
+    await writer.query(`
+      INSERT INTO kb.product_name (product_id, name, valid_from, valid_to, evidence_id, is_current)
+      VALUES ('renamed', 'Vizi', '2020-01-01', '2025-01-01', $1, false)
+    `, [evidence.id]);
+    assert.deepEqual(await withTransaction(writer, (tx) => linkEventMentions(tx, "vizi")), []);
+    const { rows: vizi } = await writer.query("SELECT product_id, mention_id IS NOT NULL AS mention FROM kb.event_participant WHERE name = 'Vizi'");
+    assert.deepEqual(vizi, [{ product_id: null, mention: true }]);
+  });
+
+  await t.test("two batches with the same customers in opposite order do not deadlock", async () => {
+    const text = "Kappa and Lambda switched from Leadfeeder to Snitcher.";
+    const deliverSlowly = async (order, host) => {
+      page += 1;
+      const read = { url: `https://${host}/cases/${page}`, readAt: "2026-03-15T09:00:00Z", text };
+      const { batch, run } = buildBatch({ productId: "snitcher", pages: [read], quotes: [{ key: "q", page: 0, quote: text, authorType: "media", materialType: "case_study" }] });
+      batch.events = order.map((name) => ({ ...switched({ name }), evidenceKeys: ["q"], confirmation: "independent" }));
+      const prepared = await prepareEvidence(batch, run, { lookup, vendorHosts: ["snitcher.example.com"] });
+      return withTransaction(writer, async (tx) => {
+        const recorded = await recordEvidence(tx, prepared);
+        // Each lock is held a while, so the two transactions interleave.
+        const slow = { query: async (...args) => {
+          const result = await tx.query(...args);
+          if (/advisory/u.test(args[0])) await new Promise((resolve) => { setTimeout(resolve, 100); });
+          return result;
+        } };
+        return recordEvents(slow, batch, recorded);
+      });
+    };
+    const results = await Promise.all([deliverSlowly(["Kappa", "Lambda"], "a.example.org"), deliverSlowly(["Lambda", "Kappa"], "b.example.org")]);
+    assert.deepEqual(results.flatMap(({ rejected }) => rejected), []);
+    assert.equal((await casesOf(writer, "Kappa")).length + (await casesOf(writer, "Lambda")).length, 2);
   });
 });
