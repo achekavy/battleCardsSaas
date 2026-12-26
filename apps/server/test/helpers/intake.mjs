@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { withTransaction } from "../../src/db/pool.mjs";
 import { prepareEvidence, recordEvidence } from "../../src/intake/evidence.mjs";
 import { checkObservations } from "../../src/intake/observations.mjs";
+import { checkMissingQuotes } from "../../src/intake/conflicts.mjs";
 import { applyObservations } from "../../src/intake/versions.mjs";
 
 export const fixturePages = JSON.parse(readFileSync(new URL("../fixtures/pages.json", import.meta.url), "utf8"));
@@ -49,6 +50,7 @@ export async function deliver(writer, { batch, run }, { vendorHosts = ["northsta
     const recorded = await recordEvidence(tx, prepared);
     const checked = await checkObservations(tx, batch.productId, batch.claims, recorded);
     const applied = await applyObservations(tx, checked.accepted, { recordedAt: receivedAt, decideNewValue });
-    return { recorded, checked, applied, rejected: [...recorded.rejected, ...checked.rejected] };
+    const questions = await checkMissingQuotes(tx, recorded, { productId: batch.productId, recordedAt: receivedAt });
+    return { recorded, checked, applied, questions, rejected: [...recorded.rejected, ...checked.rejected] };
   });
 }

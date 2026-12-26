@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { recordChange } from "./changes.mjs";
+import { decideNewValue as decideDispute, resolveOnConfirm, resolveSplits } from "./conflicts.mjs";
 import { ensureClaim, insertObservation } from "./observations.mjs";
 
 function time(value) {
@@ -74,6 +75,9 @@ function pending(version, onDay) {
 
 // The version in force on a day: the latest started one that nothing has replaced yet.
 function currentVersion(versions, onDay) {
+  // During a dispute the disputed versions are what a new value is compared with.
+  const disputed = versions.filter((version) => version.status === "disputed");
+  if (disputed.length) return disputed.at(-1);
   return versions.filter((version) => inForce(version, onDay))
     .sort((left, right) => startDay(right).localeCompare(startDay(left))
       || time(right.first_confirmed_at) - time(left.first_confirmed_at))[0];
@@ -114,20 +118,16 @@ function changeFor(claim, claimId, kind, row, previous, current) {
   };
 }
 
-// Default decision for a newer different value; task 14 decides when it is a dispute instead.
-async function replaceVersion() {
-  return "replace";
-}
-
 // One claim key with its checked observations -> versions, observations and FactChanged.
 async function applyClaim(tx, claim, rows, options) {
-  const { recordedAt, createId, decideNewValue = replaceVersion } = options;
+  const { recordedAt, createId, decideNewValue = decideDispute } = options;
   const claimId = await ensureClaim(tx, claim, { createId });
   // Serialize deliveries of one claim: version decisions read and then change its versions.
   await tx.query("SELECT 1 FROM kb.claim WHERE id = $1 FOR UPDATE", [claimId]);
   const changes = [];
   let added = 0;
   const ordered = [...rows].sort((left, right) => time(left.observedAt) - time(right.observedAt)
+    || JSON.stringify(canonical(left.value)).localeCompare(JSON.stringify(canonical(right.value)))
     || String(left.evidenceId).localeCompare(String(right.evidenceId)));
 
   for (const row of ordered) {
@@ -156,6 +156,9 @@ async function applyClaim(tx, claim, rows, options) {
         `, [match.id, row.observedAt]);
       }
       if (await insertObservation(tx, claimId, row, match.id, { createId, recordedAt })) added += 1;
+      if (match.status === "disputed") {
+        changes.push(...await resolveOnConfirm(tx, { claimId, claim, version: match, row, recordedAt, createId }));
+      }
       continue;
     }
     // A value that had already ended when read, or weaker advertising against a proven rule,
@@ -186,7 +189,7 @@ async function applyClaim(tx, claim, rows, options) {
       continue;
     }
 
-    const decision = current ? await decideNewValue(tx, { claimId, claim, current, row, versions }) : "replace";
+    const decision = current ? await decideNewValue(tx, { claimId, claim, current, row, versions, pending: changes, recordedAt, createId }) : "replace";
     if (decision !== "replace") {
       changes.push(...(decision.changes ?? []));
       if (await insertObservation(tx, claimId, row, decision.versionId ?? null, { createId, recordedAt })) added += 1;
@@ -230,9 +233,10 @@ export async function applyObservations(tx, accepted, { recordedAt = new Date(),
     const { claim, rows } = byKey.get(key);
     results.push(await applyClaim(tx, claim, rows, { recordedAt, createId, decideNewValue }));
   }
+  const splits = await resolveSplits(tx, results.map(({ claimId }) => claimId), { recordedAt, createId });
   return {
     observations: results.reduce((sum, { added }) => sum + added, 0),
-    changes: results.flatMap(({ changes }) => changes),
+    changes: [...results.flatMap(({ changes }) => changes), ...splits],
     claimIds: results.map(({ claimId }) => claimId),
   };
 }

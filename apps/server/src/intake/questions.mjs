@@ -173,3 +173,36 @@ export async function createInitialQuestions(tx, productId, options) {
   }
   return ids;
 }
+
+const fixedConditionFields = new Set(["billing", "currency", "volume"]);
+
+// Public labels for canonical subject and condition keys, from the dictionary and the product's plans.
+export async function questionLabels(tx, productId, subject, conditions) {
+  const labels = { subject: {}, conditions: {} };
+  for (const [field, key] of Object.entries(subject)) {
+    const { rows } = field === "plan"
+      ? await tx.query("SELECT name AS label FROM kb.plan WHERE id = $1 AND product_id = $2", [key, productId])
+      : await tx.query("SELECT label FROM kb.term WHERE kind = $1 AND key = $2", [field, key]);
+    if (rows[0]) labels.subject[field] = rows[0].label;
+  }
+  for (const [field, value] of Object.entries(conditions)) {
+    if (fixedConditionFields.has(field)) {
+      labels.conditions[field] = value;
+      continue;
+    }
+    const { rows } = await tx.query("SELECT label FROM kb.term WHERE kind = $1 AND key = $2", [field, value]);
+    labels.conditions[field] = rows[0]?.label ?? value;
+  }
+  return labels;
+}
+
+// The question in the exact context of a claim: a variant of the general catalog question.
+export async function claimQuestion(tx, claim, options) {
+  const labels = await questionLabels(tx, claim.productId, claim.subject, claim.conditions);
+  const question = makeQuestion({
+    productId: claim.productId, section: claim.section, predicate: claim.predicate,
+    subject: claim.subject, conditions: claim.conditions,
+  }, labels);
+  return saveQuestion(tx, question, options);
+}
+

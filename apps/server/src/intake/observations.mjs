@@ -127,7 +127,7 @@ export async function checkObservations(tx, productId, observations, recorded, o
         subjectTerms: checked.subjectTerms,
       },
       observations: checked.evidence.map((item) => ({
-        evidenceId: item.id, attemptId: item.attemptId, observedAt: item.observedAt, originKey: item.originKey,
+        claimId: observation.claimId ?? null, evidenceId: item.id, attemptId: item.attemptId, observedAt: item.observedAt, originKey: item.originKey,
         publisher: item.publisher, value: checked.value, vendorWording: observation.vendorWording,
         kind: observation.kind, effectiveFrom: observation.effectiveFrom ?? null,
         effectiveTo: observation.effectiveTo ?? null, limitations: observation.limitations ?? null,

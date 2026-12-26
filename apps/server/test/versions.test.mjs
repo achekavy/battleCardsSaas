@@ -263,7 +263,8 @@ function reading(productId, readAt, amount, { from, to } = {}) {
   if (to) quote = `US Starter — USD ${amount} per seat per month, billed annually through ${spoken[to]}, inclusive.`;
   return buildBatch({
     productId,
-    pages: [{ url: `https://northstar.example.com/${productId}/pricing-${readAt.slice(0, 10)}`, readAt, text: quote }],
+    // One pricing page re-read over time: a different page with another price would be a dispute (task 14).
+    pages: [{ url: `https://northstar.example.com/${productId}/pricing`, readAt, text: quote }],
     quotes: [{ key: "q", page: 0, quote }],
     claims: [{
       ...usStarter("usAnnual49", amount), key: "c", vendorWording: quote, evidenceKeys: ["q"],
