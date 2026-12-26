@@ -223,7 +223,7 @@ export async function recordEvidence(tx, prepared, { productId = prepared.batch.
       rejected.push({ key: item.key, reason: "rejected_dependency" });
       continue;
     }
-    await tx.query(`
+    const inserted = await tx.query(`
       INSERT INTO kb.evidence
         (id, source_id, locator, quote, quote_hash, author_type, material_type, published_at,
          first_seen_at, origin_key)
@@ -252,7 +252,7 @@ export async function recordEvidence(tx, prepared, { productId = prepared.batch.
     const { publishedAt: _delivered, ...delivered } = item;
     evidence.set(item.key, {
       ...delivered, authorType, materialType, ...(publishedAt ? { publishedAt } : {}),
-      id, attemptId: attempt.id, sourceId: attempt.sourceId,
+      id, attemptId: attempt.id, sourceId: attempt.sourceId, created: inserted.rowCount === 1,
     });
   }
 

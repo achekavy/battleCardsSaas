@@ -1,0 +1,173 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { seedCatalogTerms } from "../src/db/terms.mjs";
+import { acceptBatch, BatchConflictError } from "../src/intake/accept.mjs";
+import { startTestPostgres } from "./helpers/postgres.mjs";
+import { expected, fixtureBatch } from "./helpers/intake.mjs";
+
+const lookup = async () => [{ address: "93.184.216.34", family: 4 }];
+const tables = [
+  "source", "check_attempt", "evidence", "evidence_attempt", "claim", "claim_version", "observation", "plan",
+  "term", "fact_change", "question", "question_history", "conflict", "customer_event", "event_participant",
+  "event_evidence", "mention", "batch_receipt",
+];
+
+function usStarter(evidenceKey, amount) {
+  return {
+    key: `obs-${evidenceKey}`, section: 2, predicate: "plan.price", subject: { plan: "Starter" },
+    conditions: { region: "US", currency: "USD", billing: "annual" },
+    value: { type: "money", amount, currency: "USD", unit: "seat", period: "month" },
+    vendorWording: expected.evidence[evidenceKey].quote, kind: "rule", evidenceKeys: [evidenceKey],
+  };
+}
+const chat = {
+  key: "obs-chat", section: 7, predicate: "support.channel", subject: { plan: "Starter", channel: "chat" }, conditions: {},
+  value: { type: "availability", state: "yes" }, vendorWording: "Relay Starter includes chat support.", kind: "rule", evidenceKeys: ["chat"],
+};
+
+async function counts(writer) {
+  const result = {};
+  for (const table of tables) result[table] = (await writer.query(`SELECT count(*)::int AS n FROM kb.${table}`)).rows[0].n;
+  return result;
+}
+
+const accept = (writer, { batch, run }, options = {}) => acceptBatch(writer, batch, run, {
+  lookup, now: () => new Date(Date.parse(batch.pages.at(-1)?.readAt ?? batch.attempts[0].finishedAt) + 120_000), ...options,
+});
+
+test("one intake path: receipts, repeats, races and partial rejections", async (t) => {
+  const { pools } = await startTestPostgres(t, { maxConnections: 6 });
+  const writer = pools.kb_writer;
+  await seedCatalogTerms(writer);
+  await writer.query(`
+    INSERT INTO kb.vendor (id, name, main_domain) VALUES ('northstar', 'Northstar Software', 'northstar.example.com');
+    INSERT INTO kb.product (id, vendor_id, name) VALUES ('relay', 'northstar', 'Relay');
+  `);
+  const first = fixtureBatch({
+    productId: "relay", pageKeys: ["price49"], evidenceKeys: ["usAnnual49"], claims: [usStarter("usAnnual49", 49)],
+    collector: expected.delivery.pricingCollector,
+  });
+
+  await t.test("two identical deliveries at once give one receipt and the same change IDs", async () => {
+    const [left, right] = await Promise.all([accept(writer, first), accept(writer, first)]);
+    assert.deepEqual(left.result, right.result);
+    assert.deepEqual([left.repeated, right.repeated].sort(), [false, true]);
+    assert.deepEqual(left.result.accepted, { evidence: 1, observations: 1, events: 0, gaps: 0 });
+    assert.deepEqual(left.result.changes.map(({ kind }) => kind), ["new"]);
+    const after = await counts(writer);
+    assert.equal(after.batch_receipt, 1);
+    assert.equal(after.fact_change, 1);
+    assert.equal(after.observation, 1);
+  });
+
+  await t.test("a later repeat changes no row and returns the stored result", async () => {
+    const before = await counts(writer);
+    const stored = (await writer.query("SELECT result FROM kb.batch_receipt")).rows[0].result;
+    const again = await accept(writer, first, { lookup: async () => { throw new Error("no DNS on a known receipt"); } });
+    assert.equal(again.repeated, true);
+    assert.deepEqual(again.result, stored);
+    assert.deepEqual(await counts(writer), before);
+  });
+
+  await t.test("the same batch ID with other content is refused", async () => {
+    const forged = structuredClone(first);
+    forged.batch.claims[0].value.amount = 59;
+    await assert.rejects(accept(writer, forged), BatchConflictError);
+  });
+
+  await t.test("another batch with the same observation adds an attempt but no observation", async () => {
+    const before = await counts(writer);
+    const copy = fixtureBatch({
+      productId: "relay", pageKeys: ["price49"], evidenceKeys: ["usAnnual49"], claims: [usStarter("usAnnual49", 49)],
+      collector: expected.delivery.pricingCollector,
+    });
+    const result = await accept(writer, copy);
+    assert.equal(result.repeated, false);
+    assert.deepEqual(result.result.accepted, { evidence: 0, observations: 0, events: 0, gaps: 0 });
+    assert.deepEqual(result.result.changes, []);
+    const after = await counts(writer);
+    assert.equal(after.check_attempt, before.check_attempt + 1);
+    assert.equal(after.observation, before.observation);
+    assert.equal(after.claim_version, before.claim_version);
+  });
+
+  await t.test("two collectors fill one profile without touching each other", async () => {
+    const support = await accept(writer, fixtureBatch({
+      productId: "relay", pageKeys: ["support"], evidenceKeys: ["chat"], claims: [chat], collector: expected.delivery.supportCollector,
+    }));
+    assert.deepEqual(support.result.changes.map(({ kind, predicate }) => [kind, predicate]), [["new", "support.channel"]]);
+    const price = await accept(writer, fixtureBatch({
+      productId: "relay", pageKeys: ["price49Repeat"], evidenceKeys: ["usAnnual49Repeat"], claims: [usStarter("usAnnual49Repeat", 49)],
+      collector: expected.delivery.pricingCollector,
+    }));
+    assert.deepEqual(price.result.changes, []);
+    const { rows } = await writer.query(`
+      SELECT c.predicate, v.last_confirmed_at FROM kb.claim c JOIN kb.claim_version v ON v.claim_id = c.id ORDER BY c.predicate
+    `);
+    assert.deepEqual(rows.map(({ predicate, last_confirmed_at: at }) => [predicate, at.toISOString()]), [
+      ["plan.price", "2026-03-02T09:00:00.000Z"], ["support.channel", "2026-03-01T12:00:00.000Z"],
+    ]);
+  });
+
+  await t.test("a refused quote takes down everything resting on it, the rest is accepted", async () => {
+    const batch = fixtureBatch({
+      productId: "relay", pageKeys: ["price59"], evidenceKeys: ["usAnnual59", "euAnnual55Repeat"],
+      claims: [usStarter("usAnnual59", 59), {
+        key: "obs-eu", section: 2, predicate: "plan.price", subject: { plan: "Starter" }, conditions: { region: "EU", currency: "EUR", billing: "annual" },
+        value: { type: "money", amount: 55, currency: "EUR", unit: "seat", period: "month" }, vendorWording: "EU Starter — EUR 55",
+        kind: "rule", evidenceKeys: ["euAnnual55Repeat"],
+      }],
+    });
+    batch.batch.evidence[1].quote = "EU Starter — EUR 45 per seat per month, billed annually.";
+    const result = await accept(writer, batch);
+    assert.deepEqual(result.result.rejected, [
+      { key: "euAnnual55Repeat", reason: "quote_not_found" }, { key: "obs-eu", reason: "missing_evidence" },
+    ]);
+    assert.deepEqual(result.result.changes.map(({ kind }) => kind), ["changed"]);
+    assert.equal((await writer.query("SELECT count(*)::int AS n FROM kb.claim WHERE conditions ->> 'region' = 'eu'")).rows[0].n, 0);
+  });
+
+  await t.test("a failure after versions and before the receipt leaves nothing; redelivery equals one clean intake", async () => {
+    const batch = fixtureBatch({
+      productId: "relay", pageKeys: ["price59Repeat"], evidenceKeys: ["usAnnual59Repeat"], claims: [usStarter("usAnnual59Repeat", 59)],
+    });
+    const before = await counts(writer);
+    await assert.rejects(accept(writer, batch, { failAfterVersions: async () => { throw new Error("crash"); } }), /crash/);
+    assert.deepEqual(await counts(writer), before);
+    const delivered = await accept(writer, batch);
+    assert.equal(delivered.repeated, false);
+    const once = await counts(writer);
+    assert.equal(once.batch_receipt, before.batch_receipt + 1);
+    assert.equal(once.observation, before.observation + 1);
+    const again = await accept(writer, batch);
+    assert.equal(again.repeated, true);
+    assert.deepEqual(again.result.changes.map(({ changeId }) => changeId), delivered.result.changes.map(({ changeId }) => changeId));
+    assert.deepEqual(await counts(writer), once);
+  });
+
+  await t.test("a proven closure with its successor is applied by the registry, terms stay behind", async () => {
+    await writer.query("INSERT INTO kb.product (id, vendor_id, name) VALUES ('flow', 'northstar', 'Northstar Flow')");
+    const closure = fixtureBatch({
+      productId: "relay", pageKeys: ["closure"], evidenceKeys: ["closure", "successor"],
+      claims: [
+        { key: "status", section: 1, predicate: "product.status", subject: {}, conditions: {},
+          value: { type: "text", text: "Discontinued; no longer sold from April 1, 2026" }, vendorWording: expected.evidence.closure.quote,
+          kind: "vendor_claim", effectiveFrom: "2026-04-01", evidenceKeys: ["closure"] },
+        { key: "successor", section: 1, predicate: "product.successor", subject: {}, conditions: {},
+          value: { type: "text", text: "Northstar Flow" }, vendorWording: expected.evidence.successor.quote,
+          kind: "vendor_claim", evidenceKeys: ["successor"] },
+      ],
+    });
+    const result = await accept(writer, closure);
+    assert.deepEqual(result.result.rejected, []);
+    assert.deepEqual(result.result.changes.filter(({ kind }) => kind === "identity_changed").map(({ productId }) => productId).sort(), ["flow", "relay"]);
+    const { rows: [relay] } = await writer.query("SELECT status, closed_at, successor_id FROM kb.product WHERE id = 'relay'");
+    assert.deepEqual(relay, { status: "closed", closed_at: "2026-04-01", successor_id: "flow" });
+    assert.equal((await writer.query("SELECT count(*)::int AS n FROM kb.claim WHERE product_id = 'flow'")).rows[0].n, 0);
+  });
+
+  await t.test("a batch must come from its own run", async () => {
+    const batch = fixtureBatch({ productId: "relay", pageKeys: ["support"], evidenceKeys: ["chat"], claims: [chat] });
+    await assert.rejects(acceptBatch(writer, batch.batch, { ...batch.run, id: "someone-else" }, { lookup }), { code: "batch_run_mismatch" });
+  });
+});
