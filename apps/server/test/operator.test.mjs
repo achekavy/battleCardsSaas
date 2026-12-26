@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { runCommand } from "../src/cli/profile.mjs";
 import { seedCatalogTerms } from "../src/db/terms.mjs";
+import { enqueueJob } from "../src/ops/jobs.mjs";
+import { processNextJob } from "../src/ops/worker.mjs";
 import { startTestPostgres } from "./helpers/postgres.mjs";
 
 const lookup = async () => [{ address: "93.184.216.34", family: 4 }];
@@ -30,15 +32,17 @@ function clock(start) {
 // A substitute Messages client: reads one page per call and answers in the strict draft shape.
 function fakeClient(time) {
   const client = { calls: [], messages: {} };
+  client.inputs = [];
   client.messages.create = async (request) => {
     const input = JSON.parse(request.messages[0].content);
     client.calls.push(input.mode);
+    client.inputs.push(input);
     const url = input.mode === "identify" ? input.target.url : pricing;
-    const text = pages[url];
+    const text = input.mode === "identify" ? pages[home] : pages[url];
     const retrievedAt = time.now().toISOString();
     const draft = input.mode === "identify"
-      ? { identity: [{ vendor: { name: "Northstar Software", domain: "northstar.example.com" }, verdict: "one_product", evidenceKeys: ["e"],
-        products: [{ name: "Relay", formerNames: [], urls: [home], buyer: "", job: "", isMain: true }] }],
+      ? { identity: [{ vendor: { name: "Northstar Software", domain: new URL(url).hostname }, verdict: "one_product", evidenceKeys: ["e"],
+        products: [{ name: "Relay", formerNames: [], urls: [url], buyer: "", job: "", isMain: true }] }],
         evidence: [{ key: "e", url, locator: "", quote: text, authorType: "vendor", materialType: "about", publishedAt: "" }], mentions: [] }
       : { evidence: [{ key: "e", url, locator: "", quote: text, authorType: "vendor", materialType: "pricing", publishedAt: "" }],
         claims: [{ key: "price", claimId: input.claims?.[0]?.claimId ?? "", section: 2, predicate: "plan.price", subject: { ...blankSubject, plan: "Starter" },
@@ -57,7 +61,7 @@ function fakeClient(time) {
         { type: "text", text: JSON.stringify(draft) },
       ],
       usage: { input_tokens: 1000, output_tokens: 200, cache_read_input_tokens: 0, cache_creation_input_tokens: 0,
-        server_tool_use: { web_search_requests: 0, web_fetch_requests: 1 } },
+        server_tool_use: { web_search_requests: input.mode === "identify" ? 1 : 0, web_fetch_requests: 1 } },
     };
   };
   return client;
@@ -93,6 +97,9 @@ test("operator commands research one address end to end and never pay by acciden
     const added = await run("add", home, "--live", "--max-fetches", "3");
     assert.equal(added.state, "profile");
     assert.deepEqual(client.calls, ["identify", "research"]);
+    assert.deepEqual(client.inputs[0], { mode: "identify", target: { url: home } });
+    assert.deepEqual(client.inputs[1].product, { name: "Relay", urls: [home] });
+    assert.deepEqual(Object.keys(client.inputs[1]).sort(), ["checklist", "mode", "plans", "product", "questions", "terms"]);
     productId = added.snapshot.productId;
     assert.equal(added.snapshot.name, "Relay");
     assert.equal(added.snapshot.sections.length, 9);
@@ -101,7 +108,7 @@ test("operator commands research one address end to end and never pay by acciden
     assert.equal(identify.payload.mode, "identify");
     assert.equal(research.payload.mode, "research");
     // Identify read one page out of three, so research may read at most two.
-    assert.equal(research.payload.budget.maxFetches, 2);
+    assert.deepEqual(research.payload.budget, { maxSearches: 4, maxFetches: 2, deadline: identify.payload.budget.deadline });
     assert.equal(research.status, "done");
   });
 
@@ -133,7 +140,7 @@ test("operator commands research one address end to end and never pay by acciden
   });
 
   await t.test("narrow research, a question and a recheck run in their own scope", async () => {
-    const narrow = await run("research", productId, "--sections", "2", "--live");
+    const narrow = await run("research", "--product", productId, "--sections", "2", "--live");
     assert.equal(narrow.steps[0].state, "done");
     const { rows: [question] } = await kb.query(
       "SELECT id FROM kb.question WHERE product_id = $1 AND predicate = 'plan.price' AND subject <> '{}' LIMIT 1", [productId],
@@ -141,9 +148,15 @@ test("operator commands research one address end to end and never pay by acciden
     const asked = await run("question", productId, question.id, "--live");
     assert.equal(asked.steps[0].state, "done");
     const { rows: [source] } = await kb.query("SELECT id FROM kb.source WHERE url = $1", [pricing]);
+    await kb.query("UPDATE kb.source SET last_text = 'synthetic archived page' WHERE id = $1", [source.id]);
     const rechecked = await run("recheck", productId, source.id, "--live");
     assert.equal(rechecked.steps[0].state, "done");
     assert.deepEqual(client.calls.slice(2), ["research", "question", "recheck"]);
+    const recheckInput = client.inputs.at(-1);
+    assert.deepEqual(recheckInput.product, { name: "Relay" });
+    assert.deepEqual(recheckInput.sources, [{ url: pricing }]);
+    assert.deepEqual(recheckInput.claims[0].evidence, [{ url: pricing, quote: pages[pricing] }]);
+    assert.doesNotMatch(JSON.stringify(recheckInput), /synthetic archived page|workspaceId|runId|reason/);
     const modes = (await jobs()).slice(-3).map(({ payload }) => [payload.mode, payload.sections ?? payload.questionIds ?? payload.sources.map(({ sourceId }) => sourceId)]);
     assert.deepEqual(modes, [["research", [2]], ["question", [question.id]], ["recheck", [source.id]]]);
   });
@@ -166,9 +179,100 @@ test("operator commands research one address end to end and never pay by acciden
     assert.ok(history.decisions.some(({ kind }) => kind === "register"));
     assert.ok(history.changes.some(({ predicate }) => predicate === "plan.price"));
     assert.ok(history.spending);
-    const shown = await runCommand(["show", productId], { kb, ops, now: time.now });
+    const shown = await runCommand(["show", productId, "2026-03-01"], { kb, ops, now: time.now });
     const evidenceId = shown.snapshot.sections[1].facts[0].evidence[0].evidenceId;
-    const traced = await runCommand(["trace", evidenceId], { kb });
+    const traced = await runCommand(["evidence", evidenceId], { kb });
     assert.equal(traced.trace.url, pricing);
+  });
+
+  await t.test("future tariffs, missing models and missing token limits leave no run", async () => {
+    const queued = await run("research", productId, "--sections", "2");
+    const calls = client.calls.length;
+    for (const configOverride of [
+      { model: undefined }, { maxTokens: undefined }, { tariff: { ...tariff, effectiveOn: "2026-03-02" } },
+    ]) {
+      const worked = await runCommand(["work", "--live"], { ...deps, config: { ...config, ...configOverride } });
+      assert.equal(worked.steps[0].state, "not_live");
+      assert.equal(client.calls.length, calls);
+      assert.equal((await jobs()).at(-1).status, "queued");
+      const { rowCount } = await ops.query("SELECT 1 FROM ops.collector_run WHERE job_id = $1", [queued.jobId]);
+      assert.equal(rowCount, 0);
+    }
+    await run("work", "--live");
+  });
+
+  await t.test("a recovered identify schedules one research with the original deadline and remaining fetches", async () => {
+    const url = "https://second.example.com/relay";
+    const calls = client.calls.length;
+    await assert.rejects(runCommand(["add", url, "--live", "--max-fetches", "3"], {
+      ...deps, afterIntake: async () => { throw new Error("worker crashed"); },
+    }), /worker crashed/);
+    const identify = (await jobs()).at(-1);
+    time.skip(31_000);
+    const recovered = await run("work", "--live");
+    assert.equal(recovered.steps[0].state, "recovered");
+    assert.deepEqual(client.calls.slice(calls), ["identify", "research"]);
+    const research = (await jobs()).at(-1);
+    assert.equal(research.payload.mode, "research");
+    assert.deepEqual(research.payload.budget, { maxSearches: 4, maxFetches: 2, deadline: identify.payload.budget.deadline });
+  });
+
+  await t.test("a recheck cannot hand the collector a source from another product", async () => {
+    const { rows: [source] } = await kb.query("SELECT id FROM kb.source WHERE url = $1", [pricing]);
+    const calls = client.calls.length;
+    const queued = await run("recheck", "alpha", source.id);
+    const step = await processNextJob({ ...deps, jobId: queued.jobId, config: { ...config, live: true } });
+    assert.equal(step.state, "invalid_task");
+    assert.equal(client.calls.length, calls);
+    assert.equal((await jobs()).find(({ id }) => id === queued.jobId).status, "failed");
+  });
+
+  await t.test("a paid call is durably marked before dispatch and an unknown charge cannot be replayed", async () => {
+    const queued = await run("research", productId, "--sections", "2");
+    let pending;
+    const broken = { messages: { create: async () => {
+      const { rows: [run] } = await ops.query(
+        "SELECT id, unknown_usage_attempts FROM ops.collector_run WHERE job_id = $1", [queued.jobId],
+      );
+      pending = run.unknown_usage_attempts;
+      throw new Error("connection lost");
+    } } };
+    const opts = { ...deps, jobId: queued.jobId, config: { ...config, live: true } };
+    const first = await processNextJob({ ...opts, client: broken });
+    assert.equal(first.state, "usage_unknown");
+    const { rows: [record] } = await ops.query(
+      "SELECT status, unknown_usage_attempts FROM ops.collector_run WHERE job_id = $1", [queued.jobId],
+    );
+    assert.equal(record.status, "incomplete");
+    assert.equal(record.unknown_usage_attempts.length, 1);
+    const { rowCount } = await ops.query("SELECT 1 FROM ops.usage WHERE job_id = $1", [queued.jobId]);
+    assert.equal(rowCount, 0);
+
+    await ops.query("UPDATE ops.job SET status = 'queued', finished_at = NULL WHERE id = $1", [queued.jobId]);
+    const calls = client.calls.length;
+    assert.equal((await processNextJob(opts)).state, "usage_unknown");
+    assert.equal(client.calls.length, calls);
+    assert.deepEqual(pending, record.unknown_usage_attempts);
+  });
+
+  await t.test("a queued identify can send only a verified public URL", async () => {
+    const calls = client.calls.length;
+    const now = time.now();
+    const job = await enqueueJob(ops, {
+      taskId: "restricted-url", mode: "identify", target: { url: "https://example.com/?access_token=synthetic" },
+      budget: { maxSearches: 1, maxFetches: 1, deadline: new Date(+now + 60_000).toISOString() }, priority: "interactive",
+    }, { reason: "initial", now });
+    const step = await processNextJob({ ...deps, jobId: job.id, config: { ...config, live: true } });
+    assert.equal(step.state, "invalid_task");
+    assert.equal(client.calls.length, calls);
+  });
+
+  await t.test("live research of one address leaves other queued jobs alone", async () => {
+    const unrelated = await run("research", productId, "--sections", "2");
+    const calls = client.calls.length;
+    const result = await run("research", "https://third.example.com/relay", "--live");
+    assert.equal(result.state, "profile");
+    assert.deepEqual(client.calls.slice(calls), ["identify", "research"]);
+    assert.equal((await jobs()).find(({ id }) => id === unrelated.jobId).status, "queued");
   });
 });

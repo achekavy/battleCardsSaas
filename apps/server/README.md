@@ -38,13 +38,13 @@ npm test -- test/access.test.mjs
 
 ```sh
 npm run profile -- add https://example.com/product            # найти продукт или поставить задание
-npm run profile -- add https://example.com/product --live     # исследовать сейчас (платно)
-npm run profile -- show <productId> --as-of 2026-03-01        # профиль на дату
-npm run profile -- research <productId> --sections 2,4 --live # узкое исследование
+npm run profile -- research https://example.com/product --live
+npm run profile -- show <productId> 2026-03-01                # профиль на дату
+npm run profile -- research --product <productId> --sections 2,4 --live
 npm run profile -- question <productId> <questionId> --live
 npm run profile -- recheck <productId> <sourceId> --live
 npm run profile -- history <productId>                         # решения реестра, изменения и расходы, без ключа API
-npm run profile -- trace <evidenceId>                          # откуда взята опора
+npm run profile -- evidence <evidenceId>                       # откуда взята опора
 npm run profile -- work --live                                 # обработать очередь
 ```
 
@@ -57,7 +57,7 @@ npm run profile -- work --live                                 # обработ�
 
 Чего-то не хватает — задание остаётся в очереди, вызова нет.
 
-Лимиты запуска задают флаги `--max-searches`, `--max-fetches` и `--minutes`. После `identify` исследование нового продукта получает только доказанный остаток лимитов. Если исполнитель упал после записи приёма, повторный `work` берёт результат из квитанции и API не вызывает. Если расход вызова неизвестен (обрыв связи), запуск остаётся неполным и вслепую не повторяется.
+Лимиты запуска задают флаги `--max-searches`, `--max-fetches` и `--minutes`. Если исходный адрес однозначно ведёт к новому продукту, после `identify` исследование получает только доказанный остаток лимитов и прежний срок. После сбоя `work` восстанавливает принятый результат из квитанции без повтора вызова. Неизвестный расход остаётся в журнале неполного запуска для сверки. Если расход записан, но квитанции нет, задание останавливается с `intake_unconfirmed`.
 
 ## Батлкарты из двух профилей
 

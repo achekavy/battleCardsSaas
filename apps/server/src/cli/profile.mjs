@@ -5,15 +5,16 @@ import { parseArgs } from "node:util";
 import { createPool } from "../db/pool.mjs";
 import { enqueueJob } from "../ops/jobs.mjs";
 import { summarizeUsage } from "../ops/usage.mjs";
-import { processNextJob } from "../ops/worker.mjs";
+import { paidCallsAllowed, processNextJob } from "../ops/worker.mjs";
 import { profileSnapshot } from "../profile/snapshot.mjs";
 import { traceEvidence } from "../profile/trace.mjs";
 import { lookupUrl, requestProduct } from "../registry/lookup.mjs";
 
 const usage = `Usage: profile <command> [options]
   add <url>                      find or research one product by its address
+  research <url>                 find or research one product by its address
   show <productId> [--as-of D]   profile snapshot on a date (default today)
-  research <productId> [--sections 2,4]
+  research --product <productId> [--sections 2,4]
   question <productId> <questionId...>
   recheck <productId> <sourceId...>
   history <productId>            registry decisions and fact changes, no API key needed
@@ -30,13 +31,18 @@ function budgetFrom(values, now) {
 }
 
 // Process jobs until the queue has nothing ready, or something stops the work.
-async function work(deps, limit = 10) {
+async function work(deps, jobId) {
   const steps = [];
-  for (let index = 0; index < limit; index += 1) {
-    const step = await processNextJob(deps);
+  const targeted = jobId !== undefined;
+  for (let index = 0; index < 10; index += 1) {
+    const step = await processNextJob({ ...deps, jobId });
     if (step.state === "idle") break;
     steps.push(step);
     if (step.state !== "done" && step.state !== "recovered") break;
+    if (targeted) {
+      [jobId] = step.next ?? [];
+      if (!jobId) break;
+    }
   }
   return steps;
 }
@@ -50,7 +56,7 @@ export async function runCommand(argv, deps) {
   const { values, positionals } = parseArgs({
     args: argv, allowPositionals: true,
     options: {
-      live: { type: "boolean", default: false }, sections: { type: "string" }, "as-of": { type: "string" },
+      live: { type: "boolean", default: false }, product: { type: "string" }, sections: { type: "string" }, "as-of": { type: "string" },
       "max-searches": { type: "string" }, "max-fetches": { type: "string" }, minutes: { type: "string" },
     },
   });
@@ -63,11 +69,12 @@ export async function runCommand(argv, deps) {
   const enqueue = async (task) => {
     const job = await enqueueJob(deps.ops, { ...task, taskId: createId(), budget: budgetFrom(values, now), priority: "interactive" },
       { reason: task.mode === "question" ? "question" : "initial", now });
-    const steps = values.live ? await work(workDeps) : [];
+    const steps = values.live ? await work(workDeps, job.id) : [];
     return { state: values.live ? "worked" : "queued", jobId: job.id, steps };
   };
 
-  switch (command) {
+  const byAddress = command === "research" && !values.product && /[./]/u.test(args[0] ?? "");
+  switch (byAddress ? "add" : command) {
     case "add": {
       const [url] = args;
       if (!url) throw new TypeError(usage);
@@ -77,17 +84,20 @@ export async function runCommand(argv, deps) {
       if (found.state === "candidates") return { state: "needs_choice", candidates: found.candidates };
       if (found.state === "found") return snapshotOrExplain(deps, found.productId, today);
       if (!values.live) return { state: "queued", jobId: found.jobId, reason: "Run with --live and a model, limits and tariff to research." };
-      const steps = await work(workDeps);
+      const steps = await work(workDeps, found.jobId);
       // After identify, each waiting address is resolved again on its own path.
       found = await lookupUrl(deps.kb, url);
       if (found.state === "found") return { ...(await snapshotOrExplain(deps, found.productId, today)), steps };
-      return { state: found.state, ...(found.candidates && { candidates: found.candidates }), steps };
+      if (found.state === "candidates") return { state: "needs_choice", candidates: found.candidates, steps };
+      const [identify] = steps;
+      const state = identify?.registry?.state ?? identify?.state;
+      return { state: ["registered", "done", "recovered", undefined].includes(state) ? found.state : state, steps };
     }
     case "show":
-      return snapshotOrExplain(deps, args[0], today);
+      return snapshotOrExplain(deps, args[0], values["as-of"] ?? args[1] ?? today);
     case "research": {
       const sections = values.sections ? values.sections.split(",").map(Number) : [1, 2, 3, 4, 5, 6, 7, 8];
-      return enqueue({ mode: "research", productId: args[0], sections });
+      return enqueue({ mode: "research", productId: values.product ?? args[0], sections });
     }
     case "question":
       return enqueue({ mode: "question", productId: args[0], questionIds: args.slice(1) });
@@ -106,6 +116,7 @@ export async function runCommand(argv, deps) {
       const spending = deps.ops ? await summarizeUsage(deps.ops, { productId: args[0] }) : null;
       return { state: "history", decisions, changes, spending };
     }
+    case "evidence":
     case "trace":
       return { state: "trace", trace: await traceEvidence(deps.kb, args[0]) };
     case "work":
@@ -130,11 +141,14 @@ async function main() {
     let client;
     const config = {};
     if (argv.includes("--live")) {
-      const { default: Anthropic } = await import("@anthropic-ai/sdk");
-      client = new Anthropic({ maxRetries: 0 });
+      config.live = true;
       config.model = process.env.PROFILE_MODEL;
       config.maxTokens = Number(process.env.PROFILE_MAX_TOKENS);
       config.tariff = process.env.PROFILE_TARIFF_FILE ? JSON.parse(readFileSync(process.env.PROFILE_TARIFF_FILE, "utf8")) : undefined;
+      if (paidCallsAllowed(config) && process.env.ANTHROPIC_API_KEY) {
+        const { default: Anthropic } = await import("@anthropic-ai/sdk");
+        client = new Anthropic({ maxRetries: 0 });
+      }
     }
     const result = await runCommand(argv, { kb, ops, client, config });
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
