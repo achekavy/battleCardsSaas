@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { getPredicate, listQuestions, seedTerms } from "../catalog/catalog.mjs";
 import common from "../contracts/common.schema.json" with { type: "json" };
 import { validateResearchTask } from "../contracts/validate.mjs";
+import { alternativesInstruction } from "./alternatives.mjs";
 import { getDraftSchema } from "./draft-schema.mjs";
 
 const instruction = readFileSync(new URL(
@@ -93,7 +94,7 @@ export function buildCollectorPrompt(task, publicData = {}) {
   validateResearchTask(task);
   const { mode } = task;
   const draftSchema = getDraftSchema(mode);
-  const system = `${instruction}\n${modeInstructions[mode]}`;
+  const system = `${instruction}\n${modeInstructions[mode]}${alternativesInstruction(task)}`;
   if (mode === "identify") {
     return { instruction: system, input: { mode, target: { url: task.target.url } }, draftSchema };
   }
