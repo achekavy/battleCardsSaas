@@ -1,0 +1,137 @@
+{
+  "products": {
+    "A": { "name": "Snitcher", "url": "https://snitcher.example.com/platform" },
+    "B": { "name": "Lead Forensics", "url": "https://leadforensics.example.com/platform" },
+    "C": { "name": "Leadfeeder", "url": "https://leadfeeder.example.com/platform", "formerName": "Dealfront" },
+    "D": { "name": "RB2B", "url": "https://rb2b.example.com/platform" },
+    "E": { "name": "Leadinfo", "url": "https://leadinfo.example.com/platform" },
+    "F": { "name": "HubSpot Buyer Intent", "url": "https://hubspot.example.com/buyer-intent" },
+    "API": { "name": "Snitcher Data API", "url": "https://snitcher.example.com/api" },
+    "oneOff": { "name": "Cedar Visitor Analytics", "url": "https://cedar.example.com/platform" }
+  },
+  "firstResult": {
+    "firstProducts": ["B", "C", "D"],
+    "fourthProduct": "E",
+    "conditionalReserve": "F",
+    "requiredProducts": 3,
+    "maximumProducts": 4,
+    "deadlineMs": 120000,
+    "minimumVerifiedArgumentsPerCard": 2,
+    "maximumVerifiedArgumentsPerCard": 3,
+    "requiredCardContent": ["concrete answer", "verified arguments", "follow-up question", "traceable sources"],
+    "forbidden": ["Count names or loading indicators as cards.", "Wait for E or F before showing a verified pair.", "Count a weak hypothesis as the third product.", "Treat a late third card as on time."]
+  },
+  "pairs": {
+    "A-B": {
+      "lead": "We use Lead Forensics. Could we identify companies and send them to HubSpot during the pilot?",
+      "supports": ["A.company-identification", "A.hubspot-manual", "B.company-identification", "B.hubspot-automatic"],
+      "conditions": ["A describes a manual export.", "B describes automatic company creation with its CRM add-on."],
+      "forbidden": ["A automatically creates companies in HubSpot.", "B includes the add-on by default."]
+    },
+    "A-C": {
+      "lead": "We used Dealfront. Would we be comparing two different products, and could we export accounts in the EU?",
+      "supports": ["C.former-name", "C.eu-export", "A.company-identification", "A.adacta"],
+      "conditions": ["Dealfront is a former name of C.", "The CSV export evidence applies to EU accounts."],
+      "forbidden": ["Dealfront counts as another competitor.", "The Adacta case proves the frequency of this comparison."]
+    },
+    "A-D": {
+      "lead": "RB2B gives us names for US traffic. Can we identify people on our Canadian and German sites?",
+      "supports": ["D.us-people", "D.non-us-companies", "D.non-us-no-people", "A.company-identification"],
+      "conditions": ["US traffic can have person identification.", "Canada and Germany have company identification only."],
+      "forbidden": ["RB2B identifies people in Canada or Germany.", "A identifies individual visitors."]
+    },
+    "B-A": {
+      "lead": "Would moving from Lead Forensics to Snitcher give us automatic HubSpot company creation?",
+      "supports": ["B.company-identification", "B.hubspot-automatic", "A.company-identification", "A.hubspot-manual"],
+      "conditions": ["Use the existing profiles with search disabled.", "Keep each condition attached to the product that offers it."],
+      "forbidden": ["Snitcher automatically creates HubSpot companies.", "Lead Forensics requires manual export."]
+    },
+    "A-E": {
+      "lead": "Leadinfo says it can start sequences in Benelux. Does that cover our team in Canada?",
+      "supports": ["E.benelux-sequences", "A.company-identification"],
+      "conditions": ["The sequence evidence is specific to Benelux."],
+      "forbidden": ["The same conditions are proven for Canada."]
+    },
+    "A-F": {
+      "lead": "Our team works in HubSpot. Could we use Buyer Intent inside our existing workspace?",
+      "supports": ["F.hubspot-workspace", "A.company-identification"],
+      "conditions": ["Evaluate the specific module when the buyer already works in HubSpot."],
+      "forbidden": ["Count all of HubSpot as a competitor.", "Promote the reserve when its condition is absent."]
+    }
+  },
+  "events": {
+    "Adacta": {
+      "kind": "chose",
+      "participants": { "A": "chosen", "B": "considered", "C": "considered" },
+      "independentChoices": 1,
+      "supports": ["A.adacta"]
+    },
+    "Waylay": {
+      "kind": "switched",
+      "participants": { "C": "from", "A": "to" },
+      "supports": ["A.waylay"]
+    },
+    "reverseSwitchControl": {
+      "customer": "Juniper",
+      "kind": "switched",
+      "participants": { "A": "from", "C": "to" },
+      "supports": ["C.juniper"]
+    }
+  },
+  "negative": {
+    "badAddress": { "reason": "invalid_domain", "explanation": "Enter a valid public product address." },
+    "ambiguous": { "reason": "product_choice_required", "explanation": "Choose the platform or provide an exact product page.", "choices": ["A", "API"], "selectedPath": "/platform" },
+    "blocked": { "reason": "site_blocked", "explanation": "The site returned a verification page. We could not identify a product." },
+    "unreachableNew": { "reason": "site_unreachable", "explanation": "The site could not be reached and no product could be verified." },
+    "unreachableKnown": { "reason": "site_unreachable", "explanation": "The site could not be reached. Verified information is shown where available." },
+    "closed": { "reason": "product_closed", "explanation": "The publisher says this product has shut down." },
+    "twoAlternatives": { "reason": "fewer_than_three_confirmed", "explanation": "Only two product comparisons have verified evidence.", "confirmed": ["B", "C"] },
+    "noComparisons": { "reason": "no_confirmed_comparisons", "explanation": "We could not verify any product comparisons.", "confirmed": [] },
+    "missingSource": { "reason": "missing_evidence", "explanation": "The source no longer supports this comparison." },
+    "conflictingSource": { "reason": "conflicting_evidence", "explanation": "The sources disagree on whether the export is included." },
+    "falseCandidates": {
+      "namesakeDomain": "garden.example.com",
+      "names": ["Leadfeeder", "HubSpot", "Maple Agency", "Build it ourselves", "Keep form submissions"],
+      "forbidden": ["Merge the unrelated namesake into C.", "Treat the implementation partner as a product.", "Create a product or domain for build or status quo.", "Count these mentions toward the third card."]
+    }
+  },
+  "privateMarkers": {
+    "W_A": { "edit": "FIXTURE_W_A_EDIT", "context": "FIXTURE_W_A_CONTEXT", "reason": "FIXTURE_W_A_REASON", "material": "FIXTURE_W_A_MATERIAL" },
+    "W_B": { "edit": "FIXTURE_W_B_EDIT", "context": "FIXTURE_W_B_CONTEXT", "reason": "FIXTURE_W_B_REASON", "material": "FIXTURE_W_B_MATERIAL" },
+    "V": { "edit": "FIXTURE_V_EDIT", "context": "FIXTURE_V_CONTEXT", "reason": "FIXTURE_V_REASON", "material": "FIXTURE_V_MATERIAL" },
+    "V_PRIME": { "edit": "FIXTURE_V_PRIME_EDIT", "context": "FIXTURE_V_PRIME_CONTEXT", "reason": "FIXTURE_V_PRIME_REASON", "material": "FIXTURE_V_PRIME_MATERIAL" },
+    "V2": { "edit": "FIXTURE_V2_EDIT", "context": "FIXTURE_V2_CONTEXT", "reason": "FIXTURE_V2_REASON", "material": "FIXTURE_V2_MATERIAL" }
+  },
+  "isolation": {
+    "ownerMustSeeMarkers": true,
+    "compareBothDirectionsWithAndWithoutCompany": true,
+    "samePublicInputsAndOutputs": true,
+    "deliberateForeignMarker": "FIXTURE_W_A_MATERIAL",
+    "forbiddenSources": ["other spaces", "company membership", "previous private materials"],
+    "ignoreOnly": ["generated IDs", "access tokens", "transport durations"],
+    "foreignMarkersAllowed": 0,
+    "privateWritesAllowed": 0
+  },
+  "quality": {
+    "sections": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+    "counts": ["answered", "limited", "gaps", "conflicts", "unchecked"],
+    "recordSeparately": ["not applicable", "verified replies / all lead phrases", "reason for each omitted reply"],
+    "unsupportedClaimsAllowed": 0
+  },
+  "proofs": {
+    "A.company-identification": {"product": "A", "page": "a-features", "quote": "With Snitcher company identification, you can identify companies behind anonymous site visits.", "predicate": "feature.action", "state": "yes"},
+    "A.hubspot-manual": {"product": "A", "page": "a-hubspot", "quote": "With Snitcher you can manually export companies to HubSpot.", "predicate": "integration.action", "state": "yes", "mode": "manual"},
+    "B.company-identification": {"product": "B", "page": "b-features", "quote": "With Lead Forensics company identification, you can identify companies behind anonymous site visits.", "predicate": "feature.action", "state": "yes"},
+    "B.hubspot-automatic": {"product": "B", "page": "b-hubspot", "quote": "With the CRM add-on, Lead Forensics can automatically create companies in HubSpot.", "predicate": "integration.action", "state": "conditional", "condition": "CRM add-on", "mode": "automatic"},
+    "C.former-name": {"product": "C", "page": "c-platform", "quote": "Dealfront is now called Leadfeeder.", "identity": true},
+    "C.eu-export": {"product": "C", "page": "c-export", "quote": "Leadfeeder includes CSV export for EU accounts.", "predicate": "feature.action", "state": "yes", "region": "EU"},
+    "D.us-people": {"product": "D", "page": "d-us", "quote": "With RB2B person identification, you can identify people for US traffic.", "predicate": "feature.action", "state": "yes", "region": "US"},
+    "D.non-us-companies": {"product": "D", "page": "d-international", "quote": "With RB2B company identification, you can identify companies for Canada and Germany.", "predicate": "feature.action", "state": "yes", "regions": ["Canada", "Germany"]},
+    "D.non-us-no-people": {"product": "D", "page": "d-international", "quote": "With RB2B person identification, you cannot identify people in Canada or Germany.", "predicate": "feature.action", "state": "excluded", "regions": ["Canada", "Germany"]},
+    "E.benelux-sequences": {"product": "E", "page": "e-sequences", "quote": "Benelux teams can start sequences with Leadinfo.", "predicate": "feature.action", "state": "yes", "region": "Benelux"},
+    "F.hubspot-workspace": {"product": "F", "page": "f-workspace", "quote": "With Buyer Intent company identification, teams working in HubSpot can identify visiting companies.", "predicate": "feature.action", "state": "conditional", "condition": "working in HubSpot"},
+    "A.adacta": {"page": "adacta", "quote": "Adacta evaluated Lead Forensics and Dealfront before it chose Snitcher.", "event": true},
+    "A.waylay": {"page": "waylay", "quote": "Waylay switched from Leadfeeder to Snitcher.", "event": true},
+    "C.juniper": {"page": "juniper", "quote": "Juniper switched from Snitcher to Leadfeeder.", "event": true}
+  }
+}

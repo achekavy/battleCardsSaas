@@ -1,0 +1,272 @@
+{
+  "identify-A": {
+    "target": "https://snitcher.example.com/",
+    "pages": ["a-platform"],
+    "evidence": [
+      {"key": "a-platform", "page": "a-platform", "quote": "Snitcher Labs offers Snitcher for B2B sales teams to identify visiting companies.", "materialType": "about", "authorType": "vendor"}
+    ],
+    "identity": {"vendor": {"name": "Snitcher Labs", "domain": "snitcher.example.com"}, "verdict": "one_product", "products": [{"name": "Snitcher", "formerNames": [], "urls": ["https://snitcher.example.com/platform"], "buyer": "B2B sales teams", "job": "identify visiting companies", "isMain": true}], "evidenceKeys": ["a-platform"]}
+  },
+  "identify-B": {
+    "target": "https://leadforensics.example.com/",
+    "pages": ["b-platform"],
+    "evidence": [
+      {"key": "b-platform", "page": "b-platform", "quote": "Forensics Software offers Lead Forensics for B2B sales teams to identify visiting companies.", "materialType": "about", "authorType": "vendor"}
+    ],
+    "identity": {"vendor": {"name": "Forensics Software", "domain": "leadforensics.example.com"}, "verdict": "one_product", "products": [{"name": "Lead Forensics", "formerNames": [], "urls": ["https://leadforensics.example.com/platform"], "buyer": "B2B sales teams", "job": "identify visiting companies", "isMain": true}], "evidenceKeys": ["b-platform"]}
+  },
+  "identify-C": {
+    "target": "https://leadfeeder.example.com/",
+    "pages": ["c-platform"],
+    "evidence": [
+      {"key": "c-platform", "page": "c-platform", "quote": "Feeder Software offers Leadfeeder for B2B sales teams to identify visiting companies.", "materialType": "about", "authorType": "vendor"},
+      {"key": "C.former-name", "page": "c-platform", "quote": "Dealfront is now called Leadfeeder.", "materialType": "about", "authorType": "vendor"}
+    ],
+    "identity": {"vendor": {"name": "Feeder Software", "domain": "leadfeeder.example.com"}, "verdict": "one_product", "products": [{"name": "Leadfeeder", "formerNames": ["Dealfront"], "urls": ["https://leadfeeder.example.com/platform"], "buyer": "B2B sales teams", "job": "identify visiting companies", "isMain": true}], "evidenceKeys": ["c-platform", "C.former-name"]}
+  },
+  "identify-D": {
+    "target": "https://rb2b.example.com/",
+    "pages": ["d-platform"],
+    "evidence": [
+      {"key": "d-platform", "page": "d-platform", "quote": "RB2B Software offers RB2B for B2B sales teams to identify visiting companies.", "materialType": "about", "authorType": "vendor"}
+    ],
+    "identity": {"vendor": {"name": "RB2B Software", "domain": "rb2b.example.com"}, "verdict": "one_product", "products": [{"name": "RB2B", "formerNames": [], "urls": ["https://rb2b.example.com/platform"], "buyer": "B2B sales teams", "job": "identify visiting companies", "isMain": true}], "evidenceKeys": ["d-platform"]}
+  },
+  "identify-E": {
+    "target": "https://leadinfo.example.com/",
+    "pages": ["e-platform"],
+    "evidence": [
+      {"key": "e-platform", "page": "e-platform", "quote": "Leadinfo Software offers Leadinfo for B2B sales teams to identify visiting companies.", "materialType": "about", "authorType": "vendor"}
+    ],
+    "identity": {"vendor": {"name": "Leadinfo Software", "domain": "leadinfo.example.com"}, "verdict": "one_product", "products": [{"name": "Leadinfo", "formerNames": [], "urls": ["https://leadinfo.example.com/platform"], "buyer": "B2B sales teams", "job": "identify visiting companies", "isMain": true}], "evidenceKeys": ["e-platform"]}
+  },
+  "identify-F": {
+    "target": "https://hubspot.example.com/",
+    "pages": ["f-platform"],
+    "evidence": [
+      {"key": "f-platform", "page": "f-platform", "quote": "HubSpot offers HubSpot Buyer Intent for HubSpot sales teams to identify visiting companies.", "materialType": "about", "authorType": "vendor"}
+    ],
+    "identity": {"vendor": {"name": "HubSpot", "domain": "hubspot.example.com"}, "verdict": "one_product", "products": [{"name": "HubSpot Buyer Intent", "formerNames": [], "urls": ["https://hubspot.example.com/buyer-intent"], "buyer": "HubSpot sales teams", "job": "identify visiting companies", "isMain": true}], "evidenceKeys": ["f-platform"]}
+  },
+  "identify-oneOff": {
+    "target": "https://cedar.example.com/",
+    "pages": ["oneoff-platform"],
+    "evidence": [
+      {"key": "oneoff-platform", "page": "oneoff-platform", "quote": "Cedar Software offers Cedar Visitor Analytics for B2B sales teams to identify visiting companies.", "materialType": "about", "authorType": "vendor"}
+    ],
+    "identity": {"vendor": {"name": "Cedar Software", "domain": "cedar.example.com"}, "verdict": "one_product", "products": [{"name": "Cedar Visitor Analytics", "formerNames": [], "urls": ["https://cedar.example.com/platform"], "buyer": "B2B sales teams", "job": "identify visiting companies", "isMain": true}], "evidenceKeys": ["oneoff-platform"]}
+  },
+  "identify-Dealfront": {
+    "target": "https://leadfeeder.example.com/",
+    "pages": ["c-dealfront"],
+    "evidence": [
+      {"key": "c-dealfront", "page": "c-dealfront", "quote": "Feeder Software offers Dealfront for B2B sales teams to identify visiting companies.", "materialType": "about", "authorType": "vendor"}
+    ],
+    "identity": {"vendor": {"name": "Feeder Software", "domain": "leadfeeder.example.com"}, "verdict": "one_product", "products": [{"name": "Dealfront", "formerNames": [], "urls": ["https://leadfeeder.example.com/platform"], "buyer": "B2B sales teams", "job": "identify visiting companies", "isMain": true}], "evidenceKeys": ["c-dealfront"]}
+  },
+  "identify-ambiguous": {
+    "target": "https://snitcher.example.com/",
+    "pages": ["a-platform", "api-platform"],
+    "evidence": [
+      {"key": "a-platform", "page": "a-platform", "quote": "Snitcher Labs offers Snitcher for B2B sales teams to identify visiting companies.", "materialType": "about", "authorType": "vendor"},
+      {"key": "api-platform", "page": "api-platform", "quote": "Snitcher Labs offers Snitcher Data API for software developers to enrich IP addresses in applications.", "materialType": "about", "authorType": "vendor"}
+    ],
+    "identity": {"vendor": {"name": "Snitcher Labs", "domain": "snitcher.example.com"}, "verdict": "several_products", "products": [{"name": "Snitcher", "formerNames": [], "urls": ["https://snitcher.example.com/platform"], "buyer": "B2B sales teams", "job": "identify visiting companies", "isMain": false}, {"name": "Snitcher Data API", "formerNames": [], "urls": ["https://snitcher.example.com/api"], "buyer": "software developers", "job": "enrich IP addresses in applications", "isMain": false}], "evidenceKeys": ["a-platform", "api-platform"]}
+  },
+  "identify-alias": {
+    "target": "https://snitcher.example.com/",
+    "pages": ["a-alias-proof", "a-alias"],
+    "evidence": [
+      {"key": "a-alias-proof", "page": "a-alias-proof", "quote": "A second official domain for the same Snitcher product is https://legacy.snitcher.example.com/.", "materialType": "about", "authorType": "vendor"},
+      {"key": "a-alias", "page": "a-alias", "quote": "Snitcher Labs offers Snitcher for B2B sales teams to identify visiting companies.", "materialType": "about", "authorType": "vendor"}
+    ],
+    "identity": {"vendor": {"name": "Snitcher Labs", "domain": "snitcher.example.com"}, "verdict": "one_product", "products": [{"name": "Snitcher", "formerNames": [], "urls": ["https://legacy.snitcher.example.com/"], "buyer": "B2B sales teams", "job": "identify visiting companies", "isMain": true}], "evidenceKeys": ["a-alias-proof", "a-alias"]}
+  },
+  "identify-closed": {
+    "target": "https://closed.example.com/",
+    "pages": ["closed-platform"],
+    "evidence": [
+      {"key": "closed-platform", "page": "closed-platform", "quote": "Orchard Software offers Orchard Visits for B2B sales teams to identify visiting companies.", "materialType": "about", "authorType": "vendor"}
+    ],
+    "identity": {"vendor": {"name": "Orchard Software", "domain": "closed.example.com"}, "verdict": "one_product", "products": [{"name": "Orchard Visits", "formerNames": [], "urls": ["https://closed.example.com/platform"], "buyer": "B2B sales teams", "job": "identify visiting companies", "isMain": true}], "evidenceKeys": ["closed-platform"]}
+  },
+  "identify-birch": {
+    "target": "https://birch.example.com/",
+    "pages": ["birch"],
+    "evidence": [
+      {"key": "birch", "page": "birch", "quote": "Birch Software offers Birch Visitor Analytics for B2B sales teams to identify visiting companies.", "materialType": "about", "authorType": "vendor"}
+    ],
+    "identity": {"vendor": {"name": "Birch Software", "domain": "birch.example.com"}, "verdict": "one_product", "products": [{"name": "Birch Visitor Analytics", "formerNames": [], "urls": ["https://birch.example.com/platform"], "buyer": "B2B sales teams", "job": "identify visiting companies", "isMain": true}], "evidenceKeys": ["birch"]}
+  },
+  "identify-namesake": {
+    "target": "https://garden.example.com/",
+    "pages": ["garden"],
+    "evidence": [
+      {"key": "garden", "page": "garden", "quote": "Leadfeeder is a gardening newsletter.", "materialType": "about", "authorType": "vendor"}
+    ],
+    "identity": {"vendor": {"name": "Garden Media", "domain": "garden.example.com"}, "verdict": "not_a_product", "products": [], "evidenceKeys": ["garden"]}
+  },
+  "identify-blocked": {
+    "pages": ["blocked"],
+    "target": "https://blocked.example.com/"
+  },
+  "identify-unreachable": {
+    "pages": ["unreachable"],
+    "target": "https://offline.example.com/"
+  },
+  "facts-A": {
+    "product": "A",
+    "pages": ["a-features", "a-hubspot", "adacta", "waylay", "alternatives"],
+    "sections": [3, 4, 8],
+    "evidence": [
+      {"key": "A.company-identification", "page": "a-features", "quote": "With Snitcher company identification, you can identify companies behind anonymous site visits.", "materialType": "docs", "authorType": "vendor"},
+      {"key": "A.hubspot-manual", "page": "a-hubspot", "quote": "With Snitcher you can manually export companies to HubSpot.", "materialType": "docs", "authorType": "vendor"},
+      {"key": "A.adacta", "page": "adacta", "quote": "Adacta evaluated Lead Forensics and Dealfront before it chose Snitcher.", "materialType": "case_study", "authorType": "vendor"},
+      {"key": "A.waylay", "page": "waylay", "quote": "Waylay switched from Leadfeeder to Snitcher.", "materialType": "case_study", "authorType": "vendor"},
+      {"key": "A.alternatives", "page": "alternatives", "quote": "Maple Agency is an implementation partner. HubSpot Buyer Intent is a HubSpot module. Buyers also say Build it ourselves or Keep form submissions. Leadfeeder at garden.example.com is a gardening newsletter.", "materialType": "comparison", "authorType": "vendor"}
+    ],
+    "claims": [
+      {"key": "A.company-identification", "section": 3, "predicate": "feature.action", "subject": {"capability": "company identification", "action": "identify"}, "conditions": {}, "value": {"type": "availability", "state": "yes"}, "vendorWording": "With Snitcher company identification, you can identify companies behind anonymous site visits.", "kind": "rule", "evidenceKeys": ["A.company-identification"]},
+      {"key": "A.hubspot-manual", "section": 4, "predicate": "integration.action", "subject": {"system": "HubSpot", "object": "company", "action": "export", "mode": "manual"}, "conditions": {}, "value": {"type": "availability", "state": "yes"}, "vendorWording": "With Snitcher you can manually export companies to HubSpot.", "kind": "rule", "evidenceKeys": ["A.hubspot-manual"]}
+    ],
+    "events": [
+      {"key": "adacta", "customer": {"name": "Adacta"}, "kind": "chose", "participants": [{"name": "Snitcher", "domain": "snitcher.example.com", "role": "chosen"}, {"name": "Lead Forensics", "domain": "leadforensics.example.com", "role": "considered"}, {"name": "Dealfront", "domain": "leadfeeder.example.com", "role": "considered"}], "confirmation": "vendor_case", "evidenceKeys": ["A.adacta"]},
+      {"key": "waylay", "customer": {"name": "Waylay"}, "kind": "switched", "confirmation": "vendor_case", "participants": [{"name": "Leadfeeder", "role": "from"}, {"name": "Snitcher", "role": "to"}], "evidenceKeys": ["A.waylay"]}
+    ],
+    "mentions": [
+      {"key": "partner", "name": "Maple Agency", "context": "Implementation partner", "evidenceKeys": ["A.alternatives"]},
+      {"key": "suite", "name": "HubSpot", "context": "Vendor of the Buyer Intent module", "evidenceKeys": ["A.alternatives"]},
+      {"key": "build", "name": "Build it ourselves", "context": "Build alternative", "evidenceKeys": ["A.alternatives"]},
+      {"key": "status-quo", "name": "Keep form submissions", "context": "Status quo", "evidenceKeys": ["A.alternatives"]},
+      {"key": "namesake", "name": "Leadfeeder", "context": "Unrelated gardening newsletter", "evidenceKeys": ["A.alternatives"], "domain": "garden.example.com"}
+    ]
+  },
+  "adacta-reprint": {
+    "product": "B",
+    "pages": ["adacta-reprint"],
+    "sections": [8],
+    "evidence": [
+      {"key": "A.adacta-reprint", "page": "adacta-reprint", "quote": "Adacta evaluated Lead Forensics and Dealfront before it chose Snitcher.", "materialType": "case_study", "authorType": "media"}
+    ],
+    "events": [
+      {"key": "adacta", "customer": {"name": "Adacta"}, "kind": "chose", "participants": [{"name": "Dealfront", "domain": "leadfeeder.example.com", "role": "considered"}, {"name": "Lead Forensics", "domain": "leadforensics.example.com", "role": "considered"}, {"name": "Snitcher", "domain": "snitcher.example.com", "role": "chosen"}], "confirmation": "vendor_case", "evidenceKeys": ["A.adacta-reprint"]}
+    ]
+  },
+  "facts-B": {
+    "product": "B",
+    "pages": ["b-features", "b-hubspot"],
+    "sections": [3, 4],
+    "evidence": [
+      {"key": "B.company-identification", "page": "b-features", "quote": "With Lead Forensics company identification, you can identify companies behind anonymous site visits.", "materialType": "docs", "authorType": "vendor"},
+      {"key": "B.hubspot-automatic", "page": "b-hubspot", "quote": "With the CRM add-on, Lead Forensics can automatically create companies in HubSpot.", "materialType": "docs", "authorType": "vendor"}
+    ],
+    "claims": [
+      {"key": "B.company-identification", "section": 3, "predicate": "feature.action", "subject": {"capability": "company identification", "action": "identify"}, "conditions": {}, "value": {"type": "availability", "state": "yes"}, "vendorWording": "With Lead Forensics company identification, you can identify companies behind anonymous site visits.", "kind": "rule", "evidenceKeys": ["B.company-identification"]},
+      {"key": "B.hubspot-automatic", "section": 4, "predicate": "integration.action", "subject": {"system": "HubSpot", "object": "company", "action": "create in", "mode": "automatic"}, "conditions": {}, "value": {"type": "availability", "state": "conditional", "condition": "CRM add-on"}, "vendorWording": "With the CRM add-on, Lead Forensics can automatically create companies in HubSpot.", "kind": "rule", "evidenceKeys": ["B.hubspot-automatic"]}
+    ]
+  },
+  "facts-C": {
+    "product": "C",
+    "pages": ["c-export"],
+    "sections": [3],
+    "evidence": [
+      {"key": "C.eu-export", "page": "c-export", "quote": "Leadfeeder includes CSV export for EU accounts.", "materialType": "docs", "authorType": "vendor"}
+    ],
+    "claims": [
+      {"key": "C.eu-export.EU", "section": 3, "predicate": "feature.action", "subject": {"capability": "CSV export", "action": "export"}, "conditions": {"region": "EU"}, "value": {"type": "availability", "state": "yes"}, "vendorWording": "Leadfeeder includes CSV export for EU accounts.", "kind": "rule", "evidenceKeys": ["C.eu-export"]}
+    ]
+  },
+  "facts-D": {
+    "product": "D",
+    "pages": ["d-us", "d-international"],
+    "sections": [3],
+    "evidence": [
+      {"key": "D.us-people", "page": "d-us", "quote": "With RB2B person identification, you can identify people for US traffic.", "materialType": "docs", "authorType": "vendor"},
+      {"key": "D.non-us-companies", "page": "d-international", "quote": "With RB2B company identification, you can identify companies for Canada and Germany.", "materialType": "docs", "authorType": "vendor"},
+      {"key": "D.non-us-no-people", "page": "d-international", "quote": "With RB2B person identification, you cannot identify people in Canada or Germany.", "materialType": "docs", "authorType": "vendor"}
+    ],
+    "claims": [
+      {"key": "D.us-people.US", "section": 3, "predicate": "feature.action", "subject": {"capability": "person identification", "action": "identify"}, "conditions": {"region": "US"}, "value": {"type": "availability", "state": "yes"}, "vendorWording": "With RB2B person identification, you can identify people for US traffic.", "kind": "rule", "evidenceKeys": ["D.us-people"]},
+      {"key": "D.non-us-companies.Canada", "section": 3, "predicate": "feature.action", "subject": {"capability": "company identification", "action": "identify"}, "conditions": {"region": "Canada"}, "value": {"type": "availability", "state": "yes"}, "vendorWording": "With RB2B company identification, you can identify companies for Canada and Germany.", "kind": "rule", "evidenceKeys": ["D.non-us-companies"]},
+      {"key": "D.non-us-companies.Germany", "section": 3, "predicate": "feature.action", "subject": {"capability": "company identification", "action": "identify"}, "conditions": {"region": "Germany"}, "value": {"type": "availability", "state": "yes"}, "vendorWording": "With RB2B company identification, you can identify companies for Canada and Germany.", "kind": "rule", "evidenceKeys": ["D.non-us-companies"]},
+      {"key": "D.non-us-no-people.Canada", "section": 3, "predicate": "feature.action", "subject": {"capability": "person identification", "action": "identify"}, "conditions": {"region": "Canada"}, "value": {"type": "availability", "state": "excluded"}, "vendorWording": "With RB2B person identification, you cannot identify people in Canada or Germany.", "kind": "rule", "evidenceKeys": ["D.non-us-no-people"]},
+      {"key": "D.non-us-no-people.Germany", "section": 3, "predicate": "feature.action", "subject": {"capability": "person identification", "action": "identify"}, "conditions": {"region": "Germany"}, "value": {"type": "availability", "state": "excluded"}, "vendorWording": "With RB2B person identification, you cannot identify people in Canada or Germany.", "kind": "rule", "evidenceKeys": ["D.non-us-no-people"]}
+    ]
+  },
+  "facts-E": {
+    "product": "E",
+    "pages": ["e-sequences"],
+    "sections": [3],
+    "evidence": [
+      {"key": "E.benelux-sequences", "page": "e-sequences", "quote": "Benelux teams can start sequences with Leadinfo.", "materialType": "docs", "authorType": "vendor"}
+    ],
+    "claims": [
+      {"key": "E.benelux-sequences.Benelux", "section": 3, "predicate": "feature.action", "subject": {"capability": "sequences", "action": "start"}, "conditions": {"region": "Benelux"}, "value": {"type": "availability", "state": "yes"}, "vendorWording": "Benelux teams can start sequences with Leadinfo.", "kind": "rule", "evidenceKeys": ["E.benelux-sequences"]}
+    ]
+  },
+  "facts-F": {
+    "product": "F",
+    "pages": ["f-workspace"],
+    "sections": [3],
+    "evidence": [
+      {"key": "F.hubspot-workspace", "page": "f-workspace", "quote": "With Buyer Intent company identification, teams working in HubSpot can identify visiting companies.", "materialType": "docs", "authorType": "vendor"}
+    ],
+    "claims": [
+      {"key": "F.hubspot-workspace", "section": 3, "predicate": "feature.action", "subject": {"capability": "company identification", "action": "identify"}, "conditions": {}, "value": {"type": "availability", "state": "conditional", "condition": "working in HubSpot"}, "vendorWording": "With Buyer Intent company identification, teams working in HubSpot can identify visiting companies.", "kind": "rule", "evidenceKeys": ["F.hubspot-workspace"]}
+    ]
+  },
+  "reverse-switch": {
+    "product": "C",
+    "pages": ["juniper"],
+    "sections": [8],
+    "evidence": [
+      {"key": "C.juniper", "page": "juniper", "quote": "Juniper switched from Snitcher to Leadfeeder.", "materialType": "case_study", "authorType": "vendor"}
+    ],
+    "events": [
+      {"key": "juniper", "customer": {"name": "Juniper"}, "kind": "switched", "confirmation": "vendor_case", "participants": [{"name": "Snitcher", "role": "from"}, {"name": "Leadfeeder", "role": "to"}], "evidenceKeys": ["C.juniper"]}
+    ]
+  },
+  "close-product": {
+    "product": "closed",
+    "pages": ["closed-notice"],
+    "sections": [1],
+    "evidence": [
+      {"key": "closed", "page": "closed-notice", "quote": "Orchard Visits was discontinued on March 26, 2026.", "materialType": "news", "authorType": "vendor"}
+    ],
+    "claims": [
+      {"key": "closed", "section": 1, "predicate": "product.status", "subject": {}, "conditions": {}, "value": {"type": "text", "text": "Discontinued on March 26, 2026"}, "vendorWording": "Orchard Visits was discontinued on March 26, 2026.", "kind": "vendor_claim", "evidenceKeys": ["closed"], "effectiveFrom": "2026-03-26"}
+    ]
+  },
+  "known-site-failure": {
+    "product": "A",
+    "pages": ["known-failure"],
+    "sections": [4]
+  },
+  "missing-source": {
+    "product": "A",
+    "pages": ["new-hubspot-read"],
+    "sections": [4]
+  },
+  "conflicting-source": {
+    "product": "C",
+    "pages": ["conflict"],
+    "sections": [3],
+    "evidence": [
+      {"key": "C.csv-conflict", "page": "conflict", "quote": "Leadfeeder does not include CSV export for EU accounts.", "materialType": "docs", "authorType": "vendor"}
+    ],
+    "claims": [
+      {"key": "C.csv-conflict.EU", "section": 3, "predicate": "feature.action", "subject": {"capability": "CSV export", "action": "export"}, "conditions": {"region": "EU"}, "value": {"type": "availability", "state": "excluded"}, "vendorWording": "Leadfeeder does not include CSV export for EU accounts.", "kind": "rule", "evidenceKeys": ["C.csv-conflict"]}
+    ]
+  },
+  "changed-export": {
+    "product": "A",
+    "pages": ["changed-export"],
+    "sections": [4],
+    "evidence": [
+      {"key": "A.stopped-manual-export", "page": "changed-export", "quote": "Snitcher no longer supports manual export of companies to HubSpot.", "materialType": "docs", "authorType": "vendor"}
+    ],
+    "claims": [
+      {"key": "A.stopped-manual-export", "section": 4, "predicate": "integration.action", "subject": {"system": "HubSpot", "object": "company", "action": "export", "mode": "manual"}, "conditions": {}, "value": {"type": "availability", "state": "excluded"}, "vendorWording": "Snitcher no longer supports manual export of companies to HubSpot.", "kind": "rule", "evidenceKeys": ["A.stopped-manual-export"]}
+    ]
+  }
+}

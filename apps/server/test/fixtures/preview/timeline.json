@@ -1,0 +1,85 @@
+{
+  "firstResult": {
+    "clientSentAt": "2026-03-26T12:00:00Z",
+    "requestLatencyMs": 150,
+    "responseLatencyMs": 100,
+    "pollIntervalMs": 1000,
+    "releaseCheckpoints": [
+      { "product": "B", "atMs": 31000 },
+      { "product": "C", "atMs": 52000 }
+    ],
+    "batches": [
+      { "atMs": 500, "batch": "identify-A" },
+      { "atMs": 1800, "batch": "identify-B" },
+      { "atMs": 2000, "batch": "identify-Dealfront" },
+      { "atMs": 2200, "batch": "identify-C" },
+      { "atMs": 4500, "batch": "identify-D" },
+      { "atMs": 6000, "batch": "identify-E" },
+      { "atMs": 7500, "batch": "identify-F" },
+      { "atMs": 12000, "batch": "facts-A" },
+      { "atMs": 22000, "batch": "facts-B" },
+      { "atMs": 37500, "batch": "facts-C" },
+      { "atMs": 57000, "batch": "facts-D" },
+      { "atMs": 69000, "batch": "facts-E" },
+      { "atMs": 78000, "batch": "facts-F" }
+    ],
+    "thirdReleaseControls": [
+      { "elapsedMs": 119999, "onTime": true },
+      { "elapsedMs": 120000, "onTime": true },
+      { "elapsedMs": 120001, "onTime": false }
+    ]
+  },
+  "publicProfiles": {
+    "closeAfterPost": "V",
+    "reopenAfterResearch": "V",
+    "reuseFrom": "V_PRIME",
+    "reverseFrom": "V2",
+    "disableSearchForReverse": true,
+    "removePreview": "V",
+    "nightlyIncludes": ["A", "B", "C", "D", "E", "F", "oneOff"]
+  },
+  "snitcher": {
+    "evaluationBatches": ["facts-A", "adacta-reprint"],
+    "arrivalOrders": [["facts-A", "adacta-reprint"], ["adacta-reprint", "facts-A"]],
+    "reverseSwitchBatch": "reverse-switch",
+    "primaryScenario": "International B2B account identification",
+    "reserveCondition": "The buyer already works in HubSpot."
+  },
+  "incomplete": {
+    "badAddress": "not a domain",
+    "identifyBatches": ["identify-ambiguous", "identify-blocked", "identify-unreachable", "identify-closed"],
+    "knownFailureBatch": "known-site-failure",
+    "faultBatches": ["missing-source", "conflicting-source"],
+    "twoAlternativesBatches": ["identify-A", "identify-B", "identify-Dealfront", "identify-C", "facts-A", "facts-B", "facts-C"],
+    "noComparisonsBatches": ["identify-A", "identify-namesake"],
+    "variants": ["badAddress", "ambiguous", "blocked", "unreachableNew", "unreachableKnown", "closed", "twoAlternatives", "noComparisons", "missingSource", "conflictingSource"]
+  },
+  "concurrent": {
+    "companies": { "W_A": { "seller": "A", "compares": ["B", "C"] }, "W_B": { "seller": "B", "compares": ["A"] } },
+    "atMs": 0,
+    "probes": { "V": "snitcher.example.com", "V_PRIME": "snitcher.example.com", "V2": "leadforensics.example.com" },
+    "alternateDomain": "legacy.snitcher.example.com",
+    "activeIdentifyForA": 1,
+    "distinctPublicProductsForB": 1,
+    "independentLinksAndMaterials": true,
+    "concurrentPublicChange": "changed-export",
+    "mustKeepPair": "A-C"
+  },
+  "admission": {
+    "addressLimit": 2,
+    "newDomainDailyLimit": 1,
+    "invalidStartsWork": false,
+    "repeatedTokenStartsWork": false,
+    "overAddressLimitStartsWork": false,
+    "raceDomains": ["cedar.example.com", "birch.example.com"],
+    "raceBatches": ["identify-oneOff", "identify-birch"],
+    "immediateNewDomainStarts": 1,
+    "knownProduct": "A",
+    "newDomain": "birch.example.com",
+    "submitAt": "2026-03-26T23:55:00Z",
+    "nextNightAt": "2026-03-27T02:00:00Z",
+    "restartWorker": true,
+    "sameLinkAfterNight": true,
+    "schedulerVariants": ["missed_night", "failure_and_retry", "repeated_tick"]
+  }
+}
