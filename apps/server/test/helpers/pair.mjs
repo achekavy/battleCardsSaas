@@ -178,11 +178,13 @@ export function fixtureSnapshot(profiles, productKey, { claims, events, asOf = p
   }));
   for (const key of claimKeys) {
     const claim = profiles.claims[key];
+    const subject = { ...claim.subject };
+    if (subject.document) subject.document = subject.document.toLowerCase().replaceAll(" ", "-");
     sections[claim.section - 1].facts.push({
       claimId: `c:${key}`,
       versionId: `v:${key}`,
       predicate: claim.predicate,
-      subject: claim.subject,
+      subject,
       conditions: claim.conditions,
       value: claim.value,
       vendorWording: claim.vendorWording,

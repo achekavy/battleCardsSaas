@@ -146,30 +146,36 @@ async function eventsAt(db, productId, knownAt) {
   return events;
 }
 
+// The caller owns a REPEATABLE READ transaction. Several snapshots use its
+// single knowledge boundary, so a change cannot appear on just one side.
+export async function readProfileSnapshot(client, productId, asOf) {
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(asOf)) throw new TypeError("asOf must be YYYY-MM-DD");
+  const { rows: [{ started }] } = await client.query("SELECT transaction_timestamp() AS started");
+  const knownAt = knowledgeBoundary(asOf, started);
+  const who = await identity(client, productId, knownAt);
+  const conflicts = await openConflicts(client, productId, knownAt);
+  const facts = await factsAt(client, productId, asOf, knownAt, conflicts, who.closedAt);
+  const events = await eventsAt(client, productId, knownAt);
+  const coverage = await sectionCoverage(client, productId, { knowledgeAt: knownAt, facts, conflicts, events });
+  return validateProfileSnapshot({
+    productId, name: who.name, formerNames: who.formerNames, vendor: who.vendor, domains: who.domains, asOf,
+    sections: coverage.map(({ n, status, gaps, conflicts: open }) => ({
+      n, status, gaps, conflicts: open,
+      facts: facts.filter((fact) => fact.section === n)
+        .map(({ section: _section, limitations: _limitations, ...fact }) => fact),
+    })),
+    events,
+  });
+}
+
 // Product ID and calendar day -> ProfileSnapshot. Reads only kb, never the network, writes nothing.
 export async function profileSnapshot(pool, productId, asOf) {
-  if (!/^\d{4}-\d{2}-\d{2}$/u.test(asOf)) throw new TypeError("asOf must be YYYY-MM-DD");
   const client = await pool.connect();
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
-    const { rows: [{ started }] } = await client.query("SELECT transaction_timestamp() AS started");
-    const knownAt = knowledgeBoundary(asOf, started);
-    const who = await identity(client, productId, knownAt);
-    const conflicts = await openConflicts(client, productId, knownAt);
-    const facts = await factsAt(client, productId, asOf, knownAt, conflicts, who.closedAt);
-    const events = await eventsAt(client, productId, knownAt);
-    const coverage = await sectionCoverage(client, productId, { knowledgeAt: knownAt, facts, conflicts, events });
+    const snapshot = await readProfileSnapshot(client, productId, asOf);
     await client.query("COMMIT");
-    const sections = coverage.map((section) => ({
-      ...section,
-      facts: facts.filter((fact) => fact.section === section.n)
-        .map(({ section: _section, limitations: _limitations, ...fact }) => fact),
-    }));
-    return validateProfileSnapshot({
-      productId, name: who.name, formerNames: who.formerNames, vendor: who.vendor, domains: who.domains, asOf,
-      sections: sections.map(({ n, status, facts: list, gaps, conflicts: open }) => ({ n, status, facts: list, gaps, conflicts: open })),
-      events,
-    });
+    return snapshot;
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
     throw error;

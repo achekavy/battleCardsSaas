@@ -1,0 +1,34 @@
+import { withWorkspace } from "../db/workspace.mjs";
+
+export class ComparisonError extends Error {
+  constructor(code) {
+    super(code);
+    this.name = "ComparisonError";
+    this.code = code;
+  }
+}
+
+// The workspace comes from the server's operator or queue context. RLS is
+// active for the entire transaction, including all reads of current versions.
+export function withComparisonWorkspace(pool, workspaceId, work) {
+  return withWorkspace(pool, workspaceId, async (client) => {
+    const { rows: [workspace] } = await client.query(
+      "SELECT id FROM ws.workspace WHERE id = $1 FOR UPDATE", [workspaceId],
+    );
+    if (!workspace) throw new ComparisonError("workspace_unavailable");
+    return work(client);
+  }, { repeatableRead: true });
+}
+
+export async function currentComparison(client, workspaceId, competitorKey) {
+  const { rows: [row] } = await client.query(
+    "SELECT content FROM ws.release WHERE workspace_id = $1 ORDER BY n DESC LIMIT 1", [workspaceId],
+  );
+  if (!row) return { cards: [] };
+  const pair = row.content.competitors.find(({ key }) => key === competitorKey);
+  return {
+    ...(row.content.brief && { briefVersionId: row.content.brief.versionId }),
+    ...(pair?.documentVersionId && { documentVersionId: pair.documentVersionId }),
+    cards: pair?.cards ?? [],
+  };
+}
