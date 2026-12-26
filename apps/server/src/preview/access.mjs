@@ -52,21 +52,24 @@ function isCollision(error) {
  * Creates the preview root, link and run. A collision on any unique key rolls back and retries
  * with a fresh random set; nothing ever attaches to existing rows. The token is returned once.
  */
-export async function createPreview(pool, { domain, receivedAt }, generate = newAccessSecret, { transactionTimeoutMs = null } = {}) {
-  if (transactionTimeoutMs !== null && (!Number.isSafeInteger(transactionTimeoutMs) || transactionTimeoutMs < 1)) {
-    throw new TypeError("Invalid creation transaction timeout");
+export async function createPreview(pool, { domain, receivedAt }, generate = newAccessSecret, { creationDeadline = null } = {}) {
+  function remainingCreationMs() {
+    const remaining = Math.floor(creationDeadline - performance.now());
+    if (remaining < 1) throw new Error("Preview creation window expired");
+    return remaining;
   }
   for (let attempt = 1; ; attempt += 1) {
     const access = generate();
     try {
       await withWorkspace(pool, access.workspaceId, async (client) => {
-        // A bounded creation lets the delayed first job tell "not created yet" from "never created".
-        if (transactionTimeoutMs !== null) await client.query(`SET LOCAL transaction_timeout = ${transactionTimeoutMs}`);
+        // Pool and admission waits consume the same window as the transaction.
+        if (creationDeadline !== null) await client.query(`SET LOCAL transaction_timeout = ${remainingCreationMs()}`);
         await client.query(`
           INSERT INTO ws.workspace (id, workspace_id, kind, name, expires_at)
           VALUES ($1, $1, 'preview', 'preview', now() + interval '720 hours')
         `, [access.workspaceId]);
         await insertPreviewRows(client, { previewId: access.previewId, tokenHash: access.tokenHash, domain, receivedAt });
+        if (creationDeadline !== null) remainingCreationMs();
       });
       return access;
     } catch (error) {

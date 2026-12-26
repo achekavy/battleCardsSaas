@@ -1,5 +1,5 @@
 import { admitPreview } from "../ops/preview-admission.mjs";
-import { enqueuePreviewJob, releasePreviewJob } from "../ops/preview-jobs.mjs";
+import { enqueuePreviewJob, PREVIEW_CREATION_WINDOW_MS, releasePreviewJob } from "../ops/preview-jobs.mjs";
 import { createPreview, newAccessSecret } from "./access.mjs";
 
 const day = 24 * 3_600_000;
@@ -13,8 +13,10 @@ const day = 24 * 3_600_000;
  * Returns the token once, or the refusal of the admission.
  */
 export async function createPreviewRequest({ ws, ops }, { domain, receivedAt, address, confirmation }, {
-  admission, creationWindowMs = 10_000, now = new Date(), databaseNow = null, secret = newAccessSecret(),
+  admission, creationWindowMs = PREVIEW_CREATION_WINDOW_MS, now = new Date(), databaseNow = null, secret = newAccessSecret(),
 }) {
+  if (!Number.isSafeInteger(creationWindowMs) || creationWindowMs < 1) throw new TypeError("Invalid creation window");
+  const creationDeadline = performance.now() + creationWindowMs;
   const created = new Date(now);
   const admitted = await admitPreview(ops, admission, { address, confirmation }, (tx) => enqueuePreviewJob(tx, {
     workspaceId: secret.workspaceId,
@@ -28,7 +30,7 @@ export async function createPreviewRequest({ ws, ops }, { domain, receivedAt, ad
 
   // The same secret on every attempt: a collision fails the request instead of attaching elsewhere,
   // and the delayed job then ends without a root.
-  await createPreview(ws, { domain, receivedAt }, () => secret, { transactionTimeoutMs: creationWindowMs });
+  await createPreview(ws, { domain, receivedAt }, () => secret, { creationDeadline });
   await releasePreviewJob(ops, admitted.job.id, { now: created });
   return { status: "admitted", previewId: secret.previewId, accessToken: secret.accessToken };
 }
