@@ -13,6 +13,7 @@ export function parseVolume(text) {
   const match = /^\s*(\d+(?:\.\d+)?)\s+([a-z0-9]+(?:-[a-z0-9]+)*)\s*\/\s*(month|year)\s*$/.exec(String(text ?? ""));
   if (!match) return null;
   const amount = Number(match[1]);
+  if (!Number.isFinite(amount)) return null;
   if (match[3] === "month") return { unit: match[2], perMonth: Array(12).fill(amount), uniform: true };
   return { unit: match[2], annual: amount, perMonth: null, uniform: false };
 }

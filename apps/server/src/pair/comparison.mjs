@@ -6,6 +6,8 @@ import { assignSituationIds, situationKey, SituationError } from "./situations.m
 import { assembleCards } from "./cards.mjs";
 import { assembleDocument, documentInput, writtenRows } from "./document.mjs";
 import { validateModelResponse } from "./model-schemas.mjs";
+import { lookupTerm } from "../catalog/catalog.mjs";
+import { overlayFragments } from "../materials/versions.mjs";
 
 // One pair: the request, the exact verified brief version and the competitor
 // snapshot → one MaterialDraft with document and cards from a single build
@@ -58,16 +60,16 @@ function priceCalculations(request, brief, competitor) {
   if (!usage) return { calculations: [], limitations: [{ code: "missing_volume" }] };
   const sellerFacts = brief.facts.filter(({ section }) => section === 2);
   const rivalFacts = factsOf(competitor).filter(({ section }) => section === 2);
-  const planOf = (facts) => {
-    const plans = new Set(facts.filter(({ predicate }) => predicate === "plan.price").map(({ subject }) => subject.plan));
+  const side = (facts) => {
+    const plans = new Set(facts.filter(({ predicate }) => predicate === "plan.price").map(({ subject }) => subject.plan).filter(Boolean));
     const wanted = (request.context.plans ?? []).filter((plan) => plans.has(plan));
-    return wanted.length === 1 ? wanted[0] : null;
+    const candidates = (wanted.length ? wanted : [...plans])
+      .map((plan) => planSideCost({ plan, facts, usage, billing: "annual" }));
+    const applicable = candidates.filter(({ ok }) => ok);
+    if (applicable.length === 1) return applicable[0];
+    return candidates.length === 1 ? candidates[0] : { ok: false, limitation: { code: "plan_unknown" } };
   };
-  const sellerPlan = planOf(sellerFacts);
-  const rivalPlan = planOf(rivalFacts);
-  if (!sellerPlan || !rivalPlan) return { calculations: [], limitations: [{ code: "plan_unknown" }] };
-  const side = (plan, facts) => planSideCost({ plan, facts, usage, billing: "annual" });
-  return comparePairCost({ a: side(sellerPlan, sellerFacts), b: side(rivalPlan, rivalFacts) });
+  return comparePairCost({ a: side(sellerFacts), b: side(rivalFacts) });
 }
 
 // Facts the pair needs from the seller that the profile has but the brief does not.
@@ -89,7 +91,11 @@ export function preparePair({ request, brief, competitor, competitorName, seller
   if (!brief?.versionId) throw new PairError("brief_required");
   if (competitor.asOf !== request.asOf) throw new PairError("snapshot_date");
 
-  const context = request.context;
+  const context = {
+    ...request.context,
+    region: request.context.market && lookupTerm("region", request.context.market),
+    customerType: request.context.segment && lookupTerm("customerType", request.context.segment),
+  };
   const compared = comparisonRows({ brief, competitor, context });
   const { missing } = compared;
   const update = missingFromBrief(missing, brief, sellerSnapshot);
@@ -133,7 +139,7 @@ export function preparePair({ request, brief, competitor, competitorName, seller
 
 // The whole pair in one build call. call: ({ stage, input, allowed }) → model value.
 // sourcesOf: (links, evidence) → card sources, the same function the release uses.
-export async function buildPair({ prepared, call, sourcesOf, draftId, workspaceId }) {
+export async function buildPair({ prepared, call, sourcesOf, draftId, workspaceId, current }) {
   if (prepared.needsBriefUpdate) throw new PairError("brief_update_required", { versionIds: prepared.needsBriefUpdate });
   const { request } = prepared;
   const plan = documentInput(prepared);
@@ -150,7 +156,21 @@ export async function buildPair({ prepared, call, sourcesOf, draftId, workspaceI
 
   const written = writtenRows(value, plan, prepared);
   const cards = assembleCards(value, plan, prepared, sourcesOf, written);
-  const document = assembleDocument(written, value, plan, prepared, cards.rowKeys);
+  let document = assembleDocument(written, value, plan, prepared, cards.rowKeys);
+  if (request.targets && current?.draft.document && current.rows.length && document.rows.length) {
+    const completeRows = overlayFragments(current.rows, document.rows);
+    const topics = new Set(request.scope.topics);
+    const carriedGaps = current.draft.topicGaps.flatMap((gap, index) => topics.has(gap.topic) ? [] : [{
+      ...gap, explanation: gap.reason, code: current.gapDetails?.[index]?.code ?? "unproven",
+    }]);
+    const calculations = new Map([
+      ...current.draft.calculations.map((calculation) => [calculation.key, calculation]),
+      ...plan.calculations.map((calculation) => [calculation.key, calculation]),
+    ]);
+    document = assembleDocument(completeRows, { ...value, gaps: [...carriedGaps, ...value.gaps] },
+      { ...plan, calculations: [...calculations.values()], write: null }, prepared);
+    plan.calculations = [...calculations.values()];
+  }
   // A targeted draft changes a part of the pair: the state of the whole comes from
   // overlaying it on the current release (task 17), never "not ready" from a part.
   const state = request.targets ? "partial" : cards.cards.length === 0 ? "not_ready" : document.complete && cards.complete ? "ready" : "partial";
@@ -178,5 +198,8 @@ export async function buildPair({ prepared, call, sourcesOf, draftId, workspaceI
     ...(reason ? { notReadyReason: reason } : {}),
   };
   validatePairContract("MaterialDraft", draft);
-  return { draft, evidence: [...document.evidence, ...cards.evidence], rows: document.rows, situations: cards.situations };
+  return {
+    draft, evidence: [...document.evidence, ...cards.evidence], rows: document.rows, situations: cards.situations,
+    gapDetails: value.gaps.map(({ code }) => ({ code })),
+  };
 }

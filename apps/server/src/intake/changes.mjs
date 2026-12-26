@@ -1,6 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { validateFactChanged } from "../contracts/validate.mjs";
 
+// Both intake and publication take these locks in product-ID order and
+// release them at commit. No network call holds a public product lock.
+export async function lockProductFacts(client, productIds) {
+  for (const productId of [...new Set(productIds.filter(Boolean))].sort()) {
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 623))", [productId]);
+  }
+}
+
 function iso(value) {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }

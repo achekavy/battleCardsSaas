@@ -163,7 +163,7 @@ export async function buildBrief({ snapshot, sellerProductId, current, call, dra
   if (snapshot?.productId !== sellerProductId) throw new BriefError("foreign_product");
   const rows = briefRows(snapshot);
   const plan = planBriefUpdate(current, rows);
-  if (plan.changed.length === 0 && plan.removed.length === 0) return { unchanged: true };
+  if (current && plan.changed.length === 0 && plan.removed.length === 0) return { unchanged: true };
 
   // Only removed rows: nothing to write, no call.
   const { input, allowed, context, conditions, sectionsInScope } = briefInput(snapshot, current ? plan.changed : undefined);
@@ -179,6 +179,7 @@ export async function buildBrief({ snapshot, sellerProductId, current, call, dra
     return {
       section: row.section,
       locator,
+      text: linked.text,
       markdown: linked.markdown,
       links: linked.links,
       evidence: linked.evidence,

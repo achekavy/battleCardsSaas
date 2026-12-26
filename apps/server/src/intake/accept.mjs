@@ -4,6 +4,7 @@ import { withTransaction } from "../db/pool.mjs";
 import { closeProduct, IdentityDecisionError } from "../registry/history.mjs";
 import { applyIdentity, saveMentions } from "../registry/identify.mjs";
 import { lookupName } from "../registry/lookup.mjs";
+import { lockProductFacts } from "./changes.mjs";
 import { checkMissingQuotes } from "./conflicts.mjs";
 import { linkEventMentions, recordEvents } from "./events.mjs";
 import { prepareEvidence, recordEvidence, verifyBatchRun } from "./evidence.mjs";
@@ -84,6 +85,7 @@ export async function acceptBatch(kbWriter, batch, run, { lookup, now = () => ne
   const prepared = await prepareEvidence(batch, run, { lookup, vendorHosts });
 
   return withTransaction(kbWriter, async (tx) => {
+    if (batch.productId) await lockProductFacts(tx, [batch.productId]);
     const reserved = await tx.query(`
       INSERT INTO kb.batch_receipt (batch_id, payload_hash, run_id) VALUES ($1, $2, $3)
       ON CONFLICT (batch_id) DO NOTHING RETURNING batch_id
