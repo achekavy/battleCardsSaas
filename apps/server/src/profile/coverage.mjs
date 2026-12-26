@@ -14,10 +14,17 @@ function time(value) {
 }
 
 // Limited answers: a proven exclusion, a quote-only price, an attributed claim or a stated limitation.
+// For identity facts the vendor is the primary source about itself: its own statement answers the question.
+// Positioning and other marketing stay attributed claims.
+const identityPredicates = new Set([
+  "product.vendor", "product.name", "product.former_name", "product.domain", "product.module", "product.status",
+  "product.successor", "product.market", "product.buyer", "product.job",
+]);
+
 function limited(fact) {
   return fact.value.type === "closed_price"
     || (fact.value.type === "availability" && fact.value.state !== "yes")
-    || fact.kind !== "rule"
+    || (fact.kind !== "rule" && !(fact.kind === "vendor_claim" && identityPredicates.has(fact.predicate)))
     || Boolean(fact.limitations);
 }
 
