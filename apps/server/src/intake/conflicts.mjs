@@ -54,7 +54,7 @@ async function sourceOf(tx, evidenceId) {
 
 // Opens (or reopens) the public question about one claim and records why.
 export async function openClaimQuestion(tx, claim, history, { createId = randomUUID, recordedAt = new Date() } = {}) {
-  const questionId = await claimQuestion(tx, claim, { createId });
+  const questionId = await claimQuestion(tx, claim, { createId, createdAt: recordedAt });
   await tx.query("UPDATE kb.question SET status = 'open' WHERE id = $1", [questionId]);
   await tx.query(`
     INSERT INTO kb.question_history (id, question_id, recorded_at, status, kind, text, checked, check_attempt_id, evidence_ids)

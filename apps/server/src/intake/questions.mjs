@@ -150,15 +150,15 @@ export async function prepareResearchQuestion(request, { getTerm, getPlan, hasPu
 
 // Insert or reuse a question by its public key. Under READ COMMITTED a concurrent insert
 // of the same key waits for the other transaction, then the follow-up SELECT sees its row.
-export async function saveQuestion(tx, question, { createId = randomUUID } = {}) {
+export async function saveQuestion(tx, question, { createId = randomUUID, createdAt = new Date() } = {}) {
   const { rows } = await tx.query(`
-    INSERT INTO kb.question (id, product_id, section, predicate, subject, conditions, text, ask, question_key)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    INSERT INTO kb.question (id, product_id, section, predicate, subject, conditions, text, ask, question_key, created_at)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
     ON CONFLICT (question_key) DO NOTHING
     RETURNING id
   `, [
     createId(), question.productId, question.section, question.predicate,
-    question.subject, question.conditions, question.text, question.ask, question.questionKey,
+    question.subject, question.conditions, question.text, question.ask, question.questionKey, createdAt,
   ]);
   if (rows.length) return rows[0].id;
   const existing = await tx.query("SELECT id FROM kb.question WHERE question_key = $1", [question.questionKey]);
@@ -206,3 +206,42 @@ export async function claimQuestion(tx, claim, options) {
   return saveQuestion(tx, question, options);
 }
 
+// After versions of a batch are written: each claim with a usable version answers its question.
+// question_answered is signalled once, and not when "new" or "conflict_resolved" already said it.
+export async function markAnswered(tx, claimIds, changes, { recordedAt = new Date(), createId = randomUUID } = {}) {
+  const { recordChange } = await import("./changes.mjs");
+  const signals = [];
+  for (const claimId of [...new Set(claimIds)].sort()) {
+    const { rows: [claim] } = await tx.query(`
+      SELECT c.*, v.id AS version_id, array_agg(DISTINCT o.evidence_id) AS evidence_ids
+      FROM kb.claim c JOIN kb.claim_version v ON v.claim_id = c.id AND v.status = 'active'
+      JOIN kb.observation o ON o.version_id = v.id
+      WHERE c.id = $1 GROUP BY c.id, v.id ORDER BY v.id LIMIT 1
+    `, [claimId]);
+    if (!claim) continue;
+    const scope = {
+      productId: claim.product_id, section: claim.section, predicate: claim.predicate,
+      subject: claim.subject, conditions: claim.conditions,
+    };
+    const questionId = await claimQuestion(tx, scope, { createId, createdAt: recordedAt });
+    const { rows: [question] } = await tx.query("SELECT status, text FROM kb.question WHERE id = $1 FOR UPDATE", [questionId]);
+    if (question.status === "answered") continue;
+    await tx.query("UPDATE kb.question SET status = 'answered' WHERE id = $1", [questionId]);
+    await tx.query(`
+      INSERT INTO kb.question_history (id, question_id, recorded_at, status, text, evidence_ids)
+      VALUES ($1, $2, $3, 'answered', $4, $5)
+    `, [createId(), questionId, recordedAt, question.text, claim.evidence_ids]);
+    const said = changes.some((change) => change.claimId === claimId && ["new", "conflict_resolved"].includes(change.kind));
+    if (said) continue;
+    const { rows: [terms] } = await tx.query(
+      "SELECT subject_terms FROM kb.fact_change WHERE claim_id = $1 AND subject_terms IS NOT NULL ORDER BY detected_at DESC LIMIT 1",
+      [claimId],
+    );
+    signals.push(await recordChange(tx, {
+      kind: "question_answered", productId: claim.product_id, claimId, currentVersionId: claim.version_id,
+      section: claim.section, predicate: claim.predicate, subjectTerms: terms?.subject_terms ?? undefined,
+      detectedAt: new Date(recordedAt).toISOString(),
+    }, { createId }));
+  }
+  return signals;
+}
