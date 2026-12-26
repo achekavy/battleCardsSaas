@@ -3,7 +3,14 @@ import { claimJob } from "./jobs.mjs";
 // Private preview jobs in the shared queue: a trusted workspace ID, the step version and an action name.
 // The key of a job is (workspace, step, action), so enqueuing the same continuation twice is a no-op.
 export const PREVIEW_KINDS = Object.freeze(["preview", "preview_cleanup"]);
-const actionPattern = /^[a-z][a-z0-9_]*$/;
+export const PREVIEW_CREATION_WINDOW_MS = 10_000;
+const previewActions = new Set(["start", "identify", "choice_wake", "night_start", "search"]);
+
+export function validatePreviewAction(action, kind = "preview") {
+  if (kind === "preview_cleanup" ? action !== "cleanup" : !previewActions.has(action)) {
+    throw new TypeError("Invalid preview action");
+  }
+}
 
 function iso(value) {
   const date = new Date(value);
@@ -23,7 +30,7 @@ export async function enqueuePreviewJob(db, { workspaceId, kind = "preview", ste
   if (!PREVIEW_KINDS.includes(kind)) throw new TypeError("Unknown preview job kind");
   if (typeof workspaceId !== "string" || !workspaceId) throw new TypeError("A trusted workspace ID is required");
   if (!Number.isSafeInteger(step) || step < 0) throw new TypeError("Invalid step");
-  if (typeof action !== "string" || !actionPattern.test(action)) throw new TypeError("Invalid action");
+  validatePreviewAction(action, kind);
   if (!["interactive", "background"].includes(priority)) throw new TypeError("Invalid priority");
   const key = previewJobKey(workspaceId, step, action);
   const id = `preview:${workspaceId}:${step}:${action}`;
