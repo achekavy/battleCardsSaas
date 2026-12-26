@@ -95,10 +95,16 @@ test("identity history keeps one product through renames, addresses, closure and
   });
 
   await t.test("a second official site leads to the same ID; a redirect does not", async () => {
-    const decision = await withEvidence(writer, { pageKeys: ["secondDomain"], evidenceKeys: ["secondDomain"], vendorHosts: ["relay.example.org"] },
+    // The new site's own claim is not enough; the known official site must name it.
+    await assert.rejects(withEvidence(writer, { pageKeys: ["secondDomain"], evidenceKeys: ["secondDomain"], vendorHosts: ["relay.example.org"] },
       (tx, { evidence, runId }) => bindAddress(tx, {
         productId: platform, url: "https://relay.example.org/", evidence: [evidence.secondDomain], runId, decidedAt: "2026-02-28T09:10:00Z",
-      }));
+      })), { code: "address_not_supported" });
+    const decision = await withEvidence(writer, {
+      pageKeys: ["secondDomain", "rename"], evidenceKeys: ["secondDomain", "rename"], vendorHosts: ["relay.example.org", "northstar.example.com"],
+    }, (tx, { evidence, runId }) => bindAddress(tx, {
+      productId: platform, url: "https://relay.example.org/", evidence: [evidence.secondDomain, evidence.rename], runId, decidedAt: "2026-02-28T09:10:00Z",
+    }));
     assert.equal(decision.repeated, false);
     for (const { input, product: key, candidates } of expected.identity.lookup.filter(({ input }) => input.startsWith("https://relay"))) {
       assert.deepEqual(await lookupUrl(writer, input), { state: "found", productId: key === "platform" ? platform : null }, input);
@@ -199,5 +205,114 @@ test("identity history keeps one product through renames, addresses, closure and
     assert.deepEqual(result.products.map(({ productId, created }) => [productId, created]), [[old, false]]);
     assert.deepEqual(result.changes.map(({ kind }) => kind), ["identity_changed"]);
     assert.equal((await writer.query("SELECT name FROM kb.product WHERE id = $1", [old])).rows[0].name, "Beacon Desk");
+  });
+});
+
+test("identity decisions refuse reversed, negated, self-declared and look-alike statements", async (t) => {
+  const { pools } = await startTestPostgres(t);
+  const writer = pools.kb_writer;
+  await seedCatalogTerms(writer);
+  const northstar = ["northstar.example.com"];
+  const page = (url, text, readAt = "2026-03-20T09:00:00Z") => ({ url, readAt, text });
+  const quote = (text, extra = {}) => ({ key: "q", page: 0, quote: text, materialType: "about", ...extra });
+  // One vendor quote on one page -> the decision function's result.
+  const decideOn = (url, text, hosts, decision, extra) => withEvidence(writer, {
+    pageKeys: [page(url, text)], evidenceKeys: [quote(text, extra)], vendorHosts: hosts,
+  }, (tx, { evidence, runId }) => decision(tx, { evidence: [evidence.q], runId, decidedAt: "2026-03-20T09:05:00Z" }));
+  const announcement = "https://northstar.example.com/relay/announcements/note";
+
+  const platform = await register(writer, { pageKey: "platform", evidenceKey: "initialPlatform", name: "Northstar Router", url: "https://northstar.example.com/relay" });
+  const classic = await register(writer, {
+    pageKey: "classic", evidenceKey: "classic", name: "Relay Classic", url: "https://classic.example.org/", domain: "classic.example.org",
+  });
+  const flow = await register(writer, {
+    pageKey: { ...fixturePages.successor }, evidenceKey: { key: "flow", page: 0, quote: "Northstar Flow is Northstar Software's separate inbound routing product for sales teams.", materialType: "about" },
+    name: "Northstar Flow", url: "https://northstar.example.com/flow",
+  });
+  await withEvidence(writer, { pageKeys: ["rename"], evidenceKeys: ["rename"], vendorHosts: northstar },
+    (tx, { evidence, runId }) => renameProduct(tx, {
+      productId: platform, formerName: "Northstar Router", newName: "Relay", effectiveFrom: "2026-02-28",
+      evidence: [evidence.rename], runId, decidedAt: "2026-02-28T09:05:00Z",
+    }));
+  const nameOf = async (id) => (await writer.query("SELECT name, status, merged_into_id FROM kb.product WHERE id = $1", [id])).rows[0];
+
+  await t.test("a rename quote read backwards does not undo the rename", async () => {
+    await assert.rejects(withEvidence(writer, { pageKeys: ["rename"], evidenceKeys: ["rename"], vendorHosts: northstar },
+      (tx, { evidence, runId }) => renameProduct(tx, {
+        productId: platform, formerName: "Relay", newName: "Northstar Router", evidence: [evidence.rename], runId, decidedAt: "2026-03-20T00:00:00Z",
+      })), { code: "rename_not_supported" });
+    assert.equal((await nameOf(platform)).name, "Relay");
+  });
+
+  await t.test("a site cannot declare itself a second official site of a known product", async () => {
+    const lookalike = "https://relay-hub.example.io/";
+    const text = "This is the second official site for Relay by Northstar Software, the same platform at https://northstar.example.com/relay.";
+    await assert.rejects(decideOn(lookalike, text, ["relay-hub.example.io"],
+      (tx, rest) => bindAddress(tx, { productId: platform, url: lookalike, ...rest })), { code: "address_not_supported" });
+    assert.deepEqual(await lookupUrl(writer, lookalike), { state: "unknown" });
+    // Identify of the same page registers a separate product instead of continuing the known one.
+    const result = await withEvidence(writer, {
+      pageKeys: [page(lookalike, text)], evidenceKeys: [quote(text)], vendorHosts: ["relay-hub.example.io"],
+      identity: {
+        vendor: { name: "Northstar Software", domain: "relay-hub.example.io" }, verdict: "one_product", evidenceKeys: ["q"],
+        products: [product("Relay", [lookalike])],
+      },
+    }, (tx, { batch, recorded }) => applyIdentity(tx, batch, recorded));
+    assert.equal(result.products[0].created, true);
+    assert.notEqual(result.products[0].productId, platform);
+  });
+
+  await t.test("identify of a second site continues the known product when its official site names that site", async () => {
+    const result = await withEvidence(writer, {
+      pageKeys: ["secondDomain", "rename"], evidenceKeys: ["secondDomain", "rename"], vendorHosts: ["relay.example.org", ...northstar],
+      identity: {
+        vendor: { name: "Northstar Software", domain: "relay.example.org" }, verdict: "one_product", evidenceKeys: ["secondDomain", "rename"],
+        products: [product("Relay", ["https://relay.example.org/"])],
+      },
+    }, (tx, { batch, recorded }) => applyIdentity(tx, batch, recorded));
+    assert.deepEqual(result.products.map(({ productId, created }) => [productId, created]), [[platform, false]]);
+    assert.deepEqual(result.changes.map(({ kind, productId }) => [kind, productId]), [["identity_changed", platform]]);
+    assert.deepEqual(await lookupUrl(writer, "https://relay.example.org/"), { state: "found", productId: platform });
+  });
+
+  await t.test("a denial, a bundle or a sales phrase is not a merge or a closure", async () => {
+    for (const text of [
+      "Relay Classic at https://classic.example.org/ is not the same product as Relay at https://northstar.example.com/relay.",
+      "Relay Classic is now part of Relay.",
+    ]) {
+      await assert.rejects(decideOn(announcement, text, northstar,
+        (tx, rest) => mergeProducts(tx, { sourceId: classic, targetId: platform, ...rest })), { code: "merge_not_supported" }, text);
+    }
+    await assert.rejects(decideOn(announcement, "Relay helps sales teams close deals faster.", northstar,
+      (tx, rest) => closeProduct(tx, { productId: platform, effectiveFrom: "2026-04-01", ...rest })), { code: "closure_not_supported" });
+    assert.deepEqual(await nameOf(platform), { name: "Relay", status: "active", merged_into_id: null });
+    assert.deepEqual(await nameOf(classic), { name: "Relay Classic", status: "active", merged_into_id: null });
+  });
+
+  await t.test("a successor needs the vendor's own statement in the right direction", async () => {
+    const closure = expected.evidence.closure.quote;
+    for (const [successorQuote, authorType] of [
+      ["Its successor is Northstar Flow at https://northstar.example.com/flow.", "other"],
+      ["Relay is the successor to Northstar Flow.", "vendor"],
+    ]) {
+      const text = `${closure} ${successorQuote}`;
+      await assert.rejects(withEvidence(writer, {
+        pageKeys: [page(announcement, text)],
+        evidenceKeys: [quote(closure, { key: "c" }), quote(successorQuote, { key: "s", authorType })], vendorHosts: northstar,
+      }, (tx, { evidence, runId }) => closeProduct(tx, {
+        productId: platform, effectiveFrom: "2026-04-01", successorId: flow, evidence: [evidence.c, evidence.s], runId, decidedAt: "2026-03-22T09:05:00Z",
+      })), { code: "successor_not_supported" }, successorQuote);
+    }
+    assert.equal((await nameOf(platform)).status, "active");
+  });
+
+  await t.test("a merged product is not silently re-pointed to another product", async () => {
+    await withEvidence(writer, { pageKeys: ["mistakenListing"], evidenceKeys: ["mistakenListing"], vendorHosts: northstar },
+      (tx, { evidence, runId }) => mergeProducts(tx, {
+        sourceId: classic, targetId: platform, evidence: [evidence.mistakenListing], runId, decidedAt: "2026-03-18T09:05:00Z",
+      }));
+    await assert.rejects(decideOn(announcement, "Relay Classic is the same product as Northstar Flow.", northstar,
+      (tx, rest) => mergeProducts(tx, { sourceId: classic, targetId: flow, ...rest })), { code: "already_merged" });
+    assert.equal((await nameOf(classic)).merged_into_id, platform);
   });
 });

@@ -2,10 +2,16 @@ import { randomUUID } from "node:crypto";
 import { recordChange } from "../intake/changes.mjs";
 import { normalizePublicUrl } from "../intake/public-url.mjs";
 
-const renameWords = /\b(?:renamed|rebranded|formerly(?:\s+(?:called|known as))?|now called|new name)\b/iu;
-const sameOfferWords = /\b(?:same (?:product|platform|offer|service)|second official site|also available at|official pages? (?:are|is))\b/iu;
-const mergeWords = /\b(?:same product as|merged (?:into|with)|is now part of)\b/iu;
+// Word lists are deliberately narrow: a missed decision stays a mention or a separate product,
+// a wrong one glues two offers together.
+const sameOfferWords = /\b(?:same (?:product|platform|offer|service)|(?:second|another|other) official (?:site|page|domain|address)|official (?:pages?|sites?|domains?|address(?:es)?) (?:is|are|include))\b/iu;
+// A confirmed duplicate, not a bundle ("is now part of") or a consolidation (closure with a successor).
+const mergeWords = /\bsame (?:product|offer|platform|service) as\b/iu;
 const separateWords = /\b(?:separate (?:\w+ )?(?:product|offer)|incorrectly linked|not the same|is distinct)\b/iu;
+const denialWords = /\b(?:not|never|isn't|aren't|incorrectly)\b/iu;
+// "close" alone is everyday sales wording ("close deals"), so it is not a closure word.
+const closureWords = /\b(?:discontinu(?:e|es|ed|ing)|retir(?:e|es|ed|ing|ement)|stop(?:s|ped)? selling|sunset(?:s|ting)?|end[\s-]of[\s-]life|shut(?:s|ting)? down|no longer (?:sold|offered|available))\b/iu;
+const closureDenial = /\b(?:not|never|no plans? to)\s+(?:\w+\s+){0,2}(?:discontinu|retir|sunset|shut|stop)/iu;
 
 export class IdentityDecisionError extends Error {
   constructor(code) {
@@ -19,8 +25,52 @@ function escaped(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&").replace(/\s+/gu, "\\s+");
 }
 
+function namePattern(name) {
+  return `(?<![\\p{L}\\p{N}])${escaped(name.trim())}(?![\\p{L}\\p{N}])`;
+}
+
 function names(text, name) {
-  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped(name.trim())}(?![\\p{L}\\p{N}])`, "iu").test(text);
+  return new RegExp(namePattern(name), "iu").test(text);
+}
+
+function anyPattern(text, sources) {
+  return sources.some((source) => new RegExp(source, "iu").test(text));
+}
+
+// "A renamed to B", "renamed A to B", "B, formerly A", "A is now called B": the direction matters,
+// otherwise the vendor's own rename quote would undo the rename.
+function renamed(quote, from, to) {
+  const [a, b] = [namePattern(from), namePattern(to)];
+  return anyPattern(quote, [
+    `${a}\\s+(?:(?:has|have)\\s+been\\s+|was\\s+|is\\s+|will\\s+be\\s+)?(?:renamed|rebranded)\\s+(?:to|as)\\s+${b}`,
+    `(?:renamed|rebranded|renaming|rebranding)\\s+${a}\\s+(?:to|as)\\s+${b}`,
+    `${b}\\s*[,(]?\\s*(?:formerly|previously)(?:\\s+(?:called|named|known\\s+as))?\\s+${a}`,
+    `${a}\\s*,?\\s*(?:is\\s+)?now\\s+(?:called|named|known\\s+as)\\s+${b}`,
+    `${a}\\s+is\\s+now\\s+${b}`,
+    `${b}\\s+is\\s+the\\s+new\\s+name\\s+(?:of|for)\\s+${a}`,
+  ]);
+}
+
+// "Its successor is B", "replaced by B", "B replaces A"; not "A is the successor to B".
+function succeeded(quote, closed, next) {
+  const [a, b] = [namePattern(closed), namePattern(next)];
+  return anyPattern(quote, [
+    `(?:successor|replacement)\\s+(?:is|will\\s+be)\\s+${b}`,
+    `(?:replaced|succeeded)\\s+by\\s+${b}`,
+    `${b}\\s+(?:is|will\\s+be)\\s+(?:the|its)\\s+(?:successor|replacement)`,
+    `${b}\\s+(?:replaces|will\\s+replace)\\s+${a}`,
+  ]);
+}
+
+// The quote names this exact address, not a longer one: ".../relay" is not ".../relay-old".
+function mentionsUrl(quote, url) {
+  return new RegExp(`${escaped(url.replace(/\/$/u, ""))}/?(?![\\w/-]|\\.\\w)`, "iu").test(quote);
+}
+
+function onBinding(url, bindings) {
+  const { hostname, pathname } = new URL(url);
+  return bindings.some(({ host, path_prefix: prefix }) => host === hostname
+    && (prefix === "/" || pathname === prefix || pathname.startsWith(`${prefix}/`)));
 }
 
 function day(value) {
@@ -77,7 +127,7 @@ function quoteWith(evidence, test) {
 // "X renamed to Y": the same product continues; the former name stays searchable with its interval.
 export async function renameProduct(tx, { productId, formerName, newName, effectiveFrom, evidence, runId, decidedAt, createId = randomUUID }) {
   const current = await product(tx, productId);
-  const proof = quoteWith(evidence, (quote) => names(quote, formerName) && names(quote, newName) && renameWords.test(quote));
+  const proof = quoteWith(evidence, (quote) => renamed(quote, formerName, newName));
   if (!proof) throw new IdentityDecisionError("rename_not_supported");
   if (current.name.toLowerCase() === newName.trim().toLowerCase()) return repeated;
   if (current.name.toLowerCase() !== formerName.trim().toLowerCase()) throw new IdentityDecisionError("former_name_mismatch");
@@ -101,18 +151,18 @@ export async function renameProduct(tx, { productId, formerName, newName, effect
   });
 }
 
-// A second official address: a vendor quote on that page names the product and one of its known
-// official addresses as the same offer. Redirects, look-alike names and partners are not enough.
+// A second official address: a vendor quote on one of the product's known official addresses
+// names the product and the new address as its official page or the same offer. The new site's
+// own claim is not enough: any site, partner or look-alike could declare itself official.
 export async function bindAddress(tx, { productId, url, evidence, runId, decidedAt, createId = randomUUID }) {
   const current = await product(tx, productId);
   const address = normalizePublicUrl(url, { external: false });
   const { rows: known } = await tx.query(
-    "SELECT url FROM kb.product_domain WHERE product_id = $1 AND valid_to IS NULL",
+    "SELECT host, path_prefix FROM kb.product_domain WHERE product_id = $1 AND valid_to IS NULL",
     [productId],
   );
-  const proof = evidence.find((item) => item.authorType === "vendor" && item.url === address
-    && names(item.quote, current.name) && sameOfferWords.test(item.quote)
-    && known.some(({ url: official }) => item.quote.includes(official.replace(/\/$/u, ""))));
+  const proof = evidence.find((item) => item.authorType === "vendor" && onBinding(item.url, known)
+    && names(item.quote, current.name) && sameOfferWords.test(item.quote) && mentionsUrl(item.quote, address));
   if (!proof) throw new IdentityDecisionError("address_not_supported");
   const { hostname, pathname } = new URL(address);
   const prefix = pathname === "/" ? "/" : pathname.replace(/\/+$/u, "");
@@ -132,13 +182,15 @@ export async function bindAddress(tx, { productId, url, evidence, runId, decided
 export async function closeProduct(tx, { productId, effectiveFrom, successorId, evidence, runId, decidedAt, createId = randomUUID }) {
   const current = await product(tx, productId);
   const proof = quoteWith(evidence, (quote) => names(quote, current.name)
-    && /\b(?:discontinu\w*|retir\w*|stop selling|sunset\w*|end of life|closed?)\b/iu.test(quote));
+    && closureWords.test(quote) && !closureDenial.test(quote));
   if (!proof) throw new IdentityDecisionError("closure_not_supported");
   let successor = null;
   if (successorId) {
     const next = await product(tx, successorId);
     if (successorId === productId) throw new IdentityDecisionError("successor_is_self");
-    if (!evidence.some((item) => names(item.quote, next.name) && /\bsuccessor\b|\breplaced by\b/iu.test(item.quote))) {
+    // The vendor names the successor on the closure page or next to the closed product's name.
+    if (!evidence.some((item) => item.authorType === "vendor" && succeeded(item.quote, current.name, next.name)
+      && (item.url === proof.url || names(item.quote, current.name)))) {
       throw new IdentityDecisionError("successor_not_supported");
     }
     successor = successorId;
@@ -171,8 +223,11 @@ export async function mergeProducts(tx, { sourceId, targetId, evidence, runId, d
   const [source, target] = [await product(tx, sourceId), await product(tx, targetId)];
   if (sourceId === targetId) throw new IdentityDecisionError("merge_cycle");
   if (source.merged_into_id === targetId) return repeated;
+  // Re-pointing needs the reverse decision first, so the journal keeps each binding it replaced.
+  if (source.merged_into_id) throw new IdentityDecisionError("already_merged");
   if (await mergeTarget(tx, targetId) === sourceId) throw new IdentityDecisionError("merge_cycle");
-  const proof = quoteWith(evidence, (quote) => names(quote, source.name) && names(quote, target.name) && mergeWords.test(quote));
+  const proof = quoteWith(evidence, (quote) => names(quote, source.name) && names(quote, target.name)
+    && mergeWords.test(quote) && !denialWords.test(quote) && !separateWords.test(quote));
   if (!proof) throw new IdentityDecisionError("merge_not_supported");
   await tx.query("UPDATE kb.product SET status = 'merged', merged_into_id = $2 WHERE id = $1", [sourceId, targetId]);
   return decide(tx, {
