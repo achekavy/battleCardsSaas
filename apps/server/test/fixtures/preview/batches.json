@@ -44,9 +44,9 @@
     "target": "https://hubspot.example.com/",
     "pages": ["f-platform"],
     "evidence": [
-      {"key": "f-platform", "page": "f-platform", "quote": "HubSpot offers HubSpot Buyer Intent for HubSpot sales teams to identify visiting companies.", "materialType": "about", "authorType": "vendor"}
+      {"key": "f-platform", "page": "f-platform", "quote": "HubSpot offers HubSpot Buyer Intent for sales teams working in HubSpot to identify visiting companies.", "materialType": "about", "authorType": "vendor"}
     ],
-    "identity": {"vendor": {"name": "HubSpot", "domain": "hubspot.example.com"}, "verdict": "one_product", "products": [{"name": "HubSpot Buyer Intent", "formerNames": [], "urls": ["https://hubspot.example.com/buyer-intent"], "buyer": "HubSpot sales teams", "job": "identify visiting companies", "isMain": true}], "evidenceKeys": ["f-platform"]}
+    "identity": {"vendor": {"name": "HubSpot", "domain": "hubspot.example.com"}, "verdict": "one_product", "products": [{"name": "HubSpot Buyer Intent", "formerNames": [], "urls": ["https://hubspot.example.com/buyer-intent"], "buyer": "sales teams working in HubSpot", "job": "identify visiting companies", "isMain": true}], "evidenceKeys": ["f-platform"]}
   },
   "identify-oneOff": {
     "target": "https://cedar.example.com/",
@@ -178,12 +178,13 @@
   },
   "facts-D": {
     "product": "D",
-    "pages": ["d-us", "d-international"],
-    "sections": [3],
+    "pages": ["d-us", "d-international", "d-comparison"],
+    "sections": [3, 8],
     "evidence": [
       {"key": "D.us-people", "page": "d-us", "quote": "With RB2B person identification, you can identify people for US traffic.", "materialType": "docs", "authorType": "vendor"},
       {"key": "D.non-us-companies", "page": "d-international", "quote": "With RB2B company identification, you can identify companies for Canada and Germany.", "materialType": "docs", "authorType": "vendor"},
-      {"key": "D.non-us-no-people", "page": "d-international", "quote": "With RB2B person identification, you cannot identify people in Canada or Germany.", "materialType": "docs", "authorType": "vendor"}
+      {"key": "D.non-us-no-people", "page": "d-international", "quote": "With RB2B person identification, you cannot identify people in Canada or Germany.", "materialType": "docs", "authorType": "vendor"},
+      {"key": "D.harbor", "page": "d-comparison", "quote": "Harbor Sales evaluated Snitcher and RB2B to identify visiting companies in Canada.", "materialType": "case_study", "authorType": "vendor"}
     ],
     "claims": [
       {"key": "D.us-people.US", "section": 3, "predicate": "feature.action", "subject": {"capability": "person identification", "action": "identify"}, "conditions": {"region": "US"}, "value": {"type": "availability", "state": "yes"}, "vendorWording": "With RB2B person identification, you can identify people for US traffic.", "kind": "rule", "evidenceKeys": ["D.us-people"]},
@@ -191,17 +192,26 @@
       {"key": "D.non-us-companies.Germany", "section": 3, "predicate": "feature.action", "subject": {"capability": "company identification", "action": "identify"}, "conditions": {"region": "Germany"}, "value": {"type": "availability", "state": "yes"}, "vendorWording": "With RB2B company identification, you can identify companies for Canada and Germany.", "kind": "rule", "evidenceKeys": ["D.non-us-companies"]},
       {"key": "D.non-us-no-people.Canada", "section": 3, "predicate": "feature.action", "subject": {"capability": "person identification", "action": "identify"}, "conditions": {"region": "Canada"}, "value": {"type": "availability", "state": "excluded"}, "vendorWording": "With RB2B person identification, you cannot identify people in Canada or Germany.", "kind": "rule", "evidenceKeys": ["D.non-us-no-people"]},
       {"key": "D.non-us-no-people.Germany", "section": 3, "predicate": "feature.action", "subject": {"capability": "person identification", "action": "identify"}, "conditions": {"region": "Germany"}, "value": {"type": "availability", "state": "excluded"}, "vendorWording": "With RB2B person identification, you cannot identify people in Canada or Germany.", "kind": "rule", "evidenceKeys": ["D.non-us-no-people"]}
+    ],
+    "events": [
+      {"key": "harbor", "customer": {"name": "Harbor Sales"}, "kind": "evaluated", "participants": [{"name": "Snitcher", "role": "considered"}, {"name": "RB2B", "role": "considered"}], "confirmation": "vendor_case", "evidenceKeys": ["D.harbor"]}
     ]
   },
   "facts-E": {
     "product": "E",
-    "pages": ["e-sequences"],
-    "sections": [3],
+    "pages": ["e-sequences", "e-companies", "e-comparison"],
+    "sections": [3, 8],
     "evidence": [
-      {"key": "E.benelux-sequences", "page": "e-sequences", "quote": "Benelux teams can start sequences with Leadinfo.", "materialType": "docs", "authorType": "vendor"}
+      {"key": "E.benelux-sequences", "page": "e-sequences", "quote": "Benelux teams can start sequences with Leadinfo.", "materialType": "docs", "authorType": "vendor"},
+      {"key": "E.canada-companies", "page": "e-companies", "quote": "With Leadinfo company identification, you can identify companies for Canada.", "materialType": "docs", "authorType": "vendor"},
+      {"key": "E.comparison", "page": "e-comparison", "quote": "Leadinfo and Snitcher both offer company identification for B2B sales teams in Canada.", "materialType": "comparison", "authorType": "vendor"}
     ],
     "claims": [
-      {"key": "E.benelux-sequences.Benelux", "section": 3, "predicate": "feature.action", "subject": {"capability": "sequences", "action": "start"}, "conditions": {"region": "Benelux"}, "value": {"type": "availability", "state": "yes"}, "vendorWording": "Benelux teams can start sequences with Leadinfo.", "kind": "rule", "evidenceKeys": ["E.benelux-sequences"]}
+      {"key": "E.benelux-sequences.Benelux", "section": 3, "predicate": "feature.action", "subject": {"capability": "sequences", "action": "start"}, "conditions": {"region": "Benelux"}, "value": {"type": "availability", "state": "yes"}, "vendorWording": "Benelux teams can start sequences with Leadinfo.", "kind": "rule", "evidenceKeys": ["E.benelux-sequences"]},
+      {"key": "E.canada-companies", "section": 3, "predicate": "feature.action", "subject": {"capability": "company identification", "action": "identify"}, "conditions": {"region": "Canada"}, "value": {"type": "availability", "state": "yes"}, "vendorWording": "With Leadinfo company identification, you can identify companies for Canada.", "kind": "rule", "evidenceKeys": ["E.canada-companies"]}
+    ],
+    "mentions": [
+      {"key": "snitcher", "name": "Snitcher", "domain": "snitcher.example.com", "context": "Company identification for B2B sales teams in Canada", "evidenceKeys": ["E.comparison"]}
     ]
   },
   "facts-F": {

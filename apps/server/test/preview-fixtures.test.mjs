@@ -29,37 +29,57 @@ function assertFact(profile, key) {
   const regions = proof.regions ?? [proof.region];
   const matching = allFacts(profile).filter((fact) => fact.predicate === proof.predicate
     && fact.evidence.some(({ url, quote }) => url === pages[proof.page].url && quote === proof.quote));
-  assert.deepEqual(matching.map(({ conditions }) => conditions.region).sort(),
-    regions.map((region) => region?.toLowerCase()).sort(), key);
-  for (const fact of matching) {
+  assert.equal(matching.length, regions.length, `${key}: number of facts with the exact proof`);
+  for (const region of regions) {
+    const conditions = region ? { region: region.toLowerCase() } : {};
+    const fact = matching.find(({ conditions }) => conditions.region === region?.toLowerCase());
+    assert.ok(fact, `${key}: expected region ${region}`);
+    assert.deepEqual(fact.conditions, conditions, key);
+    assert.deepEqual(fact.subject, proof.subject, key);
     assert.deepEqual(fact.value, {
       type: "availability", state: proof.state, ...(proof.condition && { condition: proof.condition }),
     }, key);
-    assert.equal(fact.subject.mode, proof.mode, key);
     assert.equal(fact.lastConfirmedAt, new Date(pages[proof.page].readAt).toISOString(), key);
     assert.deepEqual(fact.evidence.map(({ url, quote }) => ({ url, quote })), [
       { url: pages[proof.page].url, quote: proof.quote },
     ], key);
   }
+  return matching[0];
 }
 
-async function assertEvent(kb, profiles, ids, story, { reprinted = false } = {}) {
-  const event = profiles.A.events.find(({ customer }) => customer === story.customer);
-  assert.ok(event, story.customer);
+async function assertEvent(kb, profiles, ids, customer) {
+  const story = expected.events[customer];
+  const name = story.customer ?? customer;
+  const event = profiles.A.events.find(({ customer }) => customer === name);
+  assert.ok(event, name);
   assert.equal(event.kind, story.kind);
   assert.deepEqual(Object.fromEntries(event.participants.map(({ productId, role }) => [productId, role])),
     Object.fromEntries(Object.entries(story.participants).map(([key, role]) => [ids[key], role])));
   assert.equal(event.participants.length, Object.keys(story.participants).length);
   for (const key of Object.keys(story.participants)) {
-    assert.deepEqual(profiles[key].events.filter(({ customer }) => customer === story.customer), [event]);
+    assert.deepEqual(profiles[key].events.filter(({ customer }) => customer === name), [event]);
   }
   const traces = await Promise.all(event.evidenceIds.map((id) => traceEvidence(kb, id)));
-  const [proof] = story.supports.map((key) => expected.proofs[key]);
-  const urls = [pages[proof.page].url];
-  if (reprinted) urls.push(pages["adacta-reprint"].url);
-  assert.deepEqual(traces.map(({ url }) => url).sort(), urls.sort());
-  assert.ok(traces.every(({ quote, stillOnPage }) => quote === proof.quote && stillOnPage));
-  if (story.independentChoices) assert.equal(await independentCases(kb, event.eventId), story.independentChoices);
+  assert.deepEqual(traces.map(({ url }) => url).sort(),
+    story.supports.map((key) => pages[expected.proofs[key].page].url).sort());
+  for (const key of story.supports) {
+    const { page, quote } = expected.proofs[key];
+    const trace = traces.find(({ url }) => url === pages[page].url);
+    assert.equal(trace.quote, quote, key);
+    assert.equal(trace.stillOnPage, true, key);
+    assert.equal(trace.authorType, page === "adacta-reprint" ? "media" : "vendor", key);
+  }
+  if (story.independentChoices !== undefined) {
+    assert.equal(await independentCases(kb, event.eventId), story.independentChoices);
+  }
+}
+
+async function assertAttempt(kb, delivery, source, outcome) {
+  const { rows } = await kb.query(`
+    SELECT s.url, a.outcome FROM kb.check_attempt a JOIN kb.source s ON s.id = a.source_id
+    WHERE a.batch_id = $1
+  `, [delivery.result.batchId]);
+  assert.deepEqual(rows, [{ url: source, outcome }]);
 }
 
 test("preview acceptance data links all six scenarios to local inputs and independent expectations", () => {
@@ -76,12 +96,18 @@ test("preview acceptance data links all six scenarios to local inputs and indepe
     }
   }
   const { firstResult, publicProfiles, snitcher, incomplete, concurrent, admission } = timeline;
-  for (const [name, { product }] of Object.entries(batches)) previewBatch(name, product);
+  for (const [name, { product, evidence = [], pages: pageKeys }] of Object.entries(batches)) {
+    previewBatch(name, product);
+    for (const { page, quote, key } of evidence) {
+      assert.ok(pageKeys.includes(page) && pages[page]?.text.includes(quote), `${name}/${key}`);
+    }
+  }
   const sequence = firstResult.batches.map(({ atMs }) => atMs);
   assert.deepEqual(sequence, [...new Set(sequence)].sort((a, b) => a - b));
   for (const name of [
     ...firstResult.batches.map(({ batch }) => batch), ...snitcher.arrivalOrders.flat(), snitcher.reverseSwitchBatch,
-    ...incomplete.identifyBatches, ...incomplete.faultBatches, incomplete.knownFailureBatch, concurrent.concurrentPublicChange,
+    ...incomplete.identifyBatches, ...incomplete.faultBatches, ...incomplete.twoAlternativesBatches,
+    ...incomplete.noComparisonsBatches, incomplete.knownFailureBatch, concurrent.concurrentPublicChange,
     ...admission.raceBatches,
   ]) {
     assert.ok(Object.hasOwn(batches, name), name);
@@ -90,17 +116,16 @@ test("preview acceptance data links all six scenarios to local inputs and indepe
     elapsedMs: expected.firstResult.deadlineMs + offset, onTime: offset <= 0,
   })));
   assert.deepEqual(firstResult.releaseCheckpoints.map(({ product }) => product), expected.firstResult.firstProducts.slice(0, 2));
-  for (const { product, atMs } of firstResult.releaseCheckpoints) {
-    assert.ok(firstResult.batches.find(({ batch }) => batch === `facts-${product}`).atMs < atMs);
+  const batchTimes = Object.fromEntries(firstResult.batches.map(({ batch, atMs }) => [batch, atMs]));
+  for (const [index, { product, atMs }] of firstResult.releaseCheckpoints.entries()) {
+    const nextProduct = expected.firstResult.firstProducts[index + 1];
+    assert.ok(batchTimes[`facts-${product}`] < atMs && atMs < batchTimes[`facts-${nextProduct}`]);
     assert.ok(atMs < expected.firstResult.deadlineMs);
   }
   assert.ok(firstResult.requestLatencyMs > 0 && firstResult.responseLatencyMs > 0 && firstResult.pollIntervalMs > 0);
   assert.ok(publicProfiles.disableSearchForReverse && publicProfiles.nightlyIncludes.includes("oneOff"));
   assert.equal(concurrent.probes.V, concurrent.probes.V_PRIME);
   assert.notEqual(concurrent.probes.V, concurrent.probes.V2);
-  const markers = Object.values(expected.privateMarkers).flatMap(Object.values);
-  assert.equal(new Set(markers).size, 20);
-  for (const marker of markers) assert.ok(!JSON.stringify({ pages, batches }).includes(marker), marker);
   for (const variant of incomplete.variants) {
     assert.ok(expected.negative[variant]?.reason && expected.negative[variant]?.explanation, variant);
   }
@@ -108,6 +133,32 @@ test("preview acceptance data links all six scenarios to local inputs and indepe
   assert.equal(new Date(admission.nextNightAt).getUTCHours(), 2);
   assert.equal(admission.raceDomains.length, 2);
   assert.equal(admission.immediateNewDomainStarts, 1);
+});
+
+test("each private marker identifies one owner and deliberate contamination works in either direction", () => {
+  const { privateMarkers, isolation } = expected;
+  assert.deepEqual(Object.keys(privateMarkers).sort(),
+    [...Object.keys(timeline.concurrent.companies), ...Object.keys(timeline.concurrent.probes)].sort());
+  const markers = Object.values(privateMarkers).flatMap(Object.values);
+  assert.equal(new Set(markers).size, markers.length);
+  const findMarkers = (value) => {
+    const text = JSON.stringify(value);
+    return markers.filter((marker) => text.includes(marker)).sort();
+  };
+  for (const own of Object.values(privateMarkers)) {
+    assert.deepEqual(Object.keys(own).sort(), ["context", "edit", "material", "reason"]);
+    assert.ok(Object.values(own).every((marker) => typeof marker === "string" && marker.length > 0));
+    assert.deepEqual(findMarkers(Object.values(own)), Object.values(own).sort());
+  }
+  assert.deepEqual(findMarkers({ pages, batches, timeline }), []);
+  assert.deepEqual(isolation.deliberateForeignMarkers.map(({ owner, recipient }) => `${owner}:${recipient}`).sort(),
+    ["V2:W_B", "V:W_A", "W_A:V", "W_B:V2"]);
+  for (const { owner, recipient, field } of isolation.deliberateForeignMarkers) {
+    const marker = privateMarkers[owner][field];
+    const contents = Object.values(privateMarkers[recipient]);
+    assert.ok(marker && !contents.includes(marker));
+    assert.deepEqual(findMarkers([...contents, marker]), [...contents, marker].sort());
+  }
 });
 
 test("real intake and snapshot retain distinct profiles, exact proofs and market conditions", async (t) => {
@@ -125,6 +176,7 @@ test("real intake and snapshot retain distinct profiles, exact proofs and market
     assert.deepEqual(formerNames, [expected.products.C.formerName]);
     const former = await lookupName(kb, expected.products.C.formerName);
     assert.deepEqual(former.candidates.map(({ productId }) => productId), [ids.C]);
+    assert.deepEqual((await lookupName(kb, name)).candidates.map(({ productId }) => productId), [ids.C]);
     const { rows: [rename] } = await kb.query(
       "SELECT evidence_ids FROM kb.identity_decision WHERE kind = 'rename' AND product_ids[1] = $1", [ids.C],
     );
@@ -132,6 +184,7 @@ test("real intake and snapshot retain distinct profiles, exact proofs and market
     const trace = await traceEvidence(kb, rename.evidence_ids[0]);
     assert.equal(trace.quote, expected.proofs["C.former-name"].quote);
     assert.equal(trace.url, pages[expected.proofs["C.former-name"].page].url);
+    assert.equal(trace.stillOnPage, true);
     assert.equal(await register(kb, "identify-alias"), ids.A);
     assert.deepEqual(await lookupUrl(kb, timeline.concurrent.alternateDomain), { state: "found", productId: ids.A });
   });
@@ -146,11 +199,13 @@ test("real intake and snapshot retain distinct profiles, exact proofs and market
     assert.ok(result.rejected.some((item) => item.key === key && item.reason === "quote_not_found"));
     const profile = await profileSnapshot(kb, ids.A, asOf);
     assertFact(profile, "A.company-identification");
-    assert.throws(() => assertFact(profile, key), { code: "ERR_ASSERTION" });
+    assert.throws(() => assertFact(profile, key), {
+      code: "ERR_ASSERTION", message: /^A\.hubspot-manual: number of facts with the exact proof/u,
+    });
   });
 
-  for (const key of ["A", "B", "C", "D", "E", "F"]) await accept(kb, `facts-${key}`, ids[key]);
-  await accept(kb, "adacta-reprint", ids.B);
+  for (const name of timeline.snitcher.arrivalOrders[0]) await accept(kb, name, ids[batches[name].product]);
+  for (const key of ["B", "C", "D", "E", "F"]) await accept(kb, `facts-${key}`, ids[key]);
   await accept(kb, "reverse-switch", ids.C);
   const profiles = Object.fromEntries(await Promise.all(Object.entries(ids).map(async ([key, id]) => [
     key, await profileSnapshot(kb, id, asOf),
@@ -162,6 +217,11 @@ test("real intake and snapshot retain distinct profiles, exact proofs and market
       assert.equal(profile.name, expected.products[key].name);
       assert.ok(profile.domains.includes(expected.products[key].url), key);
       assert.deepEqual(profile.sections.map(({ n }) => n), expected.quality.sections);
+      const identity = allFacts(profile).filter(({ predicate }) => ["product.buyer", "product.job"].includes(predicate));
+      assert.deepEqual(Object.fromEntries(identity.map(({ predicate, value }) => [predicate, value.text])), {
+        "product.buyer": key === "F" ? "sales teams working in HubSpot" : "B2B sales teams",
+        "product.job": "identify visiting companies",
+      }, key);
     }
     const claimProofs = new Set(Object.values(expected.pairs).flatMap(({ supports }) => supports)
       .filter((key) => expected.proofs[key].predicate));
@@ -171,20 +231,40 @@ test("real intake and snapshot retain distinct profiles, exact proofs and market
     assert.ok(unqualifiedFacts.every(({ conditions }) => conditions.region), "RB2B facts stay market-specific");
   });
 
-  await t.test("one Adacta choice and two real switches retain roles from either side", async () => {
-    await assertEvent(kb, profiles, ids, { ...expected.events.Adacta, customer: "Adacta" }, { reprinted: true });
-    await assertEvent(kb, profiles, ids, { ...expected.events.Waylay, customer: "Waylay" });
-    await assertEvent(kb, profiles, ids, expected.events.reverseSwitchControl);
-    assert.equal(profiles.A.events.length, 3);
+  await t.test("choices, switches and an evaluation retain roles from either side", async () => {
+    for (const customer of Object.keys(expected.events)) await assertEvent(kb, profiles, ids, customer);
+    assert.equal(profiles.A.events.length, Object.keys(expected.events).length);
+    const { rows } = await kb.query(`
+      SELECT m.candidate_ids, s.url, e.quote, e.author_type, e.material_type
+      FROM kb.mention m JOIN kb.evidence e ON e.id = ANY(m.evidence_ids)
+      JOIN kb.source s ON s.id = e.source_id
+      WHERE m.domain = $1
+    `, [new URL(expected.products.A.url).hostname]);
+    const proof = expected.proofs["E.comparison"];
+    assert.deepEqual(rows, [{
+      candidate_ids: [ids.A], url: pages[proof.page].url, quote: proof.quote,
+      author_type: "vendor", material_type: "comparison",
+    }]);
   });
 
   await t.test("mentions and failed inputs do not add product profiles", async () => {
-    assert.equal(pages.blocked.httpStatus, 200);
+    assert.equal(pages.blocked.httpStatus, expected.negative.blocked.httpStatus);
     for (const batch of ["identify-blocked", "identify-unreachable", "identify-namesake"]) {
-      const { registry } = await accept(kb, batch);
+      const delivery = await accept(kb, batch);
+      const { registry } = delivery;
       assert.equal(registry.state, batch === "identify-namesake" ? "not_a_product" : "unreachable");
       assert.deepEqual(registry.products, []);
       assert.deepEqual(await lookupUrl(kb, batches[batch].target), { state: "unknown" });
+      if (batch === "identify-blocked" || batch === "identify-unreachable") {
+        const scenario = batch === "identify-blocked" ? "blocked" : "unreachableNew";
+        await assertAttempt(kb, delivery, batches[batch].target, expected.negative[scenario].attemptOutcome);
+      }
+    }
+    const { rows: mentions } = await kb.query("SELECT name, domain, status FROM kb.mention ORDER BY name");
+    for (const name of expected.negative.falseCandidates.names) {
+      const domain = name === "Leadfeeder" ? expected.negative.falseCandidates.namesakeDomain : null;
+      assert.ok(mentions.some((mention) => mention.name === name && mention.domain === domain
+        && mention.status === "unresolved"), name);
     }
     for (const name of expected.negative.falseCandidates.names.slice(1)) {
       assert.deepEqual(await lookupName(kb, name), { state: "unknown" });
@@ -197,7 +277,8 @@ test("real intake and snapshot retain distinct profiles, exact proofs and market
   });
 
   await t.test("a failed read, a lost quote, a contradiction and a proven closure stay distinct", async () => {
-    await accept(kb, "known-site-failure", ids.A);
+    const failedRead = await accept(kb, "known-site-failure", ids.A);
+    await assertAttempt(kb, failedRead, pages["known-failure"].url, expected.negative.unreachableKnown.attemptOutcome);
     const afterFailure = await profileSnapshot(kb, ids.A, asOf);
     assertFact(afterFailure, "A.hubspot-manual");
     assert.deepEqual(afterFailure.sections[3], profiles.A.sections[3]);
@@ -205,21 +286,33 @@ test("real intake and snapshot retain distinct profiles, exact proofs and market
     await accept(kb, "missing-source", ids.A);
     const afterLoss = await profileSnapshot(kb, ids.A, asOf);
     assertFact(afterLoss, "A.hubspot-manual");
-    const previous = afterLoss.sections[3].facts.find(({ predicate }) => predicate === "integration.action");
+    const previous = assertFact(afterLoss, "A.hubspot-manual");
     const trace = await traceEvidence(kb, previous.evidence[0].evidenceId);
     assert.equal(trace.stillOnPage, false);
     assert.ok(afterLoss.sections[3].gaps.some(({ kind }) => kind === "not_found"));
 
     await accept(kb, timeline.concurrent.concurrentPublicChange, ids.A);
     const afterChange = await profileSnapshot(kb, ids.A, asOf);
-    const current = afterChange.sections[3].facts.find(({ predicate }) => predicate === "integration.action");
-    assert.equal(current.value.state, "excluded");
+    const current = assertFact(afterChange, "A.stopped-manual-export");
+    assert.equal(current.claimId, previous.claimId);
     assert.notEqual(current.versionId, previous.versionId);
 
     await accept(kb, "conflicting-source", ids.C);
     const afterConflict = await profileSnapshot(kb, ids.C, asOf);
-    assert.equal(afterConflict.sections[2].conflicts.length, 1);
+    const { conflicts } = afterConflict.sections[2];
+    assert.equal(conflicts.length, 1);
     assert.equal(afterConflict.sections[2].facts.length, 0);
+    const exportFact = assertFact(profiles.C, "C.eu-export");
+    assert.equal(conflicts[0].claimId, exportFact.claimId);
+    const { rows: conflictProofs } = await kb.query(`
+      SELECT DISTINCT s.url, e.quote FROM kb.observation o
+      JOIN kb.evidence e ON e.id = o.evidence_id JOIN kb.source s ON s.id = e.source_id
+      WHERE o.version_id = ANY($1) ORDER BY s.url
+    `, [conflicts[0].versionIds]);
+    assert.deepEqual(conflictProofs, ["C.csv-conflict", "C.eu-export"].map((key) => {
+      const { page, quote } = expected.proofs[key];
+      return { url: pages[page].url, quote };
+    }));
 
     const closed = await register(kb, "identify-closed");
     await accept(kb, "close-product", closed);
@@ -246,6 +339,10 @@ test("a fresh ambiguous site preserves both exact product paths and a reprint-fi
     ids[key] = result.productId;
   }
   assert.notEqual(ids.A, ids.API);
+  const api = await profileSnapshot(kb, ids.API, asOf);
+  assert.equal(api.name, expected.products.API.name);
+  assert.ok(api.sections[0].facts.some(({ predicate, value }) =>
+    predicate === "product.job" && value.text === "enrich IP addresses in applications"));
   assert.deepEqual(await lookupUrl(kb, new URL(expected.negative.ambiguous.selectedPath, expected.products.A.url).href),
     { state: "found", productId: ids.A });
 
@@ -257,5 +354,5 @@ test("a fresh ambiguous site preserves both exact product paths and a reprint-fi
   const profiles = Object.fromEntries(await Promise.all(["A", "B", "C"].map(async (key) => [
     key, await profileSnapshot(kb, ids[key], asOf),
   ])));
-  await assertEvent(kb, profiles, ids, { ...expected.events.Adacta, customer: "Adacta" }, { reprinted: true });
+  await assertEvent(kb, profiles, ids, "Adacta");
 });

@@ -29,14 +29,14 @@
       "forbidden": ["A automatically creates companies in HubSpot.", "B includes the add-on by default."]
     },
     "A-C": {
-      "lead": "We used Dealfront. Would we be comparing two different products, and could we export accounts in the EU?",
-      "supports": ["C.former-name", "C.eu-export", "A.company-identification", "A.adacta"],
+      "lead": "Are Dealfront and Leadfeeder separate alternatives to Snitcher, and is CSV export included for EU accounts?",
+      "supports": ["C.former-name", "C.eu-export", "A.company-identification", "A.adacta", "A.waylay"],
       "conditions": ["Dealfront is a former name of C.", "The CSV export evidence applies to EU accounts."],
       "forbidden": ["Dealfront counts as another competitor.", "The Adacta case proves the frequency of this comparison."]
     },
     "A-D": {
-      "lead": "RB2B gives us names for US traffic. Can we identify people on our Canadian and German sites?",
-      "supports": ["D.us-people", "D.non-us-companies", "D.non-us-no-people", "A.company-identification"],
+      "lead": "RB2B gives us names for US traffic. Can it identify people visiting from Canada and Germany?",
+      "supports": ["D.us-people", "D.non-us-companies", "D.non-us-no-people", "A.company-identification", "D.harbor"],
       "conditions": ["US traffic can have person identification.", "Canada and Germany have company identification only."],
       "forbidden": ["RB2B identifies people in Canada or Germany.", "A identifies individual visitors."]
     },
@@ -48,8 +48,8 @@
     },
     "A-E": {
       "lead": "Leadinfo says it can start sequences in Benelux. Does that cover our team in Canada?",
-      "supports": ["E.benelux-sequences", "A.company-identification"],
-      "conditions": ["The sequence evidence is specific to Benelux."],
+      "supports": ["E.benelux-sequences", "E.canada-companies", "E.comparison", "A.company-identification"],
+      "conditions": ["Company identification is supported in Canada. The sequence evidence is specific to Benelux."],
       "forbidden": ["The same conditions are proven for Canada."]
     },
     "A-F": {
@@ -64,7 +64,7 @@
       "kind": "chose",
       "participants": { "A": "chosen", "B": "considered", "C": "considered" },
       "independentChoices": 1,
-      "supports": ["A.adacta"]
+      "supports": ["A.adacta", "A.adacta-reprint"]
     },
     "Waylay": {
       "kind": "switched",
@@ -76,14 +76,19 @@
       "kind": "switched",
       "participants": { "A": "from", "C": "to" },
       "supports": ["C.juniper"]
+    },
+    "Harbor Sales": {
+      "kind": "evaluated",
+      "participants": { "A": "considered", "D": "considered" },
+      "supports": ["D.harbor"]
     }
   },
   "negative": {
     "badAddress": { "reason": "invalid_domain", "explanation": "Enter a valid public product address." },
     "ambiguous": { "reason": "product_choice_required", "explanation": "Choose the platform or provide an exact product page.", "choices": ["A", "API"], "selectedPath": "/platform" },
-    "blocked": { "reason": "site_blocked", "explanation": "The site returned a verification page. We could not identify a product." },
-    "unreachableNew": { "reason": "site_unreachable", "explanation": "The site could not be reached and no product could be verified." },
-    "unreachableKnown": { "reason": "site_unreachable", "explanation": "The site could not be reached. Verified information is shown where available." },
+    "blocked": { "reason": "site_blocked", "attemptOutcome": "blocked", "httpStatus": 200, "explanation": "The site returned a verification page. We could not identify a product." },
+    "unreachableNew": { "reason": "site_unreachable", "attemptOutcome": "unreachable", "explanation": "The site could not be reached and no product could be verified." },
+    "unreachableKnown": { "reason": "site_unreachable", "attemptOutcome": "unreachable", "explanation": "The site could not be reached. Verified information is shown where available." },
     "closed": { "reason": "product_closed", "explanation": "The publisher says this product has shut down." },
     "twoAlternatives": { "reason": "fewer_than_three_confirmed", "explanation": "Only two product comparisons have verified evidence.", "confirmed": ["B", "C"] },
     "noComparisons": { "reason": "no_confirmed_comparisons", "explanation": "We could not verify any product comparisons.", "confirmed": [] },
@@ -106,7 +111,12 @@
     "ownerMustSeeMarkers": true,
     "compareBothDirectionsWithAndWithoutCompany": true,
     "samePublicInputsAndOutputs": true,
-    "deliberateForeignMarker": "FIXTURE_W_A_MATERIAL",
+    "deliberateForeignMarkers": [
+      { "owner": "W_A", "recipient": "V", "field": "material" },
+      { "owner": "W_B", "recipient": "V2", "field": "material" },
+      { "owner": "V", "recipient": "W_A", "field": "material" },
+      { "owner": "V2", "recipient": "W_B", "field": "material" }
+    ],
     "forbiddenSources": ["other spaces", "company membership", "previous private materials"],
     "ignoreOnly": ["generated IDs", "access tokens", "transport durations"],
     "foreignMarkersAllowed": 0,
@@ -119,19 +129,25 @@
     "unsupportedClaimsAllowed": 0
   },
   "proofs": {
-    "A.company-identification": {"product": "A", "page": "a-features", "quote": "With Snitcher company identification, you can identify companies behind anonymous site visits.", "predicate": "feature.action", "state": "yes"},
-    "A.hubspot-manual": {"product": "A", "page": "a-hubspot", "quote": "With Snitcher you can manually export companies to HubSpot.", "predicate": "integration.action", "state": "yes", "mode": "manual"},
-    "B.company-identification": {"product": "B", "page": "b-features", "quote": "With Lead Forensics company identification, you can identify companies behind anonymous site visits.", "predicate": "feature.action", "state": "yes"},
-    "B.hubspot-automatic": {"product": "B", "page": "b-hubspot", "quote": "With the CRM add-on, Lead Forensics can automatically create companies in HubSpot.", "predicate": "integration.action", "state": "conditional", "condition": "CRM add-on", "mode": "automatic"},
+    "A.company-identification": {"product": "A", "page": "a-features", "quote": "With Snitcher company identification, you can identify companies behind anonymous site visits.", "predicate": "feature.action", "state": "yes", "subject": {"capability": "company-identification", "action": "identify"}},
+    "A.hubspot-manual": {"product": "A", "page": "a-hubspot", "quote": "With Snitcher you can manually export companies to HubSpot.", "predicate": "integration.action", "state": "yes", "subject": {"system": "hubspot", "object": "company", "action": "export", "mode": "manual"}},
+    "B.company-identification": {"product": "B", "page": "b-features", "quote": "With Lead Forensics company identification, you can identify companies behind anonymous site visits.", "predicate": "feature.action", "state": "yes", "subject": {"capability": "company-identification", "action": "identify"}},
+    "B.hubspot-automatic": {"product": "B", "page": "b-hubspot", "quote": "With the CRM add-on, Lead Forensics can automatically create companies in HubSpot.", "predicate": "integration.action", "state": "conditional", "condition": "CRM add-on", "subject": {"system": "hubspot", "object": "company", "action": "create-in", "mode": "automatic"}},
     "C.former-name": {"product": "C", "page": "c-platform", "quote": "Dealfront is now called Leadfeeder.", "identity": true},
-    "C.eu-export": {"product": "C", "page": "c-export", "quote": "Leadfeeder includes CSV export for EU accounts.", "predicate": "feature.action", "state": "yes", "region": "EU"},
-    "D.us-people": {"product": "D", "page": "d-us", "quote": "With RB2B person identification, you can identify people for US traffic.", "predicate": "feature.action", "state": "yes", "region": "US"},
-    "D.non-us-companies": {"product": "D", "page": "d-international", "quote": "With RB2B company identification, you can identify companies for Canada and Germany.", "predicate": "feature.action", "state": "yes", "regions": ["Canada", "Germany"]},
-    "D.non-us-no-people": {"product": "D", "page": "d-international", "quote": "With RB2B person identification, you cannot identify people in Canada or Germany.", "predicate": "feature.action", "state": "excluded", "regions": ["Canada", "Germany"]},
-    "E.benelux-sequences": {"product": "E", "page": "e-sequences", "quote": "Benelux teams can start sequences with Leadinfo.", "predicate": "feature.action", "state": "yes", "region": "Benelux"},
-    "F.hubspot-workspace": {"product": "F", "page": "f-workspace", "quote": "With Buyer Intent company identification, teams working in HubSpot can identify visiting companies.", "predicate": "feature.action", "state": "conditional", "condition": "working in HubSpot"},
+    "C.eu-export": {"product": "C", "page": "c-export", "quote": "Leadfeeder includes CSV export for EU accounts.", "predicate": "feature.action", "state": "yes", "region": "EU", "subject": {"capability": "csv-export", "action": "export"}},
+    "D.us-people": {"product": "D", "page": "d-us", "quote": "With RB2B person identification, you can identify people for US traffic.", "predicate": "feature.action", "state": "yes", "region": "US", "subject": {"capability": "person-identification", "action": "identify"}},
+    "D.non-us-companies": {"product": "D", "page": "d-international", "quote": "With RB2B company identification, you can identify companies for Canada and Germany.", "predicate": "feature.action", "state": "yes", "regions": ["Canada", "Germany"], "subject": {"capability": "company-identification", "action": "identify"}},
+    "D.non-us-no-people": {"product": "D", "page": "d-international", "quote": "With RB2B person identification, you cannot identify people in Canada or Germany.", "predicate": "feature.action", "state": "excluded", "regions": ["Canada", "Germany"], "subject": {"capability": "person-identification", "action": "identify"}},
+    "E.benelux-sequences": {"product": "E", "page": "e-sequences", "quote": "Benelux teams can start sequences with Leadinfo.", "predicate": "feature.action", "state": "yes", "region": "Benelux", "subject": {"capability": "sequences", "action": "start"}},
+    "F.hubspot-workspace": {"product": "F", "page": "f-workspace", "quote": "With Buyer Intent company identification, teams working in HubSpot can identify visiting companies.", "predicate": "feature.action", "state": "conditional", "condition": "working in HubSpot", "subject": {"capability": "company-identification", "action": "identify"}},
     "A.adacta": {"page": "adacta", "quote": "Adacta evaluated Lead Forensics and Dealfront before it chose Snitcher.", "event": true},
+    "A.adacta-reprint": {"page": "adacta-reprint", "quote": "Adacta evaluated Lead Forensics and Dealfront before it chose Snitcher.", "event": true},
     "A.waylay": {"page": "waylay", "quote": "Waylay switched from Leadfeeder to Snitcher.", "event": true},
-    "C.juniper": {"page": "juniper", "quote": "Juniper switched from Snitcher to Leadfeeder.", "event": true}
+    "C.juniper": {"page": "juniper", "quote": "Juniper switched from Snitcher to Leadfeeder.", "event": true},
+    "D.harbor": {"page": "d-comparison", "quote": "Harbor Sales evaluated Snitcher and RB2B to identify visiting companies in Canada.", "event": true},
+    "E.canada-companies": {"product": "E", "page": "e-companies", "quote": "With Leadinfo company identification, you can identify companies for Canada.", "predicate": "feature.action", "state": "yes", "region": "Canada", "subject": {"capability": "company-identification", "action": "identify"}},
+    "E.comparison": {"page": "e-comparison", "quote": "Leadinfo and Snitcher both offer company identification for B2B sales teams in Canada."},
+    "A.stopped-manual-export": {"product": "A", "page": "changed-export", "quote": "Snitcher no longer supports manual export of companies to HubSpot.", "predicate": "integration.action", "state": "excluded", "subject": {"system": "hubspot", "object": "company", "action": "export", "mode": "manual"}},
+    "C.csv-conflict": {"page": "conflict", "quote": "Leadfeeder does not include CSV export for EU accounts."}
   }
 }

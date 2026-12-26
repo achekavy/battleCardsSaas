@@ -42,14 +42,15 @@
     "evaluationBatches": ["facts-A", "adacta-reprint"],
     "arrivalOrders": [["facts-A", "adacta-reprint"], ["adacta-reprint", "facts-A"]],
     "reverseSwitchBatch": "reverse-switch",
-    "primaryScenario": "International B2B account identification",
+    "primaryScenario": "Identify visiting companies for B2B sales in Canada",
+    "primaryRegion": "Canada",
     "reserveCondition": "The buyer already works in HubSpot."
   },
   "incomplete": {
     "badAddress": "not a domain",
     "identifyBatches": ["identify-ambiguous", "identify-blocked", "identify-unreachable", "identify-closed"],
     "knownFailureBatch": "known-site-failure",
-    "faultBatches": ["missing-source", "conflicting-source"],
+    "faultBatches": ["missing-source", "conflicting-source", "close-product"],
     "twoAlternativesBatches": ["identify-A", "identify-B", "identify-Dealfront", "identify-C", "facts-A", "facts-B", "facts-C"],
     "noComparisonsBatches": ["identify-A", "identify-namesake"],
     "variants": ["badAddress", "ambiguous", "blocked", "unreachableNew", "unreachableKnown", "closed", "twoAlternatives", "noComparisons", "missingSource", "conflictingSource"]
