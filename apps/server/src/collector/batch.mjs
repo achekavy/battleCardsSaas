@@ -3,7 +3,9 @@ import { normalizePublicUrl, verifyPublicUrl } from "../intake/public-url.mjs";
 import { normalizeDraft } from "./draft-schema.mjs";
 
 const fitForEvidence = new Set(["read", "partial"]);
-const checkedOutcomes = new Set(["read", "empty"]);
+// A search that ran, even with no results, is a check. A read counts only with its text:
+// an empty or failed document (a scan, a block) says nothing about what the page lacks.
+const searchChecks = new Set(["read", "empty"]);
 const failureCodes = new Set([
   "budget_exhausted", "deadline_exceeded", "max_tokens", "pause_without_progress", "refusal",
   "request_aborted", "tool_budget_exceeded", "transport_error", "unexpected_stop_reason", "usage_unavailable",
@@ -68,10 +70,13 @@ function matchingGap(gap, log, task, reads) {
     if (!links.length) continue;
     const query = links.find((link) => link.query === entry);
     checked.add(query ? entry : url);
-    for (const { attempt, page } of links) {
+    for (const { attempt, page, urls } of links) {
+      if (urls) {
+        if (searchChecks.has(attempt.outcome)) usable = true;
+        continue;
+      }
       const urlReads = reads.get(attempt.url) ?? [];
-      const ambiguous = new Set(urlReads.map((reading) => reading.page.text)).size > 1;
-      if (!ambiguous && (checkedOutcomes.has(attempt.outcome) || (attempt.outcome === "partial" && page))) usable = true;
+      if (page && new Set(urlReads.map((reading) => reading.page.text)).size === 1) usable = true;
     }
   }
   if (gap.kind === "not_found" && !usable) return { reason: "missing_checked_attempt" };
@@ -174,7 +179,10 @@ export async function buildFindingBatch({
   const candidate = draft.identity?.[0];
   let identity;
   if (candidate) {
-    if (!candidate.evidenceKeys.length || !dependenciesExist(candidate)) {
+    // Unreachability comes from the real reads (intake derives it), never from the model.
+    if (candidate.verdict === "unreachable") {
+      rejected.push({ key: "identity", reason: "unreachable_not_from_reads" });
+    } else if (!candidate.evidenceKeys.length || !dependenciesExist(candidate)) {
       rejected.push({ key: "identity", reason: "missing_evidence_dependency" });
     } else {
       identity = await checkedIdentity(candidate, verifyUrl);
