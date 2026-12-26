@@ -46,7 +46,30 @@ function pairEvents(events, sellerId, productId) {
 }
 
 function originsOf(items) {
-  return new Set(items.flatMap((item) => item.origins ?? []).map((origin) => origin.publisher)).size;
+  const parents = [];
+  const byPublisher = new Map();
+  const byOriginKey = new Map();
+
+  function root(index) {
+    while (parents[index] !== index) {
+      parents[index] = parents[parents[index]];
+      index = parents[index];
+    }
+    return index;
+  }
+
+  // A reprint can link two previously separate sets of supports.
+  for (const { publisher, originKey } of items.flatMap((item) => item.origins ?? [])) {
+    if (!publisher && !originKey) continue;
+    const index = parents.length;
+    parents.push(index);
+    for (const [key, firstSeen] of [[publisher, byPublisher], [originKey, byOriginKey]]) {
+      if (!key) continue;
+      if (firstSeen.has(key)) parents[root(index)] = root(firstSeen.get(key));
+      else firstSeen.set(key, index);
+    }
+  }
+  return parents.filter((parent, index) => parent === index).length;
 }
 
 function mergeCandidates(candidates) {

@@ -99,12 +99,70 @@ test("the order does not depend on the order of answers", () => {
   }
 });
 
-test("a reposted source does not add an origin; independent origins raise the rank", () => {
+test("comparisons from the same publisher count once; independent origins raise the rank", () => {
   const twoOrigins = { productId: "b", name: "B", fit: fit("direct"), comparisons: [comparison("b1", "vendor.com"), comparison("b2", "review.com")] };
   const repost = { productId: "c", name: "C", fit: fit("direct"), comparisons: [comparison("c1", "vendor.com"), comparison("c2", "vendor.com")] };
   const { main } = rankAlternatives({ seller, candidates: [repost, twoOrigins] });
   assert.deepEqual(main.map((entry) => [entry.productId, entry.origins]), [["b", 2], ["c", 1]]);
 });
+
+test("a case reprinted by two publishers keeps one case, one origin and both evidence IDs", () => {
+  const candidates = ["a", "b"].map((productId) => ({ productId, name: productId, fit: fit("direct") }));
+  const original = event("reprinted", "switched", [["a", "from"], [seller.productId, "to"]]);
+  const originalSupport = { ...original.origins[0], originKey: "same-quote" };
+  const reprintSupport = { evidenceId: "reprint", publisher: "review.example", originKey: "same-quote" };
+  const copies = [originalSupport, reprintSupport].map((support) => ({ ...original, evidenceIds: [support.evidenceId], origins: [support] }));
+  const independent = event("verified", "evaluated", [[seller.productId, "considered"], ["b", "considered"]], {
+    publishers: ["customer.example", "independent.example"],
+  });
+
+  const results = [copies, [...copies].reverse()].map((ordered) => rankAlternatives({ seller, candidates, events: [...ordered, independent] }));
+  assert.deepEqual(results[1], results[0]);
+  const { main } = results[0];
+  const [, reprinted] = main;
+  assert.equal(main.find((entry) => entry.productId === "a").origins, 1);
+  assert.deepEqual(main.map(({ productId, rank, group, cases, origins }) => [productId, rank, group, cases, origins]), [
+    ["b", 1, 1, 1, 2],
+    ["a", 2, 1, 1, 1],
+  ]);
+  assert.deepEqual(reprinted.eventIds, ["reprinted"]);
+  assert.deepEqual(reprinted.evidenceIds, [reprintSupport.evidenceId, originalSupport.evidenceId]);
+  assert.deepEqual(reprinted.directions, [{ eventId: "reprinted", from: "a", to: seller.productId }]);
+});
+
+for (const group of [1, 2]) {
+  test(`group ${group} connects supports transitively by origin key or publisher`, () => {
+    const first = { evidenceId: "e1", publisher: "first.example", originKey: "quote-a" };
+    const second = { evidenceId: "e2", publisher: "second.example", originKey: "quote-b" };
+    const bridge = { evidenceId: "e3", publisher: "second.example", originKey: "quote-a" };
+    const independent = { evidenceId: "e4", publisher: "third.example", originKey: "quote-c" };
+    const product = { productId: "b", name: "B", fit: fit("direct") };
+    const evaluated = event("evaluation", "evaluated", [[seller.productId, "considered"], ["b", "considered"]]);
+    const switched = event("switch", "switched", [[seller.productId, "from"], ["b", "to"]]);
+
+    const results = [
+      [first, second, bridge, independent],
+      [independent, bridge, second, first],
+      [second, first, independent, bridge],
+    ].map((supports) => {
+      if (group === 2) {
+        const comparisons = supports.map((support) => ({ evidenceId: support.evidenceId, origins: [support] }));
+        return rankAlternatives({ seller, candidates: [{ ...product, comparisons }] });
+      }
+      // The publisher connection crosses cases, and the bridge can arrive last.
+      const events = supports.map((support) => ({
+        ...(support === second ? switched : evaluated),
+        evidenceIds: [support.evidenceId],
+        origins: [support],
+      }));
+      return rankAlternatives({ seller, candidates: [product], events });
+    });
+    for (const result of results.slice(1)) assert.deepEqual(result, results[0]);
+    const [entry] = results[0].main;
+    assert.deepEqual([entry.group, entry.cases, entry.origins, entry.rank], [group, group === 1 ? 2 : 0, 2, 1]);
+    assert.deepEqual(entry.evidenceIds, ["e1", "e2", "e3", "e4"]);
+  });
+}
 
 test("switches count in both directions and the direction follows the event, not the seller", () => {
   const swapped = [event("e1", "switched", [["snitcher", "from"], ["b", "to"]]), event("e2", "switched", [["b", "from"], ["snitcher", "to"]])];
