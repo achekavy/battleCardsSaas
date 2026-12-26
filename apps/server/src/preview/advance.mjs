@@ -57,7 +57,7 @@ export async function advancePreview({ ws, ops }, claim, {
   };
 
   const { root, run } = await withWorkspace(ws, workspaceId, readState);
-  if (root && !isLive(root, clock())) return finish("expired");
+  if (root && root.kind !== "preview") return finish("expired");
   if (!root || !run) {
     // The creation transaction is bounded, so after its window a missing root is final.
     if (now.getTime() < new Date(claim.created_at).getTime() + creationWindowMs) {
@@ -67,11 +67,12 @@ export async function advancePreview({ ws, ops }, claim, {
     }
     return finish("no_preview");
   }
-  // Every preview has its cleanup job from the first capture on.
+  // Even an already expired preview needs a cleanup if the first capture was delayed.
   await enqueuePreviewJob(ops, {
     workspaceId, kind: "preview_cleanup", step: 0, action: "cleanup", priority: "background",
     runAfter: root.expires_at, deadline: new Date(new Date(root.expires_at).getTime() + 7 * day), now,
   });
+  if (!isLive(root, clock())) return finish("expired");
 
   // This step was already fixed by an earlier claim that stopped before enqueuing: add what is missing.
   if (run.step === step + 1) return recover(run);

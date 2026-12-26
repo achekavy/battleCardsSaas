@@ -91,6 +91,9 @@ export async function getJob(pool, taskId) {
   return job ?? null;
 }
 
+// Cleanup and the initial capture that schedules it must survive worker downtime.
+const previewLifecycleJob = "(kind = 'preview_cleanup' OR (kind = 'preview' AND payload ->> 'action' = 'start'))";
+
 // `kinds` keeps research workers on research jobs; private preview work is claimed by its own worker.
 export async function claimJob(pool, { now = new Date(), leaseMs = defaultLeaseMs, jobId = null, kinds = ["research"] } = {}) {
   if (!Array.isArray(kinds) || kinds.length === 0) throw new TypeError("Job kinds are required");
@@ -99,7 +102,8 @@ export async function claimJob(pool, { now = new Date(), leaseMs = defaultLeaseM
     await client.query(
       `WITH expired AS (
         SELECT id FROM ops.job
-        WHERE status = 'queued' AND kind <> 'rebuild' AND deadline <= $1 AND ($2::text IS NULL OR id = $2) AND kind = ANY($3::text[])
+        WHERE status = 'queued' AND kind <> 'rebuild' AND NOT ${previewLifecycleJob}
+          AND deadline <= $1 AND ($2::text IS NULL OR id = $2) AND kind = ANY($3::text[])
         FOR UPDATE SKIP LOCKED
       )
       UPDATE ops.job AS j SET status = 'failed', finished_at = $1, error = 'deadline_exceeded'
@@ -110,17 +114,19 @@ export async function claimJob(pool, { now = new Date(), leaseMs = defaultLeaseM
     const { rows: [job] } = await client.query(
       `WITH candidate AS (
         SELECT j.id FROM ops.job j
-        WHERE ((status = 'queued' AND run_after <= $1 AND (deadline > $1 OR kind = 'rebuild')
+        WHERE ((status = 'queued' AND run_after <= $1 AND (deadline > $1 OR kind = 'rebuild' OR ${previewLifecycleJob})
                 AND (kind <> 'rebuild' OR NOT EXISTS (
                   SELECT 1 FROM ops.job running WHERE running.kind = 'rebuild' AND running.workspace_id = j.workspace_id
                     AND running.status = 'running'
                 )))
-               OR (status = 'running' AND lease_until <= $1))
+               OR (status = 'running' AND lease_until <= $1)
+               OR (status = 'failed' AND error = 'deadline_exceeded' AND ${previewLifecycleJob}))
           AND ($3::text IS NULL OR id = $3) AND kind = ANY($4::text[])
         ORDER BY (priority = 'interactive') DESC, run_after, id
         FOR UPDATE SKIP LOCKED LIMIT 1
       )
-      UPDATE ops.job AS j SET status = 'running', attempts = j.attempts + 1, lease_until = $2
+      UPDATE ops.job AS j SET status = 'running', attempts = j.attempts + 1, lease_until = $2, finished_at = NULL,
+        error = CASE WHEN j.status = 'failed' THEN NULL ELSE j.error END
       FROM candidate WHERE j.id = candidate.id RETURNING j.*`,
       [at, futureLease(at, leaseMs), jobId, kinds],
     );
