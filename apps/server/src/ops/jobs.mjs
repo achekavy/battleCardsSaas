@@ -99,7 +99,7 @@ export async function claimJob(pool, { now = new Date(), leaseMs = defaultLeaseM
     await client.query(
       `WITH expired AS (
         SELECT id FROM ops.job
-        WHERE status = 'queued' AND deadline <= $1 AND ($2::text IS NULL OR id = $2) AND kind = ANY($3::text[])
+        WHERE status = 'queued' AND kind <> 'rebuild' AND deadline <= $1 AND ($2::text IS NULL OR id = $2) AND kind = ANY($3::text[])
         FOR UPDATE SKIP LOCKED
       )
       UPDATE ops.job AS j SET status = 'failed', finished_at = $1, error = 'deadline_exceeded'
@@ -109,8 +109,12 @@ export async function claimJob(pool, { now = new Date(), leaseMs = defaultLeaseM
     // Expired running jobs can still be reclaimed to recover a committed receipt.
     const { rows: [job] } = await client.query(
       `WITH candidate AS (
-        SELECT id FROM ops.job
-        WHERE ((status = 'queued' AND run_after <= $1 AND deadline > $1)
+        SELECT j.id FROM ops.job j
+        WHERE ((status = 'queued' AND run_after <= $1 AND (deadline > $1 OR kind = 'rebuild')
+                AND (kind <> 'rebuild' OR NOT EXISTS (
+                  SELECT 1 FROM ops.job running WHERE running.kind = 'rebuild' AND running.workspace_id = j.workspace_id
+                    AND running.status = 'running'
+                )))
                OR (status = 'running' AND lease_until <= $1))
           AND ($3::text IS NULL OR id = $3) AND kind = ANY($4::text[])
         ORDER BY (priority = 'interactive') DESC, run_after, id

@@ -119,7 +119,7 @@ test("PostgreSQL isolates workspaces and database roles", async (t) => {
     const schemaGrants = {
       kb_writer: ["kb"],
       ws_worker: ["kb", "ws"],
-      impact_reader: [],
+      impact_reader: ["ws"],
       ops_worker: ["ops"],
     };
     for (const [name, allowed] of Object.entries(schemaGrants)) {

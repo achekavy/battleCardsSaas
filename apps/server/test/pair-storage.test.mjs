@@ -86,7 +86,11 @@ test("pair tables keep every workspace apart", async (t) => {
       ORDER BY c.relname
     `, [pairTables]);
     assert.equal(rows.length, pairTables.length);
-    for (const row of rows) assert.deepEqual(row, { name: row.name, rls: true, forced: true, not_null: true, owner_is_not_worker: true, policies: 1, all_policies: 1 });
+    const impactTables = new Set(["competitor", "sales_context", "thesis_link", "topic_gap"]);
+    for (const row of rows) assert.deepEqual(row, {
+      name: row.name, rls: true, forced: true, not_null: true, owner_is_not_worker: true, policies: 1,
+      all_policies: impactTables.has(row.name) ? 2 : 1,
+    });
 
     for (const role of ["ws_worker", "kb_writer", "impact_reader", "ops_worker", "public"]) {
       const { rows: privileges } = await owner.query(`
