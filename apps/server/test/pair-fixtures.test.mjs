@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import { getPredicate } from "../src/catalog/catalog.mjs";
-import { buildBatch, loadPairFixtures, productBatch, productOfKey, situationProblems, variantBatch } from "./helpers/pair.mjs";
+import { buildBatch, intakePairFixtures, loadPairFixtures, productBatch, productOfKey, situationProblems, variantBatch } from "./helpers/pair.mjs";
+import { startTestPostgres } from "./helpers/postgres.mjs";
 
 const { profiles, scenarios, expected } = loadPairFixtures();
 const batches = Object.fromEntries(Object.keys(profiles.products).map((key) => [key, productBatch(profiles, key)]));
@@ -10,6 +12,38 @@ const forPair = (pairKey) => {
   const pair = scenarios.pairs[pairKey];
   return { pair, products: [pair.seller, pair.competitor] };
 };
+
+test("the real intake and dated snapshots carry the control facts, history and dispute", async (t) => {
+  const { pools } = await startTestPostgres(t);
+  const { results, snapshots, productIds } = await intakePairFixtures(pools, profiles);
+  assert.deepEqual(Object.fromEntries(Object.entries(results).map(([key, result]) => [key, result.rejected])),
+    { alpha: [], bravo: [], charlie: [], delta: [] });
+  for (const [key, snapshot] of Object.entries(snapshots)) {
+    const want = expected.snapshots[key];
+    const facts = snapshot.sections.flatMap(({ facts }) => facts);
+    assert.equal(snapshot.asOf, expected.asOf);
+    assert.equal(snapshot.name, profiles.products[key].name);
+    assert.deepEqual(snapshot.formerNames, want.formerNames ?? []);
+    for (const claimKey of want.facts) {
+      const claim = profiles.claims[claimKey];
+      const quotes = claim.evidenceKeys.map((evidenceKey) => profiles.evidence[evidenceKey].quote);
+      const fact = facts.find((item) => item.predicate === claim.predicate
+        && isDeepStrictEqual(item.value, claim.value)
+        && item.evidence.some(({ quote }) => quotes.includes(quote)));
+      assert.ok(fact, `${key}: ${claimKey}`);
+      assert.deepEqual(fact.value, claim.value, claimKey);
+    }
+    assert.equal(snapshot.sections.flatMap(({ conflicts }) => conflicts).length, want.conflicts.length);
+    for (const disputed of want.conflicts.flat()) {
+      assert.ok(!facts.some(({ evidence }) => evidence.some(({ quote }) => quote === profiles.evidence[disputed].quote)), disputed);
+    }
+    assert.deepEqual(snapshot.events.map(({ customer }) => customer).sort(),
+      want.events.map((eventKey) => profiles.events[eventKey].customer.name).sort());
+  }
+  const switched = snapshots.bravo.events.find(({ kind }) => kind === "switched");
+  assert.deepEqual(switched.participants.map(({ productId, role }) => [productId, role]),
+    [[productIds.bravo, "from"], [productIds.alpha, "to"]]);
+});
 
 test("every product batch is a valid FindingBatch with verbatim quotes from its own reads", () => {
   assert.deepEqual(Object.keys(batches), ["alpha", "bravo", "charlie", "delta"]);

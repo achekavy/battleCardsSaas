@@ -10,27 +10,27 @@
     "a.pricing": {
       "url": "https://snitcher.example.com/pricing",
       "readAt": "2026-12-21T09:05:00Z",
-      "text": "Starter costs $49 per month billed annually for up to 1,200 identified companies per year. Scale costs $199 per month billed annually for up to 9,000 identified companies per year. Scale costs $249 per month billed annually for up to 12,000 identified companies per year. Prices are fixed for each tier. Annual plans run for 12 months. Every plan includes 1,200 credits per year for email, phone and AI actions. A company is counted once per calendar month. The IP-to-company API is a separate product with its own quote."
+      "text": "Starter costs $49 per account per month billed annually for up to 1,200 identified companies per year (tier [0,1200]). Scale costs $199 per account per month billed annually for up to 9,000 identified companies per year (tier [0,9000]). Scale costs $249 per account per month billed annually for up to 12,000 identified companies per year (tier (9000,12000]). Scale prices are fixed for each tier. The Scale plan is billed annually with a term of 12 months. Both Starter and Scale include 1,200 credits per year for email, phone and AI actions. On Scale, each identified company is counted once per calendar month. The IP-to-company Developer API is a separate product with its own quote."
     },
     "a.trial": {
       "url": "https://snitcher.example.com/pricing/trial",
       "readAt": "2026-12-21T09:10:00Z",
-      "text": "Every new workspace starts a 14-day trial of Pro. When the trial ends without a subscription, the workspace is paused. Snitcher has no free plan."
+      "text": "Every new workspace starts a trial of 14 days. When the trial ends without a subscription, the workspace is paused. Snitcher has no free plan. A free plan is not offered."
     },
     "a.terms": {
       "url": "https://snitcher.example.com/legal/terms",
       "readAt": "2026-12-20T10:00:00Z",
-      "text": "You can cancel during the term and keep access until the end of the paid period. Fees are not refunded pro rata. Custom order forms may set their own notice periods."
+      "text": "You can cancel Scale during the term and keep access until the end of the paid period. Fees are not refunded pro rata. Custom order forms for Scale may set their own notice periods."
     },
     "a.crm": {
       "url": "https://snitcher.example.com/docs/hubspot",
       "readAt": "2026-12-21T09:20:00Z",
-      "text": "On Starter, reps send a company to HubSpot with one click. On Scale, identified companies are sent to HubSpot automatically."
+      "text": "On Starter, reps can manually send a company to HubSpot with one click. On Scale, reps can send identified companies to HubSpot automatically."
     },
     "a.features": {
       "url": "https://snitcher.example.com/features",
       "readAt": "2026-12-21T09:30:00Z",
-      "text": "Snitcher links earlier visits of the same visitor after a login identifies them. On Starter, reps choose which contacts to reveal with credits. Spotter passes company data to your website as the page loads and is included with annual plans. Snitcher exports company audiences for LinkedIn Ads. On Starter the LinkedIn export is manual."
+      "text": "Snitcher's known-visitors feature can identify and link earlier visits after a login identifies the visitor. Starter includes contact-reveal, where a rep chooses contacts and spends credits. Spotter passes company data to your website as the page loads and is included with annual plans for personalization. Snitcher offers data export for its audiences: LinkedIn Ads audience export; manual on Starter."
     },
     "a.security": {
       "url": "https://snitcher.example.com/security",
@@ -50,12 +50,12 @@
     "a.waylay": {
       "url": "https://snitcher.example.com/customers/waylay",
       "readAt": "2026-12-18T12:00:00Z",
-      "text": "Waylay switched from Leadfeeder to Snitcher because they were missing activity from known leads. After the switch, Waylay identified twice as many visitors. Waylay valued visit detail and the HubSpot, GA4 and Slack connections."
+      "text": "Waylay case study: Waylay switched from Leadfeeder to Snitcher because they were missing activity from known leads. Waylay case study: after the switch, Waylay identified twice as many visitors. Waylay valued visit detail and the HubSpot, GA4 and Slack connections."
     },
     "a.adacta": {
       "url": "https://snitcher.example.com/customers/adacta",
       "readAt": "2026-12-18T12:10:00Z",
-      "text": "Adacta evaluated Leadfeeder and Lead Forensics and selected Snitcher. Adacta cited account visibility and its HubSpot workflow as reasons for choosing Snitcher."
+      "text": "Adacta evaluated Leadfeeder and Lead Forensics and selected Snitcher. Adacta case study: Adacta cited account visibility and its HubSpot workflow as reasons for choosing Snitcher."
     },
     "a.logos": {
       "url": "https://snitcher.example.com/customers",
@@ -65,32 +65,32 @@
     "b.about": {
       "url": "https://leadfeeder.example.com/",
       "readAt": "2026-12-22T08:00:00Z",
-      "text": "Leadfeeder shows which companies visit your website so B2B sales and marketing teams can act on them. Leadfeeder was previously sold as Dealfront."
+      "text": "Leadfeeder shows which companies visit your website so B2B sales and marketing teams can act on them. Leadfeeder, formerly Dealfront."
     },
     "b.pricing": {
       "url": "https://leadfeeder.example.com/pricing",
       "readAt": "2026-12-22T08:05:00Z",
-      "text": "Lite is free forever and shows the last 100 companies per month in Web Visitors with 7 days of visitor history. Lite reports cover the last three months. Activate starts from €369 per month billed annually for 1,000 identified companies per month. Activate costs €527 per month billed monthly for 1,000 identified companies per month. Activate includes 200 credits per month for contact data. Discover includes CRM sync with HubSpot. HubSpot CRM automations start on Activate. Every paid plan starts with a 14-day free trial. A company is counted once per month. Annual plans run for 12 months."
+      "text": "Lite is free forever and includes visitor identification for the last 100 identified companies per month with 7 days of visitor history. Lite reporting covers the last 3 months. Activate starts from €369 per account per month billed annually for 1,000 identified companies per month. Activate costs €527 per account per month billed monthly for 1,000 identified companies per month. Activate includes 200 credits per month for contact data. Discover includes CRM sync with HubSpot. HubSpot CRM automations are available on Activate and higher. Every paid plan includes a free trial of 14 days. On Activate, each identified company is counted once per month. Activate is billed annually on a term of 12 months. A free plan is available."
     },
     "b.terms": {
       "url": "https://leadfeeder.example.com/legal/terms",
       "readAt": "2026-12-20T11:00:00Z",
-      "text": "Subscriptions with a term of one year or more renew automatically unless either party gives notice at least 30 days before the end of the term."
+      "text": "Activate subscriptions with a term of one year or more renew automatically unless either party gives notice at least 30 days before the end of the term."
     },
     "b.hubspot": {
       "url": "https://leadfeeder.example.com/integrations/hubspot",
       "readAt": "2026-12-22T08:20:00Z",
-      "text": "Leadfeeder automations can create companies, deals or tasks in HubSpot."
+      "text": "The built-in Leadfeeder integration can automatically create companies, deals or tasks in HubSpot through automations."
     },
     "b.features": {
       "url": "https://leadfeeder.example.com/features",
       "readAt": "2026-12-22T08:30:00Z",
-      "text": "Leadfeeder identifies known visitors with Identify() and connected HubSpot forms or chat. Activate includes verified emails and phone numbers. Leadfeeder Campaigns runs display ads directly from Leadfeeder on Activate. Leadfeeder offers real-time website personalization through Prepr CMS."
+      "text": "Leadfeeder can identify known-visitors with Identify() or connected HubSpot forms or chat. Activate includes contact-reveal with verified emails and phone numbers. Leadfeeder Campaigns includes display-ads on Activate and can run display ads directly. Leadfeeder offers real-time website personalization through Prepr CMS, a third-party connector."
     },
     "b.security": {
       "url": "https://leadfeeder.example.com/security",
       "readAt": "2026-12-19T09:00:00Z",
-      "text": "Leadfeeder is certified to ISO 27001 and ISO 27701. Data is hosted in the EU/EEA and may be processed in other regions by subprocessors."
+      "text": "Leadfeeder is certified to ISO 27001 and ISO 27701. Data is hosted in the EU/EEA. Data may be processed in other regions by subprocessors."
     },
     "b.install": {
       "url": "https://leadfeeder.example.com/help/install",
@@ -115,17 +115,17 @@
     "c.pricing": {
       "url": "https://leadforensics.example.com/pricing",
       "readAt": "2026-12-22T10:05:00Z",
-      "text": "Lead Forensics pricing is available on request. Contracts run for 12 months."
+      "text": "Lead Forensics Standard pricing is available on request. Standard contracts run for 12 months."
     },
     "c.features": {
       "url": "https://leadforensics.example.com/features",
       "readAt": "2026-12-22T10:10:00Z",
-      "text": "TrueReveal links repeat visits of a known contact after they click a tracked email. Every plan shows the contact details of key decision makers."
+      "text": "TrueReveal can identify known-visitors and link repeat visits after a tracked email click. Every plan includes contact-reveal and shows the contact details of key decision makers."
     },
     "c.support": {
       "url": "https://leadforensics.example.com/support",
       "readAt": "2026-12-22T10:15:00Z",
-      "text": "Every Lead Forensics customer gets a dedicated account manager with phone support."
+      "text": "Every Lead Forensics customer gets a dedicated account manager, and phone support is available."
     },
     "c.security": {
       "url": "https://leadforensics.example.com/security",
@@ -135,7 +135,7 @@
     "c.hubspot": {
       "url": "https://leadforensics.example.com/integrations/hubspot",
       "readAt": "2026-12-22T10:25:00Z",
-      "text": "Lead Forensics sends visitor data to HubSpot through its CRM integration."
+      "text": "Lead Forensics integrates with HubSpot to send visitor data."
     },
     "d.about": {
       "url": "https://mailer.example.com/",
@@ -145,12 +145,12 @@
     "a.hubspotCreate": {
       "url": "https://snitcher.example.com/docs/hubspot-automation",
       "readAt": "2026-12-26T09:00:00Z",
-      "text": "On Scale, Snitcher creates new companies in HubSpot automatically when an identified company is not in HubSpot yet."
+      "text": "On Scale, Snitcher can create companies in HubSpot automatically when matching is required."
     },
     "b.campaignsRetired": {
       "url": "https://leadfeeder.example.com/changelog/campaigns",
       "readAt": "2026-12-28T09:00:00Z",
-      "text": "Leadfeeder Campaigns is not available. Display ads can no longer be run from Leadfeeder."
+      "text": "Leadfeeder Campaigns is not available on Activate. Display ads (display-ads) can no longer be run from Leadfeeder."
     },
     "a.secondJob": {
       "url": "https://snitcher.example.com/use-cases/enrichment",
@@ -188,97 +188,97 @@
     },
     "a.starter.price": {
       "page": "a.pricing",
-      "quote": "Starter costs $49 per month billed annually for up to 1,200 identified companies per year.",
+      "quote": "Starter costs $49 per account per month billed annually for up to 1,200 identified companies per year (tier [0,1200]).",
       "authorType": "vendor",
       "materialType": "pricing"
     },
     "a.scale9.price": {
       "page": "a.pricing",
-      "quote": "Scale costs $199 per month billed annually for up to 9,000 identified companies per year.",
+      "quote": "Scale costs $199 per account per month billed annually for up to 9,000 identified companies per year (tier [0,9000]).",
       "authorType": "vendor",
       "materialType": "pricing"
     },
     "a.scale12.price": {
       "page": "a.pricing",
-      "quote": "Scale costs $249 per month billed annually for up to 12,000 identified companies per year.",
+      "quote": "Scale costs $249 per account per month billed annually for up to 12,000 identified companies per year (tier (9000,12000]).",
       "authorType": "vendor",
       "materialType": "pricing"
     },
     "a.basis": {
       "page": "a.pricing",
-      "quote": "Prices are fixed for each tier.",
+      "quote": "Scale prices are fixed for each tier.",
       "authorType": "vendor",
       "materialType": "pricing"
     },
     "a.term": {
       "page": "a.pricing",
-      "quote": "Annual plans run for 12 months.",
+      "quote": "The Scale plan is billed annually with a term of 12 months.",
       "authorType": "vendor",
       "materialType": "pricing"
     },
     "a.credits": {
       "page": "a.pricing",
-      "quote": "Every plan includes 1,200 credits per year for email, phone and AI actions.",
+      "quote": "Both Starter and Scale include 1,200 credits per year for email, phone and AI actions.",
       "authorType": "vendor",
       "materialType": "pricing"
     },
     "a.count": {
       "page": "a.pricing",
-      "quote": "A company is counted once per calendar month.",
+      "quote": "On Scale, each identified company is counted once per calendar month.",
       "authorType": "vendor",
       "materialType": "pricing"
     },
     "a.trial": {
       "page": "a.trial",
-      "quote": "Every new workspace starts a 14-day trial of Pro. When the trial ends without a subscription, the workspace is paused.",
+      "quote": "Every new workspace starts a trial of 14 days. When the trial ends without a subscription, the workspace is paused.",
       "authorType": "vendor",
       "materialType": "pricing"
     },
     "a.cancel": {
       "page": "a.terms",
-      "quote": "You can cancel during the term and keep access until the end of the paid period. Fees are not refunded pro rata.",
+      "quote": "You can cancel Scale during the term and keep access until the end of the paid period. Fees are not refunded pro rata.",
       "authorType": "vendor",
       "materialType": "terms"
     },
     "a.custom": {
       "page": "a.terms",
-      "quote": "Custom order forms may set their own notice periods.",
+      "quote": "Custom order forms for Scale may set their own notice periods.",
       "authorType": "vendor",
       "materialType": "terms"
     },
     "a.crm.starter": {
       "page": "a.crm",
-      "quote": "On Starter, reps send a company to HubSpot with one click.",
+      "quote": "On Starter, reps can manually send a company to HubSpot with one click.",
       "authorType": "vendor",
       "materialType": "docs"
     },
     "a.crm.scale": {
       "page": "a.crm",
-      "quote": "On Scale, identified companies are sent to HubSpot automatically.",
+      "quote": "On Scale, reps can send identified companies to HubSpot automatically.",
       "authorType": "vendor",
       "materialType": "docs"
     },
     "a.known": {
       "page": "a.features",
-      "quote": "Snitcher links earlier visits of the same visitor after a login identifies them.",
+      "quote": "Snitcher's known-visitors feature can identify and link earlier visits after a login identifies the visitor.",
       "authorType": "vendor",
       "materialType": "docs"
     },
     "a.reveal": {
       "page": "a.features",
-      "quote": "On Starter, reps choose which contacts to reveal with credits.",
+      "quote": "Starter includes contact-reveal, where a rep chooses contacts and spends credits.",
       "authorType": "vendor",
       "materialType": "docs"
     },
     "a.spotter": {
       "page": "a.features",
-      "quote": "Spotter passes company data to your website as the page loads and is included with annual plans.",
+      "quote": "Spotter passes company data to your website as the page loads and is included with annual plans for personalization.",
       "authorType": "vendor",
       "materialType": "docs"
     },
     "a.linkedin": {
       "page": "a.features",
-      "quote": "Snitcher exports company audiences for LinkedIn Ads. On Starter the LinkedIn export is manual.",
+      "quote": "Snitcher offers data export for its audiences: LinkedIn Ads audience export; manual on Starter.",
       "authorType": "vendor",
       "materialType": "docs"
     },
@@ -326,13 +326,13 @@
     },
     "a.waylay.switch": {
       "page": "a.waylay",
-      "quote": "Waylay switched from Leadfeeder to Snitcher because they were missing activity from known leads.",
+      "quote": "Waylay case study: Waylay switched from Leadfeeder to Snitcher because they were missing activity from known leads.",
       "authorType": "vendor",
       "materialType": "case_study"
     },
     "a.waylay.outcome": {
       "page": "a.waylay",
-      "quote": "After the switch, Waylay identified twice as many visitors.",
+      "quote": "Waylay case study: after the switch, Waylay identified twice as many visitors.",
       "authorType": "vendor",
       "materialType": "case_study"
     },
@@ -344,7 +344,7 @@
     },
     "a.adacta.reason": {
       "page": "a.adacta",
-      "quote": "Adacta cited account visibility and its HubSpot workflow as reasons for choosing Snitcher.",
+      "quote": "Adacta case study: Adacta cited account visibility and its HubSpot workflow as reasons for choosing Snitcher.",
       "authorType": "vendor",
       "materialType": "case_study"
     },
@@ -362,31 +362,31 @@
     },
     "b.former": {
       "page": "b.about",
-      "quote": "Leadfeeder was previously sold as Dealfront.",
+      "quote": "Leadfeeder, formerly Dealfront.",
       "authorType": "vendor",
       "materialType": "about"
     },
     "b.lite": {
       "page": "b.pricing",
-      "quote": "Lite is free forever and shows the last 100 companies per month in Web Visitors with 7 days of visitor history.",
+      "quote": "Lite is free forever and includes visitor identification for the last 100 identified companies per month with 7 days of visitor history.",
       "authorType": "vendor",
       "materialType": "pricing"
     },
     "b.lite.reports": {
       "page": "b.pricing",
-      "quote": "Lite reports cover the last three months.",
+      "quote": "Lite reporting covers the last 3 months.",
       "authorType": "vendor",
       "materialType": "pricing"
     },
     "b.activate.annual": {
       "page": "b.pricing",
-      "quote": "Activate starts from €369 per month billed annually for 1,000 identified companies per month.",
+      "quote": "Activate starts from €369 per account per month billed annually for 1,000 identified companies per month.",
       "authorType": "vendor",
       "materialType": "pricing"
     },
     "b.activate.monthly": {
       "page": "b.pricing",
-      "quote": "Activate costs €527 per month billed monthly for 1,000 identified companies per month.",
+      "quote": "Activate costs €527 per account per month billed monthly for 1,000 identified companies per month.",
       "authorType": "vendor",
       "materialType": "pricing"
     },
@@ -404,55 +404,55 @@
     },
     "b.automations": {
       "page": "b.pricing",
-      "quote": "HubSpot CRM automations start on Activate.",
+      "quote": "HubSpot CRM automations are available on Activate and higher.",
       "authorType": "vendor",
       "materialType": "pricing"
     },
     "b.trial": {
       "page": "b.pricing",
-      "quote": "Every paid plan starts with a 14-day free trial.",
+      "quote": "Every paid plan includes a free trial of 14 days.",
       "authorType": "vendor",
       "materialType": "pricing"
     },
     "b.count": {
       "page": "b.pricing",
-      "quote": "A company is counted once per month.",
+      "quote": "On Activate, each identified company is counted once per month.",
       "authorType": "vendor",
       "materialType": "pricing"
     },
     "b.notice": {
       "page": "b.terms",
-      "quote": "Subscriptions with a term of one year or more renew automatically unless either party gives notice at least 30 days before the end of the term.",
+      "quote": "Activate subscriptions with a term of one year or more renew automatically unless either party gives notice at least 30 days before the end of the term.",
       "authorType": "vendor",
       "materialType": "terms"
     },
     "b.hubspot.create": {
       "page": "b.hubspot",
-      "quote": "Leadfeeder automations can create companies, deals or tasks in HubSpot.",
+      "quote": "The built-in Leadfeeder integration can automatically create companies, deals or tasks in HubSpot through automations.",
       "authorType": "vendor",
       "materialType": "docs"
     },
     "b.known": {
       "page": "b.features",
-      "quote": "Leadfeeder identifies known visitors with Identify() and connected HubSpot forms or chat.",
+      "quote": "Leadfeeder can identify known-visitors with Identify() or connected HubSpot forms or chat.",
       "authorType": "vendor",
       "materialType": "docs"
     },
     "b.contacts": {
       "page": "b.features",
-      "quote": "Activate includes verified emails and phone numbers.",
+      "quote": "Activate includes contact-reveal with verified emails and phone numbers.",
       "authorType": "vendor",
       "materialType": "docs"
     },
     "b.campaigns": {
       "page": "b.features",
-      "quote": "Leadfeeder Campaigns runs display ads directly from Leadfeeder on Activate.",
+      "quote": "Leadfeeder Campaigns includes display-ads on Activate and can run display ads directly.",
       "authorType": "vendor",
       "materialType": "docs"
     },
     "b.personalization": {
       "page": "b.features",
-      "quote": "Leadfeeder offers real-time website personalization through Prepr CMS.",
+      "quote": "Leadfeeder offers real-time website personalization through Prepr CMS, a third-party connector.",
       "authorType": "vendor",
       "materialType": "docs"
     },
@@ -464,7 +464,7 @@
     },
     "b.hosting": {
       "page": "b.security",
-      "quote": "Data is hosted in the EU/EEA and may be processed in other regions by subprocessors.",
+      "quote": "Data is hosted in the EU/EEA.",
       "authorType": "vendor",
       "materialType": "security"
     },
@@ -512,31 +512,31 @@
     },
     "c.price": {
       "page": "c.pricing",
-      "quote": "Lead Forensics pricing is available on request.",
+      "quote": "Lead Forensics Standard pricing is available on request.",
       "authorType": "vendor",
       "materialType": "pricing"
     },
     "c.term": {
       "page": "c.pricing",
-      "quote": "Contracts run for 12 months.",
+      "quote": "Standard contracts run for 12 months.",
       "authorType": "vendor",
       "materialType": "pricing"
     },
     "c.known": {
       "page": "c.features",
-      "quote": "TrueReveal links repeat visits of a known contact after they click a tracked email.",
+      "quote": "TrueReveal can identify known-visitors and link repeat visits after a tracked email click.",
       "authorType": "vendor",
       "materialType": "docs"
     },
     "c.contacts": {
       "page": "c.features",
-      "quote": "Every plan shows the contact details of key decision makers.",
+      "quote": "Every plan includes contact-reveal and shows the contact details of key decision makers.",
       "authorType": "vendor",
       "materialType": "docs"
     },
     "c.manager": {
       "page": "c.support",
-      "quote": "Every Lead Forensics customer gets a dedicated account manager with phone support.",
+      "quote": "Every Lead Forensics customer gets a dedicated account manager, and phone support is available.",
       "authorType": "vendor",
       "materialType": "docs"
     },
@@ -548,7 +548,7 @@
     },
     "c.hubspot": {
       "page": "c.hubspot",
-      "quote": "Lead Forensics sends visitor data to HubSpot through its CRM integration.",
+      "quote": "Lead Forensics integrates with HubSpot to send visitor data.",
       "authorType": "vendor",
       "materialType": "docs"
     },
@@ -560,13 +560,13 @@
     },
     "a.hubspot.create": {
       "page": "a.hubspotCreate",
-      "quote": "On Scale, Snitcher creates new companies in HubSpot automatically when an identified company is not in HubSpot yet.",
+      "quote": "On Scale, Snitcher can create companies in HubSpot automatically when matching is required.",
       "authorType": "vendor",
       "materialType": "docs"
     },
     "b.campaigns.retired": {
       "page": "b.campaignsRetired",
-      "quote": "Leadfeeder Campaigns is not available. Display ads can no longer be run from Leadfeeder.",
+      "quote": "Leadfeeder Campaigns is not available on Activate. Display ads (display-ads) can no longer be run from Leadfeeder.",
       "authorType": "vendor",
       "materialType": "changelog"
     },
@@ -584,19 +584,19 @@
     },
     "a.free": {
       "page": "a.trial",
-      "quote": "Snitcher has no free plan.",
+      "quote": "Snitcher has no free plan. A free plan is not offered.",
       "authorType": "vendor",
       "materialType": "pricing"
     },
     "a.api": {
       "page": "a.pricing",
-      "quote": "The IP-to-company API is a separate product with its own quote.",
+      "quote": "The IP-to-company Developer API is a separate product with its own quote.",
       "authorType": "vendor",
       "materialType": "pricing"
     },
     "b.term": {
       "page": "b.pricing",
-      "quote": "Annual plans run for 12 months.",
+      "quote": "Activate is billed annually on a term of 12 months.",
       "authorType": "vendor",
       "materialType": "pricing"
     },
@@ -623,6 +623,18 @@
       "quote": "Leadfeeder can also hand identified companies to your CRM automatically.",
       "authorType": "vendor",
       "materialType": "about"
+    },
+    "b.free": {
+      "page": "b.pricing",
+      "quote": "A free plan is available.",
+      "authorType": "vendor",
+      "materialType": "pricing"
+    },
+    "b.processing": {
+      "page": "b.security",
+      "quote": "Data may be processed in other regions by subprocessors.",
+      "authorType": "vendor",
+      "materialType": "security"
     }
   },
   "claims": {
@@ -636,7 +648,7 @@
         "text": "Identify companies visiting the website for B2B sales follow-up"
       },
       "vendorWording": "identifies the companies that visit your website",
-      "kind": "rule",
+      "kind": "vendor_claim",
       "evidenceKeys": [
         "a.job"
       ]
@@ -651,7 +663,7 @@
         "text": "B2B sales teams"
       },
       "vendorWording": "B2B sales teams",
-      "kind": "rule",
+      "kind": "vendor_claim",
       "evidenceKeys": [
         "a.job"
       ]
@@ -1226,7 +1238,7 @@
       "section": 8,
       "predicate": "case.reason",
       "subject": {
-        "document": "waylay-case-study"
+        "document": "Waylay case study"
       },
       "conditions": {},
       "value": {
@@ -1243,7 +1255,7 @@
       "section": 8,
       "predicate": "case.outcome",
       "subject": {
-        "document": "waylay-case-study"
+        "document": "Waylay case study"
       },
       "conditions": {},
       "value": {
@@ -1260,7 +1272,7 @@
       "section": 8,
       "predicate": "case.reason",
       "subject": {
-        "document": "adacta-case-study"
+        "document": "Adacta case study"
       },
       "conditions": {},
       "value": {
@@ -1283,7 +1295,7 @@
         "text": "Show companies visiting the website for B2B sales and marketing follow-up"
       },
       "vendorWording": "shows which companies visit your website",
-      "kind": "rule",
+      "kind": "vendor_claim",
       "evidenceKeys": [
         "b.job"
       ]
@@ -1298,7 +1310,7 @@
         "text": "B2B sales and marketing teams"
       },
       "vendorWording": "B2B sales and marketing teams",
-      "kind": "rule",
+      "kind": "vendor_claim",
       "evidenceKeys": [
         "b.job"
       ]
@@ -1313,7 +1325,7 @@
         "text": "Dealfront"
       },
       "vendorWording": "previously sold as Dealfront",
-      "kind": "rule",
+      "kind": "vendor_claim",
       "evidenceKeys": [
         "b.former"
       ]
@@ -1330,7 +1342,7 @@
       "vendorWording": "Lite is free forever",
       "kind": "rule",
       "evidenceKeys": [
-        "b.lite"
+        "b.free"
       ]
     },
     "b.lite.limit": {
@@ -1721,7 +1733,7 @@
       "section": 5,
       "predicate": "security.document",
       "subject": {
-        "document": "iso-27701"
+        "document": "ISO 27701"
       },
       "conditions": {},
       "value": {
@@ -1761,7 +1773,7 @@
       "vendorWording": "may be processed in other regions",
       "kind": "rule",
       "evidenceKeys": [
-        "b.hosting"
+        "b.processing"
       ]
     },
     "b.gtm": {
@@ -1859,7 +1871,7 @@
         "text": "Reveal businesses visiting the website for B2B sales contact"
       },
       "vendorWording": "reveals the businesses visiting your website",
-      "kind": "rule",
+      "kind": "vendor_claim",
       "evidenceKeys": [
         "c.job"
       ]
@@ -2010,7 +2022,7 @@
         "text": "Send email newsletters to subscribers"
       },
       "vendorWording": "sends email newsletters",
-      "kind": "rule",
+      "kind": "vendor_claim",
       "evidenceKeys": [
         "d.job"
       ]
@@ -2064,7 +2076,7 @@
         "text": "Enrich CRM records with firmographic data"
       },
       "vendorWording": "enriches CRM records",
-      "kind": "rule",
+      "kind": "vendor_claim",
       "evidenceKeys": [
         "a.job2"
       ]
@@ -2079,7 +2091,7 @@
         "text": "Enrich CRM records with company data"
       },
       "vendorWording": "enriches CRM records",
-      "kind": "rule",
+      "kind": "vendor_claim",
       "evidenceKeys": [
         "b.job2"
       ]
@@ -2094,7 +2106,7 @@
         "text": "Get a weekly report of the companies that visited the website"
       },
       "vendorWording": "sends a weekly report of the companies that visited your website",
-      "kind": "rule",
+      "kind": "vendor_claim",
       "evidenceKeys": [
         "a.job.report"
       ]
@@ -2109,7 +2121,7 @@
         "text": "Hand identified companies to the CRM automatically"
       },
       "vendorWording": "hand identified companies to your CRM automatically",
-      "kind": "rule",
+      "kind": "vendor_claim",
       "evidenceKeys": [
         "a.job.handoff"
       ]
@@ -2124,7 +2136,7 @@
         "text": "Get a weekly report of the companies that visited the website"
       },
       "vendorWording": "sends a weekly report of the companies that visited your website",
-      "kind": "rule",
+      "kind": "vendor_claim",
       "evidenceKeys": [
         "b.job.report"
       ]
@@ -2139,7 +2151,7 @@
         "text": "Hand identified companies to the CRM automatically"
       },
       "vendorWording": "hand identified companies to your CRM automatically",
-      "kind": "rule",
+      "kind": "vendor_claim",
       "evidenceKeys": [
         "b.job.handoff"
       ]
@@ -2391,7 +2403,9 @@
         "b.shared",
         "b.dedicated",
         "b.chat.1h",
-        "b.chat.4h"
+        "b.chat.4h",
+        "b.free",
+        "b.processing"
       ],
       "claims": [
         "b.job",

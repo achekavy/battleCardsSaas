@@ -1,5 +1,8 @@
 import { readFileSync } from "node:fs";
+import { seedCatalogTerms } from "../../src/db/terms.mjs";
 import { validateFindingBatch } from "../../src/contracts/validate.mjs";
+import { acceptBatch } from "../../src/intake/accept.mjs";
+import { profileSnapshot } from "../../src/profile/snapshot.mjs";
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../fixtures/pair/${name}.json`, import.meta.url), "utf8"));
 
@@ -75,6 +78,64 @@ export function productBatch(profiles, productKey, options) {
 export function variantBatch(profiles, variantKey) {
   const variant = profiles.variants[variantKey];
   return productBatch(profiles, variant.product, { batchId: `batch:${variantKey}`, removeClaims: variant.removeClaims, removeEvidence: variant.removeEvidence });
+}
+
+export function acceptPairBatch(writer, batch, { target, mode = "initial" } = {}) {
+  const task = { taskId: batch.taskId, mode, ...(target ? { target } : { productId: batch.productId }) };
+  const run = { id: batch.runId, batch_id: batch.batchId, task, collector: batch.collector };
+  const lastRead = Math.max(...batch.pages.map(({ readAt }) => Date.parse(readAt)));
+  return acceptBatch(writer, batch, run, {
+    lookup: async () => [{ address: "93.184.216.34", family: 4 }],
+    now: () => new Date(lastRead + 60_000),
+  });
+}
+
+async function establishProduct(writer, batch, product, { name, formerNames = [], page, quote, suffix }) {
+  const attemptKey = "identity-read";
+  const identity = {
+    batchId: `${batch.batchId}:identify:${suffix}`, taskId: `${batch.taskId}:identify:${suffix}`,
+    runId: `${batch.runId}:identify:${suffix}`, collector: batch.collector,
+    pages: [page], attempts: [{ key: attemptKey, url: page.url, scope: ["1"], startedAt: page.readAt, finishedAt: page.readAt, outcome: "read" }],
+    evidence: [{ key: "identity", url: page.url, quote, authorType: "vendor", materialType: "about", attemptKey }],
+    identity: {
+      vendor: product.vendor, verdict: "one_product", evidenceKeys: ["identity"],
+      products: [{ name, formerNames, urls: [page.url], buyer: "", job: "", isMain: true }],
+    },
+    claims: [], events: [], gaps: [], mentions: [],
+  };
+  const { registry } = await acceptPairBatch(writer, identity, { target: { url: page.url }, mode: "identify" });
+  if (!registry.products[0]) throw new Error(JSON.stringify(registry.rejected));
+  return registry.products[0].productId;
+}
+
+export async function intakePairFixtures({ kb_writer: writer, ws_worker: reader }, profiles, { variant } = {}) {
+  await seedCatalogTerms(writer);
+  const productIds = {};
+  const results = {};
+  for (const [key, product] of Object.entries(profiles.products)) {
+    const batch = productBatch(profiles, key);
+    const page = batch.pages[0];
+    const formerNames = product.formerNames ?? [];
+    if (formerNames.length) {
+      const quote = `${formerNames[0]} identifies companies visiting your website.`;
+      await establishProduct(writer, batch, product, {
+        name: formerNames[0], page: { ...page, text: quote, readAt: "2026-12-20T08:00:00Z" }, quote, suffix: "old",
+      });
+    }
+    productIds[key] = await establishProduct(writer, batch, product, {
+      name: product.name, formerNames, page, quote: page.text, suffix: "current",
+    });
+  }
+  for (const key of Object.keys(productIds)) {
+    const batch = variant && profiles.variants[variant].product === key ? variantBatch(profiles, variant) : productBatch(profiles, key);
+    const { result } = await acceptPairBatch(writer, { ...batch, productId: productIds[key] });
+    results[key] = result;
+  }
+  const snapshots = {};
+  for (const [key, productId] of Object.entries(productIds)) {
+    snapshots[key] = await profileSnapshot(reader, productId, profiles.asOf);
+  }
+  return { productIds, results, snapshots };
 }
 
 // Supports of one situation, resolved against the claims and events of the
