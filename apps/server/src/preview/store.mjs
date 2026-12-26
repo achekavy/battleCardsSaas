@@ -5,7 +5,7 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}
 const keyPattern = /^[a-z][a-z0-9_]*$/;
 const states = new Set(["identifying", "needs_choice", "searching", "building", "partial", "done", "failed", "deferred"]);
 const runColumns = `
-  workspace_id, preview_id, domain, state, stage, step, selected_url, choices,
+  workspace_id, preview_id, domain, state, stage, step, selected_url, product_id, choices,
   awaiting_product_ids, awaiting_job_ids, actions, timings, reasons, deferred_until, outcome, received_at, updated_at
 `;
 
@@ -58,6 +58,7 @@ const updaters = {
     return ["stage", value];
   },
   selectedUrl: (value) => ["selected_url", value === null ? null : text(value, "selected URL")],
+  productId: (value) => ["product_id", value === null ? null : text(value, "product ID", 200)],
   choices: (value) => ["choices", JSON.stringify(choiceList(value))],
   awaitingProductIds: (value) => ["awaiting_product_ids", ids(value, "product IDs")],
   awaitingJobIds: (value) => ["awaiting_job_ids", ids(value, "job IDs")],
@@ -87,6 +88,7 @@ function mapRun(row) {
     stage: row.stage,
     step: row.step,
     selectedUrl: row.selected_url,
+    productId: row.product_id,
     choices: row.choices,
     awaitingProductIds: row.awaiting_product_ids,
     awaitingJobIds: row.awaiting_job_ids,
