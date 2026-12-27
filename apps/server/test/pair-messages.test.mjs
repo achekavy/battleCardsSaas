@@ -145,6 +145,22 @@ test("refusal and truncation are failures with usage recorded, never empty facts
   await rejectsWith(call("pair", fakeClient(textReply(JSON.stringify(fixtures.responses.pair), "pause_turn"))).promise, "unexpected_stop_reason");
 });
 
+test("thinking before the answer is accepted, a tool call next to it is not", async () => {
+  const answer = textReply(JSON.stringify(fixtures.responses.pair));
+  for (const thinking of [{ type: "thinking", thinking: "", signature: "s" }, { type: "redacted_thinking", data: "d" }]) {
+    const client = fakeClient({ ...answer, content: [thinking, ...answer.content] });
+    const { value } = await call("pair", client, { settings: { ...settings, effort: "medium" } }).promise;
+    assert.deepEqual(value, fixtures.responses.pair);
+    assert.equal(client.calls[0].request.output_config.effort, "medium");
+  }
+  const tool = { type: "tool_use", id: "t", name: "web_search", input: {} };
+  await rejectsWith(call("pair", fakeClient({ ...answer, content: [{ type: "thinking", thinking: "", signature: "s" }, tool, ...answer.content] })).promise, "tool_use");
+  await rejectsWith(call("pair", fakeClient({ ...answer, stop_reason: "schema_enforcement_failed" })).promise, "unexpected_stop_reason");
+  const onlyThinking = call("pair", fakeClient({ ...answer, content: [{ type: "thinking", thinking: "", signature: "s" }] }));
+  await rejectsWith(onlyThinking.promise, "invalid_json");
+  assert.equal(onlyThinking.usage.length, 1, "the paid answer is recorded");
+});
+
 test("a broken connection or unknown usage blocks paid retries until reconciled", async () => {
   const budget = createBudget(5);
   const broken = call("pair", fakeClient(new Error("socket hang up")), { budget });

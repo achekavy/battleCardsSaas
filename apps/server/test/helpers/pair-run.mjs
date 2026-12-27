@@ -181,7 +181,7 @@ export function messagesClient(model, requests = []) {
     const value = await model({ stage: input.stage, input });
     return {
       id: "msg", type: "message", role: "assistant", model: request.model, stop_reason: "end_turn",
-      content: [{ type: "text", text: JSON.stringify(value) }],
+      content: [{ type: "thinking", thinking: "", signature: "test" }, { type: "text", text: JSON.stringify(value) }],
       usage: { input_tokens: 1000, output_tokens: 500, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
     };
   } } };

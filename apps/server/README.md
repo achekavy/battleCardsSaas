@@ -76,7 +76,7 @@ npm run pair -- settle <workspaceId> <callId>                 # снять ос�
 
 Файл контекста лежит вне репозитория. Можно указать `leadTask`, `segment`, `market`, `plans` и `volume` (например, `1000 identified-company/month`). `--first-card-only` ограничивает выдачу одной карточкой. Выгрузка создаёт новый каталог вне репозитория.
 
-Для платной сборки с `--live` нужны `ANTHROPIC_API_KEY`, `PAIR_MODEL`, `PAIR_MAX_TOKENS`, `PAIR_TIMEOUT_MS`, `PAIR_TARIFF_FILE` и `PAIR_BUDGET_USD`. `PAIR_QUESTION_MAX_FETCHES` и `PAIR_QUESTION_MAX_SEARCHES` задают лимиты публичных заданий по пробелам. Их выполняет отдельная очередь сборщика. Обычный `build` регистрирует пару и готовит запрос без вызовов модели.
+Для платной сборки с `--live` нужны `ANTHROPIC_API_KEY`, `PAIR_MODEL`, `PAIR_MAX_TOKENS`, `PAIR_TIMEOUT_MS`, `PAIR_TARIFF_FILE` и `PAIR_BUDGET_USD`. `PAIR_EFFORT` задаёт глубину размышлений модели (`low`–`max`), без него действует настройка модели по умолчанию. `PAIR_QUESTION_MAX_FETCHES` и `PAIR_QUESTION_MAX_SEARCHES` задают лимиты публичных заданий по пробелам. Их выполняет отдельная очередь сборщика. Обычный `build` регистрирует пару и готовит запрос без вызовов модели.
 
 Если вызов ушёл, а ответ не вернулся, платная работа этого пространства останавливается с `usage_unknown <callId>`, чтобы не заплатить дважды. Сверьте расход в кабинете Anthropic и выполните `settle`. Затем та же команда `build` продолжит с сохранённого места.
 

@@ -102,9 +102,13 @@ function worstCaseUsd({ system, content, schema, maxTokens, tariff }) {
   return costUsd({ inputTokens, outputTokens: maxTokens, cacheReadTokens: 0, cacheWriteTokens: inputTokens }, tariff, 0);
 }
 
+// Current models always think, so their thinking blocks come before the answer.
+// Anything else except text means a tool that was never offered.
+const ANSWER_BLOCKS = new Set(["text", "thinking", "redacted_thinking"]);
+
 function lastText(message) {
   const blocks = Array.isArray(message.content) ? message.content : [];
-  if (blocks.some((block) => block.type !== "text")) return { toolUse: true };
+  if (blocks.some((block) => !ANSWER_BLOCKS.has(block.type))) return { toolUse: true };
   const texts = blocks.filter((block) => block.type === "text");
   return { text: texts.at(-1)?.text };
 }
@@ -172,7 +176,7 @@ export async function callModelStage({
     max_tokens: settings.maxTokens,
     system,
     messages: [{ role: "user", content }],
-    output_config: { format: { type: "json_schema", schema } },
+    output_config: { format: { type: "json_schema", schema }, ...(settings.effort && { effort: settings.effort }) },
   };
 
   // An operation cancelled before sending costs nothing and must not block the budget.

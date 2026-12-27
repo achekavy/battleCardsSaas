@@ -136,6 +136,7 @@ async function main(argv) {
       const client = new Anthropic({ maxRetries: 0 });
       const settings = {
         model: process.env.PAIR_MODEL, maxTokens: Number(process.env.PAIR_MAX_TOKENS), timeoutMs: Number(process.env.PAIR_TIMEOUT_MS),
+        ...(process.env.PAIR_EFFORT && { effort: process.env.PAIR_EFFORT }),
         tariff: process.env.PAIR_TARIFF_FILE && JSON.parse(readFileSync(process.env.PAIR_TARIFF_FILE, "utf8")),
       };
       const budget = createBudget(Number(process.env.PAIR_BUDGET_USD));

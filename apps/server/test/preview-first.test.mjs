@@ -112,7 +112,7 @@ test("a paused refusal cannot block another pair, and refusal and foreign text a
       return { ...answer, stop_reason: "refusal" };
     }
     if (input.competitor.name === "RB2B") {
-      const draft = JSON.parse(answer.content[0].text);
+      const draft = JSON.parse(answer.content.at(-1).text);
       draft.cards[0].say[0].text = "Lead Forensics is the answer.";
       return { ...answer, content: [{ type: "text", text: JSON.stringify(draft) }] };
     }
@@ -169,10 +169,10 @@ test("a foreign meaning verdict stops the pair before any paid repair", async (t
     const answer = await create(request);
     const input = JSON.parse(request.messages[0].content);
     if (input.stage !== "verify" || input.competitor?.name !== "Lead Forensics") return answer;
-    const verdict = JSON.parse(answer.content[0].text);
+    const verdict = JSON.parse(answer.content.at(-1).text);
     const claim = verdict.reviews.find(({ locator }) => locator === "say").fragments[0];
     claim.verdict = "foreign";
-    answer.content[0].text = JSON.stringify(verdict);
+    answer.content.at(-1).text = JSON.stringify(verdict);
     return answer;
   };
   const first = await prepare();
@@ -193,10 +193,10 @@ test("a rebased publication cannot replace the brief with one missing a retained
     const answer = await create(request);
     const input = JSON.parse(request.messages[0].content);
     if (input.stage === "brief" && !input.correction && input.rows.length > 1) {
-      const draft = JSON.parse(answer.content[0].text);
+      const draft = JSON.parse(answer.content.at(-1).text);
       const job = input.rows.find(({ supports }) => supports.some(({ predicate }) => predicate === "product.job"));
       if (job) draft.rows = draft.rows.filter(({ key }) => key !== job.key);
-      answer.content[0].text = JSON.stringify(draft);
+      answer.content.at(-1).text = JSON.stringify(draft);
     }
     return answer;
   };
