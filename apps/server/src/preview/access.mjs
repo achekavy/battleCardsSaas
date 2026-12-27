@@ -83,9 +83,12 @@ export async function createPreview(pool, { domain, receivedAt }, generate = new
  * - `open: true` (page entry) locks root then link, re-checks the expiry after the wait and extends both
  *   to database time plus 30 × 24 hours.
  * - Otherwise (polling, choice) nothing is extended.
+ * `repeatableRead` keeps all callback reads on the same snapshot as the link check.
  * `now` replaces the database clock in tests only.
  */
-export async function withPreviewAccess(pool, { previewId, accessToken }, { open = false, now = null } = {}, callback) {
+export async function withPreviewAccess(pool, { previewId, accessToken }, {
+  open = false, now = null, repeatableRead = false,
+} = {}, callback) {
   const secret = decodeAccessToken(accessToken);
   if (!secret || typeof previewId !== "string" || !previewIdPattern.test(previewId)) throw new PreviewNotFound();
   const workspaceId = workspaceIdForSecret(secret);
@@ -126,6 +129,6 @@ export async function withPreviewAccess(pool, { previewId, accessToken }, { open
         [link.expires_at],
       );
     }
-    return callback(client, { workspaceId, previewId });
-  });
+    return callback(client, { workspaceId, previewId }, granted.checked_at);
+  }, { repeatableRead });
 }
