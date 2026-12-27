@@ -5,7 +5,7 @@ import { liveBases, releaseMaterials, validLinks } from "../release/read.mjs";
 import { loadSourceHistory, sourceEntries, SourceError } from "../release/sources.mjs";
 import { withPreviewAccess } from "./access.mjs";
 import { readPreviewRun } from "./store.mjs";
-import { computeTimings, statusTimings } from "./timings.mjs";
+import { computeTimings, statusTimings, TARGET_MS } from "./timings.mjs";
 
 const hypothesisReason = "Hypothesis: consider only after the exact product and its fit for this buyer job are confirmed.";
 const unconfirmed = "No verified comparison is available for this product.";
@@ -138,11 +138,12 @@ function readCard(material, pair, id, { at, evidence, active, sellerId, revoked 
   };
 }
 
-async function readReleases(client, workspaceId, sellerId, at, selection) {
+async function readReleases(client, workspaceId, sellerId, at, selection, run, includeHistory = true) {
   const { rows } = await client.query(`
     SELECT content, material_version_ids
-    FROM ws.release WHERE workspace_id = $1 AND created_at <= $2 ORDER BY n
-  `, [workspaceId, at]);
+    FROM ws.release WHERE workspace_id = $1 AND created_at <= $2 ORDER BY n DESC LIMIT $3
+  `, [workspaceId, at, includeHistory ? null : 1]);
+  rows.reverse();
   const latest = rows.at(-1);
   if (!latest) return { history: [], current: new Map() };
 
@@ -161,26 +162,41 @@ async function readReleases(client, workspaceId, sellerId, at, selection) {
     return card ? [card] : [];
   });
 
-  // A built challenger can still be in reserve. The release envelope alone
-  // does not tell us when a selection change made it visible.
   const ineligible = new Set(selection.filter((row) => row.selection !== "main" || row.hypothesis).map(({ key }) => key));
+  const transitions = run.timings.selection ?? [];
+  const cutoff = new Date(+run.receivedAt + TARGET_MS).toISOString();
+  const visibility = ({ content }) => {
+    const recorded = run.timings.releaseVisibility?.[content.n];
+    return recorded ? new Date(recorded).toISOString() : content.createdAt;
+  };
+  const points = [...new Set([
+    ...rows.map(visibility),
+    ...transitions.map(({ at: changed }) => new Date(changed).toISOString()),
+    ...(cutoff <= at && !run.timings.at120 ? [cutoff] : []),
+  ])].filter((point) => point <= at).sort();
   const history = [];
-  for (const { content, material_version_ids: ids } of rows) {
+  for (const point of includeHistory ? points : []) {
+    const row = rows.findLast((release) => visibility(release) <= point);
+    if (!row) continue;
+    const { content, material_version_ids: ids } = row;
     const allowed = new Set(ids);
-    const candidates = content.competitors.filter(({ key, productId, cards }) => productId && cards.length && !ineligible.has(key));
+    const selected = transitions.findLast(({ at: changed }) => Date.parse(changed) <= Date.parse(point));
+    const candidates = content.competitors.filter(({ key, productId, cards }) =>
+      productId && productId !== sellerId && cards.length
+      && (transitions.length ? selected?.keys.includes(key) : !ineligible.has(key)));
     const versions = candidates.flatMap(({ cards }) => cards.map(({ versionId }) => versionId));
     const historicalMaterials = new Map(versions.filter((id) => allowed.has(id) && materials.has(id))
       .map((id) => [id, materials.get(id)]));
     // A newer release can carry earlier editions without checking their bases again.
-    const day = content.createdAt.slice(0, 10);
-    const bases = await liveBases(client, historicalMaterials, day, { knownAt: content.createdAt });
+    const day = point.slice(0, 10);
+    const bases = await liveBases(client, historicalMaterials, day, { knownAt: point });
     const competitors = candidates.flatMap((pair) => {
       const rival = bases.snapshots.get(pair.productId);
       if (!rival?.domains.some(publicUrl) || (rival.closedAt && rival.closedAt <= day)) return [];
-      const cards = cardsOf(pair, allowed, { at: content.createdAt, active: bases });
+      const cards = cardsOf(pair, allowed, { at: point, active: bases });
       return [{ productId: pair.productId, cards }];
     });
-    history.push({ n: content.n, createdAt: content.createdAt, competitors });
+    history.push({ n: content.n, createdAt: point, competitors });
   }
   const current = new Map(latest.content.competitors.map((pair) => {
     const cards = cardsOf(pair, currentMaterials, { at, sellerId, active, revoked });
@@ -193,6 +209,17 @@ async function readReleases(client, workspaceId, sellerId, at, selection) {
     }];
   }));
   return { current, history };
+}
+
+export async function previewCoverage(client, run, at, { includeHistory = true } = {}) {
+  const selection = await readSelection(client, run.workspaceId, at);
+  const { history, current } = await readReleases(client, run.workspaceId, run.productId, at, selection, run, includeHistory);
+  if (!includeHistory) return {
+    hasCard: selection.some((row) => row.kind === "product" && row.product_id !== run.productId
+      && row.selection === "main" && competitor(row, current.get(row.key), false).cards.length),
+  };
+  return computeTimings({ receivedAt: run.receivedAt.toISOString(), releases: history,
+    completedAt: run.outcome?.completedAt, waits: run.timings.waits });
 }
 
 function competitor(row, pair, stopped) {
@@ -238,18 +265,23 @@ function statusReasons(run, state, followUp, ready, competitors) {
 }
 
 /** Verify the link and project only this preview's public result in the same RLS snapshot. */
-export function readPreviewStatus(pool, access, { now = null } = {}) {
-  return withPreviewAccess(pool, access, { now, repeatableRead: true }, async (client, { workspaceId, previewId }, checkedAt) => {
+export function readPreviewStatus(pool, access, { now = null, open = false, onIdle } = {}) {
+  return withPreviewAccess(pool, access, { now, open, repeatableRead: true }, async (client, { workspaceId, previewId }, checkedAt) => {
     const run = await readPreviewRun(client);
     const at = checkedAt.toISOString();
     const empty = { previewId, state: run.state, competitors: [], reserve: [], reasons: [], timings: {} };
-    if (run.state === "identifying") return validatePreviewStatus(empty);
+    const nightDeadline = run.timings.nightDeadline ?? (run.deferredUntil
+      && run.state === "deferred" ? new Date(+run.deferredUntil + 4 * 3_600_000).toISOString() : null);
+    const delayed = nightDeadline && at >= nightDeadline && !run.outcome?.followUp?.finishedAt
+      && !["failed", "done"].includes(run.state);
+    const nightReason = delayed ? ["The overnight research is taking longer than expected."] : [];
+    if (run.state === "identifying") return validatePreviewStatus({ ...empty, reasons: nightReason });
     if (run.state === "deferred") {
-      return validatePreviewStatus({ ...empty, reasons: statusReasons(run, "deferred") });
+      return validatePreviewStatus({ ...empty, reasons: [...statusReasons(run, "deferred"), ...nightReason] });
     }
     if (run.state === "needs_choice") {
       const choice = run.choices.filter(({ url }) => publicUrl(url)).map(({ name, url }) => ({ name, url }));
-      return validatePreviewStatus(choice.length ? { ...empty, choice }
+      return validatePreviewStatus(choice.length ? { ...empty, choice, reasons: nightReason }
         : { ...empty, state: "failed", reasons: [reasonsByCode.get("identify_failed")] });
     }
 
@@ -259,7 +291,7 @@ export function readPreviewStatus(pool, access, { now = null } = {}) {
       return validatePreviewStatus({ ...empty, state: "failed", reasons });
     }
     const selection = (await readSelection(client, workspaceId, at)).filter((row) => row.product_id !== seller.id);
-    const { current, history } = await readReleases(client, workspaceId, seller.id, at, selection);
+    const { current, history } = await readReleases(client, workspaceId, seller.id, at, selection, run);
     const followUp = run.outcome?.followUp;
     const stopped = followUp ? Boolean(followUp.finishedAt)
       : ["failed", "done"].includes(run.state) || (run.state === "partial" && run.stage === "selection_complete");
@@ -282,12 +314,15 @@ export function readPreviewStatus(pool, access, { now = null } = {}) {
     else if (stopped) state = "failed";
     else if (run.state === "building" || products.some(({ state }) => state === "researching")) state = "building";
 
-    const timings = statusTimings(computeTimings({
+    if (stopped && state === "partial") onIdle?.();
+    const computed = computeTimings({
       receivedAt: run.receivedAt.toISOString(), releases: history, completedAt: run.outcome?.completedAt,
-    }));
+    });
+    const timings = statusTimings({ ...computed, firstCard: run.timings.firstCard ?? computed.firstCard,
+      threeCompetitors: run.timings.threeCompetitors ?? computed.threeCompetitors });
     return validatePreviewStatus({
       previewId, state, product: { name: seller.name, url: seller.url }, competitors, reserve,
-      reasons: statusReasons(run, state, followUp, ready, competitors), timings,
+      reasons: [...statusReasons(run, state, followUp, ready, competitors), ...nightReason], timings,
     });
   });
 }

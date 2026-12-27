@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { validateRelease } from "../contracts/pair.mjs";
-import { ComparisonError, withComparisonWorkspace } from "../materials/context.mjs";
+import { ComparisonError, hasPreviewClaim, withComparisonWorkspace } from "../materials/context.mjs";
+import { recordReleaseVisibility } from "../preview/timings.mjs";
 import { liveBases, readReleaseRow, releaseMaterials, validLinks } from "./read.mjs";
 
 function versionIdsOf(release) {
@@ -172,6 +173,7 @@ export function publishRelease(pool, workspaceId, {
           AND c.workspace_id = $1 AND c.key = $2
       `, [workspaceId, pair.key, pair.state, pair.reason ?? null, createdAt]);
     }
+    if (hasPreviewClaim(workspaceId)) await recordReleaseVisibility(client, workspaceId, release.n);
     return { release, changed: true, repeated: false };
   }, { repeatableRead: !rebase });
 }

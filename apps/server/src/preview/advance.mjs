@@ -13,7 +13,7 @@ function defaultSchedule(_run, now) {
   return { runAfter: new Date(now.getTime() + 1_000), priority: "interactive" };
 }
 
-async function enqueueActions(ops, workspaceId, run, handlers, now) {
+export async function enqueuePreviewActions(ops, workspaceId, run, handlers, now) {
   for (const action of run.actions) {
     const schedule = handlers[action]?.schedule ?? defaultSchedule;
     const { runAfter, priority } = schedule(run, now);
@@ -42,7 +42,7 @@ function isLive(root, now) {
  * @returns { outcome } for logs and tests.
  */
 export async function advancePreview({ ws, ops }, claim, {
-  handlers, now: clock = () => new Date(), creationWindowMs = PREVIEW_CREATION_WINDOW_MS, retryMs = 1_000,
+  handlers, now: clock = () => new Date(), creationWindowMs = PREVIEW_CREATION_WINDOW_MS, retryMs = 1_000, beforeSave,
 }) {
   const now = clock();
   const { step, action } = claim.payload;
@@ -52,7 +52,7 @@ export async function advancePreview({ ws, ops }, claim, {
     return { outcome: finished ? outcome : "lost_claim" };
   };
   const recover = async (run) => {
-    await enqueueActions(ops, workspaceId, run, handlers, clock());
+    await enqueuePreviewActions(ops, workspaceId, run, handlers, clock());
     return finish("recovered");
   };
 
@@ -104,14 +104,20 @@ export async function advancePreview({ ws, ops }, claim, {
     if (current.run?.step !== step) return { outcome: "superseded" };
     // Renew after any wait for the workspace locks. A replaced claim cannot commit a decision.
     if (!await renewClaim(ops, claim, { now: checkedAt })) return { outcome: "lost_claim" };
+    const changes = beforeSave ? await beforeSave(client, current.run, decision.changes) : decision.changes;
+    const { rows: [{ live }] } = await client.query(
+      "SELECT expires_at > clock_timestamp() AS live FROM ws.workspace WHERE id = ws.current_workspace_id()",
+    );
+    if (!live || !isLive(current.root, clock())) return { outcome: "expired" };
+    if (!await renewClaim(ops, claim, { now: clock() })) return { outcome: "lost_claim" };
     const actions = decision.actions ?? [];
     for (const nextAction of actions) validatePreviewAction(nextAction);
-    const next = await updatePreviewRun(client, step, { ...decision.changes, actions });
+    const next = await updatePreviewRun(client, step, { ...changes, actions });
     return { outcome: "advanced", run: next };
   });
   if (saved.outcome === "lost_claim") return { outcome: "lost_claim" };
   if (saved.outcome === "recovered") return recover(saved.run);
   if (saved.outcome !== "advanced") return finish(saved.outcome);
-  await enqueueActions(ops, workspaceId, saved.run, handlers, clock());
+  await enqueuePreviewActions(ops, workspaceId, saved.run, handlers, clock());
   return finish("advanced");
 }

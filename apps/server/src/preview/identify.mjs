@@ -104,7 +104,7 @@ export async function afterIdentify({ kb, ops }, { url, jobId }) {
 
 // Save the opaque request before the separate queue transaction. The active
 // step stays unchanged until advancePreview commits its decision.
-async function reserveIdentifyRequest(ws, run, night) {
+async function reserveIdentifyRequest(ws, run, night, stillOwned) {
   const mode = night ? "night" : "day";
   return withWorkspace(ws, run.workspaceId, async (client) => {
     const { rowCount } = await client.query(`
@@ -112,7 +112,7 @@ async function reserveIdentifyRequest(ws, run, night) {
     `);
     if (!rowCount) return null;
     const current = await readPreviewRun(client, { lock: true });
-    if (current?.step !== run.step) return null;
+    if (current?.step !== run.step || !await stillOwned()) return null;
     const { rows: [{ live }] } = await client.query(`
       SELECT expires_at > clock_timestamp() AS live FROM ws.workspace WHERE id = ws.current_workspace_id()
     `);
@@ -181,7 +181,7 @@ export function identifyHandlers({ kb, ops, ws }, {
     const saved = run.outcome?.identifyRequest;
     const resumeTaskId = saved?.step === run.step ? saved[night ? "night" : "day"] : undefined;
     const reserveTaskId = async () => {
-      const id = await reserveIdentifyRequest(ws, run, night);
+      const id = await reserveIdentifyRequest(ws, run, night, stillOwned);
       return id && await stillOwned() ? id : null;
     };
     return resolveSeller({ kb, ops }, { url: target(run), budget: budget(now) }, {
@@ -207,7 +207,10 @@ export function identifyHandlers({ kb, ops, ws }, {
         const { run, now } = input;
         const result = await resolve({ ...input, run: { ...run, awaitingJobIds: [] } }, true);
         if (!result) return unchanged;
-        const timings = closeWait(run.timings, "deferred", now.toISOString());
+        const timings = {
+          ...closeWait(run.timings, "deferred", now.toISOString()),
+          nightDeadline: new Date(+new Date(run.deferredUntil) + 4 * 3_600_000).toISOString(),
+        };
         const decision = decide({ ...run, timings }, result, now, { background: true });
         return { ...decision, changes: { deferredUntil: null, reasons: [], timings, ...decision.changes } };
       },

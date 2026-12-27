@@ -102,7 +102,7 @@ async function finishAccepted({ ops, kb, claim, run, receipt, checkpoint, regist
     }
   }
   await finishRun(ops, run.id, { status: error ? "failed" : "done", error, now: now() });
-  const result = { intake: receipt, ...(error && { error }), ...(next.length && { next }) };
+  const result = { intake: receipt, ...(remainingBudget && { remainingBudget }), ...(error && { error }), ...(next.length && { next }) };
   if (!await finishJob(ops, claim, { status: "done", result, now: now() })) {
     return { state: "lost_claim", jobId: claim.id };
   }

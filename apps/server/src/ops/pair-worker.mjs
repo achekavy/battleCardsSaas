@@ -1,4 +1,5 @@
 import { withWorkspace } from "../db/workspace.mjs";
+import { withPreviewClaim } from "../materials/context.mjs";
 import { runComparisons } from "../pair/run.mjs";
 import { finishJob, renewClaim } from "./jobs.mjs";
 import { claimRebuild, readRebuildJob, withRebuildLease } from "./rebuild.mjs";
@@ -14,10 +15,11 @@ function rebuildOf(job, key) {
   return { targets, reconsider };
 }
 
-export async function processPairJob(deps, { call, makeCall, questionBudget, now = () => new Date(), leaseMs = 120_000 } = {}) {
-  const claim = await claimRebuild(deps.ops, { now: now(), leaseMs });
+export async function processPairJob(deps, { call, makeCall, preparePreviewCall, questionBudget, now = () => new Date(), leaseMs = 120_000 } = {}) {
+  const claim = await claimRebuild(deps.ops, { now: now(), leaseMs, previewRebuild: Boolean(preparePreviewCall) });
   if (!claim) return { state: "idle" };
   const job = readRebuildJob(claim);
+  const preview = Boolean(preparePreviewCall);
   const competitors = await withWorkspace(deps.ws, job.workspaceId, async (client) => {
     const { rows } = await client.query(`
       SELECT c.key,c.product_id FROM ws.competitor c JOIN ws.comparison cmp
@@ -34,19 +36,21 @@ export async function processPairJob(deps, { call, makeCall, questionBudget, now
       .map(({ key, product_id: productId }) => ({ competitor: { key, kind: "product", productId }, rebuild: rebuildOf(job, key) }));
   });
   try {
+    const stageCall = preview ? await preparePreviewCall(job.workspaceId, claim.id) : call ?? makeCall?.(job.workspaceId, claim.id);
+    const renew = () => renewClaim(deps.ops, claim, { now: now(), leaseMs });
     const run = () => runComparisons(deps, job.workspaceId, competitors, {
-      operationKey: claim.id, call: call ?? makeCall?.(job.workspaceId, claim.id), changeIds: job.changeIds, questionBudget, now,
+      operationKey: claim.id, call: stageCall, changeIds: job.changeIds, questionBudget, now,
       beforeCall: async () => {
-        if (!await renewClaim(deps.ops, claim, { now: now(), leaseMs })) {
+        if (!await renew()) {
           throw Object.assign(new Error("rebuild_lease_lost"), { code: "rebuild_lease_lost" });
         }
       },
-      publish: (work) => withRebuildLease(deps.ops, claim, work, now),
+      ...(preview ? {} : { publish: (work) => withRebuildLease(deps.ops, claim, work, now) }),
     });
     let result = {};
     for (let round = 1; competitors.length; round += 1) {
       try {
-        result = await run();
+        result = await (preview ? withPreviewClaim(job.workspaceId, renew, run) : run());
         break;
       } catch (error) {
         if (!RACES.has(error.code) || round === 3) throw error;

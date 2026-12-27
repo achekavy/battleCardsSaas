@@ -9,7 +9,8 @@
   "scripts": {
     "pair": "node src/cli/pair.mjs",
     "test": "node --test",
-    "profile": "node src/cli/profile.mjs"
+    "profile": "node src/cli/profile.mjs",
+    "preview": "node src/cli/preview.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

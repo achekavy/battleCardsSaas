@@ -19,7 +19,7 @@ export function productsWithCards(release) {
  * @param completedAt first moment the planned scope was fully checked (see outcome.markComplete), or null.
  */
 export function computeTimings({ receivedAt, releases, waits = [], completedAt = null }) {
-  const ordered = [...releases].sort((a, b) => a.n - b.n);
+  const ordered = [...releases].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.n - b.n);
   const deadline = Date.parse(receivedAt) + TARGET_MS;
   let firstCard = null;
   let threeCompetitors = null;
@@ -68,4 +68,33 @@ export function statusTimings(timings) {
   if (timings.threeCompetitors) result.threeCompetitorsMs = timings.threeCompetitors.ms;
   if (timings.complete) result.completeMs = timings.complete.ms;
   return result;
+}
+
+// Called while the selection writer holds the preview root. Store transitions
+// even if the release did not change, for a later agreed snapshot at 120s.
+export async function recordSelection(client, workspaceId) {
+  await client.query(`
+    WITH selected AS (
+      SELECT coalesce(jsonb_agg(key ORDER BY key), '[]') AS keys
+      FROM ws.competitor WHERE workspace_id = $1 AND status = 'active'
+        AND selection = 'main' AND kind = 'product' AND NOT hypothesis
+    )
+    UPDATE ws.preview_run AS run
+    SET timings = jsonb_set(timings, '{selection}',
+      coalesce(timings->'selection', '[]') ||
+      jsonb_build_array(jsonb_build_object('at', clock_timestamp(), 'keys', selected.keys)))
+    FROM selected
+    WHERE workspace_id = $1 AND (timings->'selection'->-1->'keys') IS DISTINCT FROM selected.keys
+  `, [workspaceId]);
+}
+
+// Release assembly can start before a lock wait. Use the publication writer's
+// clock near commit for the moment when this envelope became available.
+export async function recordReleaseVisibility(client, workspaceId, releaseN) {
+  await client.query(`
+    UPDATE ws.preview_run
+    SET timings = jsonb_set(timings, '{releaseVisibility}', coalesce(timings->'releaseVisibility', '{}') ||
+      jsonb_build_object($2::text, clock_timestamp()))
+    WHERE workspace_id = $1
+  `, [workspaceId, releaseN]);
 }

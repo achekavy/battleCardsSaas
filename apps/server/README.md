@@ -79,3 +79,19 @@ npm run pair -- settle <workspaceId> <callId>                 # снять ос�
 Для платной сборки с `--live` нужны `ANTHROPIC_API_KEY`, `PAIR_MODEL`, `PAIR_MAX_TOKENS`, `PAIR_TIMEOUT_MS`, `PAIR_TARIFF_FILE` и `PAIR_BUDGET_USD`. `PAIR_QUESTION_MAX_FETCHES` и `PAIR_QUESTION_MAX_SEARCHES` задают лимиты публичных заданий по пробелам. Их выполняет отдельная очередь сборщика. Обычный `build` регистрирует пару и готовит запрос без вызовов модели.
 
 Если вызов ушёл, а ответ не вернулся, платная работа этого пространства останавливается с `usage_unknown <callId>`, чтобы не заплатить дважды. Сверьте расход в кабинете Anthropic и выполните `settle`. Затем та же команда `build` продолжит с сохранённого места.
+
+## Сервер пробы по домену
+
+Из `apps/server` после установки зависимостей и миграций.
+
+- `npm run preview -- serve --live` запускает HTTP на loopback. За прокси API отдаёт `POST /api/previews`, открытие `GET /api/previews/:previewId`, опрос `GET /api/previews/:previewId/status` и выбор `POST /api/previews/:previewId/choice`. Для личной ссылки передавай ключ в `Authorization: Bearer …`.
+- `npm run preview -- work --live` непрерывно забирает работу из общей очереди. Остановка по SIGINT или SIGTERM прекращает новые захваты и даёт завершиться текущей работе.
+- `npm run preview -- tick` проверяет задержки и очищает просроченный служебный учёт. Планировщик запускает команду каждую минуту и при перезапуске.
+- `npm test -- --test-concurrency=1 test/preview-http.test.mjs` поднимает временную базу и использует локальные подставные ответы.
+
+Настройки среды общие для трёх команд: `PGHOST`, `PGPORT`, `PGDATABASE`, `PREVIEW_POOL_SIZE`. Для TCP используется TLS с проверкой сертификата и пароль соответствующей роли в `PGPASSWORD_WS_WORKER`, `PGPASSWORD_OPS_WORKER`, `PGPASSWORD_KB_WRITER` или `PGPASSWORD_IMPACT_READER`. Для локальной базы можно указать каталог Unix-сокета в `PGHOST`.
+
+- У HTTP есть `PREVIEW_PORT`, `PREVIEW_BIND` (по умолчанию `127.0.0.1`), точный `PREVIEW_ORIGIN`, `PREVIEW_ANTIBOT_SECRET`, `PREVIEW_ADDRESS_LIMIT` и `PREVIEW_ADDRESS_KEY` (от 32 байт в hex). При смене ключа предыдущий задаётся в `PREVIEW_PREVIOUS_ADDRESS_KEY` на время жизни старых записей. Для внешнего origin укажи `PREVIEW_TRUSTED_PROXIES` через запятую и `PREVIEW_ADDRESS_HEADER` в нижнем регистре. Прокси должен перезаписывать этот заголовок одним IP.
+- У worker есть `PREVIEW_DAILY_CEILING`, `PREVIEW_WORK_LIMITS` (JSON формы из `test/fixtures/preview/limits.json`) и `PREVIEW_BUDGET_USD` на приватные модельные вызовы одной пробы. Для каждой группы `PREVIEW_PRIVATE` и `PREVIEW_COLLECTOR` обязательны суффиксы `_MODEL`, `_MAX_TOKENS` и `_TARIFF_FILE`. Для приватных вызовов также нужен `PREVIEW_PRIVATE_TIMEOUT_MS`. Ключ передаётся в `ANTHROPIC_API_KEY`.
+
+`--live` открывает внешние транспорты. Для локального прогона используй тесты с подстановками. Значения стенда в тестовых fixtures предназначены для синтетических проверок.

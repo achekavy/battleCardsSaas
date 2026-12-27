@@ -111,7 +111,8 @@ export function planContinuation({ kind, task, used, outcome, openQuestions, now
   if (outcome === "done") return { action: "none" };
   if (outcome === "unknown") return { action: "reconcile" };
   if (outcome !== "incomplete") throw new TypeError(`Unknown outcome: ${outcome}`);
-  const budget = remainderBudget(limits, kind, used, { now });
+  const scopedLimits = task.budget ? { ...limits, work: { ...limits.work, [kind]: { ...limits.work[kind], ...task.budget } } } : limits;
+  const budget = remainderBudget(scopedLimits, kind, used, { now });
   if (!budget) return { action: "none" };
   const { budget: _spent, priority: _priority, ...scope } = task;
   if (scope.questionIds) {

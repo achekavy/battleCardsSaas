@@ -6,16 +6,20 @@ import { cleanAdmission } from "./preview-admission.mjs";
 
 export async function previewTick({ ops }, { databaseNow = null, now = databaseNow } = {}) {
   const cleaned = await cleanAdmission(ops, { now: databaseNow });
-  // Report against the latest 06:00 UTC cutoff, including before the next day's cutoff.
+  await ops.query("SELECT ops.clean_preview_jobs(coalesce($1::timestamptz, clock_timestamp()))", [databaseNow]);
+  // A completed night_start can have a still-running preview continuation.
   const { rows: [queue] } = await ops.query(`
     WITH clock AS MATERIALIZED (SELECT coalesce($1::timestamptz, clock_timestamp()) AS at)
     SELECT
       count(*) FILTER (WHERE status = 'queued' AND run_after <= at - interval '1 minute')::int AS overdue,
       count(*) FILTER (WHERE status = 'running' AND lease_until <= at)::int AS expired_leases,
-      count(*) FILTER (WHERE kind = 'preview' AND payload ->> 'action' = 'night_start'
-                       AND status IN ('queued', 'running')
-                       AND run_after <= date_trunc('day', at - interval '6 hours', 'UTC') + interval '2 hours')::int AS night_delayed
-    FROM ops.job CROSS JOIN clock
+      count(DISTINCT j.workspace_id) FILTER (WHERE j.kind = 'preview' AND j.payload ->> 'action' = 'night_start'
+        AND j.run_after + interval '4 hours' <= at
+        AND (j.status IN ('queued', 'running') OR (j.status = 'done' AND EXISTS (
+          SELECT 1 FROM ops.job next WHERE next.kind = 'preview' AND next.workspace_id = j.workspace_id
+            AND next.status IN ('queued', 'running') AND (next.payload->>'step')::int > (j.payload->>'step')::int
+        ))))::int AS night_delayed
+    FROM ops.job j CROSS JOIN clock
   `, [now === null ? null : new Date(now).toISOString()]);
   return { cleaned, overdue: queue.overdue, expiredLeases: queue.expired_leases, nightDelayed: queue.night_delayed };
 }

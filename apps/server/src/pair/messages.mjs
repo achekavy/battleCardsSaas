@@ -108,8 +108,10 @@ function lastText(message) {
 
 // The call used by the build stages: fixed client, settings and budget; the stage
 // adds its input and the product it is about. Every known cost is saved.
-export function pairCaller({ client, settings, budget, workspaceId, jobId, now, onUsage, onUnknownUsage }) {
-  return async (args) => (await callPairStage({ client, settings, budget, workspaceId, jobId, now, onUsage, onUnknownUsage, ...args })).value;
+export function pairCaller({ client, settings, budget, workspaceId, jobId, now, onUsage, onUnknownUsage, beforeSend }) {
+  return async (args) => (await callPairStage({
+    client, settings, budget, workspaceId, jobId, now, onUsage, onUnknownUsage, beforeSend, ...args,
+  })).value;
 }
 
 export async function callPairStage({ stage, allowed, ...options }) {
@@ -129,7 +131,7 @@ export async function callPairStage({ stage, allowed, ...options }) {
 // `system` and `schema` are read only after the settings checks; `validate` throws with `path` on a bad answer.
 export async function callModelStage({
   client, purpose, system: readSystem, schema: readSchema, validate, input, settings, budget, jobId, workspaceId, productId,
-  now = () => new Date(), createCallId = randomUUID, signal,
+  now = () => new Date(), createCallId = randomUUID, signal, beforeSend,
   onUsage = async () => {}, onUnknownUsage = async () => {},
 }) {
   if (!["build", "verify"].includes(purpose)) throw new TypeError(`Unknown model purpose: ${purpose}`);
@@ -172,8 +174,16 @@ export async function callModelStage({
 
   // An operation cancelled before sending costs nothing and must not block the budget.
   if (signal?.aborted) throw new PairCallError("request_aborted");
-  const reservation = budget.reserve(worstCaseUsd({ system, content, schema, maxTokens: settings.maxTokens, tariff: settings.tariff }));
   const callId = createCallId();
+  const reservation = await budget.reserve(worstCaseUsd({ system, content, schema, maxTokens: settings.maxTokens, tariff: settings.tariff }), callId);
+  if (beforeSend) {
+    try {
+      await beforeSend();
+    } catch (error) {
+      await budget.cancel(reservation);
+      throw error;
+    }
+  }
   const timeout = AbortSignal.timeout(settings.timeoutMs);
   const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
 

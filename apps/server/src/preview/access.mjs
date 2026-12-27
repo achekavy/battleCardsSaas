@@ -87,7 +87,7 @@ export async function createPreview(pool, { domain, receivedAt }, generate = new
  * `now` replaces the database clock in tests only.
  */
 export async function withPreviewAccess(pool, { previewId, accessToken }, {
-  open = false, now = null, repeatableRead = false,
+  open = false, lock = false, now = null, repeatableRead = false,
 } = {}, callback) {
   const secret = decodeAccessToken(accessToken);
   if (!secret || typeof previewId !== "string" || !previewIdPattern.test(previewId)) throw new PreviewNotFound();
@@ -95,7 +95,7 @@ export async function withPreviewAccess(pool, { previewId, accessToken }, {
   const at = now === null ? null : new Date(now).toISOString();
 
   return withWorkspace(pool, workspaceId, async (client) => {
-    if (open) {
+    if (open || lock) {
       // Fixed lock order: root, then link. The check below runs after any wait.
       await client.query("SELECT 1 FROM ws.workspace WHERE id = ws.current_workspace_id() FOR UPDATE");
       await client.query("SELECT 1 FROM ws.access_link WHERE workspace_id = ws.current_workspace_id() FOR UPDATE");

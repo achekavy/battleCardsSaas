@@ -79,7 +79,7 @@ function planResearch(products, continuations, fastJobs, now, limits, previous) 
         [...(task.questionIds ?? [])].sort()]);
       if (continuedScopes.has(key)) continue;
       const result = planContinuation({
-        kind, task: { mode: task.mode, productId, questionIds },
+        kind, task: { mode: task.mode, productId, questionIds, budget: task.budget },
         used, outcome, openQuestions: questions.filter(({ questionId }) => !inFlight.has(questionId) && !carried.has(questionId)),
         now, limits,
       });
@@ -189,7 +189,7 @@ async function expandPair(deps, { workspaceId, competitor, followUp, call, now, 
 // scopes. The profile worker owns intake, and the existing dispatcher owns all
 // rebuilds caused by facts (including answers to pair questions).
 export async function advancePreviewFollowUp(deps, { workspaceId, step, stillOwned }, {
-  limits, call, now = () => new Date(), continuations = [], publish = (work) => work(),
+  limits, call, now = () => new Date(), continuations = [], fast: observedFast = [], hasVisibleCard, publish = (work) => work(),
 }) {
   checkLimits(limits);
   const { ws, kb, ops } = deps;
@@ -212,7 +212,8 @@ export async function advancePreviewFollowUp(deps, { workspaceId, step, stillOwn
   }
   try {
     const waitingOn = await live((_client, run) => run.awaitingJobIds);
-    const fastJobs = (await Promise.all(waitingOn.map((id) => getJob(ops, id)))).filter(Boolean);
+    const fastJobs = [...new Map([...(await Promise.all(waitingOn.map((id) => getJob(ops, id)))).filter(Boolean), ...observedFast]
+      .map((job) => [job.id, job])).values()];
     const followUp = await live(async (client, run) => {
       const previous = run.outcome?.followUp;
       const at = now();
@@ -225,9 +226,11 @@ export async function advancePreviewFollowUp(deps, { workspaceId, step, stillOwn
         await saveFollowUp(client, plan);
         return plan;
       }
-      const release = await readReleaseRow(client, workspaceId);
-      if (!release?.content.competitors.some(({ cards }) => cards.length)
-        && at - run.receivedAt < limits.fastStageMs) return null;
+      if (at - run.receivedAt < limits.fastStageMs) {
+        const hasCard = hasVisibleCard ? await hasVisibleCard(client, run)
+          : (await readReleaseRow(client, workspaceId))?.content.competitors.some(({ cards }) => cards.length);
+        if (!hasCard) return null;
+      }
       const { products } = await readScope(client, workspaceId, run, asOf());
       const { rowCount } = await client.query("SELECT 1 FROM ws.sales_context WHERE workspace_id = $1", [workspaceId]);
       if (!rowCount) await saveSalesContext(client, salesContext(products.values().next().value));
