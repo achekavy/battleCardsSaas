@@ -47,12 +47,12 @@ export async function previewFastWork(ops, requests) {
     const original = job.payload.budget;
     const skipped = job.attempts === 0 && job.error === "deadline_exceeded";
     const rest = skipped ? original : job.result?.remainingBudget;
-    if (task.priority !== "interactive" || !finished(job) || (!job.error && !job.result?.error)
+    if (job.priority !== "interactive" || !finished(job) || (!job.error && !job.result?.error)
         || rest?.deadline !== original.deadline) continue;
     const searches = original.maxSearches - rest.maxSearches;
     const fetches = original.maxFetches - rest.maxFetches;
     if (!Number.isSafeInteger(searches) || searches < 0 || !Number.isSafeInteger(fetches) || fetches < 0) continue;
-    continuations.push({ kind, task, used: {
+    continuations.push({ kind, task, sourceJobId: job.id, used: {
       searches: Math.max(searches, task.budget.maxSearches - rest.maxSearches),
       fetches: Math.max(fetches, task.budget.maxFetches - rest.maxFetches),
     }, outcome: "incomplete" });

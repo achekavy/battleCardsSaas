@@ -9,15 +9,18 @@ import { promisify } from "node:util";
 import test from "node:test";
 import { runPreviewCommand } from "../src/cli/preview.mjs";
 import { withWorkspace } from "../src/db/workspace.mjs";
-import { enqueueJob, getJob } from "../src/ops/jobs.mjs";
+import { claimJob, enqueueJob, finishJob, getJob } from "../src/ops/jobs.mjs";
 import { enqueuePreviewJob } from "../src/ops/preview-jobs.mjs";
 import { previewTick } from "../src/ops/preview-tick.mjs";
 import { previewModelBudget, processPreviewJob, previewFastWork, reconcilePreviewCalls } from "../src/ops/preview-worker.mjs";
 import { saveUsage } from "../src/ops/usage.mjs";
+import { processNextJob } from "../src/ops/worker.mjs";
 import { callModelStage, PairCallError } from "../src/pair/messages.mjs";
 import { createPreview, decodeAccessToken, workspaceIdForSecret } from "../src/preview/access.mjs";
+import { advancePreviewFollowUp } from "../src/preview/follow-up.mjs";
 import { previewCoverage, readPreviewStatus } from "../src/preview/status.mjs";
 import { preparePreviewFirst } from "../src/preview/first.mjs";
+import { readProfileSnapshot } from "../src/profile/snapshot.mjs";
 
 import { readPreviewRun, updatePreviewRun } from "../src/preview/store.mjs";
 import { datedNow, messagesClient, modelDouble, paidSettings, smallPairWorld } from "./helpers/pair-run.mjs";
@@ -330,6 +333,94 @@ test("a new process restores the common private budget and fences an unaccounted
   assert.equal(calls, 0);
   assert.equal(await reconcilePreviewCalls(deps, workspaceId), true);
   assert.equal(await reserveInNewProcess(10), "reserved");
+});
+
+test("a proven remainder belongs to the actual public job across active and completed continuations", async (t) => {
+  const { pools } = await startTestPostgres(t);
+  const { deps, productIds } = await smallPairWorld(pools);
+  const now = datedNow();
+  const snapshot = await readProfileSnapshot(deps.kb, productIds.alpha, now.toISOString().slice(0, 10));
+  const [covered, extra] = snapshot.sections.slice(0, 8).flatMap(({ gaps }) =>
+    gaps.filter(({ kind }) => kind === "unchecked").map(({ questionId }) => questionId));
+  assert.ok(covered && extra);
+  const fastTask = () => ({ taskId: randomUUID(), mode: "research", productId: productIds.alpha,
+    questionIds: [covered, extra], priority: "interactive",
+    budget: { maxSearches: 3, maxFetches: 6, deadline: new Date(+now + 30_000).toISOString() } });
+  const enqueue = (task) => enqueueJob(deps.ops, task, { reason: "preview", now });
+  const firstRequest = fastTask();
+  const joinedRequest = { ...fastTask(), priority: "background" };
+  const independentRequest = fastTask();
+  const source = await enqueue(firstRequest);
+  assert.equal((await enqueue(joinedRequest)).id, source.id);
+
+  let calls = 0;
+  const collect = (jobId) => processNextJob({
+    ...deps, config: { ...paidSettings(), live: true }, jobId, now: datedNow,
+    client: { messages: { async create() {
+      calls += 1;
+      return { stop_reason: "max_tokens", content: [],
+        usage: { input_tokens: 100, output_tokens: 100, server_tool_use: { web_search_requests: 1 } } };
+    } } },
+  });
+  assert.equal((await collect(source.id)).state, "done");
+
+  async function attach(request, jobId) {
+    const access = await createPreview(deps.ws, {
+      domain: "https://snitcher.example.com/", receivedAt: new Date(+now - limits.fastStageMs),
+    });
+    const workspaceId = workspaceIdOf(access);
+    const { step } = await withWorkspace(deps.ws, workspaceId, (client) => updatePreviewRun(client, 0, { productId: productIds.alpha }));
+    const observed = await previewFastWork(deps.ops, {
+      [request.taskId]: { kind: "sellerQuestions", task: request, jobId },
+    });
+    assert.equal(observed.continuations.length, 1);
+    const advance = () => advancePreviewFollowUp(deps, { workspaceId, step, stillOwned: () => true }, {
+      limits, call: modelDouble([]), now: datedNow, ...observed,
+    });
+    await advance();
+    const plan = (await state(deps, workspaceId)).outcome.followUp;
+    const continuation = plan.research.find(({ budget }) => budget.maxSearches === 2);
+    assert.ok(continuation);
+    return { workspaceId, advance, job: await getJob(deps.ops, continuation.taskId) };
+  }
+
+  // The set still open when the first probe schedules the remainder can be
+  // narrower than the set another probe later sees.
+  const temporary = randomUUID();
+  await pools.migration.query(`
+    INSERT INTO kb.question_history (id, question_id, recorded_at, status, kind, text)
+    SELECT $1, id, $2, 'not_applicable', 'not_applicable', text FROM kb.question WHERE id = $3
+  `, [temporary, now, extra]);
+  const first = await attach(firstRequest, source.id);
+  assert.deepEqual(first.job.payload.questionIds, [covered]);
+  await pools.migration.query("DELETE FROM kb.question_history WHERE id = $1", [temporary]);
+  const active = await attach(joinedRequest, source.id);
+  assert.equal(active.job.id, first.job.id);
+  assert.equal((await collect(first.job.id)).state, "done");
+  const late = await attach(joinedRequest, source.id);
+  assert.equal(late.job.id, first.job.id);
+  assert.equal(late.job.status, "done");
+  assert.equal((await collect(late.job.id)).state, "idle");
+  assert.equal(calls, 2);
+  const { rows: queued } = await deps.ops.query("SELECT * FROM ops.job WHERE kind = 'research' AND status = 'queued'");
+  for (const job of queued) {
+    assert.ok(!job.payload.questionIds.includes(extra));
+    const claim = await claimJob(deps.ops, { jobId: job.id, now });
+    assert.ok(await finishJob(deps.ops, claim, { status: "done", now }));
+  }
+  assert.equal((await late.advance()).state, "finished");
+  const { remaining } = (await state(deps, late.workspaceId)).outcome.followUp;
+  assert.ok(remaining.products[0].gaps.some(({ questionId }) => questionId === extra));
+
+  const otherSource = await enqueue(independentRequest);
+  assert.notEqual(otherSource.id, source.id);
+  assert.equal((await collect(otherSource.id)).state, "done");
+  const other = await attach(independentRequest, otherSource.id);
+  assert.notEqual(other.job.id, first.job.id);
+  assert.deepEqual(other.job.payload.questionIds, [covered, extra].sort());
+  assert.doesNotMatch(JSON.stringify(other.job), new RegExp(`${first.workspaceId}|${active.workspaceId}|${late.workspaceId}|${other.workspaceId}`));
+  assert.equal((await collect(other.job.id)).state, "done");
+  assert.equal(calls, 4);
 });
 
 test("cancellation during private budget reservation does not dispatch a call", async () => {

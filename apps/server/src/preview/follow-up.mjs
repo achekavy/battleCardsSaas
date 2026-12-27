@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { ComparisonError, withComparisonWorkspace } from "../materials/context.mjs";
 import { enqueueJob, getJob } from "../ops/jobs.mjs";
 import { canonicalProduct } from "../pair/request.mjs";
@@ -57,6 +57,8 @@ async function readScope(client, workspaceId, run, asOf) {
 function planResearch(products, continuations, fastJobs, now, limits, previous) {
   const plan = [];
   const continuedScopes = new Set(previous?.continuedScopes);
+  const shared = new Map(continuations.filter(({ existing }) => existing)
+    .map(({ taskId, existing }) => [taskId, existing.payload]));
   for (const { productId, sections } of products.values()) {
     const questions = sections.filter(({ n }) => n < 9).flatMap(({ n, gaps }) => gaps
       .filter(({ kind, checked }) => kind !== "not_applicable" && !checked.length)
@@ -69,23 +71,24 @@ function planResearch(products, continuations, fastJobs, now, limits, previous) 
     const blocked = new Set(fast.flatMap(({ payload }) => scope(payload).map(({ questionId }) => questionId)));
     const inFlight = new Set(fast.filter(pending).flatMap(({ payload }) => scope(payload).map(({ questionId }) => questionId)));
     const carried = new Set(previous?.research.filter((task) => task.productId === productId)
-      .flatMap(({ questionIds }) => questionIds));
-    for (const { kind, task, outcome, used } of continuations) {
+      .flatMap((task) => (shared.get(task.taskId) ?? task).questionIds));
+    for (const { kind, task, outcome, used, taskId, existing } of continuations) {
       if (task.productId !== productId || !["research", "question"].includes(task.mode)) continue;
       const questionIds = scope(task).map(({ questionId }) => questionId);
       if (!questionIds.length) continue;
       for (const id of questionIds) blocked.add(id);
-      const key = JSON.stringify([kind, task.mode, productId, [...(task.sections ?? [])].sort(),
+      const scopeKey = JSON.stringify([kind, task.mode, productId, [...(task.sections ?? [])].sort(),
         [...(task.questionIds ?? [])].sort()]);
-      if (continuedScopes.has(key)) continue;
-      const result = planContinuation({
+      const key = taskId ?? scopeKey;
+      if (continuedScopes.has(key) || continuedScopes.has(scopeKey)) continue;
+      const result = existing ? { action: "continue", task: existing.payload } : planContinuation({
         kind, task: { mode: task.mode, productId, questionIds, budget: task.budget },
         used, outcome, openQuestions: questions.filter(({ questionId }) => !inFlight.has(questionId) && !carried.has(questionId)),
         now, limits,
       });
       if (result.action === "continue") {
         continuedScopes.add(key);
-        plan.push(result.task);
+        plan.push({ ...result.task, taskId });
         for (const id of result.task.questionIds) carried.add(id);
       }
     }
@@ -106,7 +109,7 @@ function planResearch(products, continuations, fastJobs, now, limits, previous) 
     }
     const deadline = previous ? new Date(Math.min(Date.parse(previous.deadline), Date.parse(task.budget.deadline))).toISOString()
       : task.budget.deadline;
-    return questionIds.length ? [{ ...task, budget: { ...task.budget, deadline }, questionIds, taskId: randomUUID() }] : [];
+    return questionIds.length ? [{ ...task, budget: { ...task.budget, deadline }, questionIds, taskId: task.taskId ?? randomUUID() }] : [];
   });
   return { research: [...(previous?.research ?? []), ...research], continuedScopes: [...continuedScopes] };
 }
@@ -212,6 +215,13 @@ export async function advancePreviewFollowUp(deps, { workspaceId, step, stillOwn
   }
   try {
     const waitingOn = await live((_client, run) => run.awaitingJobIds);
+    // All previews share one request ID for the proven remainder of the same
+    // public job. The queue resolves it even after the continuation finishes.
+    const sharedContinuations = await Promise.all(continuations.map(async (continuation) => {
+      if (!continuation.sourceJobId) return continuation;
+      const taskId = `preview-remainder:${createHash("sha256").update(continuation.sourceJobId).digest("hex")}`;
+      return { ...continuation, taskId, existing: await getJob(ops, taskId) };
+    }));
     const fastJobs = [...new Map([...(await Promise.all(waitingOn.map((id) => getJob(ops, id)))).filter(Boolean), ...observedFast]
       .map((job) => [job.id, job])).values()];
     const followUp = await live(async (client, run) => {
@@ -220,7 +230,7 @@ export async function advancePreviewFollowUp(deps, { workspaceId, step, stillOwn
       if (previous) {
         if (previous.finishedAt || !continuations.length || +at >= Date.parse(previous.deadline)) return previous;
         const { products } = await readScope(client, workspaceId, run, asOf());
-        const next = planResearch(products, continuations, fastJobs, +at, limits, previous);
+        const next = planResearch(products, sharedContinuations, fastJobs, +at, limits, previous);
         if (next.research.length === previous.research.length) return previous;
         const plan = { ...previous, ...next };
         await saveFollowUp(client, plan);
@@ -237,7 +247,7 @@ export async function advancePreviewFollowUp(deps, { workspaceId, step, stillOwn
       const plan = {
         key: randomUUID(), startedAt: at.toISOString(), expansion: {},
         deadline: budgetFor(limits, "background", { now: +at }).deadline,
-        ...planResearch(products, continuations, fastJobs, +at, limits),
+        ...planResearch(products, sharedContinuations, fastJobs, +at, limits),
       };
       await saveFollowUp(client, plan);
       return plan;
