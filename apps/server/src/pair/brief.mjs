@@ -3,6 +3,7 @@ import { validatePairContract } from "../contracts/pair.mjs";
 import { validateModelResponse } from "./model-schemas.mjs";
 import { escapeMarkdown } from "../materials/fragments.mjs";
 import { linkField } from "../materials/links.mjs";
+import { mentionsAny } from "./document.mjs";
 import { factsOf, namedSubject, rowKey } from "./conditions.mjs";
 
 // One seller brief per workspace, built from the seller snapshot only: no
@@ -90,6 +91,9 @@ export function briefInput(snapshot, locators, planNames) {
   const all = briefRows(snapshot);
   const wanted = new Set(locators ?? all.map(({ locator }) => locator));
   const rows = all.filter(({ locator }) => wanted.has(locator) && locator !== EVENTS_ROW);
+  // The brief speaks of the seller only: the other products of its stories stay unnamed.
+  const others = [...new Set(snapshot.events.flatMap(({ participants }) => participants)
+    .filter(({ productId, name }) => productId !== snapshot.productId && name !== snapshot.name).map(({ name }) => name))];
   const supports = new Map();
   const inputRows = rows.map((row) => ({
     key: row.locator,
@@ -105,7 +109,7 @@ export function briefInput(snapshot, locators, planNames) {
         value: fact.value,
         vendorWording: fact.vendorWording,
         kind: fact.kind,
-        quotes: (fact.evidence ?? []).map(({ quote }) => quote),
+        quotes: (fact.evidence ?? []).map(({ quote }) => quote).filter((quote) => !mentionsAny(quote, others)),
       };
     }),
   }));
@@ -113,7 +117,7 @@ export function briefInput(snapshot, locators, planNames) {
   const inputEvents = events.map((event) => {
     const key = `k${supports.size + 1}`;
     supports.set(key, { side: "seller", versionIds: [], eventIds: [event.eventId], evidenceIds: event.evidenceIds });
-    return { key, kind: event.kind, customer: event.customer, confirmation: event.confirmation, participants: event.participants.map(({ name, role }) => ({ name, role })) };
+    return { key, kind: event.kind, customer: event.customer, confirmation: event.confirmation, participants: event.participants.map(({ name, role }) => ({ name: others.includes(name) ? "another product" : name, role })) };
   });
   // Open public questions of the snapshot are the only missing conditions the model may cite.
   // A partial update only reconsiders the sections of the changed rows.

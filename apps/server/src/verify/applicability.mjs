@@ -81,7 +81,9 @@ function valuesOf(facts, calculations) {
     else if (typeof value?.amount === "number") plain.add(value.amount);
     if (value?.currency) currencies.add(value.currency);
     if (fact.conditions?.currency) currencies.add(fact.conditions.currency);
-    for (const text of [value?.text, value?.condition, fact.conditions?.volume]) for (const number of numbersIn(String(text ?? ""))) plain.add(number);
+    // A range such as "[0,1200]" separates its ends with a comma: these are two numbers, not one.
+    for (const [end] of String(fact.conditions?.volume ?? "").matchAll(/\d+(?:\.\d+)?/g)) plain.add(Number(end));
+    for (const text of [value?.text, value?.condition]) for (const number of numbersIn(String(text ?? ""))) plain.add(number);
   }
   for (const calculation of calculations) {
     const { result } = calculation;
@@ -93,6 +95,10 @@ function valuesOf(facts, calculations) {
   }
   return { money, plain, currencies };
 }
+
+// The accepted fact may state it in its own words ("manual on Starter"). A negated wording proves nothing.
+const factSays = ({ value, vendorWording }, pattern) => [value?.text, value?.condition, vendorWording]
+  .some((text) => typeof text === "string" && pattern.test(text) && !/\b(?:no|not|never|without)\b/i.test(text));
 
 const mentions = (text, name) => typeof name === "string" && name !== "" && new RegExp(`\\b${escape(name)}\\b`, "i").test(text);
 const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -137,8 +143,9 @@ function clauseProblems(clause, bases, pair, problems) {
   // The way of acting must match: manual is not automatic, an API is not built in.
   const subjects = facts.map(({ subject }) => subject ?? {});
   const modes = new Set(subjects.map(({ mode }) => mode).filter(Boolean));
-  if (AUTOMATIC.test(clause) && !modes.has("automatic")) problems.push("mode_unsupported");
-  if (MANUAL.test(clause) && !modes.has("manual")) problems.push("mode_unsupported");
+  const stated = (pattern) => facts.some((fact) => !fact.subject?.mode && factSays(fact, pattern));
+  if (AUTOMATIC.test(clause) && !modes.has("automatic") && !stated(AUTOMATIC)) problems.push("mode_unsupported");
+  if (MANUAL.test(clause) && !modes.has("manual") && !stated(MANUAL)) problems.push("mode_unsupported");
   if (API.test(clause) && !subjects.some(({ method, module }) => method === "api" || module === "developer-api")) problems.push("method_unsupported");
 
   // The object and the action of an integration: companies are not contacts, sending is not syncing.
@@ -195,10 +202,13 @@ export function fragmentProblems(text, bases, pair) {
   // Customer stories keep their kind and direction.
   if (SWITCH.test(text) || CHOICE.test(text)) {
     const kinds = new Set(bases.events.map(({ kind }) => kind));
-    if (SWITCH.test(text) && !kinds.has("switched")) problems.push("story_kind");
-    if (CHOICE.test(text) && !kinds.has("chose") && !kinds.has("switched") && !kinds.has("evaluated")) problems.push("story_kind");
     const nameOf = (productId) => (productId === pair.sellerProductId ? pair.names.seller : productId === pair.competitorProductId ? pair.names.competitor : null);
     const inPair = (name) => mentions(name, pair.names.seller) || mentions(name, pair.names.competitor);
+    // A result "after the switch" may repeat its fact; who moved where always needs the story itself.
+    const directed = directionsIn(text).some(({ from, to }) => (from && inPair(from)) || (to && inPair(to)));
+    const retold = !kinds.size && !directed && bases.facts.some((fact) => fact.predicate?.startsWith("case.") && factSays(fact, SWITCH));
+    if (SWITCH.test(text) && !kinds.has("switched") && !retold) problems.push("story_kind");
+    if (CHOICE.test(text) && !kinds.has("chose") && !kinds.has("switched") && !kinds.has("evaluated")) problems.push("story_kind");
     for (const event of bases.events.filter(({ kind }) => kind === "switched")) {
       const from = nameOf(event.participants.find(({ role }) => role === "from")?.productId);
       const to = nameOf(event.participants.find(({ role }) => role === "to")?.productId);

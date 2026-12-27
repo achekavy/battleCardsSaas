@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { factsOf } from "../src/pair/conditions.mjs";
 import { parseVolume, planSideCost } from "../src/pair/pricing.mjs";
+import { fragmentProblems } from "../src/verify/applicability.mjs";
 import { addressKey, verifyEvidence } from "../src/verify/evidence.mjs";
 import { fixtureSnapshot, loadPairFixtures } from "./helpers/pair.mjs";
 
@@ -193,6 +194,26 @@ test("stories keep direction in other wordings, need their evidence and never na
   const leak = verdictOf(adacta, "Adacta chose Snitcher over Lead Forensics", story);
   assert.deepEqual([leak.verdict, leak.note], ["foreign", "foreign_name"]);
   assert.equal(verdictOf(adacta, "Adacta considered Leadfeeder among other options and chose Snitcher", story).verdict, "supported");
+});
+
+test("words the accepted fact itself uses are not a contradiction", () => {
+  const pair = { names: { seller: "Snitcher", competitor: "Leadfeeder" }, sellerProductId: "a", competitorProductId: "b", plans: new Set(["Starter", "Scale"]) };
+  const problems = (text, fact) => fragmentProblems(text, { facts: [{ productId: "a", subject: {}, conditions: {}, ...fact }], calculations: [], events: [] }, pair);
+  const exported = { predicate: "feature.action", subject: { capability: "data-export", action: "export" }, value: { type: "availability", state: "conditional", condition: "LinkedIn Ads audience export; manual on Starter" } };
+  assert.deepEqual(problems("You can export company audiences. On Starter, the export is manual.", exported), []);
+  assert.deepEqual(problems("On Starter, the export is automatic.", exported), ["mode_unsupported"]);
+  assert.ok(problems("On Scale, the export is manual.", exported).includes("plan_unsupported"));
+  assert.deepEqual(problems("The export is automatic.", { ...exported, value: { type: "text", text: "Export is not automatic" } }), ["mode_unsupported"]);
+  assert.deepEqual(problems("The export is manual.", { ...exported, subject: { ...exported.subject, mode: "automatic" } }), ["mode_unsupported"], "an explicit mode wins over wording");
+
+  const price = { predicate: "plan.price", subject: { plan: "Starter" }, conditions: { volume: "[0,1200]", currency: "USD" }, value: { type: "money", amount: 49, currency: "USD", period: "month", unit: "account" } };
+  assert.deepEqual(problems("Starter costs $49 per month for up to 1,200 identified companies.", price), []);
+  assert.deepEqual(problems("Starter costs $49 per month for up to 120 identified companies.", price), ["number_unsupported"]);
+
+  const outcome = { predicate: "case.outcome", value: { type: "text", text: "Identified twice as many visitors after the switch" } };
+  assert.deepEqual(problems("Waylay identified twice as many visitors after the switch.", outcome), []);
+  assert.ok(problems("Waylay switched from Snitcher to Leadfeeder.", outcome).includes("story_kind"), "a direction needs the story itself");
+  assert.ok(problems("Waylay identified more after the switch.", { ...outcome, value: { type: "text", text: "Identified twice as many visitors" } }).includes("story_kind"));
 });
 
 test("a version applies by its interval on the release day, not by today's status", () => {

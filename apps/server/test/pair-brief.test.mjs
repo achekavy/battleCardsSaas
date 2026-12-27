@@ -52,7 +52,8 @@ test("the brief is built from the seller snapshot alone", async () => {
   assert.deepEqual(input.product, { name: "Snitcher", vendor: "Snitcher B.V." });
   // No competitor, market, lead task or workspace data in the request.
   const text = JSON.stringify(input);
-  for (const forbidden of ["Lead Forensics\":", "prod-leadfeeder", "W_A", "leadTask", "market", "competitor"]) assert.ok(!text.includes(forbidden), forbidden);
+  for (const forbidden of ["Lead Forensics", "Leadfeeder", "prod-leadfeeder", "W_A", "leadTask", "market", "competitor"]) assert.ok(!text.includes(forbidden), forbidden);
+  assert.deepEqual(input.events.find(({ customer }) => customer === "Waylay").participants, [{ name: "another product", role: "from" }, { name: "Snitcher", role: "to" }]);
   assert.ok(input.rows.every(({ section }) => section >= 1 && section <= 8), "the model is never asked for section 9");
   assert.equal(input.rows.flatMap(({ supports }) => supports).length, snapshot.sections.slice(0, 8).flatMap(({ facts }) => facts).length);
   assert.ok(!input.sections.includes(9));

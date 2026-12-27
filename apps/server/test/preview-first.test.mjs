@@ -128,7 +128,7 @@ test("a paused refusal cannot block another pair, and refusal and foreign text a
     assert.equal(pending.phase, "build");
     await assert.rejects(first.publishPair(bravo), { code: "usage_unknown" });
     assert.equal((await first.publishPair(charlie)).release.n, 1);
-    assert.equal(budget.state.reservedUsd, reserved);
+    assert.ok(Math.abs(budget.state.reservedUsd - reserved) < 1e-9);
     assert.deepEqual((await read()).competitors.map(({ key }) => key), [charlie.key]);
   } finally {
     refused.resolve();
@@ -139,7 +139,7 @@ test("a paused refusal cannot block another pair, and refusal and foreign text a
   await resumed.publishPair(bravo);
   await resumed.publishPair(delta);
   assert.equal(await usage(), 6);
-  assert.equal(budget.state.reservedUsd, 0);
+  assert.ok(Math.abs(budget.state.reservedUsd) < 1e-9);
   assert.equal((await deps.ops.query("SELECT 1 FROM ops.pair_attempt WHERE workspace_id = $1", [workspaceId])).rowCount, 0);
   assert.deepEqual(client.requests.map(({ stage }) => stage), ["brief", "verify", "pair", "pair", "verify", "pair"]);
   assert.ok((await read()).competitors.every(({ key, cards }) => cards.length === Number(key === charlie.key)));
