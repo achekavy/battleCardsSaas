@@ -17,11 +17,13 @@ const reasonsByCode = new Map([
   ["unsafe_address", "The address could not be verified as a public website."],
   ["product_not_identified", "We could not identify a product from the public website."],
   ["identify_failed", "We could not finish checking which product this is."],
+  ["seller_closed", "The seller's product is confirmed closed."],
   ["seller_unavailable", "The seller's product or its public address is no longer confirmed."],
   ["no_candidates", "Public evidence did not confirm enough suitable alternatives."],
   ["deadline", "The research time limit was reached."],
   ["budget_spent", "The available research allowance was used."],
   ["failed", "Some checks could not be completed."],
+  ["incomplete", "Some evidence or comparison topics could not be checked."],
 ]);
 
 function publicUrl(value) {
@@ -37,14 +39,7 @@ function publicUrl(value) {
 }
 
 async function readProduct(client, productId, at) {
-  if (!productId) return null;
-  let canonicalId;
-  try {
-    canonicalId = await canonicalProduct(client, productId, at.slice(0, 10));
-  } catch (error) {
-    if (!["product_closed", "product_unavailable"].includes(error.code)) throw error;
-    return null;
-  }
+  const canonicalId = await canonicalProduct(client, productId, at.slice(0, 10));
   const { rows } = await client.query(`
     SELECT p.name, d.url FROM kb.product p JOIN kb.product_domain d ON d.product_id = p.id
     WHERE p.id = $1 AND d.valid_from <= $2 AND (d.valid_to IS NULL OR d.valid_to > $2)
@@ -290,9 +285,14 @@ export function readPreviewStatus(pool, access, { now = null, open = false, onId
         : { ...empty, state: "failed", reasons: [reasonsByCode.get("identify_failed")] });
     }
 
-    const seller = await readProduct(client, run.productId, at);
+    let sellerFailure = "seller_unavailable";
+    const seller = run.productId && await readProduct(client, run.productId, at).catch((error) => {
+      if (error.code === "product_closed") sellerFailure = "seller_closed";
+      else if (error.code !== "product_unavailable") throw error;
+      return null;
+    });
     if (!seller) {
-      const reasons = run.productId ? [reasonsByCode.get("seller_unavailable")] : statusReasons(run, "failed");
+      const reasons = run.productId ? [reasonsByCode.get(sellerFailure)] : statusReasons(run, "failed");
       return validatePreviewStatus({ ...empty, state: "failed", reasons });
     }
     const selection = (await readSelection(client, workspaceId, at)).filter((row) => row.product_id !== seller.id);
@@ -321,13 +321,20 @@ export function readPreviewStatus(pool, access, { now = null, open = false, onId
 
     if (stopped && state === "partial") onIdle?.();
     const computed = computeTimings({
-      receivedAt: run.receivedAt.toISOString(), releases: history, completedAt: run.outcome?.completedAt,
+      receivedAt: run.receivedAt.toISOString(), releases: history, completedAt: run.outcome?.completedAt, waits: run.timings.waits,
     });
     const timings = statusTimings({ ...computed, firstCard: run.timings.firstCard ?? computed.firstCard,
       threeCompetitors: run.timings.threeCompetitors ?? computed.threeCompetitors });
+    const reasons = statusReasons(run, state, followUp, ready, competitors);
+    if (ready === 0 && computed.comparable && checkedAt - run.receivedAt >= TARGET_MS) {
+      if (products.every(({ hypothesis }) => hypothesis) && !reasons.includes(reasonsByCode.get("no_candidates"))) {
+        reasons.unshift(reasonsByCode.get("no_candidates"));
+      }
+      if (!stopped) reasons.push("No verified comparison is available yet. Research is still in progress after the 120-second target.");
+    }
     return validatePreviewStatus({
       previewId, state, product: { name: seller.name, url: seller.url }, competitors, reserve,
-      reasons: [...statusReasons(run, state, followUp, ready, competitors), ...nightReason], timings,
+      reasons: [...reasons, ...nightReason], timings,
     });
   });
 }

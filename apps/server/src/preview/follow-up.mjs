@@ -8,7 +8,7 @@ import { readProfileSnapshot } from "../profile/snapshot.mjs";
 import { readReleaseRow, releaseMaterials } from "../release/read.mjs";
 import { budgetFor, checkLimits } from "./budgets.mjs";
 import { salesContext, saveSalesContext } from "./context.mjs";
-import { markComplete, recordAttempt } from "./outcome.mjs";
+import { checklistComplete, markComplete, recordAttempt } from "./outcome.mjs";
 import { planContinuation } from "./plan.mjs";
 import { readPreviewRun } from "./store.mjs";
 
@@ -99,17 +99,10 @@ function planResearch(products, continuations, fastJobs, now, limits, previous) 
       plan.push({ mode: "research", productId, questionIds, budget, priority: "background" });
     }
   }
-  const research = plan.flatMap((task) => {
-    // The shared queue indexes its work and request keys as text. Reserve
-    // headroom for their JSON framing and keep unasked questions in coverage.
-    const questionIds = [];
-    for (const id of task.questionIds) {
-      if (Buffer.byteLength(JSON.stringify([task.productId, ...questionIds, id])) > 2000) break;
-      questionIds.push(id);
-    }
+  const research = plan.map((task) => {
     const deadline = previous ? new Date(Math.min(Date.parse(previous.deadline), Date.parse(task.budget.deadline))).toISOString()
       : task.budget.deadline;
-    return questionIds.length ? [{ ...task, budget: { ...task.budget, deadline }, questionIds, taskId: task.taskId ?? randomUUID() }] : [];
+    return { ...task, budget: { ...task.budget, deadline }, taskId: task.taskId ?? randomUUID() };
   });
   return { research: [...(previous?.research ?? []), ...research], continuedScopes: [...continuedScopes] };
 }
@@ -288,7 +281,8 @@ export async function advancePreviewFollowUp(deps, { workspaceId, step, stillOwn
         // The fast run or a pair question may have covered this in the meantime.
         const { rows } = await kb.query(`
           SELECT q.id FROM kb.question q JOIN kb.product p ON p.id = q.product_id
-          WHERE q.product_id = $1 AND q.id = ANY($2) AND q.status = 'open' AND p.status = 'active'
+          WHERE q.product_id = $1 AND q.id = ANY($2) AND q.status = 'open'
+            AND cardinality(q.checked) = 0 AND p.status = 'active'
           ORDER BY q.id
         `, [task.productId, task.questionIds.filter((id) => !linked.includes(id))]);
         if (rows.length) {
@@ -322,6 +316,7 @@ export async function advancePreviewFollowUp(deps, { workspaceId, step, stillOwn
       if (missedDeadline || expansions.includes("deadline") || errors.includes("deadline_exceeded") || watchedJobs.some(pending)) reason = "deadline";
       else if (expansions.includes("budget_spent") || errors.some((code) => stopsForBudget.has(code))) reason = "budget_spent";
       else if (expansions.includes("failed") || watchedJobs.some((job) => job.status === "failed") || errors.length) reason = "failed";
+      else if (!checklistComplete(remaining)) reason = "incomplete";
       const attempt = Math.max(0, ...(run.outcome.attempts ?? []).map(({ attempt }) => attempt)) + 1;
       const { attempts, completedAt } = markComplete(recordAttempt(run.outcome, {
         attempt, startedAt: current.startedAt, finishedAt, reason,

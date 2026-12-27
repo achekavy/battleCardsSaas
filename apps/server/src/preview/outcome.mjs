@@ -1,7 +1,7 @@
 // Attempt outcomes and work counters of one preview («Измерение», «Углубление и повторы»).
 import { productsWithCards, TARGET_MS } from "./timings.mjs";
 
-const STOP_REASONS = new Set(["done", "budget_spent", "deadline", "no_candidates", "unidentified", "failed", "waiting_choice", "deferred"]);
+const STOP_REASONS = new Set(["done", "incomplete", "budget_spent", "deadline", "no_candidates", "unidentified", "failed", "waiting_choice", "deferred"]);
 
 /** Adds one finished attempt; repeating the same attempt number changes nothing. */
 export function recordAttempt(outcome, { attempt, startedAt, finishedAt, reason }) {

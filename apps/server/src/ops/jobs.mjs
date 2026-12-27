@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { validateResearchTask } from "../contracts/validate.mjs";
 import { withTransaction } from "../db/pool.mjs";
 
@@ -36,11 +37,17 @@ export async function enqueueJob(pool, task, { reason, now = new Date(), runAfte
   validateResearchTask(task);
   if (!reasons.has(reason)) throw new TypeError("Unknown research reason");
   if (task.mode === "discover") throw new Error("Discover is not available");
-  const key = workKey(task);
+  const scope = workKey(task);
+  // Exact question lists can exceed the B-tree index entry size. Keep the
+  // entire scope in the payload and use a compact key for large entries.
+  const key = Buffer.byteLength(scope) > 2000
+    ? `research:${createHash("sha256").update(scope).digest("hex")}`
+    : scope;
+  const keys = key === scope ? [key] : [key, scope];
   const at = instant(now);
   const inTransaction = typeof pool.release === "function" ? (work) => work(pool) : (work) => withTransaction(pool, work);
   return inTransaction(async (client) => {
-    const locks = [`request:${task.taskId}`, `work:${key}`].sort();
+    const locks = [`request:${task.taskId}`, `work:${scope}`].sort();
     for (const lock of locks) {
       await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 271))", [lock]);
     }
@@ -52,12 +59,12 @@ export async function enqueueJob(pool, task, { reason, now = new Date(), runAfte
 
     await client.query(
       `UPDATE ops.job SET status = 'failed', finished_at = $2, error = 'deadline_exceeded'
-       WHERE work_key = $1 AND status = 'queued' AND deadline <= $2`,
-      [key, at],
+       WHERE work_key = ANY($1) AND status = 'queued' AND deadline <= $2`,
+      [keys, at],
     );
     const { rows: [active] } = await client.query(
-      "SELECT id FROM ops.job WHERE work_key = $1 AND status IN ('queued', 'running') FOR UPDATE",
-      [key],
+      "SELECT id FROM ops.job WHERE work_key = ANY($1) AND status IN ('queued', 'running') FOR UPDATE",
+      [keys],
     );
     if (active) {
       const { rows: [job] } = await client.query(

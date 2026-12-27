@@ -3,6 +3,7 @@ import { withTransaction } from "../db/pool.mjs";
 import { withWorkspace } from "../db/workspace.mjs";
 import { enqueueJob, getJob, renewClaim } from "../ops/jobs.mjs";
 import { previewJobKey } from "../ops/preview-jobs.mjs";
+import { canonicalProduct } from "../pair/request.mjs";
 import { competitorKey } from "../pair/situations.mjs";
 import { readProfileSnapshot } from "../profile/snapshot.mjs";
 import { readReleaseRow } from "../release/read.mjs";
@@ -36,17 +37,6 @@ async function liveRun(client, step, { lock = false, renew = null } = {}) {
   if (!live.rowCount) return null;
   run ??= await readPreviewRun(client);
   return run?.step === step && run.productId ? run : null;
-}
-
-async function canonicalSeller(db, productId) {
-  const { rows: [seller] } = await db.query(`
-    WITH RECURSIVE chain AS (
-      SELECT id, status, merged_into_id FROM kb.product WHERE id = $1
-      UNION
-      SELECT p.id, p.status, p.merged_into_id FROM kb.product p JOIN chain c ON p.id = c.merged_into_id
-    ) SELECT id FROM chain WHERE status = 'active'
-  `, [productId]);
-  return seller?.id;
 }
 
 async function publicInputs(ws, sellerId, candidates, asOf) {
@@ -190,15 +180,17 @@ async function saveCompetitors(client, workspaceId, rank, seller, snapshots, fit
 async function publicWork(ops, plan, { reserveRequest, rememberJob, canWork, now }) {
   const waiting = [];
   for (const { task, work, kind } of plan) {
-    const taskId = await reserveRequest(JSON.stringify([work, task.questionIds ?? []]), { kind, task });
-    if (!taskId) return null;
-    let job = await getJob(ops, taskId);
-    if (!job) {
-      if (!await canWork()) return null;
-      job = await enqueueJob(ops, { taskId, ...task }, { reason: "preview", now });
+    const requests = await reserveRequest(work, { kind, task });
+    if (!requests) return null;
+    for (const { taskId, task: reserved } of requests) {
+      let job = await getJob(ops, taskId);
+      if (!job) {
+        if (!await canWork()) return null;
+        job = await enqueueJob(ops, { taskId, ...reserved }, { reason: "preview", now });
+      }
+      if (!await rememberJob(taskId, job.id)) return null;
+      if (pending(job)) waiting.push(job.id);
     }
-    if (!await rememberJob(taskId, job.id)) return null;
-    if (pending(job)) waiting.push(job.id);
   }
   return [...new Set(waiting)];
 }
@@ -246,19 +238,23 @@ export async function selectPreview({ ws, ops }, { workspaceId, step, now, still
       return write(client, current);
     });
   };
-  const sellerId = await canonicalSeller(ws, run.productId);
-  if (!sellerId) {
+  const asOf = now.toISOString().slice(0, 10);
+  let sellerId;
+  try {
+    sellerId = await canonicalProduct(ws, run.productId, asOf);
+  } catch (error) {
+    if (!["product_closed", "product_unavailable"].includes(error.code)) throw error;
+    const reason = error.code === "product_closed" ? "seller_closed" : "seller_unavailable";
     return save(async (client) => {
       await client.query(`
         UPDATE ws.competitor SET status = 'removed' WHERE workspace_id = ws.current_workspace_id() AND status = 'active'
       `);
       await recordSelection(client, workspaceId);
       return { pairs: [], reserve: [], decision: {
-        changes: { state: "partial", stage: "selection_complete", reasons: ["seller_unavailable"], awaitingJobIds: [] }, actions: [],
+        changes: { state: "failed", stage: "selection_complete", reasons: [reason], awaitingJobIds: [] }, actions: [],
       } };
     });
   }
-  const asOf = now.toISOString().slice(0, 10);
   const { candidates, events, objections, needAlternatives } = await readPublicCandidates(ws, sellerId);
   const { seller, snapshots, openQuestions } = await publicInputs(ws, sellerId, candidates, asOf);
   const context = salesContext(seller);
@@ -321,17 +317,35 @@ export async function selectPreview({ ws, ops }, { workspaceId, step, now, still
   };
   // Persist the random request ID before enqueueing, so retrying after a crash
   // finds the same public work without a public ID derived from the preview.
-  const reserveRequest = (scope, original) => save(async (client, current) => {
-    const known = current.outcome?.selectionResearchIds?.[scope];
-    if (known) return known;
+  const reserveRequest = (work, original) => save(async (client, current) => {
+    const ids = current.outcome?.selectionResearchIds ?? {};
+    const prefix = JSON.stringify([work]).slice(0, -1) + ",";
+    const requests = Object.entries(ids).filter(([key]) => key.startsWith(prefix))
+      .map(([key, taskId]) => {
+        const [, questionIds] = JSON.parse(key);
+        const task = current.outcome.fastResearch?.[taskId]?.task ?? {
+          ...original.task, ...(original.task.questionIds && { questionIds }),
+        };
+        return { taskId, task };
+      });
+    const { task } = original;
+    let newTask = task;
+    if (requests.length) {
+      if (!task.questionIds) return requests;
+      const covered = new Set(requests.flatMap(({ task }) => task.questionIds ?? []));
+      const questionIds = task.questionIds.filter((id) => !covered.has(id));
+      if (!questionIds.length) return requests;
+      newTask = { ...task, questionIds };
+    }
+    const scope = JSON.stringify([work, newTask.questionIds ?? []]);
     const id = randomUUID();
     await client.query(`
       UPDATE ws.preview_run SET outcome = coalesce(outcome, '{}') || jsonb_build_object(
         'selectionResearchIds', coalesce(outcome->'selectionResearchIds', '{}') || jsonb_build_object($1::text, $2::text),
         'fastResearch', coalesce(outcome->'fastResearch', '{}') || jsonb_build_object($2::text, $3::jsonb)
       ) WHERE workspace_id = ws.current_workspace_id()
-    `, [scope, id, JSON.stringify(original)]);
-    return id;
+    `, [scope, id, JSON.stringify({ ...original, task: newTask })]);
+    return [...requests, { taskId: id, task: newTask }];
   });
   const rememberJob = (requestId, jobId) => save((client) => client.query(`
     UPDATE ws.preview_run SET outcome = jsonb_set(outcome, ARRAY['fastResearch', $1, 'jobId'], to_jsonb($2::text))

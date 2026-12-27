@@ -203,6 +203,7 @@ function searchHandler(deps, config, claim, clock) {
         if (prepared.code === "budget_exceeded") stopReason = "budget_spent";
       }
       if (!await stillOwned()) return { changes: {}, actions: [] };
+      if (selection?.decision.changes.state === "failed") return selection.decision;
 
       if (prepared && !(prepared instanceof Error)) {
         const outcomes = await Promise.allSettled((selection?.pairs ?? []).map((pair) => prepared.publishPair(pair)));

@@ -63,13 +63,13 @@ test("a worker can expand and queue a concrete remainder after the visitor leave
   assert.equal((await first.run()).state, "waiting");
   const jobs = await researchRows(deps);
   assert.deepEqual(new Set(jobs.map(({ payload }) => payload.productId)), new Set([productIds.alpha, pair.productId, reserve]));
-  for (const { payload, workspace_id: scope } of jobs) {
+  for (const { payload, idempotency_key: key, workspace_id: scope } of jobs) {
     assert.equal(scope, null);
     assert.equal(payload.priority, "background");
     assert.equal(payload.mode, "research");
     assert.equal(payload.sections, undefined);
     assert.ok(payload.questionIds.length);
-    assert.ok(Buffer.byteLength(JSON.stringify([payload.productId, ...payload.questionIds])) <= 2000);
+    assert.ok(Buffer.byteLength(key) < 2700);
     assert.match(payload.taskId, /^[0-9a-f-]{36}$/u);
     assert.ok(!JSON.stringify(payload).includes(first.workspaceId));
     assert.ok(!JSON.stringify(payload).includes(first.previewId));
@@ -109,7 +109,7 @@ test("a worker can expand and queue a concrete remainder after the visitor leave
   const reserveQuestions = new Set(jobs.find(({ payload }) => payload.productId === reserve).payload.questionIds);
   const reserveLeft = outcome.followUp.remaining.products.find(({ productId }) => productId === reserve);
   assert.ok(reserveLeft.gaps.some(({ section, questionId, kind }) => section < 9
-    && kind === "unchecked" && !reserveQuestions.has(questionId)));
+    && kind === "unchecked" && reserveQuestions.has(questionId)));
   assert.equal(outcome.completedAt, undefined);
 });
 
@@ -122,6 +122,26 @@ test("without a first card, the fast deadline gates background work", async (t) 
   assert.equal((await run.run({ now: later })).state, "waiting");
   assert.equal(run.calls.filter(({ stage }) => stage === "pair").length, 1);
   assert.ok((await researchRows(deps)).length > 0);
+});
+
+test("a finished collector with unchecked questions leaves an incomplete attempt without a retry", async (t) => {
+  const { deps, preview } = await world(t);
+  const visit = await preview();
+  assert.equal((await visit.run()).state, "waiting");
+  const jobs = await researchRows(deps);
+  assert.ok(jobs.length > 0);
+  for (const job of jobs) {
+    const claim = await claimJob(deps.ops, { now: datedNow(), jobId: job.id });
+    assert.ok(await finishJob(deps.ops, claim, {
+      status: "done", result: { remainingBudget: job.payload.budget }, now: datedNow(),
+    }));
+  }
+  assert.deepEqual(await visit.run(), { state: "finished", reason: "incomplete" });
+  assert.deepEqual(await visit.run(), { state: "finished", reason: "incomplete" });
+  const { rows: [{ outcome }] } = await visit.inside((client) => client.query("SELECT outcome FROM ws.preview_run"));
+  assert.equal(outcome.completedAt, undefined);
+  assert.ok(outcome.followUp.remaining.products.some(({ unchecked }) => unchecked > 0));
+  assert.deepEqual((await researchRows(deps)).map(({ id }) => id), jobs.map(({ id }) => id));
 });
 
 test("a follow-up waiting on the root cannot write or call after expiry", async (t) => {

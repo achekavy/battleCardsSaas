@@ -76,16 +76,20 @@ export async function startTransferRehearsal(t) {
       pools: target,
       async capture() {
         await pg("pg_dump", [...scope, "--format=custom", "--file=" + archive], source.migration);
-        await pg("pg_restore", ["--exit-on-error", "--file=" + restoreSql, archive]);
       },
       async restore({ fail = false } = {}) {
         await assertEmptySchemas(target.migration);
+        if (!fail) {
+          await pg("pg_restore", ["--exit-on-error", "--single-transaction", archive], target.migration);
+          return;
+        }
         // In failure mode, confirm data was visible inside the restore transaction
         // before failing a subsequent copy. psql must roll back even the DDL.
-        const steps = fail ? [
+        await pg("pg_restore", ["--exit-on-error", "--file=" + restoreSql, archive]);
+        const steps = [
           "-c", "SELECT 'copied_releases=' || count(*) FROM ws.release HAVING count(*) > 0",
           "-c", "COPY ws.release FROM '/dev/null/rehearsal-copy-failure'",
-        ] : [];
+        ];
         await pg("psql", ["-X", "-Atq", "-v", "ON_ERROR_STOP=1", "--single-transaction", "-f", restoreSql, ...steps], target.migration);
       },
       async compareDefinitions() {

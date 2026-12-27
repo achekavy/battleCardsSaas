@@ -224,7 +224,33 @@ test("cold preview receives exact competitor links through Messages and intake",
   const searching = await b.work(a.preview, "search");
   const [discovery] = await b.jobs("id = ANY($1) AND payload->'sections' = '[1,8]'::jsonb", [searching.awaitingJobIds]);
   assert.ok(discovery);
-  await b.receive(discovery, linkedComparisons);
+  const [eventRival] = coldCompetitors;
+  const caseQuote = `Alder evaluated Snitcher and ${eventRival.name} (${eventRival.url}) before making a choice.`;
+  pageFixtures["cold-case"] = { url: "https://snitcher.example.com/platform/alder", text: caseQuote };
+  const { intake } = await b.receive(discovery, {
+    ...linkedComparisons,
+    pages: [...linkedComparisons.pages, "cold-case"],
+    evidence: [...linkedComparisons.evidence, {
+      key: "cold-case", page: "cold-case", quote: caseQuote, authorType: "vendor", materialType: "case_study",
+    }],
+    events: [{
+      key: "alder-evaluated", customer: { name: "Alder" }, kind: "evaluated", confirmation: "vendor_case",
+      participants: [{ name: "Snitcher", role: "considered" },
+        { name: eventRival.name, domain: eventRival.url, role: "considered" }],
+      evidenceKeys: ["cold-case"],
+    }],
+  });
+  assert.deepEqual(intake.rejected, []);
+  const { rows: eventSides } = await kb.query(`
+    SELECT ep.name, ep.product_id, m.domain, e.quote
+    FROM kb.event_participant ep JOIN kb.mention m ON m.id = ep.mention_id
+    JOIN kb.event_evidence ee ON ee.event_id = ep.event_id
+    JOIN kb.evidence e ON e.id = ee.evidence_id
+    WHERE ep.name = $1
+  `, [eventRival.name]);
+  assert.deepEqual(eventSides, [{
+    name: eventRival.name, product_id: null, domain: new URL(eventRival.url).hostname, quote: caseQuote,
+  }]);
 
   const { rows: stored } = await kb.query(`
     SELECT m.name, m.domain, m.resolved_product_id AS "productId", s.url AS source, e.quote
@@ -240,8 +266,8 @@ test("cold preview receives exact competitor links through Messages and intake",
   }
   const discoveryResult = await readPublicCandidates(ws, a.id);
   assert.equal(discoveryResult.needAlternatives, true);
-  assert.deepEqual(discoveryResult.candidates.map(({ name }) => name).sort(), coldCompetitors.map(({ name }) => name).sort());
-  assert.ok(discoveryResult.candidates.every(({ url, productId, evidenceIds }) => !url && !productId && evidenceIds.length === 1));
+  assert.deepEqual([...new Set(discoveryResult.candidates.map(({ name }) => name))].sort(), coldCompetitors.map(({ name }) => name).sort());
+  assert.ok(discoveryResult.candidates.every(({ url, productId, evidenceIds }) => !url && !productId && evidenceIds.length > 0));
   await b.work(a.preview, "search");
   for (const job of await b.jobs("kind = 'research' AND status = 'queued'")) await b.receive(job, {});
   b.advanceTo(+(await readRun(ws, a.preview.id)).receivedAt + 120_001);
@@ -252,6 +278,12 @@ test("cold preview receives exact competitor links through Messages and intake",
       await b.receive(job, {});
     }
   }
+  // The worker and client clocks above are virtual. Move the stored POST
+  // timestamp for this fixture so the HTTP route crosses the real DB cutoff.
+  assert.deepEqual((await b.http.poll(a.preview)).body.reasons, []);
+  await withWorkspace(ws, a.preview.id, (db) => db.query(
+    "UPDATE ws.preview_run SET received_at = clock_timestamp() - interval '120 seconds'",
+  ));
   const { body, elapsedMs } = await b.http.poll(a.preview);
   assert.ok(elapsedMs > expected.firstResult.deadlineMs);
   assert.deepEqual(body.product, expected.products.A);
@@ -259,7 +291,10 @@ test("cold preview receives exact competitor links through Messages and intake",
   assert.equal(body.state, "searching");
   assert.deepEqual(readyProducts(body), []);
   assert.equal(body.timings.threeCompetitorsMs, undefined);
-  assert.deepEqual(body.reasons, []);
+  assert.deepEqual(body.reasons, [
+    "Public evidence did not confirm enough suitable alternatives.",
+    "No verified comparison is available yet. Research is still in progress after the 120-second target.",
+  ]);
   assert.deepEqual(body.reserve.map(({ name }) => name).sort(), coldCompetitors.map(({ name }) => name).sort());
   assert.ok(body.reserve.every(({ url, when }) => !url && when.startsWith("Hypothesis:")));
   assert.equal((await withWorkspace(ws, a.preview.id, (db) =>
@@ -462,9 +497,12 @@ test("HTTP preserves exact product choice and distinguishes DNS from ambiguous p
   b.config.lookup = lookup;
   const closed = await b.visit("closed");
   await b.research(closed.id, batches["close-product"]);
+  const stopped = await b.work(closed.preview, "search");
+  assert.deepEqual(stopped.reasons, ["seller_closed"]);
+  assert.deepEqual(stopped.actions, []);
   const result = await b.http.poll(closed.preview);
   assert.equal(result.body.state, "failed");
-  assert.deepEqual(result.body.reasons, ["The seller's product or its public address is no longer confirmed."]);
+  assert.deepEqual(result.body.reasons, ["The seller's product is confirmed closed."]);
   assert.deepEqual(readyProducts(result.body), []);
 });
 
@@ -920,9 +958,28 @@ test("the preview worker completes only a fully checked profile and pair checkli
       assert.ok(initialScopes.some(({ productId }) => productId === ids.F), "reserve receives background research");
 
       const attempted = new Set();
+      const questionsByProduct = new Map();
+      const longScope = (await b.jobs("kind = 'research' AND status = 'queued'"))
+        .find(({ work_key }) => work_key.startsWith("research:"));
+      if (!existingResearch) {
+        assert.ok(longScope);
+        const repeatId = randomUUID();
+        const repeated = await enqueueJob(b.deps.ops, {
+          ...longScope.payload, taskId: repeatId, questionIds: [...longScope.payload.questionIds].reverse(),
+        }, { reason: "preview", now: b.now() });
+        assert.equal(repeated.id, longScope.id);
+        assert.ok(repeated.request_ids.includes(repeatId));
+      }
       for (let iteration = 0; iteration < 8 && !checked.outcome.followUp.finishedAt; iteration++) {
         const queue = await b.jobs("kind = 'research' AND status = 'queued'");
         for (const job of queue) {
+          const { productId, questionIds, budget } = job.payload;
+          if (initialScopes.some(({ taskId }) => job.request_ids.includes(taskId))) {
+            assert.equal(budget.maxSearches, limits.work.background.maxSearches);
+            assert.equal(budget.maxFetches, limits.work.background.maxFetches);
+            assert.ok(!questionsByProduct.has(productId), "one background allowance per product");
+            questionsByProduct.set(productId, questionIds);
+          }
           const { intake } = await b.receive(job, gapsForCheckedQuestions);
           assert.deepEqual(intake.rejected, []);
           assert.ok(intake.accepted.gaps > 0);
@@ -957,24 +1014,18 @@ test("the preview worker completes only a fully checked profile and pair checkli
         unchecked: Object.fromEntries(Object.entries(ids).map(([key, id]) =>
           [key, products.find(({ productId }) => productId === id)?.unchecked])),
         completedAt, timings: body.timings, state: body.state }));
-      if (existingResearch) {
-        assert.ok(products.every(({ unchecked }) => unchecked === 0));
-        assert.equal(completedAt, followUp.finishedAt);
-        assert.ok(body.timings.completeMs >= body.timings.threeCompetitorsMs);
-      } else {
-        for (const { productId, unchecked, gaps } of products) {
-          assert.ok(unchecked > 0, "the full initial catalog exceeded the scheduled scopes");
-          const missed = gaps.filter(({ kind }) => kind === "unchecked");
-          assert.equal(missed.length, unchecked);
-          const [scope] = initialScopes.filter((task) => task.productId === productId);
-          assert.ok(scope);
-          const sizeWithOneMore = Buffer.byteLength(JSON.stringify([productId, ...scope.questionIds, missed[0].questionId]));
-          assert.ok(sizeWithOneMore > 2000, "the initial background scope hit the queue key limit");
-          assert.ok(missed.every(({ questionId }) => !scope.questionIds.includes(questionId)));
-        }
-        assert.deepEqual(followUp.research.map(({ taskId }) => taskId), initialScopes.map(({ taskId }) => taskId));
-        assert.equal(completedAt, undefined);
-        assert.equal(body.timings.completeMs, undefined);
+      assert.ok(products.every(({ unchecked }) => unchecked === 0));
+      assert.equal(completedAt, followUp.finishedAt);
+      assert.ok(body.timings.completeMs >= body.timings.threeCompetitorsMs);
+      assert.equal(questionsByProduct.size, Object.keys(ids).length);
+      if (!existingResearch) assert.ok([...questionsByProduct].some(([id, questions]) =>
+        Buffer.byteLength(JSON.stringify([id, ...questions])) > 2000));
+      for (const [productId, questionIds] of questionsByProduct) {
+        assert.equal(new Set(questionIds).size, questionIds.length);
+        const received = b.publicCalls.filter(({ questions }) =>
+          questions?.some(({ questionId }) => questionIds.includes(questionId)));
+        assert.equal(received.length, 1, `one public call for background scope of ${productId}`);
+        assert.deepEqual(received[0].questions.map(({ questionId }) => questionId).sort(), [...questionIds].sort());
       }
     });
   }

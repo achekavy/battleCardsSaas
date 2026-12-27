@@ -184,9 +184,10 @@ test("a stronger fifth candidate passes the incumbent in work order and rank cha
   const afterSkip = await select(late);
   assert.deepEqual(products(afterSkip), [ids.B, ids.C, ids.D, ids.E]);
   const { rows: followups } = await ops.query(`
-    SELECT id FROM ops.job WHERE kind = 'research' AND payload->'questionIds' @> '["f-action"]'::jsonb
+    SELECT id, payload FROM ops.job WHERE kind = 'research' AND payload->'questionIds' @> '["f-action"]'::jsonb
   `);
   assert.equal(followups.length, 1, "a skipped pair can still get its public gap researched");
+  assert.deepEqual(followups[0].payload.questionIds, ["f-action"]);
   assert.ok(afterSkip.decision.changes.awaitingJobIds.includes(followups[0].id));
   assert.deepEqual(products(await select(early)), [ids.F, ids.B, ids.C, ids.D]);
 });
@@ -276,6 +277,24 @@ test("search uses ordinary shared public research and a host-only mention stays 
   `, [ids.B])), { code: "42501" });
   await assert.rejects(ops.query("SELECT outcome FROM ws.preview_run"), { code: "42501" });
   await assert.rejects(kb.query("SELECT outcome FROM ws.preview_run"), { code: "42501" });
+});
+
+test("partial public progress does not schedule a second fast allowance for the same scope", async (t) => {
+  const { kb, ops, ids, now, preview, select } = await setup(t);
+  const space = await preview();
+  await select(space);
+  const { rows: [first] } = await ops.query(`
+    SELECT id, request_ids, payload FROM ops.job
+    WHERE kind = 'research' AND payload->>'productId' = $1 AND payload ? 'questionIds'
+  `, [ids.A]);
+  assert.ok(first.payload.questionIds.length > 1);
+  await kb.query("UPDATE kb.question SET last_attempt_at = $2 WHERE id = $1", [first.payload.questionIds[0], now]);
+
+  assert.ok((await select(space)).decision.changes.awaitingJobIds.includes(first.id));
+  assert.deepEqual((await ops.query(`
+    SELECT id, request_ids, payload FROM ops.job
+    WHERE kind = 'research' AND payload->>'productId' = $1 AND payload ? 'questionIds'
+  `, [ids.A])).rows, [first]);
 });
 
 async function waitForRootLock(owner) {
