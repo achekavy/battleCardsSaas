@@ -134,8 +134,19 @@ test("four workspaces, one price change: no mark, row or job crosses a border", 
   assert.deepEqual(jobs.map(({ workspace_id: id }) => id), ["V", "V2", "V2_TWIN", "V_TWIN", "W_A", "W_B"]);
   assert.ok(!JSON.stringify(jobs.map(({ payload }) => payload)).includes("lead-forensics"), "the pair without this price is not touched");
   for (const id of spaces) inputs[id].length = 0;
-  for (let index = 0; index < jobs.length; index += 1) {
-    const done = await processPairJob(deps, { makeCall: (id) => caller(id.replace("_TWIN", "")), now: later, questionBudget });
+  for (const { workspace_id: workspaceId } of jobs) {
+    const options = workspaceId.startsWith("V") ? {
+      preparePreviewCall(id) {
+        assert.ok(id.startsWith("V"));
+        return caller(id.replace("_TWIN", ""));
+      },
+    } : {
+      makeCall(id) {
+        assert.ok(id.startsWith("W_"));
+        return caller(id);
+      },
+    };
+    const done = await processPairJob(deps, { ...options, now: later, questionBudget });
     assert.equal(done.state, "done", done.code);
   }
   const outputs = {};

@@ -222,7 +222,7 @@ test("late proof uses the fact dispatcher once, and a dispute hides the old argu
   const dispatch = await dispatchChange(deps, change, { now: datedNow() });
   assert.equal(dispatch.jobs.length, 1);
   assert.deepEqual(await dispatchChange(deps, change, { now: datedNow() }), { repeated: true, jobs: [] });
-  const rebuilt = await processPairJob(deps, { call, now: datedNow });
+  const rebuilt = await processPairJob(deps, { preparePreviewCall: () => call, now: datedNow });
   assert.equal(rebuilt.state, "done", rebuilt.code);
   const latest = (await read()).competitors[0];
   assert.equal(latest.key, initial.key);
@@ -266,7 +266,7 @@ test("a public answer committed before the private question link still reaches t
   assert.equal(delivery.jobs.length, 1);
   const { rows } = await deps.ops.query("SELECT id FROM ops.job WHERE kind = 'rebuild'");
   assert.deepEqual(rows.map(({ id }) => id), delivery.jobs);
-  const rebuilt = await processPairJob(deps, { call, now: datedNow });
+  const rebuilt = await processPairJob(deps, { preparePreviewCall: () => call, now: datedNow });
   assert.equal(rebuilt.state, "done", rebuilt.code);
   const release = await readRelease(deps.ws, run.workspaceId, { now: datedNow() });
   assert.ok(release.competitors[0].cards.some(({ topic }) => topic === "integrations"), JSON.stringify({
@@ -286,7 +286,7 @@ test("a confirmed reserve keeps its accepted public facts but has no comparison 
   assert.ok(fact);
   await dispatchChange(deps, fact, { now: datedNow() });
   const reserveCall = () => assert.fail("Reserve must not start a pair call");
-  assert.equal((await processPairJob(deps, { call: reserveCall, now: datedNow })).state, "done");
+  assert.equal((await processPairJob(deps, { preparePreviewCall: () => reserveCall, now: datedNow })).state, "done");
   const second = await preview();
   await second.run();
   const snapshot = await profileSnapshot(deps.kb, reserve, "2026-12-23");

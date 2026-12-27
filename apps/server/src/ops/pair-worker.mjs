@@ -1,5 +1,4 @@
-import { withWorkspace } from "../db/workspace.mjs";
-import { withPreviewClaim } from "../materials/context.mjs";
+import { ComparisonError, withComparisonWorkspace, withPreviewClaim } from "../materials/context.mjs";
 import { runComparisons } from "../pair/run.mjs";
 import { finishJob, renewClaim } from "./jobs.mjs";
 import { claimRebuild, readRebuildJob, withRebuildLease } from "./rebuild.mjs";
@@ -16,35 +15,37 @@ function rebuildOf(job, key) {
 }
 
 export async function processPairJob(deps, { call, makeCall, preparePreviewCall, questionBudget, now = () => new Date(), leaseMs = 120_000 } = {}) {
-  const claim = await claimRebuild(deps.ops, { now: now(), leaseMs, previewRebuild: Boolean(preparePreviewCall) });
+  const preview = Boolean(preparePreviewCall);
+  const rebuildWorkspaceKind = preview ? "preview" : "company";
+  const claim = await claimRebuild(deps.ops, { now: now(), leaseMs, rebuildWorkspaceKind });
   if (!claim) return { state: "idle" };
   const job = readRebuildJob(claim);
-  const preview = Boolean(preparePreviewCall);
-  const competitors = await withWorkspace(deps.ws, job.workspaceId, async (client) => {
-    const { rows } = await client.query(`
-      SELECT c.key,c.product_id FROM ws.competitor c JOIN ws.comparison cmp
-        ON (c.workspace_id,c.id) = (cmp.workspace_id,cmp.competitor_id)
-      WHERE c.workspace_id = $1 AND c.kind = 'product' AND c.status = 'active' ORDER BY c.key
-    `, [job.workspaceId]);
-    const selected = new Set(job.reconsider.map(({ competitorKey }) => competitorKey));
-    const brief = job.targets.some(({ materialKey }) => materialKey === "brief");
-    for (const { materialKey } of job.targets) {
-      if (materialKey.startsWith("doc:")) selected.add(materialKey.slice(4));
-      else if (materialKey.includes(".")) selected.add(materialKey.split(".")[0]);
-    }
-    return rows.filter(({ key }) => brief || selected.has(key))
-      .map(({ key, product_id: productId }) => ({ competitor: { key, kind: "product", productId }, rebuild: rebuildOf(job, key) }));
-  });
+  const renew = () => renewClaim(deps.ops, claim, { now: now(), leaseMs });
+  const ownedWorkspace = (work) => withComparisonWorkspace(deps.ws, job.workspaceId, async (client, kind) => {
+    if (kind !== rebuildWorkspaceKind) throw new ComparisonError("workspace_unavailable");
+    if (!await renew()) throw new ComparisonError("rebuild_lease_lost");
+    return work(client);
+  }, { repeatableRead: false });
   try {
+    const competitors = await ownedWorkspace(async (client) => {
+      const { rows } = await client.query(`
+        SELECT c.key,c.product_id FROM ws.competitor c JOIN ws.comparison cmp
+          ON (c.workspace_id,c.id) = (cmp.workspace_id,cmp.competitor_id)
+        WHERE c.workspace_id = $1 AND c.kind = 'product' AND c.status = 'active' ORDER BY c.key
+      `, [job.workspaceId]);
+      const selected = new Set(job.reconsider.map(({ competitorKey }) => competitorKey));
+      const brief = job.targets.some(({ materialKey }) => materialKey === "brief");
+      for (const { materialKey } of job.targets) {
+        if (materialKey.startsWith("doc:")) selected.add(materialKey.slice(4));
+        else if (materialKey.includes(".")) selected.add(materialKey.split(".")[0]);
+      }
+      return rows.filter(({ key }) => brief || selected.has(key))
+        .map(({ key, product_id: productId }) => ({ competitor: { key, kind: "product", productId }, rebuild: rebuildOf(job, key) }));
+    });
     const stageCall = preview ? await preparePreviewCall(job.workspaceId, claim.id) : call ?? makeCall?.(job.workspaceId, claim.id);
-    const renew = () => renewClaim(deps.ops, claim, { now: now(), leaseMs });
     const run = () => runComparisons(deps, job.workspaceId, competitors, {
       operationKey: claim.id, call: stageCall, changeIds: job.changeIds, questionBudget, now,
-      beforeCall: async () => {
-        if (!await renew()) {
-          throw Object.assign(new Error("rebuild_lease_lost"), { code: "rebuild_lease_lost" });
-        }
-      },
+      beforeCall: () => ownedWorkspace(() => {}),
       ...(preview ? { rememberPreviewFailures: true } : { publish: (work) => withRebuildLease(deps.ops, claim, work, now) }),
     });
     let result = {};

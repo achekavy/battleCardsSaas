@@ -5,11 +5,11 @@ import { PublicQuestionError } from "../intake/questions.mjs";
 import { ComparisonError, withComparisonWorkspace } from "../materials/context.mjs";
 import { loadMaterialStage } from "../materials/versions.mjs";
 import { queuePublicQuestion } from "../ops/questions.mjs";
-import { enqueueRebuild } from "../ops/rebuild.mjs";
+import { enqueueRebuild, rebuildWorkspaceKind } from "../ops/rebuild.mjs";
 
 // A public change may already have been dispatched before this private gap
 // linked the question. Reconsider precisely this pair once for that answer.
-async function reconsiderAnsweredQuestion({ kb, ops }, workspaceId, gap, questionId, now) {
+async function reconsiderAnsweredQuestion({ ws, kb, ops }, workspaceId, gap, questionId, now) {
   const { rows: [change] } = await kb.query(`
     SELECT f.id FROM kb.question q
     JOIN kb.claim c ON c.product_id = q.product_id AND c.section = q.section
@@ -21,11 +21,13 @@ async function reconsiderAnsweredQuestion({ kb, ops }, workspaceId, gap, questio
     ORDER BY f.detected_at DESC, f.id LIMIT 1
   `, [questionId]);
   if (!change) return;
+  const workspaceKind = await rebuildWorkspaceKind(ws, workspaceId);
+  if (!workspaceKind) return;
   const requestKey = createHash("sha256").update(JSON.stringify([gap.gapId, questionId, change.id])).digest("hex");
   await withTransaction(ops, (client) => enqueueRebuild(client, {
     workspaceId, changeIds: [change.id], targets: [], unsafe: [],
     reconsider: [{ competitorKey: gap.competitorKey, topic: gap.topic, ...(gap.feature && { feature: gap.feature }) }],
-  }, { now, requestKey }));
+  }, { now, requestKey, workspaceKind }));
 }
 
 // Save the private intent first. If starting public work fails, the saved
@@ -95,7 +97,7 @@ export async function submitPairGaps({ ws, kb, ops }, workspaceId, stageKey, opt
         `, [workspaceId, questionId, gapId, question.key]);
         return true;
       }, { repeatableRead: false });
-      if (open) await reconsiderAnsweredQuestion({ kb, ops }, workspaceId, gap, questionId, now);
+      if (open) await reconsiderAnsweredQuestion({ ws, kb, ops }, workspaceId, gap, questionId, now);
       attached.push({ gapId, questionId });
     }
   }

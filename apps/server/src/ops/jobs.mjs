@@ -95,7 +95,7 @@ export async function getJob(pool, taskId) {
 const previewLifecycleJob = "(kind = 'preview_cleanup' OR (kind = 'preview' AND payload ->> 'action' = 'start'))";
 
 // `kinds` keeps research workers on research jobs; private preview work is claimed by its own worker.
-export async function claimJob(pool, { now = new Date(), leaseMs = defaultLeaseMs, jobId = null, kinds = ["research"], previewRebuild = false } = {}) {
+export async function claimJob(pool, { now = new Date(), leaseMs = defaultLeaseMs, jobId = null, kinds = ["research"], rebuildWorkspaceKind = null } = {}) {
   if (!Array.isArray(kinds) || kinds.length === 0) throw new TypeError("Job kinds are required");
   const at = instant(now);
   return withTransaction(pool, async (client) => {
@@ -122,17 +122,14 @@ export async function claimJob(pool, { now = new Date(), leaseMs = defaultLeaseM
                OR (status = 'running' AND lease_until <= $1)
                OR (status = 'failed' AND error = 'deadline_exceeded' AND ${previewLifecycleJob}))
           AND ($3::text IS NULL OR id = $3) AND kind = ANY($4::text[])
-          AND (NOT $5::boolean OR EXISTS (
-            SELECT 1 FROM ops.job cleanup WHERE cleanup.workspace_id = j.workspace_id
-              AND cleanup.kind = 'preview_cleanup' AND cleanup.status IN ('queued', 'running')
-          ))
+          AND (j.kind <> 'rebuild' OR j.rebuild_workspace_kind = $5::text)
         ORDER BY (priority = 'interactive') DESC, run_after, id
         FOR UPDATE SKIP LOCKED LIMIT 1
       )
       UPDATE ops.job AS j SET status = 'running', attempts = j.attempts + 1, lease_until = $2, finished_at = NULL,
         error = CASE WHEN j.status = 'failed' THEN NULL ELSE j.error END
       FROM candidate WHERE j.id = candidate.id RETURNING j.*`,
-      [at, futureLease(at, leaseMs), jobId, kinds, previewRebuild],
+      [at, futureLease(at, leaseMs), jobId, kinds, rebuildWorkspaceKind],
     );
     return job ?? null;
   });

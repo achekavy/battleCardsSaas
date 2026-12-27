@@ -7,8 +7,10 @@ import { createServer } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import test from "node:test";
+import { runPairCommand } from "../src/cli/pair.mjs";
 import { runPreviewCommand } from "../src/cli/preview.mjs";
 import { withWorkspace } from "../src/db/workspace.mjs";
+import { dispatchPending } from "../src/ops/dispatch.mjs";
 import { claimJob, enqueueJob, finishJob, getJob } from "../src/ops/jobs.mjs";
 import { enqueuePreviewJob } from "../src/ops/preview-jobs.mjs";
 import { previewTick } from "../src/ops/preview-tick.mjs";
@@ -16,6 +18,7 @@ import { previewModelBudget, processPreviewJob, previewFastWork, reconcilePrevie
 import { saveUsage } from "../src/ops/usage.mjs";
 import { processNextJob } from "../src/ops/worker.mjs";
 import { callModelStage, PairCallError } from "../src/pair/messages.mjs";
+import { prepareComparison } from "../src/pair/request.mjs";
 import { createPreview, decodeAccessToken, workspaceIdForSecret } from "../src/preview/access.mjs";
 import { advancePreviewFollowUp } from "../src/preview/follow-up.mjs";
 import { previewCoverage, readPreviewStatus } from "../src/preview/status.mjs";
@@ -23,7 +26,7 @@ import { preparePreviewFirst } from "../src/preview/first.mjs";
 import { readProfileSnapshot } from "../src/profile/snapshot.mjs";
 
 import { readPreviewRun, updatePreviewRun } from "../src/preview/store.mjs";
-import { datedNow, messagesClient, modelDouble, paidSettings, smallPairWorld } from "./helpers/pair-run.mjs";
+import { datedNow, messagesClient, modelDouble, paidSettings, pairInput, smallPairWorld } from "./helpers/pair-run.mjs";
 import { startTestPostgres } from "./helpers/postgres.mjs";
 
 const run = promisify(execFile);
@@ -256,6 +259,84 @@ test("proven fast remainder uses the shared job receipt; night delays and retent
   `, [workspaceId]);
   assert.deepEqual(rows.map(({ step }) => step), ["10", "11", "12"]);
   assert.ok(await getJob(deps.ops, publicJob.id));
+});
+
+test("work commands take only their own rebuilds in either start order", async (t) => {
+  for (const first of ["pair", "preview"]) await t.test(`${first} starts first`, async (t) => {
+    const { pools } = await startTestPostgres(t);
+    const { deps, create, productIds } = await smallPairWorld(pools);
+    const env = testEnv(deps);
+    const company = "routing-company";
+    await create(company);
+    const access = await createPreview(deps.ws, { domain: "https://snitcher.example.com/", receivedAt: new Date() });
+    const preview = workspaceIdOf(access);
+    const expired = workspaceIdOf(await createPreview(deps.ws, {
+      domain: "https://snitcher.example.com/", receivedAt: new Date(),
+    }));
+    const removed = workspaceIdOf(await createPreview(deps.ws, {
+      domain: "https://snitcher.example.com/", receivedAt: new Date(),
+    }));
+    for (const id of [company, preview, expired, removed]) {
+      if (id !== company) await withWorkspace(deps.ws, id, (client) => client.query(
+        "INSERT INTO ws.sales_context (workspace_id,seller_product_id) VALUES ($1,$2)", [id, productIds.alpha],
+      ));
+      await prepareComparison(deps.ws, id, pairInput(productIds.bravo));
+    }
+    await dispatchPending(deps, { now: new Date(Date.now() - 20_000) });
+    const rebuilds = async () => (await deps.ops.query(
+      "SELECT workspace_id, status, attempts, error FROM ops.job WHERE kind = 'rebuild' ORDER BY workspace_id",
+    )).rows;
+    assert.equal((await rebuilds()).length, 4);
+    assert.ok((await rebuilds()).every(({ status }) => status === "queued"));
+    await withWorkspace(deps.ws, expired, (client) => client.query("UPDATE ws.workspace SET expires_at = clock_timestamp()"));
+    await withWorkspace(deps.ws, removed, (client) => client.query("DELETE FROM ws.workspace"));
+    const pairClaims = [];
+    const pairCalls = [];
+    const previewModel = model();
+    const startPair = () => runPairCommand(["work", "--live"], { ...deps, makeCall(id) {
+      pairClaims.push(id);
+      return modelDouble(pairCalls);
+    } });
+    const startPreview = async () => {
+      const stop = new AbortController();
+      const ready = Promise.withResolvers();
+      const done = runPreviewCommand(["work"], {
+        env, adapters: { model: previewModel, collector: { settings: {}, client: {} } },
+        signal: stop.signal, ready: ready.resolve,
+      });
+      done.catch(ready.reject);
+      try {
+        await ready.promise;
+        await until(rebuilds, (rows) => rows.filter(({ workspace_id }) => workspace_id !== company)
+          .every(({ status }) => ["done", "failed"].includes(status)));
+      } finally {
+        stop.abort();
+        await done;
+      }
+    };
+    if (first === "pair") {
+      await startPair();
+      assert.ok((await rebuilds()).filter(({ workspace_id }) => workspace_id !== company)
+        .every(({ attempts }) => attempts === 0));
+      await startPreview();
+    } else {
+      await startPreview();
+      assert.equal((await rebuilds()).find(({ workspace_id }) => workspace_id === company).attempts, 0);
+      await startPair();
+    }
+    assert.deepEqual(pairClaims, [company]);
+    assert.ok(pairCalls.length > 0);
+    assert.ok(previewModel.client.requests.length > 0);
+    const { rows: charges } = await deps.ops.query("SELECT DISTINCT record->>'workspaceId' AS id FROM ops.usage");
+    assert.deepEqual(charges.map(({ id }) => id), [preview]);
+    assert.ok((await rebuilds()).filter(({ workspace_id }) => [company, preview].includes(workspace_id))
+      .every(({ status, attempts }) => status === "done" && attempts === 1));
+    for (const id of [expired, removed]) {
+      assert.deepEqual((await rebuilds()).find(({ workspace_id }) => workspace_id === id), {
+        workspace_id: id, status: "failed", attempts: 1, error: "workspace_unavailable",
+      });
+    }
+  });
 });
 
 test("a new process restores the common private budget and fences an unaccounted send", async (t) => {
