@@ -2,16 +2,20 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { withWorkspace } from "../src/db/workspace.mjs";
-import { claimJob, finishJob } from "../src/ops/jobs.mjs";
+import { claimJob, enqueueJob, finishJob } from "../src/ops/jobs.mjs";
 import { dispatchChange } from "../src/ops/dispatch.mjs";
+import { registerPairBuild } from "../src/ops/pair-attempts.mjs";
 import { processPairJob } from "../src/ops/pair-worker.mjs";
+import { saveUsage } from "../src/ops/usage.mjs";
+import { processNextJob } from "../src/ops/worker.mjs";
+import { createBudget, pairCaller } from "../src/pair/messages.mjs";
 import { profileSnapshot } from "../src/profile/snapshot.mjs";
 import { acceptPairBatch, buildBatch, loadPairFixtures } from "./helpers/pair.mjs";
 import { createPreview } from "../src/preview/access.mjs";
 import { preparePreviewFirst } from "../src/preview/first.mjs";
 import { advancePreviewFollowUp } from "../src/preview/follow-up.mjs";
 import { readRelease } from "../src/release/read.mjs";
-import { datedNow, modelDouble, part, smallPairWorld } from "./helpers/pair-run.mjs";
+import { datedNow, modelDouble, paidSettings, part, smallPairWorld } from "./helpers/pair-run.mjs";
 import { startTestPostgres } from "./helpers/postgres.mjs";
 
 const limits = JSON.parse(readFileSync(new URL("./fixtures/preview/limits.json", import.meta.url)));
@@ -40,8 +44,8 @@ async function world(t) {
       const first = await preparePreviewFirst(deps, workspaceId, { operationKey: "first", call, now: datedNow });
       await first.publishPair(pair);
     }
-    const run = (options = {}) => advancePreviewFollowUp(deps, {
-      workspaceId, step: 0, stillOwned: async () => true,
+    const run = (options = {}, stillOwned = async () => true) => advancePreviewFollowUp(deps, {
+      workspaceId, step: 0, stillOwned,
     }, { limits, call, now: datedNow, ...options });
     return { workspaceId, previewId, inside, run, calls, call };
   }
@@ -65,6 +69,7 @@ test("a worker can expand and queue a concrete remainder after the visitor leave
     assert.equal(payload.mode, "research");
     assert.equal(payload.sections, undefined);
     assert.ok(payload.questionIds.length);
+    assert.ok(Buffer.byteLength(JSON.stringify([payload.productId, ...payload.questionIds])) <= 2000);
     assert.match(payload.taskId, /^[0-9a-f-]{36}$/u);
     assert.ok(!JSON.stringify(payload).includes(first.workspaceId));
     assert.ok(!JSON.stringify(payload).includes(first.previewId));
@@ -79,6 +84,13 @@ test("a worker can expand and queue a concrete remainder after the visitor leave
   assert.equal(first.calls.filter(({ stage }) => stage === "pair").length, 2);
   assert.equal(first.calls.findLast(({ stage }) => stage === "pair").input.firstCardOnly, false);
   assert.equal((await readRelease(deps.ws, other.workspaceId, { now: datedNow() })).n, 1);
+  const { rowCount: foreignOutcomes } = await other.inside((client) => client.query(
+    "SELECT outcome FROM ws.preview_run WHERE workspace_id = $1", [first.workspaceId],
+  ));
+  assert.equal(foreignOutcomes, 0);
+  for (const pool of [deps.kb, deps.ops]) {
+    await assert.rejects(pool.query("SELECT outcome FROM ws.preview_run"), { code: "42501" });
+  }
   await assert.rejects(readRelease(deps.ws, "company", { now: datedNow() }), { code: "release_unavailable" });
   assert.equal((await other.run()).state, "waiting");
   assert.equal((await researchRows(deps)).length, jobs.length);
@@ -94,7 +106,10 @@ test("a worker can expand and queue a concrete remainder after the visitor leave
   const { rows: [{ outcome }] } = await first.inside((client) => client.query("SELECT outcome FROM ws.preview_run"));
   assert.equal(outcome.attempts.length, 1);
   assert.equal(outcome.attempts[0].reason, "deadline");
-  assert.ok(outcome.followUp.remaining.products.some(({ productId, unchecked }) => productId === reserve && unchecked > 0));
+  const reserveQuestions = new Set(jobs.find(({ payload }) => payload.productId === reserve).payload.questionIds);
+  const reserveLeft = outcome.followUp.remaining.products.find(({ productId }) => productId === reserve);
+  assert.ok(reserveLeft.gaps.some(({ section, questionId, kind }) => section < 9
+    && kind === "unchecked" && !reserveQuestions.has(questionId)));
   assert.equal(outcome.completedAt, undefined);
 });
 
@@ -338,5 +353,131 @@ test("a paused external call leaves the root and database transactions free", as
   } finally {
     resume.resolve();
     await work;
+  }
+});
+
+test("loss of the claim while saving a follow-up plan rolls back private state", async (t) => {
+  const { deps, preview } = await world(t);
+  const run = await preview();
+  let owned = true;
+  const now = () => {
+    owned = false;
+    return datedNow();
+  };
+  assert.equal((await run.run({ now }, async () => owned)).state, "inactive");
+  const { rows: [{ outcome }] } = await run.inside((client) => client.query("SELECT outcome FROM ws.preview_run"));
+  assert.equal(outcome, null);
+  assert.deepEqual(await researchRows(deps), []);
+});
+
+test("loss of the claim after reserving a stage prevents dispatch", async (t) => {
+  const { deps, preview } = await world(t);
+  const run = await preview();
+  let owned = true;
+  const ops = deps.ops;
+  deps.ops = {
+    connect: ops.connect.bind(ops),
+    async query(sql, values) {
+      const result = await ops.query(sql, values);
+      if (sql.includes("INSERT INTO ops.pair_attempt")) owned = false;
+      return result;
+    },
+  };
+  const call = () => assert.fail("A worker that lost its claim cannot send the call");
+  assert.equal((await run.run({ call }, async () => owned)).state, "inactive");
+  assert.deepEqual(await researchRows(deps), []);
+  assert.equal((await ops.query("SELECT 1 FROM ops.pair_attempt WHERE workspace_id = $1", [run.workspaceId])).rowCount, 0);
+});
+
+test("section research uses only the proven remainder and never reopens an unknown scope", async (t) => {
+  const { deps, preview, productIds } = await world(t);
+  const run = await preview();
+  const config = { live: true, model: "collector-test", maxTokens: 1024, tariff: {
+    effectiveOn: "2026-01-01", inputUsdPerMillion: 3, outputUsdPerMillion: 15, cacheReadUsdPerMillion: 0.3,
+    cacheWriteUsdPerMillion: 3.75, searchUsdPerThousand: 10,
+  } };
+  const budget = { maxSearches: 5, maxFetches: 6, deadline: new Date(+datedNow() + 24_000).toISOString() };
+  const known = await enqueueJob(deps.ops, {
+    taskId: "known-fast", mode: "research", productId: productIds.alpha, sections: [1, 8], budget, priority: "interactive",
+  }, { reason: "preview", now: datedNow() });
+  const unknown = await enqueueJob(deps.ops, {
+    taskId: "unknown-fast", mode: "research", productId: productIds.alpha, sections: [2], budget, priority: "interactive",
+  }, { reason: "preview", now: datedNow() });
+  await run.inside((client) => client.query("UPDATE ws.preview_run SET awaiting_job_ids = $1", [[known.id, unknown.id]]));
+  assert.equal((await run.run()).state, "waiting");
+  let calls = 0;
+  const work = (jobId, create) => processNextJob({
+    ...deps, config, jobId, now: datedNow, lookup: async () => [{ address: "93.184.216.34", family: 4 }],
+    client: { messages: { create: async (request) => {
+      calls++;
+      return create(request);
+    } } },
+  });
+  const response = () => ({
+    stop_reason: "max_tokens", content: [],
+    usage: { input_tokens: 100, output_tokens: 100, server_tool_use: { web_search_requests: 1, web_fetch_requests: 0 } },
+  });
+  assert.equal((await work(known.id, response)).state, "done");
+  assert.equal((await work(unknown.id, () => { throw new Error("connection lost"); })).state, "usage_unknown");
+  const { rows: [usage] } = await deps.ops.query("SELECT record FROM ops.usage WHERE job_id = $1", [known.id]);
+  assert.equal(usage.record.searches, 1);
+  assert.equal(usage.record.workspaceId, undefined);
+  assert.equal(usage.record.productId, productIds.alpha);
+  const continuations = [{
+    kind: "alternatives", task: known.payload, outcome: "incomplete",
+    used: { searches: usage.record.searches, fetches: usage.record.fetches },
+  }];
+  assert.equal((await run.run({ continuations })).state, "waiting");
+  const { rows: questions } = await deps.kb.query("SELECT id,section FROM kb.question WHERE product_id = $1", [productIds.alpha]);
+  const section = new Map(questions.map(({ id, section }) => [id, section]));
+  const background = async () => (await researchRows(deps)).filter(({ payload }) =>
+    payload.productId === productIds.alpha && payload.priority === "background");
+  const jobs = await background();
+  assert.ok(jobs.every(({ payload }) => payload.questionIds.every((id) => section.get(id) !== 2)));
+  const carried = jobs.filter(({ payload }) => payload.questionIds.some((id) => [1, 8].includes(section.get(id))));
+  assert.equal(carried.length, 1);
+  assert.ok(carried[0].payload.questionIds.every((id) => [1, 8].includes(section.get(id))));
+  assert.equal(carried[0].payload.budget.maxSearches, 4);
+  assert.equal(carried[0].payload.budget.maxFetches, 6);
+  assert.equal((await work(carried[0].id, response)).state, "done");
+  assert.equal((await work(carried[0].id, () => assert.fail("terminal job called again"))).state, "idle");
+  await run.run({ continuations });
+  assert.deepEqual((await background()).map(({ id }) => id), jobs.map(({ id }) => id));
+  assert.equal(calls, 3);
+  const { rows: records } = await deps.ops.query("SELECT record FROM ops.usage WHERE job_id = $1", [carried[0].id]);
+  assert.equal(records.length, 1);
+  assert.equal(records[0].record.searches, 1);
+  assert.equal(records[0].record.workspaceId, undefined);
+});
+
+test("a rejected pair response or unknown charge stops the expansion once", async (t) => {
+  const { deps, preview, pair } = await world(t);
+  for (const unknown of [false, true]) {
+    const run = await preview();
+    const jobId = unknown ? "unknown-expansion" : "rejected-expansion";
+    await registerPairBuild(deps.ops, run.workspaceId, jobId, datedNow());
+    let sent = 0;
+    let owned = true;
+    const call = pairCaller({
+      workspaceId: run.workspaceId, jobId, now: datedNow, budget: createBudget(100), settings: paidSettings(),
+      onUsage: ({ callId, record }) => saveUsage(deps.ops, callId, record),
+      client: { messages: { create: async () => {
+        sent++;
+        owned = false;
+        if (unknown) throw new Error("connection lost");
+        return {
+          stop_reason: "end_turn", content: [{ type: "tool_use", name: "unexpected" }],
+          usage: { input_tokens: 100, output_tokens: 100 },
+        };
+      } } },
+    });
+    assert.equal((await run.run({ call }, async () => owned)).state, "inactive");
+    assert.equal((await deps.ops.query("SELECT 1 FROM ops.usage WHERE job_id = $1", [jobId])).rowCount, unknown ? 0 : 1);
+    for (let repeat = 0; repeat < 3; repeat++) assert.equal((await run.run({ call })).state, "waiting");
+    assert.equal(sent, 1);
+    assert.equal((await deps.ops.query("SELECT 1 FROM ops.usage WHERE job_id = $1", [jobId])).rowCount, unknown ? 0 : 1);
+    assert.equal((await deps.ops.query("SELECT 1 FROM ops.pair_attempt WHERE workspace_id = $1", [run.workspaceId])).rowCount, unknown ? 1 : 0);
+    const { rows: [{ outcome }] } = await run.inside((client) => client.query("SELECT outcome FROM ws.preview_run"));
+    assert.equal(outcome.followUp.expansion[pair.key], "failed");
   }
 });

@@ -86,13 +86,12 @@ function reviewedTexts(artifact) {
 
 // Store the output before the paid verification, then store its verdict before
 // publishing. A resumed stage only calls the model for the missing half.
-async function checkedStage({ deps, workspaceId, operationKey, rootKey, build, basesFor, call, beforeCall, lead, now, lane = "", first = false }) {
+async function checkedStage({ deps, workspaceId, operationKey, rootKey, build, basesFor, call, beforeCall, lead, now, lane = "", rememberFailures = false }) {
   const { ws, ops } = deps;
   let sequence = 0;
   let current;
   const load = (key) => withWorkspace(ws, workspaceId, (client) => loadMaterialStage(client, workspaceId, key));
   async function guarded(stageKey, phase, complete, work) {
-    await beforeCall?.({ stageKey, phase });
     const id = await beginPairAttempt(deps, workspaceId, operationKey, stageKey, phase, now(), lane);
     let clear = true;
     let received = false;
@@ -110,6 +109,7 @@ async function checkedStage({ deps, workspaceId, operationKey, rootKey, build, b
     }
     const invoke = async (args) => {
       if (lane) await withComparisonWorkspace(ws, workspaceId, () => {}, { repeatableRead: false });
+      await beforeCall?.({ stageKey, phase });
       clear = false;
       try {
         const value = await call({ ...args, createCallId: () => id });
@@ -124,13 +124,13 @@ async function checkedStage({ deps, workspaceId, operationKey, rootKey, build, b
     try {
       const saved = await load(stageKey);
       if (complete(saved)) return { saved };
-      if (first) {
+      if (rememberFailures) {
         const code = await withWorkspace(ws, workspaceId, (client) => loadStageFailure(client, workspaceId, stageKey, phase));
         if (code) fail(code);
       }
       const outcome = await work(invoke);
       if (outcome.saved) clear = true;
-      if (first && outcome.checked?.technical && (received || recordedFailure)) {
+      if (rememberFailures && outcome.checked?.technical && (received || recordedFailure)) {
         await keepFailure(outcome.checked.technical);
       }
       return outcome;
@@ -138,7 +138,7 @@ async function checkedStage({ deps, workspaceId, operationKey, rootKey, build, b
       if (received && isPairContentError(error)) clear = true;
       if ((received || recordedFailure) && error.code === "workspace_unavailable") {
         clear = true;
-      } else if (first && (recordedFailure || (received && (isPairContentError(error) || error.code === "foreign_text")))) {
+      } else if (rememberFailures && (recordedFailure || (received && (isPairContentError(error) || error.code === "foreign_text")))) {
         await keepFailure(error.code ?? "schema_error");
       }
       throw error;
@@ -291,7 +291,7 @@ async function deliverQuestions(deps, workspaceId, stageKeys, budget, now) {
 }
 
 async function writeBrief({
-  deps, workspaceId, seller, sellerKey, planNames, operationKey, now, beforeCall, call, preview, first,
+  deps, workspaceId, seller, sellerKey, planNames, operationKey, now, beforeCall, call, preview, first, rememberFailures = first,
 }, previous, required = []) {
   const { ws } = deps;
   const names = { seller: seller.name };
@@ -301,7 +301,7 @@ async function writeBrief({
     rootKey: fingerprint(first
       ? ["preview-first-brief", seller.productId, sellerKey, previous?.id, required]
       : [operationKey, "brief", sellerKey, ...required]), beforeCall,
-    lane: preview ? "brief" : "", first,
+    lane: preview ? "brief" : "", rememberFailures,
     call: (args) => call({ ...args, productId: seller.productId }),
     async build(invoke, draftId) {
       const request = { snapshot: seller, sellerProductId: seller.productId, call: invoke, draftId, workspaceId, planNames };
@@ -355,6 +355,7 @@ export async function runPreviewBrief(deps, workspaceId, { seller, planNames }, 
 
 export async function runComparisons(deps, workspaceId, inputs, {
   operationKey, call, changeIds = [], questionBudget, now = () => new Date(), beforeCall, publish = (work) => work(), firstBrief,
+  rememberPreviewFailures = false,
 } = {}) {
   if (!operationKey || typeof call !== "function" || !inputs.length) fail("invalid_comparison_operation");
   const { ws } = deps;
@@ -380,6 +381,7 @@ export async function runComparisons(deps, workspaceId, inputs, {
     requests.push({ ...await prepareComparison(ws, workspaceId, { ...input, asOf }, { previewFirst: Boolean(firstBrief) }), rebuild });
   }
   const { sellerSnapshot: seller, preview } = requests[0];
+  const rememberFailures = preview && Boolean(firstBrief || rememberPreviewFailures);
   const sellerKey = snapshotKey(seller);
   const oldBrief = published.materials.get(published.current?.content.brief?.versionId);
   if (firstBrief && (!preview || requests.length !== 1 || firstBrief.sellerProductId !== seller.productId
@@ -398,7 +400,7 @@ export async function runComparisons(deps, workspaceId, inputs, {
   const planNames = new Map(requests.flatMap(({ planNames: names }) => [...names]));
 
   const saveBrief = (previous, required) => writeBrief({
-    deps, workspaceId, seller, sellerKey, planNames, operationKey, now, beforeCall, call, preview, first: Boolean(firstBrief),
+    deps, workspaceId, seller, sellerKey, planNames, operationKey, now, beforeCall, call, preview, first: Boolean(firstBrief), rememberFailures,
   }, previous, required);
   let written = oldBrief && { id: oldBrief.id, artifact: oldBrief.basis.artifact };
   if (written?.artifact?.inputKey !== sellerKey) written = firstBrief ?? await saveBrief(written);
@@ -452,7 +454,7 @@ export async function runComparisons(deps, workspaceId, inputs, {
       deps, workspaceId, operationKey, now,
       lead: { task: request.context.leadTask, market: request.context.market, segment: request.context.segment, volume: request.context.volume, assumed: request.context.assumed },
       rootKey: fingerprint([firstBrief ? "preview-first-pair" : operationKey, pairKey, inputKey, request.targets ?? null, partial ? rebuild.reconsider : null]),
-      beforeCall, lane: preview ? `pair:${pairKey}` : "", first: Boolean(firstBrief),
+      beforeCall, lane: preview ? `pair:${pairKey}` : "", rememberFailures,
       call: (args) => call({ ...args, productId: competitor.productId }),
       async build(invoke, draftId) {
         if (firstBrief && context.assumed && context.leadTask && !prepared.jobs.candidates.length) fail("assumption_unproven");
