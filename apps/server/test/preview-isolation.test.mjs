@@ -28,10 +28,16 @@ const day = 86_400_000;
 const alpha = "https://snitcher.example.com/";
 const bravo = "https://leadfeeder.example.com/";
 const now = () => new Date();
-const missing = { status: 404, policy: "no-store", body: { error: "not_found" } };
+const jsonResponse = {
+  policy: "no-store", type: "application/json; charset=utf-8", referrer: "no-referrer", retryAfter: null,
+};
+const missing = { status: 404, ...jsonResponse, body: { error: "not_found" } };
 
 function statusContent({ body: { previewId, timings, ...body }, ...response }) {
   // Keep which milestones appeared. The local HTTP server and DB own elapsed time.
+  for (const [key, value] of Object.entries(timings)) {
+    assert.ok(Number.isSafeInteger(value) && value >= 0, key);
+  }
   return { ...response, body: { ...body, milestoneKeys: Object.keys(timings).sort() } };
 }
 
@@ -39,7 +45,9 @@ function callFingerprints(requests) {
   const fit = requests.filter(({ input }) => input.candidate);
   const brief = requests.filter(({ stage }) => stage === "brief");
   const pair = requests.filter(({ stage }) => stage === "pair");
-  for (const calls of [fit, brief, pair]) assert.ok(calls.length, "selection, brief and pair calls are all exercised");
+  assert.ok(fit.length, "selection is exercised");
+  assert.equal(brief.length, 1, "one independently built brief");
+  assert.ok(pair.length, "pair assembly is exercised");
   // Pair builder lanes can be scheduled in either order. Compare every request.
   return requests.map(({ request }) => fingerprint(request)).sort();
 }
@@ -87,12 +95,19 @@ async function schemaMatrix(pools, tables) {
 async function rowMatrix(ws, spaces, rows) {
   const one = createPool("ws_worker", { ...ws.options, max: 1 });
   try {
-    let backend;
+    const { rows: [{ pid: backend }] } = await one.query("SELECT pg_backend_pid() AS pid");
+    const checkEmpty = async () => {
+      const { rows: [{ pid, context }] } = await one.query("SELECT pg_backend_pid() AS pid, ws.current_workspace_id() AS context");
+      assert.deepEqual([pid, context], [backend, null]);
+      for (const name of Object.keys(rows.W_A)) {
+        assert.equal((await one.query(`SELECT 1 FROM ws."${name}"`)).rowCount, 0, name);
+      }
+    };
+    await checkEmpty();
     for (const label of ["W_A", "V", "W_B", "V2", "V′"]) {
       const id = spaces[label];
       const check = (rollback) => withWorkspace(one, id, async (tx) => {
         const { rows: [{ pid }] } = await tx.query("SELECT pg_backend_pid() AS pid");
-        backend ??= pid;
         assert.equal(pid, backend);
         for (const [name, own] of Object.entries(rows[label])) {
           const { rows: visible } = await tx.query(`SELECT to_jsonb(t)::text AS row FROM ws."${name}" t`);
@@ -113,18 +128,16 @@ async function rowMatrix(ws, spaces, rows) {
       for (const rollback of [false, true]) {
         if (rollback) await assert.rejects(check(true), /^Error: test rollback$/);
         else await check(false);
-        const { rows: [{ pid, context }] } = await one.query("SELECT pg_backend_pid() AS pid, ws.current_workspace_id() AS context");
-        assert.deepEqual([pid, context], [backend, null]);
-        for (const name of Object.keys(rows[label])) {
-          assert.equal((await one.query(`SELECT 1 FROM ws."${name}"`)).rowCount, 0, name);
-        }
+        await checkEmpty();
       }
       for (const other of Object.keys(spaces).filter((other) => other !== label)) {
         const parent = JSON.parse(rows[other].material[0]).id;
-        await assert.rejects(withWorkspace(one, id, (tx) => tx.query(`
+        const insert = (target) => withWorkspace(one, id, (tx) => tx.query(`
           INSERT INTO ws.material_version (workspace_id, id, material_id, n, status, content, basis)
           VALUES ($1, 'foreign-parent', $2, 999, 'draft', '{}', '{}')
-        `, [id, parent])), { code: "23503" });
+        `, [target, parent]));
+        await assert.rejects(insert(id), { code: "23503" });
+        await assert.rejects(insert(spaces[other]), { code: "42501" });
         await assert.rejects(withWorkspace(one, id, (tx) => tx.query(
           "UPDATE ws.release SET workspace_id = $1", [spaces[other]],
         )), { code: "42501" });
@@ -153,6 +166,7 @@ test("preview isolation across companies, independent links and the public pipel
     const preview = await http.create(label, domain);
     visits[label] = preview;
     const initial = await http.get(preview);
+    assert.equal(initial.status, 200);
     assert.deepEqual(initial.body, { previewId: preview.previewId, state: "identifying", competitors: [],
       reserve: [], reasons: [], timings: {} });
     const requests = [];
@@ -181,37 +195,52 @@ test("preview isolation across companies, independent links and the public pipel
 
   const publicBaseline = await sortedDump(kb, "kb");
   const v = await visit("V", alpha, "Leadfeeder");
-  await visit("B alone", bravo, "Snitcher");
 
   const companyCalls = {};
-  function companyModel(id) {
+  function companyModel(id, gapsOf) {
     const calls = companyCalls[id] ??= [];
+    const summary = modelDouble([]);
     const model = controlModel({ profiles, situationsOf: ({ seller, competitor }) =>
       competitor.name === "Lead Forensics" ? scenarios.charlie : seller.name === "Leadfeeder" ? []
-        : scenarios.situations.filter(({ key }) => key !== "price:volume") });
+        : scenarios.situations.filter(({ key }) => key !== "price:volume"), gapsOf });
     return async (args) => {
       calls.push(args);
       const result = await model(args);
+      if (id === "W_B" && args.stage === "pair") {
+        const { rows, cards } = await summary(args);
+        result.rows.push(...rows);
+        result.cards.push(...cards);
+      }
       for (const card of result.cards ?? []) card.ask[0].text = `Can you tell us more about ${marks(id)[3]}?`;
       return result;
     };
   }
-  for (const [id, seller, rivals] of [
-    ["W_A", productIds.alpha, [productIds.bravo, productIds.charlie]],
-    ["W_B", productIds.bravo, [productIds.alpha]],
-  ]) {
+  async function seedDraft(id, label) {
+    const { rowCount } = await withWorkspace(ws, id, (tx) => tx.query(`
+      INSERT INTO ws.material_version (workspace_id,id,material_id,n,status,content,basis)
+      SELECT workspace_id,'isolation-shared-draft',id,999,'draft',jsonb_build_object('edit',$1::text),'{}'
+      FROM ws.material WHERE kind = 'card' ORDER BY id LIMIT 1
+    `, [marks(label)[3] + "-draft-only"]));
+    assert.equal(rowCount, 1, label);
+  }
+
+  async function createCompany(id, seller, rivals) {
     await create(id, seller);
     const [leadTask, reason, edit] = marks(id);
-    await runComparisons(deps, id, rivals.map((rival) => pairInput(rival, { leadTask })), {
+    await runComparisons(deps, id, rivals.map((rival) => pairInput(rival, { leadTask: `${leadTask}: identify visiting companies` })), {
       operationKey: `initial-${id}`, now: datedNow,
       call: companyModel(id),
     });
     await withWorkspace(ws, id, (tx) => tx.query("UPDATE ws.competitor SET reason = $1, objection_context = $2", [reason, edit]));
     assert.ok((await readRelease(ws, id, { now: datedNow() })).competitors.length);
+    await seedDraft(id, id);
+    return snapshot(ws, id);
   }
 
-  const companies = { W_A: await snapshot(ws, "W_A"), W_B: await snapshot(ws, "W_B") };
+  const companies = { W_A: await createCompany("W_A", productIds.alpha, [productIds.bravo, productIds.charlie]) };
   const twin = await visit("V′", alpha, "Leadfeeder");
+  await visit("B alone", bravo, "Snitcher");
+  companies.W_B = await createCompany("W_B", productIds.bravo, [productIds.alpha]);
   const v2 = await visit("V2", bravo, "Snitcher");
   const spaces = { W_A: "W_A", W_B: "W_B", V: v.id, "V′": twin.id, V2: v2.id };
   const rows = {};
@@ -222,6 +251,8 @@ test("preview isolation across companies, independent links and the public pipel
     assert.deepEqual(observations["V′"], observations.V);
     assert.deepEqual(observations.V2, observations["B alone"]);
     assert.deepEqual({ W_A: rows.W_A, W_B: rows.W_B }, companies);
+    assert.equal(new Set([v, twin, v2].map(({ accessToken }) => accessToken)).size, 3);
+    assert.equal(new Set([v, twin, v2].map(({ previewId }) => previewId)).size, 3);
   });
 
   await t.test("catalog and real grants protect every private table", async () => {
@@ -239,7 +270,7 @@ test("preview isolation across companies, independent links and the public pipel
     assert.notEqual(a.versionId, b.versionId);
   });
 
-  await t.test("links reject missing, foreign, invalid and revoked credentials before choice", async () => {
+  await t.test("links reject missing, foreign and invalid credentials before choice", async () => {
     for (const preview of [v, twin, v2]) {
       const foreign = [v, twin, v2].filter((entry) => entry !== preview);
       for (const access of [{}, { accessToken: randomBytes(32).toString("base64url") }, ...foreign]) {
@@ -255,17 +286,28 @@ test("preview isolation across companies, independent links and the public pipel
       assert.equal(link.token_hash.slice(2), hash);
     }
     const linkBefore = (await snapshot(ws, twin.id)).access_link;
+    const privateJobs = () => ops.query("SELECT * FROM ops.job WHERE workspace_id = $1 ORDER BY id", [twin.id])
+      .then(({ rows }) => rows);
+    const jobsBefore = await privateJobs();
     for (let poll = 0; poll < 2; poll++) assert.equal((await http.get(twin)).status, 200);
     assert.deepEqual((await snapshot(ws, twin.id)).access_link, linkBefore);
+    assert.deepEqual(await privateJobs(), jobsBefore);
     assert.equal((await http.get(twin, "")).status, 200);
     const opened = JSON.parse((await snapshot(ws, twin.id)).access_link[0]);
     assert.ok(opened.last_used_at > JSON.parse(linkBefore[0]).last_used_at);
     assert.equal(Date.parse(opened.expires_at) - Date.parse(opened.last_used_at), 30 * day);
-    await withWorkspace(ws, twin.id, (db) => db.query("UPDATE ws.access_link SET revoked_at = clock_timestamp()"));
-    for (const result of [await http.get(twin, ""), await http.get(twin), await http.choose(twin, alpha)]) {
-      assert.deepEqual(result, missing);
-    }
+    assert.equal(JSON.parse((await snapshot(ws, twin.id)).workspace[0]).expires_at, opened.expires_at);
   });
+
+  for (const label of ["V", "V′", "V2"]) {
+    const id = spaces[label];
+    const [context, reason, edit] = marks(label);
+    await withWorkspace(ws, id, async (tx) => {
+      await tx.query("UPDATE ws.sales_context SET lead_task = $1", [`${context}: identify visiting companies`]);
+      await tx.query("UPDATE ws.competitor SET reason = $1, objection_context = $2", [reason, edit]);
+    });
+    await seedDraft(id, label);
+  }
 
   await t.test("choice resolves a public product without changing a parallel visit", async () => {
     const source = JSON.stringify(previewBatch("identify-ambiguous"));
@@ -288,6 +330,7 @@ test("preview isolation across companies, independent links and the public pipel
     assert.equal(selected.body.product.url, url);
     assert.deepEqual(await snapshot(ws, v.id), before);
     histories.choice = { http: [offered, selected] };
+    visits.choice = ambiguous;
   });
 
   await t.test("an accepted price change schedules and rebuilds by workspace and direction", async () => {
@@ -319,13 +362,21 @@ test("preview isolation across companies, independent links and the public pipel
     assert.ok(companies[1].payload.targets.some(({ materialKey }) => materialKey === "brief"));
     assert.ok(!JSON.stringify(companies[0].payload).includes("lead-forensics"));
 
+    const beforeRebuild = new Map(await Promise.all(companies.map(async ({ workspace_id: id }) =>
+      [id, await snapshot(ws, id)])));
     const called = [];
     for (const _ of companies) {
+      const count = called.length;
       const result = await processPairJob(deps, { now: later, makeCall(id) {
         called.push(id);
         return companyModel(id);
       } });
       assert.equal(result.state, "done", result.code);
+      assert.equal(called.length, count + 1);
+      for (const [id, snapshotBefore] of beforeRebuild) {
+        if (called.includes(id)) continue;
+        assert.deepEqual(await snapshot(ws, id), snapshotBefore, `${id}: its worker has not run yet`);
+      }
     }
     assert.deepEqual(called.sort(), ["W_A", "W_B"]);
     const a = await readRelease(ws, "W_A", { now: later() });
@@ -376,35 +427,77 @@ test("preview isolation across companies, independent links and the public pipel
   });
 
   await t.test("two private intents share a public question and see only its sourced answer", async () => {
-    const subject = { system: "hubspot", object: "deal", action: "create-in", mode: "automatic" };
-    const question = { key: marks("W_A")[2], productId: productIds.bravo, section: 4,
-      predicate: "integration.action", subject, ask: "availability" };
-    const options = { now: now(), budget: { maxSearches: 1, maxFetches: 2, deadline: new Date(Date.now() + 60_000).toISOString() } };
-    for (const invalid of [{ text: marks("W_A")[0] }, { workspaceId: "W_A" }, { conditions: { volume: marks("W_A")[1] } }]) {
-      await assert.rejects(queuePublicQuestion(deps, { ...question, ...invalid }, options));
+    const subject = { system: "hubspot", object: "company", action: "create-in", mode: "automatic" };
+    const question = { key: marks("W_A")[2], productId: productIds.alpha, section: 4,
+      predicate: "integration.action", subject, ask: "plans" };
+    const questionBudget = { maxSearches: 1, maxFetches: 2, deadline: new Date(Date.now() + 60_000).toISOString() };
+    const options = { now: now(), budget: questionBudget };
+    const before = await sortedDump(kb, "kb");
+    const errors = [];
+    const { rows: [foreignPlan] } = await kb.query("SELECT id FROM kb.plan WHERE product_id = $1 ORDER BY id LIMIT 1", [productIds.bravo]);
+    assert.ok(foreignPlan);
+    for (const invalid of [{ text: marks("W_A")[0] }, { workspaceId: "W_A" },
+      { conditions: { volume: marks("W_A")[1] } }, { subject: { ...subject, plan: foreignPlan.id } }]) {
+      await assert.rejects(queuePublicQuestion(deps, { ...question, ...invalid }, options), (error) => {
+        errors.push(error.message);
+        return error.name === "PublicQuestionError";
+      });
     }
-    const [left, right] = await Promise.all([
-      queuePublicQuestion(deps, question, options),
-      queuePublicQuestion(deps, { ...question, key: marks("W_B")[2] }, options),
-    ]);
-    assert.equal(left.questionId, right.questionId);
+    assert.deepEqual(await sortedDump(kb, "kb"), before);
+    histories.questionErrors = errors;
+
+    const owners = [["W_A", "seller", productIds.bravo], ["W_B", "competitor", productIds.alpha]];
+    const intents = await Promise.all(owners.map(async ([id, side, rival]) => {
+      const explanation = `Check automatic company creation in HubSpot. ${marks(id)[2]}`;
+      const call = companyModel(id, (input) => {
+        const condition = input.conditions.find((item) => item.side === side && item.predicate === question.predicate &&
+          Object.entries(subject).every(([key, value]) => item.subject[key] === value));
+        assert.ok(condition, `${id}: unresolved public question for ${side}`);
+        return [{ topic: "integrations", feature: "", code: "missing_data", explanation, conditionKeys: [condition.key] }];
+      });
+      const leadTask = `${marks(id)[0]}: identify visiting companies and create company records in HubSpot`;
+      const result = await runComparisons(deps, id, [pairInput(rival, { leadTask })], {
+        operationKey: `question-${id}`, now, call, questionBudget,
+      });
+      const { rows } = await withWorkspace(ws, id, (tx) => tx.query(`
+        SELECT r.question_id, r.workspace_id, g.reason
+        FROM ws.research_request r JOIN ws.topic_gap g ON (r.workspace_id,r.purpose) = (g.workspace_id,g.id)
+        WHERE g.reason = $1
+      `, [explanation]));
+      assert.equal(rows.length, 1, JSON.stringify({ id, result: {
+        changed: result.changed, questionsPending: result.questionsPending, unproven: result.unproven,
+      }, gaps: (await snapshot(ws, id)).topic_gap,
+      calls: companyCalls[id].slice(-4).map(({ stage, input }) => [stage, input.correction]) }));
+      assert.equal(rows[0].workspace_id, id);
+      return rows[0];
+    }));
+    const [{ question_id: questionId }, right] = intents;
+    assert.equal(questionId, right.question_id);
+    for (const [id, other] of [["W_A", "W_B"], ["W_B", "W_A"]]) {
+      const { rows } = await withWorkspace(ws, id, (tx) => tx.query(
+        "SELECT workspace_id FROM ws.research_request WHERE question_id = $1", [questionId],
+      ));
+      assert.ok(rows.length > 0);
+      assert.ok(rows.every(({ workspace_id: owner }) => owner === id && owner !== other));
+    }
     const { rows: [job, duplicate] } = await ops.query(
-      "SELECT * FROM ops.job WHERE payload->'questionIds' ? $1 AND status = 'queued'", [left.questionId],
+      "SELECT * FROM ops.job WHERE payload->'questionIds' ? $1 AND status = 'queued'", [questionId],
     );
     assert.ok(job && !duplicate);
     assert.equal(job.workspace_id, null);
-    assert.deepEqual(job.payload.questionIds, [left.questionId]);
+    assert.deepEqual(job.payload.questionIds, [questionId]);
+    assert.equal(job.payload.productId, productIds.alpha);
 
-    const url = `${bravo}docs/create-hubspot-deals`;
-    const quote = "Leadfeeder can create deals in HubSpot automatically.";
-    const query = "Leadfeeder automatically create deals in HubSpot documentation";
+    const url = `${alpha}docs/create-hubspot-companies`;
+    const quote = "Snitcher can create companies in HubSpot automatically.";
+    const query = "Snitcher automatically create companies in HubSpot documentation";
     const verifyUrl = async (value) => value;
-    const log = createReadLog({ verifyUrl, scope: ["4"], questionId: left.questionId });
+    const log = createReadLog({ verifyUrl, scope: ["4"], questionId });
     const publicModel = { messages: { async create(request) {
       collector.requests.push(request);
       const input = JSON.parse(request.messages[0].content);
       assert.equal(input.mode, "question");
-      assert.ok(input.questions.some(({ questionId }) => questionId === left.questionId));
+      assert.ok(input.questions.some((entry) => entry.questionId === questionId));
       const retrievedAt = now().toISOString();
       const document = {
         type: "document", title: "Automation documentation", citations: null,
@@ -421,7 +514,7 @@ test("preview isolation across companies, independent links and the public pipel
         { type: "text", text: JSON.stringify({
           evidence: [{ key: "answer", url, locator: "", quote, authorType: "vendor", materialType: "docs", publishedAt: "" }],
           claims: [{
-            key: "deal", claimId: "", section: 4, predicate: "integration.action",
+            key: "company", claimId: "", section: 4, predicate: "integration.action",
             subject: { plan: "", module: "", capability: "", ...subject, method: "", meter: "", document: "", channel: "" },
             conditions: { region: "", customerType: "", billing: "", currency: "", volume: "" },
             value: { type: "availability", state: "yes", condition: "" }, vendorWording: quote, kind: "rule",
@@ -449,7 +542,7 @@ test("preview isolation across companies, independent links and the public pipel
     assert.ok(collector.searches.some((entry) => entry.query === query));
     assert.ok(batchInputs.at(-1).claims.some(({ vendorWording }) => vendorWording === quote));
     const answers = await Promise.all(["W_A", "W_B"].map((id) =>
-      withWorkspace(ws, id, (tx) => readProfileSnapshot(tx, productIds.bravo, now().toISOString().slice(0, 10)))));
+      withWorkspace(ws, id, (tx) => readProfileSnapshot(tx, productIds.alpha, now().toISOString().slice(0, 10)))));
     assert.deepEqual(answers[0], answers[1]);
     assert.ok(answers[1].sections[3].facts.some(({ vendorWording }) => vendorWording === quote));
   });
@@ -459,32 +552,40 @@ test("preview isolation across companies, independent links and the public pipel
       ...Object.values(visits).map(({ accessToken }) => accessToken)];
     const outputs = {};
     for (const [label, id] of Object.entries(spaces)) {
-      const [context, reason, edit, material] = marks(label);
-      await withWorkspace(ws, id, async (tx) => {
-        if (!label.startsWith("W_")) {
-          await tx.query("UPDATE ws.sales_context SET lead_task = $1", [context]);
-          await tx.query("UPDATE ws.competitor SET reason = $1, objection_context = $2", [reason, edit]);
-        }
-        // Same opaque draft ID, separate card and workspace. Simulates an edit
-        // without any change to schema, roles or the published version.
-        const { rowCount } = await tx.query(`
-          INSERT INTO ws.material_version (workspace_id,id,material_id,n,status,content,basis)
-          SELECT workspace_id,'isolation-shared-draft',id,999,'draft',jsonb_build_object('edit',$1::text),'{}'
-          FROM ws.material ORDER BY (kind = 'card') DESC,id LIMIT 1
-        `, [material + "-draft-only"]);
-        assert.equal(rowCount, 1, label);
-      });
+      const [, reason, , material] = marks(label);
       const own = await snapshot(ws, id);
       const observed = visits[label] ? await http.get(visits[label]) : null;
-      if (label === "V" || label === "V2") assert.deepEqual(scan({ observed }, [reason]), ["observed"]);
+      if (observed) assert.deepEqual(scan({ observed }, [reason]), ["observed"]);
       const release = await readRelease(ws, id, { now: now() });
       const exported = await exportedFiles(t, ws, id, now());
+      const expectedFiles = ["brief.md", "status.json"];
+      assert.equal(exported["brief.md"], release.brief);
+      const status = JSON.parse(exported["status.json"]);
+      assert.equal(status.n, release.n);
+      assert.deepEqual(status.competitors.map(({ key }) => key), release.competitors.map(({ key }) => key));
+      for (const { key, cards, document } of release.competitors) {
+        const cardFile = `${key}/${key}.json`;
+        expectedFiles.push(cardFile);
+        assert.deepEqual(JSON.parse(exported[cardFile]), cards);
+        if (document) {
+          const documentFile = `${key}/${key}.md`;
+          expectedFiles.push(documentFile);
+          assert.equal(exported[documentFile], document);
+        }
+      }
+      assert.deepEqual(Object.keys(exported).sort(), expectedFiles.sort());
+      if (label.startsWith("W_")) assert.deepEqual(scan({ release, exported }, [material]), ["release", "exported"]);
+      const { rows: drafts } = await withWorkspace(ws, id, (tx) => tx.query(
+        "SELECT workspace_id, content FROM ws.material_version WHERE id = 'isolation-shared-draft'",
+      ));
+      assert.deepEqual(drafts, [{ workspace_id: id, content: { edit: material + "-draft-only" } }]);
+      assert.deepEqual(scan({ observed, release, exported }, [material + "-draft-only"]), []);
       outputs[label] = { own, observed, release, exported, history: histories[label], model: companyCalls[label] ?? [] };
       for (const mark of marks(label)) assert.deepEqual(scan({ own }, [mark]), ["own"], label);
     }
 
     const denied = await http.request("", { body: { domain: alpha, antiBotToken: "test-provider-error" } });
-    assert.deepEqual(denied, { status: 503, policy: "no-store", body: { error: "unavailable" } });
+    assert.deepEqual(denied, { status: 503, ...jsonResponse, body: { error: "unavailable" } });
     assert.ok(logs.includes("preview_http_unavailable"));
     const { rows: jobs } = await ops.query("SELECT * FROM ops.job");
     const publicJobs = jobs.filter(({ workspace_id }) => workspace_id === null);
@@ -507,12 +608,37 @@ test("preview isolation across companies, independent links and the public pipel
     assert.deepEqual(scan(publicSurfaces, [...allMarks, ...secretInputs, ...privateIds]), []);
     const service = await sortedDump(admin, "ops");
     assert.deepEqual(scan({ service }, [...allMarks, ...secretInputs]), []);
-    assert.deepEqual(scan({ failed: histories.failed, choice: histories.choice }, [...allMarks, ...secretInputs]), []);
+    assert.deepEqual(scan({
+      alone: histories["B alone"], failed: histories.failed, choice: histories.choice, errors: histories.questionErrors,
+    }, [...allMarks, ...secretInputs]), []);
     for (const [label, output] of Object.entries(outputs)) {
       const forbidden = [...secretInputs, ...Object.keys(spaces).filter((other) => other !== label).flatMap(marks)];
       assert.deepEqual(scan(output, forbidden), [], label);
-      const planted = { ...output, observed: { ...output.observed, body: { reasons: [marks(label === "W_A" ? "V" : "W_A")[0]] } } };
-      assert.deepEqual(scan(planted, forbidden), ["observed"], label);
+      for (const other of Object.keys(spaces).filter((entry) => entry !== label)) {
+        for (const mark of marks(other)) {
+          const planted = { ...output, observed: { ...output.observed, body: { reasons: [mark] } } };
+          assert.deepEqual(scan(planted, forbidden), ["observed"], `${other} → ${label}`);
+        }
+      }
+    }
+  });
+
+  await t.test("revoked and expired links return the same denial before private rows are removed", async () => {
+    await withWorkspace(ws, twin.id, (db) => db.query("UPDATE ws.access_link SET revoked_at = clock_timestamp()"));
+    const expired = visits.choice;
+    await withWorkspace(ws, expired.id, async (db) => {
+      await db.query(`UPDATE ws.access_link SET expires_at = transaction_timestamp(),
+        last_used_at = transaction_timestamp() - interval '720 hours',
+        created_at = transaction_timestamp() - interval '720 hours'`);
+      await db.query("UPDATE ws.workspace SET expires_at = transaction_timestamp()");
+    });
+    for (const preview of [twin, expired]) {
+      const before = await snapshot(ws, preview.id);
+      assert.equal(before.preview_run.length, 1);
+      for (const result of [await http.get(preview, ""), await http.get(preview), await http.choose(preview, alpha)]) {
+        assert.deepEqual(result, missing);
+      }
+      assert.deepEqual(await snapshot(ws, preview.id), before);
     }
   });
 
@@ -526,6 +652,11 @@ test("preview isolation across companies, independent links and the public pipel
     const postponed = await expirePreview(deps, await claimPreviewJob(ops, { jobId: extended.id }));
     assert.equal(postponed.outcome, "extended");
     assert.equal(+postponed.expiresAt, Date.parse(fresh.expires_at));
+    const { rows: rescheduled } = await ops.query(`
+      SELECT run_after FROM ops.job WHERE workspace_id = $1 AND kind = 'preview_cleanup'
+        AND status = 'queued' AND payload->>'step' = '102'
+    `, [v2.id]);
+    assert.deepEqual(rescheduled, [{ run_after: postponed.expiresAt }]);
 
     const neighbors = await Promise.all(["W_A", "W_B", "V′", "V2"].map((label) => snapshot(ws, spaces[label])));
     const publicBefore = await sortedDump(kb, "kb");

@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { mkdtemp, readdir, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { withWorkspace } from "../../src/db/workspace.mjs";
 import { createPreviewServer } from "../../src/http/previews.mjs";
 import { admissionConfig } from "../../src/ops/preview-admission.mjs";
@@ -21,7 +21,7 @@ export const addressKey = Buffer.alloc(32, 21);
 export const limits = JSON.parse(await readFile(new URL("../fixtures/preview/limits.json", import.meta.url)));
 const origin = "http://localhost";
 export const fingerprint = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
-export const marks = (id) => [...Object.values(markersOf(id)), `isolation-material-[${id}]`];
+export const marks = (id) => [...Object.values(markersOf(id)).map((mark) => mark.split(":")[0]), `isolation-material-[${id}]`];
 
 export function scan(surfaces, forbidden) {
   return Object.entries(surfaces).flatMap(([surface, value]) => {
@@ -64,7 +64,11 @@ export async function localPreview(t, deps, logs, confirmations) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const text = await response.text();
-    return { status: response.status, policy: response.headers.get("cache-control"), body: text ? JSON.parse(text) : null };
+    return {
+      status: response.status, policy: response.headers.get("cache-control"),
+      type: response.headers.get("content-type"), referrer: response.headers.get("referrer-policy"),
+      retryAfter: response.headers.get("retry-after"), body: text ? JSON.parse(text) : null,
+    };
   }
   async function create(label, domain) {
     const antiBotToken = `isolation-confirmation-${confirmations.length + 1}`;
@@ -117,7 +121,7 @@ export async function exportedFiles(t, ws, id, now) {
     { code: "export_inside_repository" });
   const entries = await readdir(target, { recursive: true, withFileTypes: true });
   const contents = await Promise.all(entries.filter((entry) => entry.isFile()).map(async (entry) =>
-    [entry.name, await readFile(join(entry.parentPath, entry.name), "utf8")]));
+    [relative(target, join(entry.parentPath, entry.name)), await readFile(join(entry.parentPath, entry.name), "utf8")]));
   assert.ok(contents.length >= 3, "brief, document and cards were exported");
-  return contents;
+  return Object.fromEntries(contents);
 }
