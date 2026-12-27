@@ -109,9 +109,10 @@ const clausesOf = (text) => text.split(/[;.!?]\s|[;!?]$|\.$|\bwhile\b|\bwhereas\
 function clauseProblems(clause, bases, pair, problems) {
   const named = new Set([...(pair.plans ?? [])].filter((plan) => new RegExp(`\\b${escape(plan)}\\b`).test(clause)));
   // A fact about the whole product may itself name a plan ("14-day trial of Pro").
-  // A fact of one plan speaks for that plan only, whatever else its quote mentions.
-  const said = bases.facts.filter(({ subject }) => !subject?.plan)
-    .flatMap(({ value, vendorWording, evidence = [] }) => [value?.text, value?.condition, vendorWording, ...evidence.map(({ quote }) => quote)]).filter(Boolean);
+  // A fact of one plan speaks for that plan, whatever else its quote mentions, and for
+  // the plans its own accepted value names ("shared support on Discover and Activate").
+  const said = bases.facts.flatMap(({ subject, value, vendorWording, evidence = [] }) => [value?.text, value?.condition,
+    ...(subject?.plan ? [] : [vendorWording, ...evidence.map(({ quote }) => quote)])]).filter(Boolean);
   const linkedPlans = new Set([
     ...bases.facts.map(({ subject }) => subject?.plan).filter(Boolean),
     ...[...named].filter((plan) => said.some((text) => new RegExp(`\\b${escape(plan)}\\b`).test(text))),
@@ -120,7 +121,8 @@ function clauseProblems(clause, bases, pair, problems) {
 
   // Bases of the plans named in this clause; plan-wide facts always count.
   const fits = (plans) => named.size === 0 || plans.length === 0 || plans.some((plan) => named.has(plan));
-  const facts = bases.facts.filter(({ subject }) => fits(subject?.plan ? [subject.plan] : []));
+  const facts = bases.facts.filter(({ subject, value }) => fits(subject?.plan ? [subject.plan] : [])
+    || [...named].some((plan) => [value?.text, value?.condition].some((text) => text && new RegExp(`\\b${escape(plan)}\\b`).test(text))));
   const planOf = new Map(bases.facts.map(({ versionId, subject }) => [versionId, subject?.plan]));
   const calculations = bases.calculations.filter(({ inputs }) => fits(inputs.map(({ claimVersionId }) => planOf.get(claimVersionId)).filter(Boolean)));
   const { money, plain, currencies } = valuesOf(facts, calculations);

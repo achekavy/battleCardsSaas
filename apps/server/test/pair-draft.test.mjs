@@ -94,6 +94,25 @@ function prepare(overrides = {}) {
 }
 const build = (prepared, model, extra = {}) => buildPair({ prepared, call: model, sourcesOf, draftId: "draft-pair", workspaceId: "W_A", ...extra });
 
+test("the input itself names every row key a card or a conclusion needs", async () => {
+  let offered;
+  const model = fakeModel();
+  const calls = [];
+  const { draft } = await build(prepare(), async (args) => {
+    offered = new Set(args.allowed.rowKeys);
+    calls.push(args.input);
+    const value = await model(args);
+    return { ...value, cards: value.cards.map((card) => ({ ...card, title: `“${card.title.slice(1, -1)}”` })) };
+  });
+  const [{ situations }] = calls;
+  assert.ok(situations.every(({ cardRows, conclusionRows }) => cardRows.length && Object.keys(conclusionRows).join() === "2,3,4,7"));
+  for (const { cardRows, conclusionRows } of situations) for (const key of [...cardRows, ...Object.values(conclusionRows)]) assert.ok(offered.has(key), key);
+  assert.deepEqual(situations.find(({ topic }) => topic === "summary").cardRows, ["s2.row:summary:shortlist"]);
+  assert.ok(situations.filter(({ topic }) => topic === "price").every(({ cardRows }) => cardRows.every((key) => key.startsWith("s5."))));
+  assert.ok(situations.filter(({ topic }) => topic === "reputation").every(({ cardRows }) => cardRows.includes("s8.row:events")));
+  assert.ok(draft.cards.every(({ title }) => /^"[^“”]+"$/.test(title)), "curly quotes of the title become straight");
+});
+
 test("one build call produces the document and all cards", async () => {
   const calls = [];
   const { draft } = await build(prepare(), fakeModel({ calls }));

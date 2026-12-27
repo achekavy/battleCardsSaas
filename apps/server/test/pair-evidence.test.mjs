@@ -206,6 +206,10 @@ test("words the accepted fact itself uses are not a contradiction", () => {
   assert.deepEqual(problems("The export is automatic.", { ...exported, value: { type: "text", text: "Export is not automatic" } }), ["mode_unsupported"]);
   assert.deepEqual(problems("The export is manual.", { ...exported, subject: { ...exported.subject, mode: "automatic" } }), ["mode_unsupported"], "an explicit mode wins over wording");
 
+  const shared = { predicate: "support.staffing", subject: { plan: "Starter" }, value: { type: "text", text: "Shared support on Starter and Scale" } };
+  assert.deepEqual(problems("Starter and Scale get shared support.", shared), []);
+  assert.deepEqual(problems("Starter and Scale get shared support.", { ...shared, value: { type: "text", text: "Shared support" }, evidence: [{ quote: "Shared support on Starter and Scale." }] }), ["plan_unsupported"]);
+
   const price = { predicate: "plan.price", subject: { plan: "Starter" }, conditions: { volume: "[0,1200]", currency: "USD" }, value: { type: "money", amount: 49, currency: "USD", period: "month", unit: "account" } };
   assert.deepEqual(problems("Starter costs $49 per month for up to 1,200 identified companies.", price), []);
   assert.deepEqual(problems("Starter costs $49 per month for up to 120 identified companies.", price), ["number_unsupported"]);

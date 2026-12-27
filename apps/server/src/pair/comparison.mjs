@@ -233,7 +233,7 @@ export async function buildPair({ prepared, call, sourcesOf, draftId, workspaceI
     // A card that breaks the card rules (31 words, a repeated point) is a slip of
     // the answer, not a failure of the server: the one repair names the places.
     if (!error.issues?.length || !error.issues.every(({ path }) => path.startsWith("/cards/"))) throw error;
-    throw new PairError("card_format", { where: [...new Set(error.issues.map(({ path }) => path))].slice(0, 10).join(", ") });
+    throw new PairError("card_format", { where: [...new Set(error.issues.map(({ path, message }) => (message ? `${path} ${message}` : path)))].slice(0, 10).join(", ") });
   }
   return {
     draft, evidence: [...document.evidence, ...cards.evidence], rows: document.rows, situations: cards.situations,

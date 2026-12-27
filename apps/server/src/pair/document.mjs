@@ -126,7 +126,15 @@ export function documentInput(prepared) {
     events: inputEvents,
     calculations: calculations.map(({ key, formula, result }) => ({ key, formula, result })),
     priceLimitations: price.limitations.map((entry) => (entry.plan ? namedSubject(entry, prepared.planNames) : entry)),
-    situations: situations.map(({ key, topic, feature }) => ({ key, topic, ...(feature ? { feature } : {}) })),
+    // The model cannot guess row keys: every situation names the rows its card may rest on
+    // and the keys of its conclusion rows, by section.
+    situations: situations.map(({ key, topic, feature }) => ({
+      key, topic, ...(feature ? { feature } : {}),
+      cardRows: [...offered].filter(([rowKey, entry]) => rowFits(topic, entry) && (!entry.conclusion || entry.conclusion === key)
+        && (!write || write.rows.has(rowKey))).map(([rowKey]) => rowKey),
+      conclusionRows: Object.fromEntries(CONCLUSION_SECTIONS.map((section) => [section, `s${section}.row:${slugOf(key)}`])
+        .filter(([, rowKey]) => !write || write.rows.has(rowKey))),
+    })),
     conditions,
     assumptions: [...assumptions].map(([key, text]) => ({ key, text })),
     firstCardOnly: Boolean(request.scope.firstCardOnly),

@@ -6,6 +6,9 @@ import { rowFits } from "./document.mjs";
 // (see rowFits), and the card may use only the supports those rows actually
 // used in the document written in this operation ("already chosen bases").
 
+// The title is the lead's line in straight quotes; which quotes the model typed is not a claim.
+const quoted = (title) => `"${title.trim().replace(/^["“”„«]+|["“”»]+$/gu, "").trim()}"`;
+
 export function assembleCards(value, plan, prepared, sourcesOf, written) {
   const situations = new Map(prepared.situations.map((situation) => [situation.key, situation]));
   const usedByRow = new Map();
@@ -44,7 +47,7 @@ export function assembleCards(value, plan, prepared, sourcesOf, written) {
       id: situation.id,
       topic: situation.topic,
       ...(situation.feature ? { feature: situation.feature } : {}),
-      title: card.title,
+      title: quoted(card.title),
       leadSays: card.leadSays,
       say: texts.say,
       points: card.points.map((_, index) => texts[`points[${index}]`]),
