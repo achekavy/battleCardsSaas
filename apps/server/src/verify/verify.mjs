@@ -59,5 +59,5 @@ export async function verifyDraft({ draft, texts, bases, otherCards = [], call, 
   }
   const merged = mergeVerdicts({ draft, texts, reviews: value.reviews, codeTheses, supports });
   formatErrors.push(...merged.formatErrors, ...merged.blocks);
-  return finish(merged.theses);
+  return finish(merged.theses, merged.theses.some(({ verdict }) => verdict === "foreign") ? { stopped: "foreign" } : {});
 }

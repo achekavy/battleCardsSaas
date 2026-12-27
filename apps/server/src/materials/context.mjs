@@ -16,11 +16,15 @@ export function withComparisonWorkspace(pool, workspaceId, work, { repeatableRea
       "SELECT kind FROM ws.workspace WHERE id = $1 FOR UPDATE", [workspaceId],
     );
     if (!workspace) throw new ComparisonError("workspace_unavailable");
-    if (workspace.kind === "preview") {
+    if (workspace.kind !== "preview") return work(client, workspace.kind);
+    async function requireLivePreview() {
       const live = await client.query("SELECT 1 FROM ws.workspace WHERE id = $1 AND expires_at > clock_timestamp()", [workspaceId]);
       if (!live.rowCount) throw new ComparisonError("workspace_unavailable");
     }
-    return work(client, workspace.kind);
+    await requireLivePreview();
+    const result = await work(client, workspace.kind);
+    await requireLivePreview();
+    return result;
   }, { repeatableRead });
 }
 

@@ -20,14 +20,32 @@ function requireMaterial(materials, id, kind, key) {
 
 // Pairs outside this operation keep their editions: a fact that changed under
 // them has its own rebuild, and reading hides what lost its basis meanwhile.
-async function checkCandidate(client, release, materials, asOf, touched) {
+async function checkCandidate(client, release, materials, asOf, touched, briefChanged) {
   const brief = release.brief && requireMaterial(materials, release.brief.versionId, "brief", "brief");
   const seller = brief?.basis.sellerProductId;
   const briefVersions = new Set((brief?.links ?? []).flatMap(({ claim_version_ids: ids }) => ids));
+  const briefEvents = new Set((brief?.links ?? []).flatMap(({ event_ids: ids }) => ids));
   const active = await liveBases(client, materials, asOf);
+  const sellerSnapshot = active.snapshots.get(seller);
+  const sellerFacts = new Set(sellerSnapshot?.sections.flatMap(({ facts }) => facts.map(({ versionId }) => versionId)) ?? []);
+  const sellerEvents = new Set(sellerSnapshot?.events.map(({ eventId }) => eventId) ?? []);
+  function checkBriefSupports(material) {
+    if (material.basis.sellerProductId !== seller || material.links.some(({ claim_version_ids: versions, event_ids: events }) =>
+      versions.some((id) => sellerFacts.has(id) && !briefVersions.has(id))
+      || events.some((id) => sellerEvents.has(id) && !briefEvents.has(id)))) {
+      throw new ComparisonError("brief_changed");
+    }
+  }
   const checked = new Set(release.brief ? [release.brief.versionId] : []);
   for (const pair of release.competitors) {
-    if (!touched.has(pair.key)) continue;
+    if (!touched.has(pair.key)) {
+      if (briefChanged) {
+        for (const id of [pair.documentVersionId, ...pair.cards.map(({ versionId }) => versionId)].filter(Boolean)) {
+          checkBriefSupports(materials.get(id));
+        }
+      }
+      continue;
+    }
     for (const id of [pair.documentVersionId, ...pair.cards.map(({ versionId }) => versionId)]) checked.add(id);
     const { rows: [row] } = await client.query(`
       SELECT id,product_id FROM ws.competitor WHERE workspace_id = $1 AND key = $2 AND status = 'active'
@@ -44,11 +62,7 @@ async function checkCandidate(client, release, materials, asOf, touched) {
       if (material.basis.sellerProductId !== seller || material.basis.competitorProductId !== row.product_id) {
         throw new ComparisonError("foreign_support");
       }
-      const sellerSnapshot = active.snapshots.get(seller);
-      const sellerFacts = new Set(sellerSnapshot?.sections.flatMap(({ facts }) => facts.map(({ versionId }) => versionId)) ?? []);
-      if (material.links.some(({ claim_version_ids: ids }) => ids.some((id) => sellerFacts.has(id) && !briefVersions.has(id)))) {
-        throw new ComparisonError("brief_changed");
-      }
+      checkBriefSupports(material);
     }
   }
   for (const material of materials.values()) {
@@ -127,7 +141,8 @@ export function publishRelease(pool, workspaceId, {
     const versionIds = versionIdsOf(release);
     const materials = await releaseMaterials(client, workspaceId, versionIds);
     if (materials.size !== versionIds.length) throw new ComparisonError("version_unavailable");
-    await checkCandidate(client, release, materials, createdAt.slice(0, 10), new Set(competitors.map(({ key }) => key)));
+    await checkCandidate(client, release, materials, createdAt.slice(0, 10), new Set(competitors.map(({ key }) => key)),
+      Boolean(rebase && previous?.content.brief?.versionId !== release.brief?.versionId));
     await checkInputs?.(client);
     let closed = 0;
     for (const pair of competitors) closed += await closeGaps(client, workspaceId, pair, standingGaps, createdAt);

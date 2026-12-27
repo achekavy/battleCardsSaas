@@ -476,7 +476,7 @@ export async function runComparisons(deps, workspaceId, inputs, {
           .filter(({ eventId }) => prepared.events.some((event) => event.eventId === eventId)),
       }),
     }).catch((error) => {
-      if (!PAIR_ONLY_FAILURES.has(error.code)) throw error;
+      if (!PAIR_ONLY_FAILURES.has(error.code) && !(firstBrief && error.code === "foreign")) throw error;
       return { unproven: true };
     });
     if (stage.unproven) {

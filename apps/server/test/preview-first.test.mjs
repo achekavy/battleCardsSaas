@@ -3,12 +3,13 @@ import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { withWorkspace } from "../src/db/workspace.mjs";
 import { seedCatalogTerms } from "../src/db/terms.mjs";
-import { registerPairBuild } from "../src/ops/pair-attempts.mjs";
+import { finishPairAttempt, registerPairBuild } from "../src/ops/pair-attempts.mjs";
 import { saveUsage } from "../src/ops/usage.mjs";
 import { createBudget, pairCaller } from "../src/pair/messages.mjs";
 import { runComparisons } from "../src/pair/run.mjs";
 import { createPreview } from "../src/preview/access.mjs";
 import { preparePreviewFirst } from "../src/preview/first.mjs";
+import { publishRelease } from "../src/release/publish.mjs";
 import { readRelease } from "../src/release/read.mjs";
 import { datedNow, messagesClient, modelDouble, paidSettings, pairInput } from "./helpers/pair-run.mjs";
 import { startTestPostgres } from "./helpers/postgres.mjs";
@@ -43,15 +44,16 @@ async function world(t, { deferPairs = false } = {}) {
   const jobId = "preview-first-test-job";
   await registerPairBuild(deps.ops, workspaceId, jobId, datedNow());
   const client = messagesClient(modelDouble([]));
+  const budget = createBudget(100);
   const call = pairCaller({
-    client, settings: paidSettings(), budget: createBudget(100), workspaceId, jobId, now: datedNow,
+    client, settings: paidSettings(), budget, workspaceId, jobId, now: datedNow,
     onUsage: ({ callId, record }) => saveUsage(deps.ops, callId, record),
   });
   const opts = { operationKey: "first-wave", call, now: datedNow };
   const prepare = (overrides) => preparePreviewFirst(deps, workspaceId, { ...opts, ...overrides });
   const read = () => readRelease(ws, workspaceId, { now: datedNow() });
   const usage = async () => (await deps.ops.query("SELECT 1 FROM ops.usage WHERE job_id = $1", [jobId])).rowCount;
-  return { deps, seller, pairs, ready, inside, prepare, client, call, read, usage, owner: pools.migration };
+  return { deps, workspaceId, seller, pairs, ready, inside, prepare, client, call, read, usage, budget, owner: pools.migration };
 }
 
 test("one shared brief and three independent releases keep all verified cards and the assumed job", { timeout: 10_000 }, async (t) => {
@@ -95,7 +97,7 @@ test("one shared brief and three independent releases keep all verified cards an
 });
 
 test("a paused refusal cannot block another pair, and refusal and foreign text are never sent again", { timeout: 10_000 }, async (t) => {
-  const { prepare, pairs, client, read, usage } = await world(t);
+  const { prepare, pairs, client, read, usage, budget, deps, workspaceId } = await world(t);
   const [bravo, charlie, delta] = pairs;
   const waiting = Promise.withResolvers();
   const refused = Promise.withResolvers();
@@ -120,8 +122,13 @@ test("a paused refusal cannot block another pair, and refusal and foreign text a
   const blocked = first.publishPair(bravo);
   try {
     await waiting.promise;
+    const reserved = budget.state.reservedUsd;
+    assert.ok(reserved > 0);
+    const { rows: [pending] } = await deps.ops.query("SELECT id,phase FROM ops.pair_attempt WHERE workspace_id = $1", [workspaceId]);
+    assert.equal(pending.phase, "build");
     await assert.rejects(first.publishPair(bravo), { code: "usage_unknown" });
     assert.equal((await first.publishPair(charlie)).release.n, 1);
+    assert.equal(budget.state.reservedUsd, reserved);
     assert.deepEqual((await read()).competitors.map(({ key }) => key), [charlie.key]);
   } finally {
     refused.resolve();
@@ -132,6 +139,8 @@ test("a paused refusal cannot block another pair, and refusal and foreign text a
   await resumed.publishPair(bravo);
   await resumed.publishPair(delta);
   assert.equal(await usage(), 6);
+  assert.equal(budget.state.reservedUsd, 0);
+  assert.equal((await deps.ops.query("SELECT 1 FROM ops.pair_attempt WHERE workspace_id = $1", [workspaceId])).rowCount, 0);
   assert.deepEqual(client.requests.map(({ stage }) => stage), ["brief", "verify", "pair", "pair", "verify", "pair"]);
   assert.ok((await read()).competitors.every(({ key, cards }) => cards.length === Number(key === charlie.key)));
 });
@@ -151,6 +160,133 @@ test("a saved draft and a saved verification resume from their actual stage", as
   const resumed = await prepare();
   assert.equal((await resumed.publishPair(pair)).release.competitors[0].cards.length, 1);
   assert.equal(await usage(), 4);
+});
+
+test("a foreign meaning verdict stops the pair before any paid repair", async (t) => {
+  const { prepare, pairs: [pair, neighbor], client, usage, read } = await world(t);
+  const create = client.messages.create;
+  client.messages.create = async (request) => {
+    const answer = await create(request);
+    const input = JSON.parse(request.messages[0].content);
+    if (input.stage !== "verify" || input.competitor?.name !== "Lead Forensics") return answer;
+    const verdict = JSON.parse(answer.content[0].text);
+    const claim = verdict.reviews.find(({ locator }) => locator === "say").fragments[0];
+    claim.verdict = "foreign";
+    answer.content[0].text = JSON.stringify(verdict);
+    return answer;
+  };
+  const first = await prepare();
+  await first.publishPair(pair);
+  const resumed = await prepare({ operationKey: "redelivery" });
+  await resumed.publishPair(pair);
+  await resumed.publishPair(neighbor);
+  assert.equal(await usage(), 6);
+  assert.deepEqual((await read()).competitors.map(({ key, cards }) => [key, cards.length]), [[pair.key, 0], [neighbor.key, 1]]);
+});
+
+test("a rebased publication cannot replace the brief with one missing a retained card's basis", async (t) => {
+  const { prepare, pairs: [pair], workspaceId, deps, seller, client, read } = await world(t);
+  const accepted = await deliverPreview(deps.kb, previewBatch("facts-A", seller));
+  assert.deepEqual(accepted.result.rejected, []);
+  const create = client.messages.create;
+  client.messages.create = async (request) => {
+    const answer = await create(request);
+    const input = JSON.parse(request.messages[0].content);
+    if (input.stage === "brief" && !input.correction && input.rows.length > 1) {
+      const draft = JSON.parse(answer.content[0].text);
+      const job = input.rows.find(({ supports }) => supports.some(({ predicate }) => predicate === "product.job"));
+      if (job) draft.rows = draft.rows.filter(({ key }) => key !== job.key);
+      answer.content[0].text = JSON.stringify(draft);
+    }
+    return answer;
+  };
+  const first = await prepare();
+  const { release } = await first.publishPair(pair);
+  assert.notEqual(release.brief.versionId, first.briefVersionId);
+  assert.equal(release.competitors[0].cards.length, 1);
+  const previous = await read();
+  await assert.rejects(publishRelease(deps.ws, workspaceId, {
+    operationKey: "old-brief-after-rebase", expectedReleaseN: 0, briefVersionId: first.briefVersionId,
+    reason: "initial", now: datedNow(), rebase: { key: "other", previous: { ...release, competitors: [] } },
+  }), { code: "brief_changed" });
+  assert.deepEqual(await read(), previous);
+});
+
+test("a migrated workspace-wide attempt still blocks paid work until reconciled", async (t) => {
+  const { prepare, deps, workspaceId, client, usage } = await world(t);
+  await deps.ops.query(`
+    INSERT INTO ops.pair_attempt (workspace_id,id,operation_id,stage_key,phase,started_at)
+    VALUES ($1,'legacy-call','legacy-build','legacy-stage','build',$2)
+  `, [workspaceId, datedNow()]);
+  await assert.rejects(prepare(), { code: "usage_unknown" });
+  assert.equal(client.requests.length, 0);
+  assert.equal(await usage(), 0);
+  assert.equal(await finishPairAttempt(deps.ops, workspaceId, "legacy-call"), true);
+  await prepare();
+  assert.equal(await usage(), 2);
+});
+
+test("a changed opponent snapshot rejects only its late release and keeps all usage receipts", async (t) => {
+  const { prepare, pairs: [neighbor, pair], deps, read, usage } = await world(t);
+  let change = true;
+  const first = await prepare({ async publish(work) {
+    if (change) {
+      change = false;
+      const accepted = await deliverPreview(deps.kb, previewBatch("facts-C", pair.productId));
+      assert.deepEqual(accepted.result.rejected, []);
+      assert.ok(accepted.result.changes.length > 0);
+    }
+    return work();
+  } });
+  await assert.rejects(first.publishPair(pair), { code: "inputs_changed" });
+  assert.equal(await usage(), 4);
+  assert.equal((await first.publishPair(neighbor)).release.n, 1);
+  assert.deepEqual((await read()).competitors.map(({ key }) => key), [neighbor.key]);
+  assert.equal((await first.publishPair(pair)).release.n, 2);
+  assert.equal(await usage(), 8);
+});
+
+test("a link renewal contending with draft persistence keeps the paid response", { timeout: 10_000 }, async (t) => {
+  const { prepare, pairs: [pair], inside, call, owner, usage } = await world(t);
+  const paid = Promise.withResolvers();
+  const finish = Promise.withResolvers();
+  const first = await prepare({ async call(args) {
+    const result = await call(args);
+    if (args.stage === "pair") {
+      paid.resolve();
+      await finish.promise;
+    }
+    return result;
+  } });
+  const pending = first.publishPair(pair);
+  const settled = Promise.allSettled([pending]);
+  await paid.promise;
+  await inside(async (tx) => {
+    await tx.query("UPDATE ws.workspace SET expires_at = expires_at + interval '1 day' WHERE id = ws.current_workspace_id()");
+    finish.resolve();
+    for (;;) {
+      const { rowCount } = await owner.query("SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND usename = 'ws_worker'");
+      if (rowCount) break;
+      await delay(10);
+    }
+  });
+  await settled;
+  assert.equal((await pending).release.competitors[0].cards.length, 1);
+  assert.equal(await usage(), 4);
+});
+
+test("expiry during the locked release check rolls back publication", async (t) => {
+  const { prepare, workspaceId, deps, inside, read, usage } = await world(t);
+  const { briefVersionId } = await prepare();
+  await inside((tx) => tx.query("UPDATE ws.workspace SET expires_at = clock_timestamp() + interval '1 second' WHERE id = ws.current_workspace_id()"));
+  await assert.rejects(publishRelease(deps.ws, workspaceId, {
+    operationKey: "expired-during-check", expectedReleaseN: 0, briefVersionId, reason: "initial", now: datedNow(),
+    async checkInputs(client) {
+      await client.query("SELECT pg_sleep(1)");
+    },
+  }), { code: "workspace_unavailable" });
+  await assert.rejects(read, { code: "release_unavailable" });
+  assert.equal(await usage(), 2);
 });
 
 for (const stage of ["pair", "verify", "publish"]) {

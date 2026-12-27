@@ -167,7 +167,7 @@ export function saveMaterialDraft(pool, workspaceId, stageKey, artifact, { now =
       WHERE workspace_id = $1 AND id = $2
     `, [workspaceId, versions[0].id, JSON.stringify(artifact)]);
     return loadMaterialStage(client, workspaceId, stageKey);
-  });
+  }, { repeatableRead: false });
 }
 
 export function saveMaterialVerification(pool, workspaceId, stageKey, verification) {
@@ -190,7 +190,7 @@ export function saveMaterialVerification(pool, workspaceId, stageKey, verificati
       WHERE workspace_id = $1 AND id = ANY($2::text[]) AND status = 'draft'
     `, [workspaceId, stored.versions.map(({ id }) => id), verification, passed(verification, draft) ? "verified" : "failed"]);
     return loadMaterialStage(client, workspaceId, stageKey);
-  });
+  }, { repeatableRead: false });
 }
 
 export async function loadStageFailure(client, workspaceId, stageKey, phase) {
