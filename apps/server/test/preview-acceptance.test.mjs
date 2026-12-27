@@ -11,6 +11,7 @@ import { getDraftSchema, validateDraft } from "../src/collector/draft-schema.mjs
 import { withWorkspace } from "../src/db/workspace.mjs";
 import { traceEvidence } from "../src/profile/trace.mjs";
 import { traceFragment } from "../src/materials/history.mjs";
+import { TOPICS } from "../src/pair/situations.mjs";
 import { claimPreviewJob } from "../src/ops/preview-jobs.mjs";
 import { enqueueJob } from "../src/ops/jobs.mjs";
 import { previewTick } from "../src/ops/preview-tick.mjs";
@@ -166,7 +167,8 @@ async function bench(t, { dailyCeiling = 20, dailyAddressLimit, clock = Date.now
         )).rowCount, "no database transaction held across Messages");
         publicCalls.push(input);
         assert.equal(recoveryAt, undefined, "a committed intake receipt must recover without Messages");
-        return collectorAnswer(request, fixture, now());
+        const findings = typeof fixture === "function" ? fixture(input) : fixture;
+        return collectorAnswer(request, findings, now());
       } } } });
   }
 
@@ -186,18 +188,20 @@ async function bench(t, { dailyCeiling = 20, dailyAddressLimit, clock = Date.now
     return work(preview, "identify");
   }
 
-  async function enqueuePublic(scope, fixture) {
+  async function enqueuePublic(scope, fixture, maxFetches = 6) {
     // Intake orders observations on the same source by the actual read time.
     advanceTo(Math.max(clock + 1, Date.now()));
     const job = await enqueueJob(ops, {
       taskId: randomUUID(), priority: "interactive", ...scope,
-      budget: { maxSearches: 0, maxFetches: 6, deadline: new Date(clock + 60_000).toISOString() },
+      budget: { maxSearches: 0, maxFetches, deadline: new Date(clock + 60_000).toISOString() },
     }, { reason: "initial", now: now() });
     const [stored] = await jobs("id = $1", [job.id]);
     return receive(stored, fixture);
   }
-  const research = (productId, fixture) => enqueuePublic({ mode: "research", productId, sections: fixture.sections }, fixture);
-  const reidentify = (fixture, url = fixture.target) => enqueuePublic({ mode: "identify", target: { url } }, fixture);
+  const research = (productId, fixture, sections = fixture.sections) =>
+    enqueuePublic({ mode: "research", productId, sections }, fixture);
+  const reidentify = (fixture, url = fixture.target, maxFetches = 6) =>
+    enqueuePublic({ mode: "identify", target: { url } }, fixture, maxFetches);
   const visit = async (key) => {
     const fixture = identityFixture(key);
     const preview = await http.create(fixture.target);
@@ -668,4 +672,310 @@ test("joint choice, reprint, renamed product and opposite switches retain their 
   assert.deepEqual(markets.map(({ conditions, value }) => [conditions.region, value.state]).sort(),
     [...excludedRegions.map((region) => [region.toLowerCase(), "excluded"]), [us.region.toLowerCase(), us.state]].sort());
   assert.doesNotMatch(JSON.stringify(await b.http.poll(a.preview)), /automatically creates|includes CSV export for EU/);
+});
+
+test("HTTP ordering is independent of reprint arrival and changes on new public cases", async (t) => {
+  const ranked = ({ body }) => readyProducts(body).map(({ name, key, why }) => ({ name, key, why }));
+  const leadfeederName = expected.products.C.name;
+  const forensicsName = expected.products.B.name;
+  const newCases = ["Alder Works", "Northstar Supply"].map((name) => ({
+    name, quote: `${name} switched from Snitcher to Lead Forensics.`,
+  }));
+  const page = "forensics-switches";
+  const url = "https://leadforensics.example.com/cases/alder-and-northstar";
+  pageFixtures[page] = { url, text: newCases.map(({ quote }) => quote).join("\n") };
+  const switches = {
+    sections: [8], pages: [page],
+    evidence: newCases.map(({ quote }, index) => ({
+      key: `proof-${index}`, page, quote, authorType: "vendor", materialType: "case_study",
+    })),
+    events: newCases.map(({ name }, index) => ({
+      key: `switch-${index}`, customer: { name }, kind: "switched", confirmation: "vendor_case",
+      participants: [{ name: "Snitcher", role: "from" }, { name: forensicsName, role: "to" }],
+      evidenceKeys: [`proof-${index}`],
+    })),
+  };
+
+  const outcomes = [];
+  for (const order of timeline.snitcher.arrivalOrders) {
+    await t.test(order.join(" → "), async (orderTest) => {
+      const b = await bench(orderTest);
+      const a = await b.visit("A");
+      const forensics = await b.visit("B");
+      const leadfeeder = await b.visit("Dealfront");
+      assert.deepEqual((await b.reidentify(identityFixture("C"))).registry.products, [leadfeeder.id]);
+
+      // Keep the joint choice separate from Waylay so either first copy
+      // stands on its own before we introduce a directional case.
+      const original = structuredClone(batches["facts-A"]);
+      original.pages = ["adacta"];
+      original.evidence = original.evidence.filter(({ page: source }) => source === "adacta");
+      original.claims = [];
+      original.mentions = [];
+      original.events = original.events.filter(({ customer }) => customer.name === "Adacta");
+      const reprint = structuredClone(batches["adacta-reprint"]);
+      // Register the former name in both trials before delivering either copy.
+      const copies = { "facts-A": [a.id, original], "adacta-reprint": [forensics.id, reprint] };
+
+      for (const copy of order) {
+        await b.research(...copies[copy]);
+        await b.work(a.preview, "search");
+        const { body } = await b.http.poll(a.preview);
+        const pairs = ranked({ body });
+        assert.equal(pairs.length, 2);
+        assert.ok(pairs.every(({ why }) => why.includes("1 confirmed evaluation of both products")));
+      }
+      const jointCases = (await readPublicCandidates(b.deps.ws, a.id)).events.filter(({ customer }) => customer === "Adacta");
+      assert.equal(jointCases.length, 1);
+      assert.deepEqual(new Set(jointCases[0].origins.map(({ url: source }) => source)),
+        new Set([pages.adacta.url, pages["adacta-reprint"].url]));
+      assert.deepEqual(jointCases[0].participants.map(({ productId, role }) => [productId, role]).sort(),
+        [[a.id, "chosen"], [leadfeeder.id, "considered"], [forensics.id, "considered"]].sort());
+
+      const waylay = structuredClone(batches["facts-A"]);
+      waylay.pages = ["waylay"];
+      waylay.evidence = waylay.evidence.filter(({ page: source }) => source === "waylay");
+      waylay.events = waylay.events.filter(({ customer }) => customer.name === "Waylay");
+      waylay.claims = [];
+      waylay.mentions = [];
+      await b.research(a.id, waylay);
+      await b.work(a.preview, "search");
+      const before = ranked(await b.http.poll(a.preview));
+      assert.deepEqual(before.map(({ name }) => name), [leadfeederName, forensicsName]);
+      assert.match(before[0].why, /1 confirmed switch from Leadfeeder to Snitcher/);
+
+      await b.research(forensics.id, switches);
+      await b.work(a.preview, "search");
+      const after = ranked(await b.http.poll(a.preview));
+      assert.deepEqual(after.map(({ name }) => name), [forensicsName, leadfeederName]);
+      assert.match(after[0].why, /2 confirmed switches from Snitcher to Lead Forensics/);
+      assert.deepEqual(after.map(({ key }) => key), before.map(({ key }) => key).reverse());
+      outcomes.push({ before, after });
+    });
+  }
+  assert.equal(outcomes.length, 2);
+  assert.deepEqual(outcomes[0], outcomes[1]);
+});
+
+test("a public fact changed during verification fences the stale publication and preserves the neighbor", async (t) => {
+  const b = await bench(t);
+  const a = await b.visit("A");
+  const c = await b.visit("C");
+  const { ws, kb } = b.deps;
+  const release = () => withWorkspace(ws, a.preview.id, (db) => readReleaseRow(db, a.preview.id));
+  const readJob = async (id) => {
+    const profile = await readProfileSnapshot(kb, id, b.now().toISOString().slice(0, 10));
+    return profile.sections[0].facts.find(({ predicate }) => predicate === "product.job");
+  };
+
+  await b.research(a.id, linkedComparisons);
+  await b.work(a.preview, "search");
+  const { body: initial } = await b.http.open(a.preview);
+  const [neighbor] = readyProducts(initial);
+  assert.equal(neighbor?.name, expected.products.C.name);
+  const neighborRelease = await release();
+  const forensics = await b.visit("B");
+  const before = await readJob(forensics.id);
+  const previousJob = jobsByProduct.B;
+  assert.deepEqual(before.value, { type: "text", text: previousJob });
+  const newJob = "Recognize companies that browse a website";
+  const page = "forensics-revised-offer";
+  const quote = `Forensics Software offers Lead Forensics for B2B sales teams to ${newJob}.`;
+  pageFixtures[page] = { url: expected.products.B.url, text: quote };
+  const change = {
+    sections: [1], pages: [page],
+    evidence: [{ key: "new-job", page, quote, authorType: "vendor", materialType: "about" }],
+    claims: [{
+      key: "job", section: 1, predicate: "product.job", subject: {}, conditions: {},
+      value: { type: "text", text: newJob }, vendorWording: newJob, kind: "vendor_claim", evidenceKeys: ["new-job"],
+    }],
+  };
+
+  let raced = false;
+  const send = b.config.model.client.messages.create;
+  b.config.model.client.messages.create = async (request) => {
+    const response = await send(request);
+    const input = JSON.parse(request.messages[0].content);
+    const stale = input.stage === "verify" && input.text.some(({ materialKey, text }) =>
+      materialKey === "lead-forensics.summary.shortlist" && text === previousJob);
+    if (!raced && stale) {
+      raced = true;
+      const result = await b.research(forensics.id, change);
+      assert.ok(result.intake.changes.some(({ kind, claimId, previousVersionId }) =>
+        kind === "changed" && claimId === before.claimId && previousVersionId === before.versionId), JSON.stringify(result.intake));
+      assert.equal((await release()).n, neighborRelease.n);
+      assert.deepEqual(readyProducts((await b.http.poll(a.preview)).body), [neighbor]);
+    }
+    return response;
+  };
+
+  await b.work(a.preview, "search");
+  assert.equal(raced, true, "the verifier saw the old argument before the public update committed");
+  const current = await readJob(forensics.id);
+  assert.equal(current.claimId, before.claimId);
+  assert.notEqual(current.versionId, before.versionId);
+  assert.deepEqual(current.value, { type: "text", text: newJob });
+  const immediately = await b.http.poll(a.preview);
+  assert.deepEqual(readyProducts(immediately.body).find(({ key }) => key === neighbor.key), neighbor);
+  assert.ok(!JSON.stringify(immediately.body).includes(previousJob));
+
+  await b.work(a.preview, "search");
+  const { body } = await b.http.poll(a.preview);
+  assert.deepEqual(readyProducts(body).find(({ key }) => key === neighbor.key), neighbor);
+  const rival = readyProducts(body).find(({ name }) => name === expected.products.B.name);
+  assert.ok(rival?.cards.some(({ points }) => points.includes(newJob)));
+  for (const card of rival.cards.filter(({ points }) => points.includes(newJob))) {
+    const index = card.points.indexOf(newJob);
+    const trace = await traceFragment(ws, a.preview.id, (await release()).n, card.id, `points[${index}]`);
+    assert.equal(trace.facts[0].versionId, current.versionId);
+    assert.ok(trace.evidence.some((item) => item.url === expected.products.B.url && item.quote === quote));
+  }
+  const { rows: published } = await withWorkspace(ws, a.preview.id, (db) => db.query(`
+    SELECT DISTINCT m.key, v.content FROM ws.release r
+    JOIN ws.material_version v ON v.workspace_id = r.workspace_id AND v.id = ANY(r.material_version_ids)
+    JOIN ws.material m ON m.workspace_id = v.workspace_id AND m.id = v.material_id
+    WHERE m.kind <> 'brief'
+  `));
+  assert.ok(published.some(({ key }) => key === rival.cards[0].id));
+  assert.ok(published.every(({ content }) => !JSON.stringify(content).includes(previousJob)));
+});
+
+function gapsForCheckedQuestions(input) {
+  const page = `checklist-${input.product.name}`;
+  const url = new URL("/docs/availability", input.product.urls[0]).href;
+  pageFixtures[page] = { url, text: `${input.product.name} publishes an overview of its offer on its product page. Further details are available on request.` };
+  const scopes = [...input.checklist, ...input.questions].map(({ section, predicate, subject = {}, conditions = {} }) =>
+    ({ section, predicate, subject, conditions }));
+  const distinct = new Map(scopes.map((scope) => [JSON.stringify(scope), scope]));
+  return { pages: [page], gaps: [...distinct.values()].map((scope, index) => ({
+    ...scope, key: `gap-${index}`, kind: "not_found", checked: [url],
+    text: `The public availability page does not answer ${scope.predicate} for this scope.`,
+  })) };
+}
+
+test("the preview worker completes only a fully checked profile and pair checklist", async (t) => {
+  for (const existingResearch of [false, true]) {
+    await t.test(existingResearch ? "previously researched profiles" : "mostly unchecked profiles", async (scenario) => {
+      const b = await bench(scenario);
+      const ids = {};
+      // Register with one official read per product. The public worker has no
+      // remaining registration budget for a separate full-profile job.
+      for (const key of ["A", "B", "C", "D", "F"]) {
+        const result = await b.reidentify(identityFixture(key), undefined, 1);
+        assert.equal(result.registry.products.length, 1);
+        ids[key] = result.registry.products[0];
+        assert.deepEqual(result.next, []);
+      }
+      await b.research(ids.A, linkedComparisons);
+      await b.research(ids.A, {
+        sections: [3], pages: ["a-features"],
+        evidence: [batches["facts-A"].evidence.find(({ key }) => key === "A.company-identification")],
+        claims: [batches["facts-A"].claims.find(({ key }) => key === "A.company-identification")],
+      });
+      const module = structuredClone(batches["facts-F"]);
+      const [proof] = module.claims;
+      module.claims.push({ ...proof, key: "F.requirement", predicate: "feature.requirement",
+        subject: { capability: proof.subject.capability }, value: { type: "text", text: "Teams work in HubSpot." } });
+      await b.research(ids.F, module);
+      await b.research(ids.A, {
+        sections: [8], pages: ["narrow-comparison"],
+        evidence: [{ key: "narrow", page: "narrow-comparison", quote: narrowProof, authorType: "vendor", materialType: "comparison" }],
+        mentions: [{ key: "hubspot", name: expected.products.F.name, domain: expected.products.F.url,
+          context: "Alternative with a prerequisite", evidenceKeys: ["narrow"] }],
+      });
+
+      if (existingResearch) {
+        for (const id of Object.values(ids)) {
+          await b.research(id, gapsForCheckedQuestions, [2, 3, 4, 5]);
+        }
+      }
+
+      const original = b.config.model.client.messages.create;
+      b.config.model.client.messages.create = async (request) => {
+        const response = await original(request);
+        const input = JSON.parse(request.messages[0].content);
+        if (input.stage === "pair" && !input.firstCardOnly) {
+          const text = response.content.at(-1);
+          const draft = JSON.parse(text.text);
+          assert.equal(draft.cards[0]?.topic, "summary");
+          const feature = input.situations.find(({ topic }) => topic === "feature")?.feature;
+          assert.equal(feature, "company-identification");
+          draft.gaps = TOPICS.filter((topic) => topic !== "summary").map((topic) => ({
+            topic, feature: topic === "feature" ? feature : "", code: "missing_data",
+            explanation: `The checked public material does not support a separate ${topic} comparison.`, conditionKeys: [],
+          }));
+          text.text = JSON.stringify(draft);
+        }
+        return response;
+      };
+
+      const preview = await b.http.create(batches["identify-A"].target);
+      await b.work(preview, "start");
+      let checked = await b.work(preview, "search");
+      const initial = await b.http.poll(preview);
+      assert.deepEqual(names(initial), coldCompetitors.map(({ name }) => name).sort());
+      assert.equal(initial.body.timings.completeMs, undefined);
+      const initialScopes = checked.outcome.followUp.research;
+      assert.ok(initialScopes.length > 0);
+      assert.ok(initialScopes.some(({ productId }) => productId === ids.F), "reserve receives background research");
+
+      const attempted = new Set();
+      for (let iteration = 0; iteration < 8 && !checked.outcome.followUp.finishedAt; iteration++) {
+        const queue = await b.jobs("kind = 'research' AND status = 'queued'");
+        for (const job of queue) {
+          const { intake } = await b.receive(job, gapsForCheckedQuestions);
+          assert.deepEqual(intake.rejected, []);
+          assert.ok(intake.accepted.gaps > 0);
+          attempted.add(job.id);
+        }
+        checked = await b.work(preview, "search");
+      }
+      assert.ok(checked.outcome.followUp.finishedAt, "the attempt must end");
+      assert.ok(attempted.size > 0);
+      const { followUp, completedAt } = checked.outcome;
+      const { products, pairs } = followUp.remaining;
+      assert.equal(followUp.reason, "done");
+      assert.deepEqual(Object.values(followUp.expansion), ["done", "done", "done"]);
+      assert.deepEqual(new Set(products.map(({ productId }) => productId)), new Set(Object.values(ids)));
+      assert.ok(products.every(({ gapsWithoutAttempt, section9Checked }) => gapsWithoutAttempt === 0 && section9Checked));
+      assert.equal(pairs.length, 3);
+      assert.ok(pairs.every(({ topicsPending, released }) => topicsPending === 0 && released), JSON.stringify({
+        reason: followUp.reason, expansion: followUp.expansion, pairs,
+        pairCalls: b.privateCalls.filter(({ stage }) => stage === "pair").map(({ input }) =>
+          ({ first: input.firstCardOnly, topics: input.topics, rowsToWrite: input.rowsToWrite })),
+      }));
+      assert.ok(products.some(({ gaps }) => gaps.some(({ kind }) => kind === "not_found")));
+
+      const { rows: unprovenGaps } = await b.deps.kb.query(`
+        SELECT h.question_id FROM kb.question_history h LEFT JOIN kb.check_attempt a ON a.id = h.check_attempt_id
+        WHERE h.kind = 'not_found' AND (a.id IS NULL OR a.outcome <> 'read' OR cardinality(h.checked) = 0)
+      `);
+      assert.deepEqual(unprovenGaps, []);
+      const { body } = await b.http.open(preview);
+      assert.equal(body.state, "partial");
+      scenario.diagnostic(JSON.stringify({ existingResearch, attempted: attempted.size, reason: followUp.reason,
+        unchecked: Object.fromEntries(Object.entries(ids).map(([key, id]) =>
+          [key, products.find(({ productId }) => productId === id)?.unchecked])),
+        completedAt, timings: body.timings, state: body.state }));
+      if (existingResearch) {
+        assert.ok(products.every(({ unchecked }) => unchecked === 0));
+        assert.equal(completedAt, followUp.finishedAt);
+        assert.ok(body.timings.completeMs >= body.timings.threeCompetitorsMs);
+      } else {
+        for (const { productId, unchecked, gaps } of products) {
+          assert.ok(unchecked > 0, "the full initial catalog exceeded the scheduled scopes");
+          const missed = gaps.filter(({ kind }) => kind === "unchecked");
+          assert.equal(missed.length, unchecked);
+          const [scope] = initialScopes.filter((task) => task.productId === productId);
+          assert.ok(scope);
+          const sizeWithOneMore = Buffer.byteLength(JSON.stringify([productId, ...scope.questionIds, missed[0].questionId]));
+          assert.ok(sizeWithOneMore > 2000, "the initial background scope hit the queue key limit");
+          assert.ok(missed.every(({ questionId }) => !scope.questionIds.includes(questionId)));
+        }
+        assert.deepEqual(followUp.research.map(({ taskId }) => taskId), initialScopes.map(({ taskId }) => taskId));
+        assert.equal(completedAt, undefined);
+        assert.equal(body.timings.completeMs, undefined);
+      }
+    });
+  }
 });
