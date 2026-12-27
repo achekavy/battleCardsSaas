@@ -1,8 +1,10 @@
-import { createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
+import { withWorkspace } from "../db/workspace.mjs";
 import { normalizePublicUrl, PublicUrlError, verifyPublicUrl } from "../intake/public-url.mjs";
 import { getJob } from "../ops/jobs.mjs";
 import { startPreviewResearch } from "../ops/preview-start.mjs";
 import { lookupUrl } from "../registry/lookup.mjs";
+import { readPreviewRun } from "./store.mjs";
 
 // Which product is behind the visitor's address («Адрес и выбор продукта»).
 // The registry is read first, without DNS: a known address keeps working while its site is down.
@@ -36,11 +38,18 @@ function fromRegistry(found) {
 
 /**
  * Address → { state: "found", productId } | { state: "needs_choice", choices } | { state: "identifying", jobId }
- *   | { state: "deferred", deferredUntil } | { state: "failed", reason }.
+ *   | { state: "deferred", deferredUntil } | { state: "failed", reason } | null if the step lost ownership.
  */
-export async function resolveSeller({ kb, ops }, { url, taskId, budget }, { dailyCeiling, now = new Date(), night = false, lookup }) {
+export async function resolveSeller({ kb, ops }, { url, taskId, budget }, {
+  dailyCeiling, now = new Date(), night = false, lookup, resumeTaskId, reserveTaskId = () => taskId,
+}) {
   const known = fromRegistry(await lookupUrl(kb, url));
   if (known) return known;
+  // Reattach to already verified work even if DNS is down during the retry.
+  if (resumeTaskId) {
+    const existing = await getJob(ops, resumeTaskId);
+    if (existing) return { state: "identifying", jobId: existing.id, joined: existing.id !== resumeTaskId };
+  }
   let verified;
   try {
     verified = await verifyPublicUrl(url, lookup ? { lookup } : {});
@@ -49,8 +58,36 @@ export async function resolveSeller({ kb, ops }, { url, taskId, budget }, { dail
     // A DNS failure never permits a new request; a private or mixed answer is refused outright.
     return { state: "failed", reason: error.code === "dns_unresolved" ? "site_unreachable" : "unsafe_address" };
   }
-  const started = await startPreviewResearch({ kb, ops }, { url: verified, taskId, budget, priority: "interactive" }, { dailyCeiling, now, night });
+  const reserved = await reserveTaskId();
+  if (reserved === null) return null; // The private step can no longer enqueue.
+  const started = await startPreviewResearch({ kb, ops }, { url: verified, taskId: reserved, budget, priority: "interactive" }, { dailyCeiling, now, night });
   return fromRegistry(started) ?? started;
+}
+
+async function identifyFailure({ kb, ops }, job, url) {
+  const batchId = job.result?.intake?.batchId;
+  const fallback = "product_not_identified";
+  if (!batchId || job.result.error || job.payload?.target?.url !== url) return fallback;
+  // A reclaimed job can finish from an earlier claim's committed batch. Use the
+  // batch selected by the finished job, never the latest attempt for the host.
+  const { rows: [run] } = await ops.query(`
+    SELECT id FROM ops.collector_run
+    WHERE job_id = $1 AND batch_id = $2 AND status = 'done'
+      AND task->>'mode' = 'identify' AND task->'target'->>'url' = $3
+  `, [job.id, batchId, url]);
+  if (!run) return fallback;
+  const { rows } = await kb.query(`
+    SELECT DISTINCT a.outcome, a.error
+    FROM kb.batch_receipt r
+    JOIN kb.check_attempt a ON a.run_id = r.run_id AND a.batch_id = r.batch_id
+    JOIN kb.source s ON s.id = a.source_id
+    WHERE r.batch_id = $1 AND r.run_id = $2 AND r.result IS NOT NULL AND s.url = $3
+  `, [batchId, run.id, url]);
+  // Tool and policy errors may carry either outcome without proving a site failure.
+  if (rows.length !== 1 || rows[0].error !== null) return fallback;
+  if (rows[0].outcome === "blocked") return "site_blocked";
+  if (rows[0].outcome === "unreachable") return "site_unreachable";
+  return fallback;
 }
 
 /**
@@ -62,15 +99,34 @@ export async function afterIdentify({ kb, ops }, { url, jobId }) {
   const known = fromRegistry(await lookupUrl(kb, url));
   if (known) return known;
   if (job && (job.status === "queued" || job.status === "running")) return { state: "identifying", jobId };
-  return { state: "failed", reason: job?.status === "done" ? "product_not_identified" : "identify_failed" };
+  return { state: "failed", reason: job?.status === "done" ? await identifyFailure({ kb, ops }, job, url) : "identify_failed" };
 }
 
-/**
- * An opaque, repeatable task ID. It is derived from the random preview ID that only ws.preview_run holds:
- * ops keeps the workspace ID of private jobs, so a hash of that ID would link the research to the preview.
- */
-export function identifyTaskId(previewId, step, night = false) {
-  return createHash("sha256").update(`preview-identify\u0000${previewId}\u0000${step}\u0000${night ? "night" : "day"}`).digest("hex").slice(0, 32);
+// Save the opaque request before the separate queue transaction. The active
+// step stays unchanged until advancePreview commits its decision.
+async function reserveIdentifyRequest(ws, run, night) {
+  const mode = night ? "night" : "day";
+  return withWorkspace(ws, run.workspaceId, async (client) => {
+    const { rowCount } = await client.query(`
+      SELECT 1 FROM ws.workspace WHERE id = ws.current_workspace_id() AND kind = 'preview' FOR UPDATE
+    `);
+    if (!rowCount) return null;
+    const current = await readPreviewRun(client, { lock: true });
+    if (current?.step !== run.step) return null;
+    const { rows: [{ live }] } = await client.query(`
+      SELECT expires_at > clock_timestamp() AS live FROM ws.workspace WHERE id = ws.current_workspace_id()
+    `);
+    if (!live) return null;
+    const saved = current.outcome?.identifyRequest;
+    const ids = saved?.step === run.step ? saved : { step: run.step };
+    if (ids[mode]) return ids[mode];
+    const id = randomUUID();
+    await client.query(`
+      UPDATE ws.preview_run SET outcome = coalesce(outcome, '{}') || jsonb_build_object('identifyRequest', $1::jsonb)
+      WHERE workspace_id = ws.current_workspace_id()
+    `, [{ ...ids, [mode]: id }]);
+    return id;
+  });
 }
 
 function openWait(timings, kind, at) {
@@ -116,16 +172,29 @@ function decide(run, result, now, { background = false } = {}) {
  * a deferred preview at 02:00 without the daily ceiling, `choice_wake` is the
  * backup wake of a preview waiting for a choice (it repeats rarely and changes nothing else).
  */
-export function identifyHandlers({ kb, ops }, {
+export function identifyHandlers({ kb, ops, ws }, {
   dailyCeiling, budget, lookup, choiceWakeMs = 10 * 60_000, identifyPollMs = 1_000, backgroundPollMs = 5_000,
 }) {
   const target = (run) => run.selectedUrl ?? run.domain;
-  const resolve = (run, now, night) => {
+  const resolve = ({ run, now, stillOwned }, night) => {
     if (run.awaitingJobIds.length > 0) return afterIdentify({ kb, ops }, { url: target(run), jobId: run.awaitingJobIds[0] });
-    return resolveSeller({ kb, ops }, { url: target(run), taskId: identifyTaskId(run.previewId, run.step, night), budget: budget(now) }, { dailyCeiling, now, night, lookup });
+    const saved = run.outcome?.identifyRequest;
+    const resumeTaskId = saved?.step === run.step ? saved[night ? "night" : "day"] : undefined;
+    const reserveTaskId = async () => {
+      const id = await reserveIdentifyRequest(ws, run, night);
+      return id && await stillOwned() ? id : null;
+    };
+    return resolveSeller({ kb, ops }, { url: target(run), budget: budget(now) }, {
+      dailyCeiling, now, night, lookup, resumeTaskId, reserveTaskId,
+    });
   };
+  const unchanged = { changes: {}, actions: [] };
   const identify = {
-    run: async ({ run, now }) => decide(run, await resolve(run, now, false), now, { background: run.stage === backgroundStage }),
+    run: async (input) => {
+      const { run, now } = input;
+      const result = await resolve(input, false);
+      return result ? decide(run, result, now, { background: run.stage === backgroundStage }) : unchanged;
+    },
     schedule: (run, now) => (run.stage === backgroundStage
       ? { runAfter: new Date(now.getTime() + backgroundPollMs), priority: "background" }
       : { runAfter: new Date(now.getTime() + identifyPollMs), priority: "interactive" }),
@@ -134,9 +203,13 @@ export function identifyHandlers({ kb, ops }, {
     start: identify,
     identify,
     night_start: {
-      run: async ({ run, now }) => {
-        const decision = decide({ ...run, timings: closeWait(run.timings, "deferred", now.toISOString()) }, await resolve({ ...run, awaitingJobIds: [] }, now, true), now, { background: true });
-        return { ...decision, changes: { deferredUntil: null, reasons: [], timings: closeWait(run.timings, "deferred", now.toISOString()), ...decision.changes } };
+      run: async (input) => {
+        const { run, now } = input;
+        const result = await resolve({ ...input, run: { ...run, awaitingJobIds: [] } }, true);
+        if (!result) return unchanged;
+        const timings = closeWait(run.timings, "deferred", now.toISOString());
+        const decision = decide({ ...run, timings }, result, now, { background: true });
+        return { ...decision, changes: { deferredUntil: null, reasons: [], timings, ...decision.changes } };
       },
       schedule: (run) => ({ runAfter: run.deferredUntil, priority: "background" }),
     },

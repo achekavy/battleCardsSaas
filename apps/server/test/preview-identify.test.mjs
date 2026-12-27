@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { withWorkspace } from "../src/db/workspace.mjs";
-import { claimJob, finishJob } from "../src/ops/jobs.mjs";
+import { acceptBatch } from "../src/intake/accept.mjs";
+import { claimJob, finishJob, getJob } from "../src/ops/jobs.mjs";
+import { enqueuePreviewJob } from "../src/ops/preview-jobs.mjs";
+import { beginRun } from "../src/ops/runs.mjs";
+import { processNextJob } from "../src/ops/worker.mjs";
 import { createPreview, PreviewNotFound, withPreviewAccess } from "../src/preview/access.mjs";
+import { advancePreview } from "../src/preview/advance.mjs";
 import { ChoiceError, submitChoice } from "../src/preview/choice.mjs";
 import { afterIdentify, identifyHandlers, PreviewInputError, previewTarget, resolveSeller } from "../src/preview/identify.mjs";
 import { readPreviewRun, updatePreviewRun } from "../src/preview/store.mjs";
@@ -91,23 +96,32 @@ test("the seller is resolved from the registry first and researched only when un
   });
 
   await t.test("step handlers record the choice wait and the night wait", async () => {
-    const handlers = identifyHandlers({ kb, ops }, { dailyCeiling: 0, budget, lookup: publicDns });
+    const handlers = identifyHandlers({ kb, ops, ws }, { dailyCeiling: 0, budget, lookup: publicDns });
     const base = { workspaceId: "V", step: 3, domain: "https://relay.example.org/", selectedUrl: null, awaitingJobIds: [], timings: {}, state: "identifying" };
     const choice = await handlers.identify.run({ run: base, now });
     assert.equal(choice.changes.state, "needs_choice");
     assert.deepEqual(choice.changes.timings.waits, [{ kind: "choice", from: now.toISOString() }]);
     assert.deepEqual(choice.actions, ["choice_wake"]);
 
-    const deferred = await handlers.identify.run({ run: { ...base, domain: "https://night.example.org/" }, now });
+    const access = await createPreview(ws, { domain: "https://night.example.org/", receivedAt: now.toISOString() });
+    const run = await withWorkspace(ws, access.workspaceId, readPreviewRun);
+    const stillOwned = async () => true;
+    const deferred = await handlers.identify.run({ run, now, stillOwned });
     assert.deepEqual([deferred.changes.state, deferred.changes.reasons, deferred.actions], ["deferred", ["deferred_until_night"], ["night_start"]]);
     assert.equal(handlers.night_start.schedule({ deferredUntil: deferred.changes.deferredUntil }).runAfter, "2026-12-25T02:00:00.000Z");
 
-    const night = await handlers.night_start.run({ run: { ...base, domain: "https://night.example.org/", ...deferred.changes }, now: new Date("2026-12-25T02:00:00Z") });
+    const nightInput = { run: { ...run, ...deferred.changes }, now: new Date("2026-12-25T02:00:00Z"), stillOwned };
+    const night = await handlers.night_start.run(nightInput);
     assert.equal(night.changes.state, "identifying");
     assert.equal(night.changes.deferredUntil, null);
     assert.equal(night.changes.timings.waits[0].to, "2026-12-25T02:00:00.000Z");
     const { rows: [job] } = await owner.query("SELECT priority FROM ops.job WHERE id = $1", [night.changes.awaitingJobIds[0]]);
     assert.equal(job.priority, "background");
+    assert.deepEqual(await handlers.night_start.run(nightInput), night);
+    const { outcome: { identifyRequest } } = await withWorkspace(ws, access.workspaceId, readPreviewRun);
+    assert.notEqual(identifyRequest.day, identifyRequest.night);
+    assert.equal(identifyRequest.night, night.changes.awaitingJobIds[0]);
+    assert.equal(await getJob(ops, identifyRequest.day), null);
 
     const found = await handlers.identify.run({ run: { ...base, domain: "https://main.example.org/" }, now });
     assert.deepEqual([found.changes.state, found.changes.productId, found.actions], ["searching", "p-core", ["search"]]);
@@ -154,7 +168,7 @@ test("the seller is resolved from the registry first and researched only when un
   });
 });
 
-test("review: alias and namesake, repeated choice, opaque task ID, first step, night polling, failed jobs", async (t) => {
+test("review: alias and namesake, repeated choice, first step, night polling, failed jobs", async (t) => {
   const { pools } = await startTestPostgres(t, { maxConnections: 4 });
   const { migration: owner, kb_writer: kb, ops_worker: ops, ws_worker: ws } = pools;
   await seedRegistry(owner);
@@ -198,24 +212,6 @@ test("review: alias and namesake, repeated choice, opaque task ID, first step, n
     assert.deepEqual(await choose(a, "https://relay.example.org/api"), { accepted: true, repeated: true, step: 3, actions: ["search"] });
   });
 
-  await t.test("the collector's task ID cannot be derived from the workspace ID kept in ops", async () => {
-    const handlers = identifyHandlers({ kb, ops }, { dailyCeiling: 5, budget, lookup: publicDns });
-    const run = (workspaceId, previewId) => ({ workspaceId, previewId, step: 4, domain: "https://opaque.example.org/", selectedUrl: null, awaitingJobIds: [], timings: {}, state: "identifying" });
-    const one = await handlers.identify.run({ run: run("W-1", "11111111-1111-4111-8111-111111111111"), now });
-    const two = await handlers.identify.run({ run: run("W-2", "22222222-2222-4222-8222-222222222222"), now });
-    // Both join one identify of the host; the second preview's own request ID is in request_ids.
-    const { rows: [job] } = await owner.query("SELECT request_ids FROM ops.job WHERE id = $1", [one.changes.awaitingJobIds[0]]);
-    assert.equal(two.changes.awaitingJobIds[0], one.changes.awaitingJobIds[0]);
-    const { createHash } = await import("node:crypto");
-    for (const workspaceId of ["W-1", "W-2"]) {
-      for (const mode of ["day", "night"]) {
-        const derived = createHash("sha256").update(`preview-identify\u0000${workspaceId}\u00004\u0000${mode}`).digest("hex").slice(0, 32);
-        assert.ok(!job.request_ids.includes(derived), "task ID is computable from the workspace ID");
-      }
-    }
-    assert.equal(job.request_ids.length, 2);
-  });
-
   await t.test("the first preview job (`start`) resolves the address like identify", async () => {
     const handlers = identifyHandlers({ kb, ops }, { dailyCeiling: 5, budget, lookup: publicDns });
     assert.ok(handlers.start, "no handler for the first action of a preview");
@@ -224,11 +220,12 @@ test("review: alias and namesake, repeated choice, opaque task ID, first step, n
   });
 
   await t.test("a night identify is followed in the background every five seconds", async () => {
-    const handlers = identifyHandlers({ kb, ops }, { dailyCeiling: 0, budget, lookup: publicDns });
+    const handlers = identifyHandlers({ kb, ops, ws }, { dailyCeiling: 0, budget, lookup: publicDns });
     const night = new Date("2026-12-25T02:00:00Z");
-    const base = { workspaceId: "V", previewId: "44444444-4444-4444-8444-444444444444", step: 7, domain: "https://late.example.org/", selectedUrl: null, awaitingJobIds: [], timings: {}, state: "deferred", deferredUntil: night.toISOString() };
-    const started = await handlers.night_start.run({ run: base, now: night });
-    const following = { ...base, ...started.changes, step: 8 };
+    const { workspaceId } = await createPreview(ws, { domain: "https://late.example.org/", receivedAt: now.toISOString() });
+    const base = await withWorkspace(ws, workspaceId, readPreviewRun);
+    const started = await handlers.night_start.run({ run: { ...base, state: "deferred", deferredUntil: night.toISOString() }, now: night, stillOwned: async () => true });
+    const following = { ...base, ...started.changes, step: 1 };
     assert.deepEqual(started.actions, ["identify"]);
     const schedule = handlers.identify.schedule(following, night);
     assert.deepEqual([schedule.priority, new Date(schedule.runAfter).getTime() - night.getTime()], ["background", 5_000]);
@@ -248,4 +245,118 @@ test("review: alias and namesake, repeated choice, opaque task ID, first step, n
     assert.notEqual(failed.reason, "site_unreachable");
     assert.deepEqual(await afterIdentify({ kb, ops }, { url: "https://gone.example.org/", jobId: "no-such-job" }), { state: "failed", reason: "identify_failed" });
   });
+});
+
+test("identify reserves a private random request before enqueue and reuses it across a lost step", async (t) => {
+  const { pools } = await startTestPostgres(t);
+  const { kb_writer: kb, ops_worker: ops, ws_worker: ws } = pools;
+  const domain = "https://opaque.example.org/";
+  const handlers = identifyHandlers({ kb, ops, ws }, { dailyCeiling: 5, budget, lookup: publicDns });
+  const start = async () => {
+    const { workspaceId, previewId } = await createPreview(ws, { domain, receivedAt: now.toISOString() });
+    const job = await enqueuePreviewJob(ops, {
+      workspaceId, step: 0, action: "start", now, runAfter: now, deadline: new Date(+now + 60_000),
+    });
+    return { job, workspaceId, previewId, read: () => withWorkspace(ws, workspaceId, readPreviewRun) };
+  };
+  const first = await start();
+  const second = await start();
+  const claim = (entry, at = now) => claimJob(ops, { now: at, jobId: entry.job.id, kinds: ["preview"], leaseMs: 500 });
+  const initial = await claim(first);
+  const observed = {};
+  // Observe the request when the enqueue begins, before the step can advance.
+  const watchedOps = { connect: async () => {
+    const before = await first.read();
+    observed.reserved = before.outcome?.identifyRequest?.day;
+    return ops.connect();
+  } };
+  const watched = identifyHandlers({ kb, ws, ops: watchedOps }, { dailyCeiling: 5, budget, lookup: publicDns });
+  const interrupted = { ...handlers, start: { ...handlers.start, run: async (input) => {
+    const decision = await watched.start.run(input);
+    observed.id = decision.changes.awaitingJobIds[0];
+    throw new Error("stopped after enqueue");
+  } } };
+  const advance = (capture, at, steps = handlers) => advancePreview({ ws, ops }, capture, { now: () => at, handlers: steps });
+  await assert.rejects(advance(initial, now, interrupted), /stopped after enqueue/);
+  const reserved = observed.reserved;
+  assert.match(reserved, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.equal(observed.id, reserved);
+  assert.notEqual(reserved, first.previewId);
+  assert.notEqual(reserved, first.workspaceId);
+  assert.equal((await first.read()).step, 0);
+  const joined = await advance(await claim(second), now);
+  assert.equal(joined.outcome, "advanced");
+  const joiningRun = await second.read();
+  assert.deepEqual(joiningRun.awaitingJobIds, [reserved]);
+  const { request_ids: requests, workspace_id: workspaceId, payload } = await getJob(ops, reserved);
+  assert.deepEqual(requests, [reserved, joiningRun.outcome.identifyRequest.day]);
+  assert.notEqual(requests[0], requests[1]);
+  assert.equal(workspaceId, null);
+  assert.deepEqual(payload, { taskId: reserved, mode: "identify", target: { url: domain }, budget: budget(now), priority: "interactive" });
+
+  // The joined job has already finished by the time the first workspace retries.
+  const capture = await claimJob(ops, { jobId: reserved, now });
+  assert.ok(await finishJob(ops, capture, { status: "done", now }));
+  const retryAt = new Date(+now + 40_000);
+  const retryHandlers = identifyHandlers({ kb, ops, ws }, { dailyCeiling: 5, budget, lookup: noDns });
+  const dnsBeforeRetry = dnsCalls;
+  assert.equal((await advance(await claim(first, retryAt), retryAt, retryHandlers)).outcome, "advanced");
+  assert.equal(dnsCalls, dnsBeforeRetry);
+  const recovered = await first.read();
+  assert.deepEqual([recovered.step, recovered.awaitingJobIds, recovered.actions], [1, [reserved], ["identify"]]);
+  assert.deepEqual((await ops.query("SELECT id FROM ops.job WHERE kind = 'research'")).rows, [{ id: reserved }]);
+});
+
+test("identify classifies only unambiguous reads from the finished job's accepted run and exact target", async (t) => {
+  const { pools } = await startTestPostgres(t);
+  const { kb_writer: kb, ops_worker: ops } = pools;
+  const startedAt = now.toISOString();
+  const finishedAt = new Date(+now + 1_000).toISOString();
+  const start = async (url, taskId) => resolveSeller({ kb, ops }, { url, taskId, budget: budget(now) }, {
+    dailyCeiling: 30, lookup: publicDns, now,
+  });
+  const deliver = async (jobId, attempts, at = now) => {
+    const claim = await claimJob(ops, { jobId, now: at, leaseMs: 100 });
+    const run = await beginRun(ops, claim, { collector: "checklist@1", now: at });
+    const batch = {
+      taskId: run.task.taskId, batchId: run.batch_id, runId: run.id, collector: run.collector,
+      pages: [], evidence: [], claims: [], events: [], gaps: [], mentions: [],
+      attempts: attempts.map((attempt, index) => ({ key: `read-${index}`, scope: [], startedAt, finishedAt, ...attempt })),
+    };
+    const received = await acceptBatch(kb, batch, run, { lookup: publicDns });
+    assert.deepEqual(received.result.rejected, []);
+  };
+  const assertReason = async (url, jobId, reason) => {
+    assert.deepEqual(await afterIdentify({ kb, ops }, { url, jobId }), { state: "failed", reason });
+  };
+  const resume = async (jobId, at = new Date(+now + 2_000)) => {
+    assert.equal((await processNextJob({ kb, ops, jobId, now: () => at })).state, "recovered");
+  };
+  const cases = [
+    ["blocked", [{ outcome: "blocked" }], "site_blocked"],
+    ["offline", [{ outcome: "unreachable" }], "site_unreachable"],
+    ["conflicting", [{ outcome: "blocked" }, { outcome: "unreachable" }], "product_not_identified"],
+    ["partial", [{ outcome: "blocked" }, { outcome: "partial" }], "product_not_identified"],
+    ["policy", [{ outcome: "blocked", error: "url_not_allowed" }], "product_not_identified"],
+    ["provider", [{ outcome: "unreachable", error: "unavailable" }], "product_not_identified"],
+    ["ambiguous-fetch", [{ outcome: "unreachable", error: "url_not_accessible" }], "product_not_identified"],
+  ];
+  for (const [label, attempts, reason] of cases) {
+    const url = `https://${label}.example.org/Product`;
+    const { jobId } = await start(url, label);
+    const otherPath = url.replace("/Product", "/Another");
+    assert.equal((await start(otherPath, `joined-${label}`)).jobId, jobId);
+    await deliver(jobId, attempts.map((attempt) => ({ url, ...attempt })));
+    assert.deepEqual(await afterIdentify({ kb, ops }, { url, jobId }), { state: "identifying", jobId });
+    await resume(jobId);
+    await assertReason(url, jobId, reason);
+    await assertReason(otherPath, jobId, "product_not_identified");
+  }
+
+  const url = "https://older-run.example.org/Product";
+  const { jobId } = await start(url, "older-run");
+  await deliver(jobId, [{ url, outcome: "blocked" }]);
+  await deliver(jobId, [{ url: `${url}/different`, outcome: "blocked" }], new Date(+now + 500));
+  await resume(jobId);
+  await assertReason(url, jobId, "product_not_identified");
 });

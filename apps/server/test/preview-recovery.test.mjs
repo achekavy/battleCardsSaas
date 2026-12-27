@@ -274,7 +274,7 @@ test("a preview is created with a resumable first job and advances step by step"
     const copy = "Test Relay routes inbound leads.";
     let dnsCalls = 0;
     await request(secret);
-    const identify = identifyHandlers({ kb, ops }, {
+    const identify = identifyHandlers({ kb, ops, ws }, {
       dailyCeiling: 5,
       budget: () => ({ deadline: at(60_000).toISOString(), maxFetches: 1, maxSearches: 1 }),
       lookup: async () => {
