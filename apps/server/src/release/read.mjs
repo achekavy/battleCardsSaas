@@ -3,6 +3,7 @@ import { ComparisonError } from "../materials/context.mjs";
 import { BRIEF_SECTIONS } from "../pair/brief.mjs";
 import { DOCUMENT_SECTIONS } from "../pair/document.mjs";
 import { readProfileSnapshot } from "../profile/snapshot.mjs";
+import { identityAt } from "../registry/history.mjs";
 import { loadSourceHistory, cardSources, labelSources, sourceEntries, sourcesSection, SourceError } from "./sources.mjs";
 
 export async function readReleaseRow(client, workspaceId, { number, operationKey } = {}) {
@@ -30,16 +31,20 @@ export async function releaseMaterials(client, workspaceId, versionIds) {
   }]));
 }
 
-export async function liveBases(client, materials, day) {
+export async function liveBases(client, materials, day, { knownAt } = {}) {
   const products = new Set([...materials.values()].flatMap(({ basis }) =>
     [basis.sellerProductId, basis.competitorProductId].filter(Boolean)));
   const versions = new Set();
   const events = new Set();
   const snapshots = new Map();
   for (const productId of products) {
-    const { rows: [identity] } = await client.query("SELECT status FROM kb.product WHERE id = $1", [productId]);
-    if (identity?.status === "merged") continue;
-    const snapshot = await readProfileSnapshot(client, productId, day);
+    if (knownAt) {
+      if ((await identityAt(client, productId, knownAt)).mergedInto) continue;
+    } else {
+      const { rows: [identity] } = await client.query("SELECT status FROM kb.product WHERE id = $1", [productId]);
+      if (identity?.status === "merged") continue;
+    }
+    const snapshot = await readProfileSnapshot(client, productId, day, { knownAt });
     snapshots.set(productId, snapshot);
     for (const section of snapshot.sections) for (const fact of section.facts) versions.add(fact.versionId);
     for (const event of snapshot.events) events.add(event.eventId);

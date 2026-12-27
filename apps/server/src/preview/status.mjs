@@ -108,8 +108,8 @@ function readCard(material, pair, id, { at, evidence, active, sellerId, revoked 
   if (material?.kind !== "card" || material.key !== id || material.competitor_key !== pair.key
     || !["published", "withdrawn"].includes(material.status)
     || material.basis.competitorProductId !== pair.productId || !material.basis.sellerProductId) return null;
-  if (active && (material.status !== "published" || revoked.has(material.id) || material.basis.sellerProductId !== sellerId
-    || !validLinks(material, active))) return null;
+  if (!validLinks(material, active)) return null;
+  if (revoked && (material.status !== "published" || revoked.has(material.id) || material.basis.sellerProductId !== sellerId)) return null;
 
   const { topic, feature, title, leadSays, say, points, ask } = material.content;
   if ([title, ...leadSays, say, ...points, ask].some((value) => value.includes("[[e:"))) return null;
@@ -138,7 +138,7 @@ function readCard(material, pair, id, { at, evidence, active, sellerId, revoked 
   };
 }
 
-async function readReleases(client, workspaceId, sellerId, at) {
+async function readReleases(client, workspaceId, sellerId, at, selection) {
   const { rows } = await client.query(`
     SELECT content, material_version_ids
     FROM ws.release WHERE workspace_id = $1 AND created_at <= $2 ORDER BY n
@@ -161,15 +161,27 @@ async function readReleases(client, workspaceId, sellerId, at) {
     return card ? [card] : [];
   });
 
-  const history = rows.map(({ content, material_version_ids: ids }) => {
+  // A built challenger can still be in reserve. The release envelope alone
+  // does not tell us when a selection change made it visible.
+  const ineligible = new Set(selection.filter((row) => row.selection !== "main" || row.hypothesis).map(({ key }) => key));
+  const history = [];
+  for (const { content, material_version_ids: ids } of rows) {
     const allowed = new Set(ids);
-    return {
-      n: content.n, createdAt: content.createdAt,
-      competitors: content.competitors.map((pair) => ({
-        productId: pair.productId, cards: cardsOf(pair, allowed, { at: content.createdAt }),
-      })),
-    };
-  });
+    const candidates = content.competitors.filter(({ key, productId, cards }) => productId && cards.length && !ineligible.has(key));
+    const versions = candidates.flatMap(({ cards }) => cards.map(({ versionId }) => versionId));
+    const historicalMaterials = new Map(versions.filter((id) => allowed.has(id) && materials.has(id))
+      .map((id) => [id, materials.get(id)]));
+    // A newer release can carry earlier editions without checking their bases again.
+    const day = content.createdAt.slice(0, 10);
+    const bases = await liveBases(client, historicalMaterials, day, { knownAt: content.createdAt });
+    const competitors = candidates.flatMap((pair) => {
+      const rival = bases.snapshots.get(pair.productId);
+      if (!rival?.domains.some(publicUrl) || (rival.closedAt && rival.closedAt <= day)) return [];
+      const cards = cardsOf(pair, allowed, { at: content.createdAt, active: bases });
+      return [{ productId: pair.productId, cards }];
+    });
+    history.push({ n: content.n, createdAt: content.createdAt, competitors });
+  }
   const current = new Map(latest.content.competitors.map((pair) => {
     const cards = cardsOf(pair, currentMaterials, { at, sellerId, active, revoked });
     const document = currentMaterials.get(pair.documentVersionId);
@@ -247,7 +259,7 @@ export function readPreviewStatus(pool, access, { now = null } = {}) {
       return validatePreviewStatus({ ...empty, state: "failed", reasons });
     }
     const selection = (await readSelection(client, workspaceId, at)).filter((row) => row.product_id !== seller.id);
-    const { current, history } = await readReleases(client, workspaceId, seller.id, at);
+    const { current, history } = await readReleases(client, workspaceId, seller.id, at, selection);
     const followUp = run.outcome?.followUp;
     const stopped = followUp ? Boolean(followUp.finishedAt)
       : ["failed", "done"].includes(run.state) || (run.state === "partial" && run.stage === "selection_complete");

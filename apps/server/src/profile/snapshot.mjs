@@ -179,10 +179,11 @@ async function eventsAt(db, productId, knownAt) {
 
 // The caller owns a REPEATABLE READ transaction. Several snapshots use its
 // single knowledge boundary, so a change cannot appear on just one side.
-export async function readProfileSnapshot(client, productId, asOf) {
+export async function readProfileSnapshot(client, productId, asOf, { knownAt: at } = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/u.test(asOf)) throw new TypeError("asOf must be YYYY-MM-DD");
   const { rows: [{ started }] } = await client.query("SELECT transaction_timestamp() AS started");
-  const knownAt = knowledgeBoundary(asOf, started);
+  const boundary = knowledgeBoundary(asOf, started);
+  const knownAt = at ? [iso(at), boundary].sort()[0] : boundary;
   const who = await identity(client, productId, asOf, knownAt);
   const conflicts = await openConflicts(client, productId, knownAt);
   const facts = await factsAt(client, productId, asOf, knownAt, conflicts, who.closedAt);
