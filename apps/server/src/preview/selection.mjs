@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { withTransaction } from "../db/pool.mjs";
 import { withWorkspace } from "../db/workspace.mjs";
 import { enqueueJob, getJob, renewClaim } from "../ops/jobs.mjs";
@@ -18,9 +18,14 @@ const pending = (job) => job?.status === "queued" || job?.status === "running";
 const factsOf = (snapshot) => snapshot.sections.flatMap(({ facts }) => facts);
 
 async function liveRun(client, step, { lock = false, renew = null } = {}) {
+  let run;
   if (lock) {
-    await client.query("SELECT id FROM ws.workspace WHERE id = ws.current_workspace_id() FOR UPDATE");
-    if (renew && !await renew()) return null;
+    const root = await client.query(`
+      SELECT id FROM ws.workspace WHERE id = ws.current_workspace_id() AND kind = 'preview' FOR UPDATE
+    `);
+    if (!root.rowCount) return null;
+    run = await readPreviewRun(client, { lock: true });
+    if (run?.step !== step || !run.productId || !await renew()) return null;
   }
   // This statement must run after any lock wait. The preview time is the database clock.
   const live = await client.query(`
@@ -28,7 +33,7 @@ async function liveRun(client, step, { lock = false, renew = null } = {}) {
       AND kind = 'preview' AND expires_at > clock_timestamp()
   `);
   if (!live.rowCount) return null;
-  const run = await readPreviewRun(client, { lock });
+  run ??= await readPreviewRun(client);
   return run?.step === step && run.productId ? run : null;
 }
 
@@ -171,6 +176,7 @@ async function saveCompetitors(client, workspaceId, rank, seller, snapshots, fit
   `, [workspaceId, retained]);
   return {
     pairs,
+    skipped: suitable.filter(({ productId }) => existing.get(productId)?.state === "not_ready"),
     reserve: [
       ...suitable.filter(({ productId }) => !main.has(productId)).map(({ productId, name, url, why }) => ({
         productId, name, url, when: why, hypothesis: false,
@@ -180,15 +186,14 @@ async function saveCompetitors(client, workspaceId, rank, seller, snapshots, fit
   };
 }
 
-async function publicWork(ops, run, plan, stillOwned, now) {
+async function publicWork(ops, plan, { reserveRequest, canWork, now }) {
   const waiting = [];
   for (const { task, work } of plan) {
-    const taskId = createHash("sha256").update(JSON.stringify([
-      "preview-research", run.previewId, work, task.questionIds ?? [],
-    ])).digest("hex");
+    const taskId = await reserveRequest(JSON.stringify([work, task.questionIds ?? []]));
+    if (!taskId) return null;
     let job = await getJob(ops, taskId);
     if (!job) {
-      if (!await stillOwned()) return null;
+      if (!await canWork()) return null;
       job = await enqueueJob(ops, { taskId, ...task }, { reason: "preview", now });
     }
     if (pending(job)) waiting.push(job.id);
@@ -196,8 +201,8 @@ async function publicWork(ops, run, plan, stillOwned, now) {
   return waiting;
 }
 
-async function scheduleResearch(ops, run, planInput, candidates, stillOwned, now) {
-  const waiting = await publicWork(ops, run, planFirstWave(planInput), stillOwned, now);
+async function scheduleResearch(ops, run, planInput, candidates, request) {
+  const waiting = await publicWork(ops, planFirstWave(planInput), request);
   if (!waiting) return null;
   const { seller, openQuestions } = planInput;
   let running = 0;
@@ -209,7 +214,7 @@ async function scheduleResearch(ops, run, planInput, candidates, stillOwned, now
       ...planInput, candidates: [candidate], needAlternatives: false,
       openQuestions: openQuestions.filter(({ productId }) => productId !== seller.productId),
     });
-    const jobs = await publicWork(ops, run, plan, stillOwned, now);
+    const jobs = await publicWork(ops, plan, request);
     if (!jobs) return null;
     waiting.push(...jobs);
     running += jobs.length;
@@ -226,9 +231,11 @@ async function scheduleResearch(ops, run, planInput, candidates, stillOwned, now
  * Call configuration is for the no-web fit stage. Public requests use only the
  * plan's ResearchTask fields, with opaque request IDs stable across retries.
  */
-export async function selectPreview({ ws, ops }, { workspaceId, step, now, stillOwned, renew, call }, { limits }) {
+export async function selectPreview({ ws, ops }, { workspaceId, step, now, stillOwned, renew = stillOwned, call }, { limits }) {
   const run = await withWorkspace(ws, workspaceId, (client) => liveRun(client, step));
   if (!run) return null;
+  const canWork = async () => await stillOwned()
+    && (await withWorkspace(ws, workspaceId, (client) => liveRun(client, step)))?.productId === run.productId;
   const save = async (write) => {
     if (!await stillOwned()) return null;
     return withWorkspace(ws, workspaceId, async (client) => {
@@ -266,7 +273,7 @@ export async function selectPreview({ ws, ops }, { workspaceId, step, now, still
       if (previous?.fingerprint === fingerprint) {
         fit = await evaluateFit({ ...args, previous });
       } else if (call) {
-        if (!await stillOwned()) return null;
+        if (!await canWork()) return null;
         fit = await evaluateFit({ ...args, call: { ...call, workspaceId } });
         // Keep each completed assessment before the next call so polling or a
         // later failed assessment can reuse the already checked response.
@@ -286,7 +293,7 @@ export async function selectPreview({ ws, ops }, { workspaceId, step, now, still
     ranked.push(assessed);
   }
   const rank = rankAlternatives({ seller, candidates: ranked, events, objections });
-  const selected = await save(async (client) => {
+  const selection = await save(async (client) => {
     await saveSalesContext(client, context);
     // An unresolved mention has no product to reference in ws.competitor.
     const hypotheses = rank.reserve.filter(({ productId }) => !productId);
@@ -296,16 +303,30 @@ export async function selectPreview({ ws, ops }, { workspaceId, step, now, still
     `, [JSON.stringify(hypotheses)]);
     return saveCompetitors(client, workspaceId, rank, seller, snapshots, fits);
   });
-  if (!selected) return null;
+  if (!selection) return null;
+  const { skipped, ...selected } = selection;
 
   const ready = new Set(selected.pairs.map(({ productId }) => productId));
-  const researchCandidates = [...selected.pairs, ...ranked.filter(({ productId, fit }) => snapshots.has(productId)
+  const researchCandidates = [...skipped, ...selected.pairs, ...ranked.filter(({ productId, fit }) => snapshots.has(productId)
     && !ready.has(productId) && (!fit || fit.fit === "unclear"))];
   const planInput = {
     seller, needAlternatives: needAlternatives || selected.pairs.length < 3,
     openQuestions, startedAt: run.receivedAt.getTime(), now: now.getTime(), limits,
   };
-  const awaitingJobIds = await scheduleResearch(ops, run, planInput, researchCandidates, stillOwned, now);
+  // Persist the random request ID before enqueueing, so retrying after a crash
+  // finds the same public work without a public ID derived from the preview.
+  const reserveRequest = (scope) => save(async (client, current) => {
+    const known = current.outcome?.selectionResearchIds?.[scope];
+    if (known) return known;
+    const id = randomUUID();
+    await client.query(`
+      UPDATE ws.preview_run SET outcome = coalesce(outcome, '{}') || jsonb_build_object(
+        'selectionResearchIds', coalesce(outcome->'selectionResearchIds', '{}') || jsonb_build_object($1::text, $2::text)
+      ) WHERE workspace_id = ws.current_workspace_id()
+    `, [scope, id]);
+    return id;
+  });
+  const awaitingJobIds = await scheduleResearch(ops, run, planInput, researchCandidates, { reserveRequest, canWork, now });
   if (!awaitingJobIds) return null;
 
   return { ...selected, decision: {

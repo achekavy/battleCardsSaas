@@ -119,7 +119,7 @@ async function setup(t) {
 }
 
 test("a stronger fifth candidate passes the incumbent in work order and rank changes keep pair keys", async (t) => {
-  const { ws, ids, cases, preview, select, rows, calls } = await setup(t);
+  const { ws, kb, ops, ids, cases, preview, select, rows, calls } = await setup(t);
   const late = await preview();
   const early = await preview();
   for (const [letter, count] of [["B", 4], ["C", 3], ["D", 2], ["E", 1]]) await cases(letter, count);
@@ -177,7 +177,17 @@ test("a stronger fifth candidate passes the incumbent in work order and rank cha
     INSERT INTO ws.comparison (workspace_id, competitor_id, context, state, reason)
     SELECT workspace_id, id, '{}', 'not_ready', 'insufficient basis' FROM ws.competitor WHERE product_id = $1
   `, [ids.F]));
-  assert.deepEqual(products(await select(late)), [ids.B, ids.C, ids.D, ids.E]);
+  await kb.query(`
+    INSERT INTO kb.question (id, product_id, section, predicate, text, question_key)
+    VALUES ('f-action', $1, 3, 'feature.action', 'Which visiting companies can it identify?', 'f-action')
+  `, [ids.F]);
+  const afterSkip = await select(late);
+  assert.deepEqual(products(afterSkip), [ids.B, ids.C, ids.D, ids.E]);
+  const { rows: followups } = await ops.query(`
+    SELECT id FROM ops.job WHERE kind = 'research' AND payload->'questionIds' @> '["f-action"]'::jsonb
+  `);
+  assert.equal(followups.length, 1, "a skipped pair can still get its public gap researched");
+  assert.ok(afterSkip.decision.changes.awaitingJobIds.includes(followups[0].id));
   assert.deepEqual(products(await select(early)), [ids.F, ids.B, ids.C, ids.D]);
 });
 
@@ -221,23 +231,30 @@ test("search uses ordinary shared public research and a host-only mention stays 
   assert.deepEqual(await advancePreview({ ws, ops }, claim, { handlers, now: () => now }), { outcome: "advanced" });
   const first = await withWorkspace(ws, left.workspaceId, readPreviewRun);
   const second = await select(right);
+  const rightRun = await withWorkspace(ws, right.workspaceId, readPreviewRun);
   assert.deepEqual(second.pairs, []);
   assert.deepEqual(second.reserve.map(({ name: item, productId, url, hypothesis }) => [item, productId, url, hypothesis]),
     [[name, null, undefined, true]]);
   assert.deepEqual(first.awaitingJobIds, second.decision.changes.awaitingJobIds);
+  assert.deepEqual((await select(right)).decision.changes.awaitingJobIds, first.awaitingJobIds);
   assert.ok(first.actions.includes("search"));
   assert.deepEqual(first.outcome.selectionHypotheses, JSON.parse(JSON.stringify(second.reserve)));
   assert.deepEqual((await rows(left)).competitors, []);
   assert.deepEqual((await rows(right)).competitors, []);
   assert.equal((await rows({ workspaceId: "company" })).context.lead_task, marker);
 
-  const jobs = (await ops.query("SELECT workspace_id, payload, id FROM ops.job WHERE kind = 'research'")).rows;
+  const jobs = (await ops.query("SELECT workspace_id, payload, id, request_ids FROM ops.job WHERE kind = 'research'")).rows;
   assert.ok(jobs.length > 0);
   const alternatives = jobs.filter(({ payload }) => payload.sections);
   assert.equal(alternatives.length, 1);
-  for (const { workspace_id: workspaceId, payload, id } of jobs) {
+  for (const { workspace_id: workspaceId, payload, id, request_ids: requestIds } of jobs) {
     assert.equal(workspaceId, null);
     assert.equal(payload.taskId, id);
+    assert.equal(requestIds.length, 2, "one request per preview across repeated selection");
+    assert.ok(requestIds.every((requestId) => /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(requestId)),
+      "public requests use independent random UUIDs");
+    assert.ok(Object.values(first.outcome.selectionResearchIds).includes(requestIds[0]));
+    assert.ok(Object.values(rightRun.outcome.selectionResearchIds).includes(requestIds[1]));
     assert.equal(payload.productId, ids.A);
     assert.equal(payload.mode, "research");
     assert.deepEqual(Object.keys(payload).sort(), ["budget", "mode", "priority", "productId", "taskId",
@@ -248,10 +265,30 @@ test("search uses ordinary shared public research and a host-only mention stays 
   }
   assert.deepEqual(alternatives[0].payload.sections, [1, 8]);
   assert.deepEqual((await kb.query("SELECT id FROM kb.product ORDER BY id")).rows, before);
+
+  await withWorkspace(ws, right.workspaceId, async (db) => {
+    assert.deepEqual((await db.query("SELECT workspace_id FROM ws.preview_run")).rows, [{ workspace_id: right.workspaceId }]);
+    assert.equal((await db.query("SELECT * FROM ws.sales_context WHERE workspace_id = 'company'")).rowCount, 0);
+    assert.equal((await db.query("UPDATE ws.competitor SET rank = 1 WHERE workspace_id = 'company'")).rowCount, 0);
+  });
+  await assert.rejects(withWorkspace(ws, right.workspaceId, (db) => db.query(`
+    INSERT INTO ws.competitor (workspace_id, id, key, kind, product_id) VALUES ('company', 'foreign', 'foreign', 'product', $1)
+  `, [ids.B])), { code: "42501" });
+  await assert.rejects(ops.query("SELECT outcome FROM ws.preview_run"), { code: "42501" });
+  await assert.rejects(kb.query("SELECT outcome FROM ws.preview_run"), { code: "42501" });
 });
 
+async function waitForRootLock(owner) {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const { rows: [locks] } = await owner.query("SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted) AS blocked");
+    if (locks.blocked) return;
+    await delay(10);
+  }
+  assert.fail("selection must wait for the root lock");
+}
+
 test("selection refuses companies, stale steps and a preview expired while waiting for its root", async (t) => {
-  const { ws, owner, cases, preview, select, rows } = await setup(t);
+  const { ws, owner, cases, preview, select, rows, calls } = await setup(t);
   const space = await preview();
   await cases("B", 1);
   assert.equal(await select({ ...space, step: 0 }), null);
@@ -271,16 +308,56 @@ test("selection refuses companies, stale steps and a preview expired while waiti
   await withWorkspace(ws, space.workspaceId, async (db) => {
     await db.query("SELECT id FROM ws.workspace FOR UPDATE");
     resume.resolve();
-    let blocked = false;
-    for (let attempt = 0; !blocked && attempt < 200; attempt += 1) {
-      const { rows: [locks] } = await owner.query("SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted) AS blocked");
-      blocked = locks.blocked;
-      if (!blocked) await delay(10);
-    }
-    assert.ok(blocked, "selection must wait for the root lock");
+    await waitForRootLock(owner);
     await db.query("UPDATE ws.workspace SET expires_at = clock_timestamp()");
   });
   assert.equal(await pending, null);
   assert.deepEqual(await rows(space), { context: undefined, competitors: [], materials: 0 });
   assert.equal((await rows({ workspaceId: "company" })).context, undefined);
+
+  const beforeFit = await preview();
+  const callsBefore = calls.length;
+  assert.equal(await select(beforeFit, { stillOwned: async () => {
+    await withWorkspace(ws, beforeFit.workspaceId, (db) => db.query("UPDATE ws.workspace SET expires_at = clock_timestamp()"));
+    return true;
+  } }), null);
+  assert.equal(calls.length, callsBefore, "renewing the claim does not authorize a call for an expired preview");
+});
+
+test("a replaced queue claim cannot record a fit after waiting for the preview root", async (t) => {
+  const { ws, ops, owner, now, cases, preview, rows } = await setup(t);
+  const space = await preview();
+  await cases("B", 1);
+  const job = await enqueuePreviewJob(ops, {
+    ...space, action: "search", runAfter: now, deadline: new Date(now.getTime() + 60_000), now,
+  });
+  const claim = await claimPreviewJob(ops, { jobId: job.id, now });
+  const started = Promise.withResolvers();
+  const resume = Promise.withResolvers();
+  const call = model(space.workspaceId, []);
+  const create = call.client.messages.create;
+  call.client.messages.create = async (request) => {
+    started.resolve();
+    await resume.promise;
+    return create(request);
+  };
+  const handlers = selectionHandlers({ ws, ops }, { limits, fitCall: () => call });
+  const advance = advancePreview({ ws, ops }, claim, { handlers });
+  await Promise.race([started.promise, advance]);
+  try {
+    await withWorkspace(ws, space.workspaceId, async (db) => {
+      await db.query("SELECT id FROM ws.workspace FOR UPDATE");
+      resume.resolve();
+      await waitForRootLock(owner);
+      await ops.query("UPDATE ops.job SET lease_until = clock_timestamp() - interval '1 second' WHERE id = $1", [job.id]);
+      const replacement = await claimPreviewJob(ops, { jobId: job.id });
+      assert.equal(replacement.attempts, claim.attempts + 1);
+    });
+  } finally {
+    resume.resolve();
+    assert.deepEqual(await advance, { outcome: "lost_claim" });
+  }
+  assert.equal((await withWorkspace(ws, space.workspaceId, readPreviewRun)).outcome, null);
+  assert.deepEqual(await rows(space), { context: undefined, competitors: [], materials: 0 });
+  assert.equal((await ops.query("SELECT id FROM ops.job WHERE kind = 'research'")).rowCount, 0);
 });
