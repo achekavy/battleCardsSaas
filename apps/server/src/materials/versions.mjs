@@ -192,3 +192,23 @@ export function saveMaterialVerification(pool, workspaceId, stageKey, verificati
     return loadMaterialStage(client, workspaceId, stageKey);
   });
 }
+
+export async function loadStageFailure(client, workspaceId, stageKey, phase) {
+  const { rows: [row] } = await client.query(`
+    SELECT outcome->'firstStageFailures'->$2->>$3 AS code FROM ws.preview_run WHERE workspace_id = $1
+  `, [workspaceId, stageKey, phase]);
+  return row?.code;
+}
+
+export function saveStageFailure(pool, workspaceId, stageKey, phase, code) {
+  return withComparisonWorkspace(pool, workspaceId, async (client) => {
+    const { rowCount } = await client.query(`
+      UPDATE ws.preview_run SET outcome = coalesce(outcome, '{}') || jsonb_build_object(
+        'firstStageFailures', coalesce(outcome->'firstStageFailures', '{}') || jsonb_build_object(
+          $2::text, coalesce(outcome->'firstStageFailures'->$2::text, '{}') || jsonb_build_object($3::text, $4::text)
+        )
+      ) WHERE workspace_id = $1
+    `, [workspaceId, stageKey, phase, code]);
+    if (!rowCount) throw new ComparisonError("workspace_unavailable");
+  }, { repeatableRead: false });
+}

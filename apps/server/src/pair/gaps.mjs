@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { withTransaction } from "../db/pool.mjs";
 import { withWorkspace } from "../db/workspace.mjs";
 import { PublicQuestionError } from "../intake/questions.mjs";
-import { ComparisonError } from "../materials/context.mjs";
+import { ComparisonError, withComparisonWorkspace } from "../materials/context.mjs";
 import { loadMaterialStage } from "../materials/versions.mjs";
 import { queuePublicQuestion } from "../ops/questions.mjs";
 import { enqueueRebuild } from "../ops/rebuild.mjs";
@@ -32,7 +32,7 @@ async function reconsiderAnsweredQuestion({ kb, ops }, workspaceId, gap, questio
 // stage and gap still carry their local keys for the next delivery.
 export async function submitPairGaps({ ws, kb, ops }, workspaceId, stageKey, options) {
   const { budget, now = new Date() } = options;
-  const gaps = await withWorkspace(ws, workspaceId, async (client) => {
+  const gaps = await withComparisonWorkspace(ws, workspaceId, async (client) => {
     const stage = await loadMaterialStage(client, workspaceId, stageKey);
     if (!stage?.verification?.pass) throw new ComparisonError("version_unavailable");
     const { draft, gapDetails = [] } = stage.artifact;
@@ -66,7 +66,7 @@ export async function submitPairGaps({ ws, kb, ops }, workspaceId, stageKey, opt
       result.push({ gapId: row.id, requests, competitorKey: draft.competitorKey, topic: gap.topic, feature: gap.feature });
     }
     return result;
-  });
+  }, { repeatableRead: false });
   const attached = [];
   const gapIds = gaps.map(({ gapId }) => gapId);
   if (!budget) return { gapIds, attached };
@@ -81,7 +81,7 @@ export async function submitPairGaps({ ws, kb, ops }, workspaceId, stageKey, opt
         attached.push({ gapId, rejected: error.code });
         continue;
       }
-      const open = await withWorkspace(ws, workspaceId, async (client) => {
+      const open = await withComparisonWorkspace(ws, workspaceId, async (client) => {
         const { rowCount } = await client.query(`
           UPDATE ws.topic_gap SET question_ids = CASE WHEN question_ids @> ARRAY[$3]::text[]
             THEN question_ids ELSE array_append(question_ids, $3) END
@@ -94,7 +94,7 @@ export async function submitPairGaps({ ws, kb, ops }, workspaceId, stageKey, opt
           VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING
         `, [workspaceId, questionId, gapId, question.key]);
         return true;
-      });
+      }, { repeatableRead: false });
       if (open) await reconsiderAnsweredQuestion({ kb, ops }, workspaceId, gap, questionId, now);
       attached.push({ gapId, questionId });
     }

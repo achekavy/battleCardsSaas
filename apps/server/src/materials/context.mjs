@@ -10,14 +10,18 @@ export class ComparisonError extends Error {
 
 // The workspace comes from the server's operator or queue context. RLS is
 // active for the entire transaction, including all reads of current versions.
-export function withComparisonWorkspace(pool, workspaceId, work) {
+export function withComparisonWorkspace(pool, workspaceId, work, { repeatableRead = true } = {}) {
   return withWorkspace(pool, workspaceId, async (client) => {
     const { rows: [workspace] } = await client.query(
-      "SELECT id FROM ws.workspace WHERE id = $1 FOR UPDATE", [workspaceId],
+      "SELECT kind FROM ws.workspace WHERE id = $1 FOR UPDATE", [workspaceId],
     );
     if (!workspace) throw new ComparisonError("workspace_unavailable");
-    return work(client);
-  }, { repeatableRead: true });
+    if (workspace.kind === "preview") {
+      const live = await client.query("SELECT 1 FROM ws.workspace WHERE id = $1 AND expires_at > clock_timestamp()", [workspaceId]);
+      if (!live.rowCount) throw new ComparisonError("workspace_unavailable");
+    }
+    return work(client, workspace.kind);
+  }, { repeatableRead });
 }
 
 export async function currentComparison(client, workspaceId, competitorKey) {

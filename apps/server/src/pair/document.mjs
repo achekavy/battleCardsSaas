@@ -101,7 +101,8 @@ export function documentInput(prepared) {
   const calculations = price.calculations;
   const assumptions = new Map();
   if (jobs.assumed && jobs.candidates.length > 0) {
-    assumptions.set("a1", `The lead's job is inferred from both profiles: ${jobs.candidates.map(({ text }) => [].concat(text).filter(Boolean).join(" / ")).join("; ")}.`);
+    const source = request.context.leadTask ? "the seller's profile" : "both profiles";
+    assumptions.set("a1", `The lead's job is inferred from ${source}: ${jobs.candidates.map(({ text }) => [].concat(text).filter(Boolean).join(" / ")).join("; ")}.`);
   }
   const questions = new Map();
   const conditions = missing.map((entry, index) => {

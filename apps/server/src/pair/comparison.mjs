@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { validateComparisonRequest, validatePairContract } from "../contracts/pair.mjs";
-import { comparisonRows, factsOf, jobCandidates, rowKey } from "./conditions.mjs";
+import { assumedJobVersions, comparisonRows, factsOf, jobCandidates, rowKey } from "./conditions.mjs";
 import { pairEvents } from "./events.mjs";
 import { comparePairCost, parseVolume, planSideCost } from "./pricing.mjs";
 import { assignSituationIds, situationKey, SituationError } from "./situations.mjs";
@@ -106,6 +106,10 @@ export function preparePair({
   };
   const compared = comparisonRows({ brief, competitor, context });
   const update = missingFromBrief(compared.missing, brief, sellerSnapshot);
+  const jobs = jobCandidates({ brief, competitor, context });
+  if (context.assumed && context.leadTask && !jobs.candidates.length && sellerSnapshot) {
+    update.push(...assumedJobVersions(factsOf(sellerSnapshot), context.leadTask));
+  }
   if (update.length > 0 && !briefFinal) return { needsBriefUpdate: update };
   const omitted = new Set(update);
   const known = new Set((sellerSnapshot ? factsOf(sellerSnapshot) : []).filter(({ versionId }) => omitted.has(versionId))
@@ -125,7 +129,6 @@ export function preparePair({
   const rows = compared.rows
     .map((row) => ({ ...row, seller: row.seller.filter(keep), competitor: row.competitor.filter(keep) }))
     .filter((row) => row.seller.length + row.competitor.length > 0);
-  const jobs = jobCandidates({ brief, competitor, context });
   const price = priceCalculations(request, brief, competitor);
   const topics = new Set(request.scope.topics);
   const assigned = assignSituationIds({

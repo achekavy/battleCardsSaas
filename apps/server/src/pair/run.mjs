@@ -4,8 +4,8 @@ import { withWorkspace } from "../db/workspace.mjs";
 import { lookupTerm } from "../catalog/catalog.mjs";
 import { withTransaction } from "../db/pool.mjs";
 import { lockProductFacts } from "../intake/changes.mjs";
-import { ComparisonError } from "../materials/context.mjs";
-import { loadMaterialStage, saveMaterialDraft, saveMaterialVerification } from "../materials/versions.mjs";
+import { ComparisonError, withComparisonWorkspace } from "../materials/context.mjs";
+import { loadMaterialStage, loadStageFailure, saveMaterialDraft, saveMaterialVerification, saveStageFailure } from "../materials/versions.mjs";
 import { readProfileSnapshot } from "../profile/snapshot.mjs";
 import { publishRelease } from "../release/publish.mjs";
 import { readReleaseRow, releaseMaterials } from "../release/read.mjs";
@@ -35,7 +35,7 @@ const fingerprint = (input) => createHash("sha256").update(JSON.stringify(canoni
 const fail = (code, cause) => { throw Object.assign(new ComparisonError(code), cause && { cause }); };
 // A bad answer costs only its own pair. A "foreign" verdict is about access to data
 // and stops the whole operation, like any technical failure.
-const PAIR_ONLY_FAILURES = new Set(["refusal", "max_tokens", "schema_error", "invalid_response", "unexpected_stop_reason", "foreign_text"]);
+const PAIR_ONLY_FAILURES = new Set(["refusal", "max_tokens", "schema_error", "invalid_response", "unexpected_stop_reason", "foreign_text", "assumption_unproven"]);
 
 function snapshotKey(snapshot) {
   return fingerprint({
@@ -86,17 +86,30 @@ function reviewedTexts(artifact) {
 
 // Store the output before the paid verification, then store its verdict before
 // publishing. A resumed stage only calls the model for the missing half.
-async function checkedStage({ deps, workspaceId, operationKey, rootKey, build, basesFor, call, beforeCall, lead, now }) {
+async function checkedStage({ deps, workspaceId, operationKey, rootKey, build, basesFor, call, beforeCall, lead, now, lane = "", first = false }) {
   const { ws, ops } = deps;
   let sequence = 0;
   let current;
   const load = (key) => withWorkspace(ws, workspaceId, (client) => loadMaterialStage(client, workspaceId, key));
   async function guarded(stageKey, phase, complete, work) {
     await beforeCall?.({ stageKey, phase });
-    const id = await beginPairAttempt(deps, workspaceId, operationKey, stageKey, phase, now());
+    const id = await beginPairAttempt(deps, workspaceId, operationKey, stageKey, phase, now(), lane);
     let clear = true;
     let received = false;
+    let recordedFailure = false;
+    async function keepFailure(code) {
+      clear = false;
+      try {
+        await saveStageFailure(ws, workspaceId, stageKey, phase, code);
+        clear = true;
+      } catch (error) {
+        // Usage already has its receipt. A late result cannot be retried after expiry.
+        if (error.code === "workspace_unavailable") clear = true;
+        throw error;
+      }
+    }
     const invoke = async (args) => {
+      if (lane) await withComparisonWorkspace(ws, workspaceId, () => {}, { repeatableRead: false });
       clear = false;
       try {
         const value = await call({ ...args, createCallId: () => id });
@@ -104,17 +117,30 @@ async function checkedStage({ deps, workspaceId, operationKey, rootKey, build, b
         return value;
       } catch (error) {
         clear = error instanceof PairCallError && (!error.callId || Boolean(error.record));
+        recordedFailure = error instanceof PairCallError && Boolean(error.record);
         throw error;
       }
     };
     try {
       const saved = await load(stageKey);
       if (complete(saved)) return { saved };
+      if (first) {
+        const code = await withWorkspace(ws, workspaceId, (client) => loadStageFailure(client, workspaceId, stageKey, phase));
+        if (code) fail(code);
+      }
       const outcome = await work(invoke);
       if (outcome.saved) clear = true;
+      if (first && outcome.checked?.technical && (received || recordedFailure)) {
+        await keepFailure(outcome.checked.technical);
+      }
       return outcome;
     } catch (error) {
       if (received && isPairContentError(error)) clear = true;
+      if ((received || recordedFailure) && error.code === "workspace_unavailable") {
+        clear = true;
+      } else if (first && (recordedFailure || (received && (isPairContentError(error) || error.code === "foreign_text")))) {
+        await keepFailure(error.code ?? "schema_error");
+      }
       throw error;
     } finally {
       if (clear) await finishPairAttempt(ops, workspaceId, id);
@@ -264,18 +290,82 @@ async function deliverQuestions(deps, workspaceId, stageKeys, budget, now) {
   return pending;
 }
 
+async function writeBrief({
+  deps, workspaceId, seller, sellerKey, planNames, operationKey, now, beforeCall, call, preview, first,
+}, previous, required = []) {
+  const { ws } = deps;
+  const names = { seller: seller.name };
+  const eventEvidence = await loadEventQuotes(ws, workspaceId, seller.events);
+  const stage = await checkedStage({
+    deps, workspaceId, operationKey, now,
+    rootKey: fingerprint(first
+      ? ["preview-first-brief", seller.productId, sellerKey, previous?.id, required]
+      : [operationKey, "brief", sellerKey, ...required]), beforeCall,
+    lane: preview ? "brief" : "", first,
+    call: (args) => call({ ...args, productId: seller.productId }),
+    async build(invoke, draftId) {
+      const request = { snapshot: seller, sellerProductId: seller.productId, call: invoke, draftId, workspaceId, planNames };
+      let result = await buildBrief({ ...request, current: previous?.artifact, required });
+      if (result.unchanged) result = await buildBrief(request);
+      if (previous) {
+        const sections = new Map(previous.artifact.draft.brief.sections.map((section) => [section.n, section]));
+        for (const section of result.draft.brief.sections) sections.set(section.n, section);
+        result.draft.brief.sections = [...sections.values()].sort((a, b) => a.n - b.n);
+        result.draft.theses = result.rows.flatMap(({ links }) => links);
+      }
+      return {
+        ...result, inputKey: sellerKey, sellerName: seller.name, offered: sorted([...(previous?.artifact.offered ?? []), ...required]),
+        evidence: result.rows.flatMap(({ evidence }) => evidence),
+      };
+    },
+    basesFor: (artifact) => verificationBases({ seller, names, evidence: artifact.evidence, events: seller.events, eventEvidence, planNames }),
+  });
+  if (stage.unproven) fail("brief_unproven");
+  return { id: stage.versions.find(({ key }) => key === "brief").id, artifact: stage.artifact };
+}
+
+const briefWork = new WeakMap();
+
+export async function runPreviewBrief(deps, workspaceId, { seller, planNames }, { operationKey, call, now, beforeCall }) {
+  const sellerKey = snapshotKey(seller);
+  const published = await withWorkspace(deps.ws, workspaceId, async (client) => {
+    const release = await readReleaseRow(client, workspaceId);
+    const id = release?.content.brief?.versionId;
+    return id && (await releaseMaterials(client, workspaceId, [id])).get(id);
+  }, { repeatableRead: true });
+  if (published) {
+    const artifact = published.basis.artifact;
+    if (artifact?.inputKey !== sellerKey || published.basis.sellerProductId !== seller.productId) fail("inputs_changed");
+    return { id: published.id, artifact, sellerProductId: seller.productId };
+  }
+  if (!briefWork.has(deps.ws)) briefWork.set(deps.ws, new Map());
+  const pending = briefWork.get(deps.ws);
+  const key = fingerprint([workspaceId, seller.productId, sellerKey]);
+  if (pending.has(key)) return pending.get(key);
+  const work = writeBrief({
+    deps, workspaceId, seller, sellerKey, planNames, operationKey, now, beforeCall, call, preview: true, first: true,
+  }).then((brief) => ({ ...brief, sellerProductId: seller.productId }));
+  pending.set(key, work);
+  try {
+    return await work;
+  } finally {
+    pending.delete(key);
+  }
+}
+
 export async function runComparisons(deps, workspaceId, inputs, {
-  operationKey, call, changeIds = [], questionBudget, now = () => new Date(), beforeCall, publish = (work) => work(),
+  operationKey, call, changeIds = [], questionBudget, now = () => new Date(), beforeCall, publish = (work) => work(), firstBrief,
 } = {}) {
   if (!operationKey || typeof call !== "function" || !inputs.length) fail("invalid_comparison_operation");
   const { ws } = deps;
-  const published = await withWorkspace(ws, workspaceId, async (client) => {
+  const withPublished = firstBrief ? withComparisonWorkspace : withWorkspace;
+  const published = await withPublished(ws, workspaceId, async (client) => {
     const completed = await readReleaseRow(client, workspaceId, { operationKey });
     const current = await readReleaseRow(client, workspaceId);
     return {
       completed, current, materials: current ? await releaseMaterials(client, workspaceId, current.material_version_ids) : new Map(),
     };
-  });
+  }, { repeatableRead: Boolean(firstBrief) });
   if (published.completed) {
     const stillCurrent = new Set(published.completed.material_version_ids);
     const stages = [...published.materials.values()].filter(({ id, basis }) => stillCurrent.has(id)
@@ -286,11 +376,15 @@ export async function runComparisons(deps, workspaceId, inputs, {
   }
   const asOf = now().toISOString().slice(0, 10);
   const requests = [];
-  for (const { rebuild, ...input } of inputs) requests.push({ ...await prepareComparison(ws, workspaceId, { ...input, asOf }), rebuild });
-  const seller = requests[0].sellerSnapshot;
+  for (const { rebuild, ...input } of inputs) {
+    requests.push({ ...await prepareComparison(ws, workspaceId, { ...input, asOf }, { previewFirst: Boolean(firstBrief) }), rebuild });
+  }
+  const { sellerSnapshot: seller, preview } = requests[0];
   const sellerKey = snapshotKey(seller);
   const oldBrief = published.materials.get(published.current?.content.brief?.versionId);
-  if (oldBrief?.basis.artifact?.inputKey !== sellerKey) {
+  if (firstBrief && (!preview || requests.length !== 1 || firstBrief.sellerProductId !== seller.productId
+    || firstBrief.artifact.inputKey !== sellerKey || (oldBrief && oldBrief.basis.artifact?.inputKey !== sellerKey))) fail("inputs_changed");
+  if (!firstBrief && oldBrief?.basis.artifact?.inputKey !== sellerKey) {
     const requested = new Set(requests.map(({ request }) => request.competitor.key));
     for (const pair of published.current?.content.competitors ?? []) {
       if (pair.productId && !requested.has(pair.key)) {
@@ -302,34 +396,12 @@ export async function runComparisons(deps, workspaceId, inputs, {
   }
   if (requests.some(({ sellerSnapshot }) => snapshotKey(sellerSnapshot) !== sellerKey)) fail("inputs_changed");
   const planNames = new Map(requests.flatMap(({ planNames: names }) => [...names]));
-  const writeBrief = async (previous, required = []) => {
-    const names = { seller: seller.name };
-    const eventEvidence = await loadEventQuotes(ws, workspaceId, seller.events);
-    const stage = await checkedStage({
-      deps, workspaceId, operationKey, now, rootKey: fingerprint([operationKey, "brief", sellerKey, ...required]), beforeCall,
-      call: (args) => call({ ...args, productId: seller.productId }),
-      async build(invoke, draftId) {
-        const request = { snapshot: seller, sellerProductId: seller.productId, call: invoke, draftId, workspaceId, planNames };
-        let result = await buildBrief({ ...request, current: previous?.artifact, required });
-        if (result.unchanged) result = await buildBrief(request);
-        if (previous) {
-          const sections = new Map(previous.artifact.draft.brief.sections.map((section) => [section.n, section]));
-          for (const section of result.draft.brief.sections) sections.set(section.n, section);
-          result.draft.brief.sections = [...sections.values()].sort((a, b) => a.n - b.n);
-          result.draft.theses = result.rows.flatMap(({ links }) => links);
-        }
-        return {
-          ...result, inputKey: sellerKey, sellerName: seller.name, offered: sorted([...(previous?.artifact.offered ?? []), ...required]),
-          evidence: result.rows.flatMap(({ evidence }) => evidence),
-        };
-      },
-      basesFor: (artifact) => verificationBases({ seller, names, evidence: artifact.evidence, events: seller.events, eventEvidence, planNames }),
-    });
-    if (stage.unproven) fail("brief_unproven");
-    return { id: stage.versions.find(({ key }) => key === "brief").id, artifact: stage.artifact };
-  };
+
+  const saveBrief = (previous, required) => writeBrief({
+    deps, workspaceId, seller, sellerKey, planNames, operationKey, now, beforeCall, call, preview, first: Boolean(firstBrief),
+  }, previous, required);
   let written = oldBrief && { id: oldBrief.id, artifact: oldBrief.basis.artifact };
-  if (written?.artifact?.inputKey !== sellerKey) written = await writeBrief(written);
+  if (written?.artifact?.inputKey !== sellerKey) written = firstBrief ?? await saveBrief(written);
   let brief = asBrief(written.id, seller, written.artifact);
 
   // A fact the profile has and some pair needs goes into the brief first, once
@@ -338,7 +410,7 @@ export async function runComparisons(deps, workspaceId, inputs, {
     preparePair({ request, brief, competitor, sellerName: seller.name, sellerSnapshot: seller, applicable: context }).needsBriefUpdate ?? []));
   const offeredBefore = new Set(written.artifact.offered ?? []);
   if (required.some((id) => !offeredBefore.has(id))) {
-    written = await writeBrief(written, required);
+    written = await saveBrief(written, required);
     brief = asBrief(written.id, seller, written.artifact);
   }
   const briefId = written.id;
@@ -379,9 +451,11 @@ export async function runComparisons(deps, workspaceId, inputs, {
     const stage = await checkedStage({
       deps, workspaceId, operationKey, now,
       lead: { task: request.context.leadTask, market: request.context.market, segment: request.context.segment, volume: request.context.volume, assumed: request.context.assumed },
-      rootKey: fingerprint([operationKey, pairKey, inputKey, request.targets ?? null, partial ? rebuild.reconsider : null]), beforeCall,
+      rootKey: fingerprint([firstBrief ? "preview-first-pair" : operationKey, pairKey, inputKey, request.targets ?? null, partial ? rebuild.reconsider : null]),
+      beforeCall, lane: preview ? `pair:${pairKey}` : "", first: Boolean(firstBrief),
       call: (args) => call({ ...args, productId: competitor.productId }),
       async build(invoke, draftId) {
+        if (firstBrief && context.assumed && context.leadTask && !prepared.jobs.candidates.length) fail("assumption_unproven");
         const result = await buildPair({
           prepared, call: invoke, draftId, workspaceId, current: partial ? previous : undefined,
           sourcesOf: (links, chosen) => cardSources({ links, chosen, history: source.history, asOf: now().toISOString() }),
@@ -458,16 +532,23 @@ export async function runComparisons(deps, workspaceId, inputs, {
     return publishRelease(ws, workspaceId, {
       operationKey, expectedReleaseN: published.current?.n ?? 0, briefVersionId: briefId,
       competitors: successors, standingGaps, reason: changeIds.length ? "fact_change" : "initial", changeIds, now: publishedAt,
+      rebase: firstBrief && { key: requests[0].request.competitor.key, previous: published.current?.content },
       async checkInputs(client) {
         const latestSeller = await readProfileSnapshot(client, seller.productId, releaseDay);
         if (snapshotKey(latestSeller) !== sellerKey) fail("inputs_changed");
         for (const { request, competitorId, competitorSnapshot } of requests) {
           const latest = await readProfileSnapshot(client, competitorSnapshot.productId, releaseDay);
           if (snapshotKey(latest) !== snapshotKey(competitorSnapshot)) fail("inputs_changed");
-          const { rows: [current] } = await client.query(
-            "SELECT context FROM ws.comparison WHERE workspace_id = $1 AND competitor_id = $2", [workspaceId, competitorId],
-          );
+          const { rows: [current] } = await client.query(`
+            SELECT c.context, s.seller_product_id, s.assumed, s.lead_task, s.segment, s.market
+            FROM ws.comparison c JOIN ws.sales_context s USING (workspace_id)
+            WHERE c.workspace_id = $1 AND c.competitor_id = $2
+          `, [workspaceId, competitorId]);
           if (!isDeepStrictEqual(current?.context, request.context)) fail("inputs_changed");
+          if (firstBrief && (!current.assumed || current.seller_product_id !== seller.productId
+            || (current.lead_task ?? undefined) !== request.context.leadTask
+            || (current.segment ?? undefined) !== request.context.segment
+            || (current.market ?? undefined) !== request.context.market)) fail("inputs_changed");
         }
       },
     });

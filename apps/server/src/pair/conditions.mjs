@@ -148,10 +148,22 @@ export function comparisonRows({ brief, competitor, context = {} }) {
   return { rows: result, limitations, missing };
 }
 
+export function assumedJobVersions(facts, task) {
+  return facts.filter(({ predicate, value, subject, conditions, kind }) => predicate === "product.job"
+    && value.text?.trim() === task && ["rule", "vendor_claim"].includes(kind)
+    && !Object.keys(subject).length && !Object.keys(conditions).length).map(({ versionId }) => versionId);
+}
+
 // Candidate jobs for an inferred scenario. An explicit lead task wins and is
 // never replaced by a more convenient one; the model only picks among keys.
 export function jobCandidates({ brief, competitor, context = {} }) {
-  if (context.leadTask) return { assumed: false, candidates: [{ key: "lead", text: context.leadTask, seller: [], competitor: [] }] };
+  if (context.leadTask && !context.assumed) {
+    return { assumed: false, candidates: [{ key: "lead", text: context.leadTask, seller: [], competitor: [] }] };
+  }
+  if (context.leadTask) {
+    const seller = assumedJobVersions(brief.facts, context.leadTask);
+    return { assumed: true, candidates: seller.length ? [{ key: "lead", text: context.leadTask, seller, competitor: [] }] : [] };
+  }
   const jobs = (facts, side) => facts.filter(({ predicate }) => predicate === "product.job").map((fact) => basis(fact, side));
   const seller = jobs(brief.facts, "seller");
   const rival = jobs(factsOf(competitor), "competitor");

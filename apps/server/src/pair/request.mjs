@@ -7,7 +7,7 @@ import { readProfileSnapshot } from "../profile/snapshot.mjs";
 import { parseVolume } from "./pricing.mjs";
 import { competitorKey, TOPICS } from "./situations.mjs";
 
-async function canonicalProduct(client, id, asOf) {
+export async function canonicalProduct(client, id, asOf) {
   const seen = new Set();
   while (id && !seen.has(id)) {
     seen.add(id);
@@ -27,7 +27,7 @@ async function canonicalProduct(client, id, asOf) {
   throw new ComparisonError("product_unavailable");
 }
 
-function normalizeContext(input) {
+function normalizeContext(input, assumed) {
   for (const key of Object.keys(input)) {
     if (!["leadTask", "market", "segment", "volume", "plans", "assumed"].includes(key)) {
       throw new ComparisonError("invalid_context");
@@ -40,7 +40,7 @@ function normalizeContext(input) {
       if (!context[field]) delete context[field];
     }
   }
-  context.assumed = !context.leadTask;
+  context.assumed = assumed || !context.leadTask;
   return context;
 }
 
@@ -60,7 +60,7 @@ function matchesCurrent(expected, current) {
   return isDeepStrictEqual(comparable(expected), comparable(current));
 }
 
-async function buildRequest(client, workspaceId, input) {
+async function buildRequest(client, workspaceId, input, kind, previewFirst) {
   const { workspaceId: claimedSpace, sellerProductId, competitor, context = {}, scope,
     current: expected, targets, asOf = new Date().toISOString().slice(0, 10) } = input;
   if (claimedSpace !== undefined && claimedSpace !== workspaceId) throw new ComparisonError("workspace_mismatch");
@@ -80,6 +80,9 @@ async function buildRequest(client, workspaceId, input) {
   const existing = known.filter(({ product_id: id }) => id === rival || id === competitor.productId);
   if (existing.length > 1 || existing[0]?.status === "removed") throw new ComparisonError("competitor_unavailable");
   const row = existing[0];
+  if (previewFirst && (kind !== "preview" || row?.status !== "active" || row.product_id !== rival || row.key !== competitor.key)) {
+    throw new ComparisonError("competitor_unavailable");
+  }
   const key = row?.key ?? competitorKey(competitorSnapshot.name, known.map(({ key }) => key));
   if (competitor.key !== undefined && competitor.key !== key) throw new ComparisonError("competitor_unavailable");
   const { rows: [stored] } = await client.query(
@@ -87,7 +90,10 @@ async function buildRequest(client, workspaceId, input) {
   );
   const defaults = Object.fromEntries([["leadTask", sales.lead_task], ["market", sales.market], ["segment", sales.segment]]
     .filter(([, value]) => value !== null));
-  const normalized = normalizeContext({ ...defaults, ...stored?.context, ...context });
+  const preview = kind === "preview";
+  // The selected lead context of a preview comes from the server's seller row.
+  const normalized = preview && sales.assumed ? normalizeContext(defaults, true)
+    : normalizeContext({ ...defaults, ...stored?.context, ...context }, false);
   const current = await currentComparison(client, workspaceId, key);
   const allowedTargets = new Set(["brief", `doc:${key}`, ...current.cards.map(({ id }) => id)]);
   if (Array.isArray(targets) && targets.some((target) => !allowedTargets.has(target?.materialKey))) {
@@ -130,13 +136,13 @@ async function buildRequest(client, workspaceId, input) {
   const volume = parseVolume(normalized.volume);
   const { rows: plans } = await client.query("SELECT id, name FROM kb.plan WHERE product_id = ANY($1::text[])", [[seller, rival]]);
   return {
-    planNames: new Map(plans.map(({ id, name }) => [id, name])), request, competitorId, sellerSnapshot, competitorSnapshot, context: applicableContext(normalized), volume };
+    planNames: new Map(plans.map(({ id, name }) => [id, name])), request, competitorId, sellerSnapshot, competitorSnapshot, context: applicableContext(normalized), volume, preview };
 }
 
-export async function prepareComparison(pool, workspaceId, input) {
+export async function prepareComparison(pool, workspaceId, input, { previewFirst = false } = {}) {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await withComparisonWorkspace(pool, workspaceId, (client) => buildRequest(client, workspaceId, input));
+      return await withComparisonWorkspace(pool, workspaceId, (client, kind) => buildRequest(client, workspaceId, input, kind, previewFirst));
     } catch (error) {
       // Another registration or publication can win the snapshot race.
       if (!["40001", "registration_race"].includes(error.code) || attempt === 2) throw error;

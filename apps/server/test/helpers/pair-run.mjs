@@ -18,7 +18,7 @@ export async function smallPairWorld(pools) {
     await withWorkspace(ws, id, async (tx) => {
       await tx.query(`
         INSERT INTO ws.workspace (id,workspace_id,kind,name,expires_at)
-        VALUES ($1,$1,$2,$1,CASE WHEN $2 = 'preview' THEN '2026-12-24T00:00Z'::timestamptz END)
+        VALUES ($1,$1,$2,$1,CASE WHEN $2 = 'preview' THEN clock_timestamp() + interval '30 days' END)
       `, [id, kind]);
       await tx.query("INSERT INTO ws.sales_context (workspace_id,seller_product_id) VALUES ($1,$2)", [id, seller]);
     });
@@ -87,7 +87,7 @@ export async function controlWorld(pools) {
   const create = (id, seller, kind = "company") => withWorkspace(ws, id, async (tx) => {
     await tx.query(`
       INSERT INTO ws.workspace (id,workspace_id,kind,name,expires_at)
-      VALUES ($1,$1,$2,$1,CASE WHEN $2 = 'preview' THEN '2027-01-24T00:00Z'::timestamptz END)
+      VALUES ($1,$1,$2,$1,CASE WHEN $2 = 'preview' THEN clock_timestamp() + interval '30 days' END)
     `, [id, kind]);
     await tx.query("INSERT INTO ws.sales_context (workspace_id,seller_product_id) VALUES ($1,$2)", [id, seller]);
   });

@@ -96,14 +96,24 @@ async function closeGaps(client, workspaceId, pair, standingGaps, closedAt) {
 }
 
 export function publishRelease(pool, workspaceId, {
-  operationKey, expectedReleaseN, briefVersionId, competitors = [], standingGaps = [], changeIds = [], reason, now = new Date(), checkInputs,
+  operationKey, expectedReleaseN, briefVersionId, competitors = [], standingGaps = [], changeIds = [], reason, now = new Date(), checkInputs, rebase,
 }) {
   if (!operationKey) throw new ComparisonError("missing_operation");
   return withComparisonWorkspace(pool, workspaceId, async (client) => {
     const priorOperation = await readReleaseRow(client, workspaceId, { operationKey });
     if (priorOperation) return { release: priorOperation.content, repeated: true, changed: false };
     const previous = await readReleaseRow(client, workspaceId);
-    if ((previous?.n ?? 0) !== expectedReleaseN) throw new ComparisonError("release_changed");
+    const currentN = previous?.n ?? 0;
+    if (currentN !== expectedReleaseN) {
+      // Two first cards can arrive from the same base. Reuse the current
+      // envelope only while this pair and its shared brief are unchanged.
+      const pairAt = (release) => release?.competitors.find(({ key }) => key === rebase.key);
+      const currentBrief = previous?.content.brief?.versionId;
+      if (!rebase || (currentBrief !== briefVersionId && currentBrief !== rebase.previous?.brief?.versionId)
+        || !isDeepStrictEqual(pairAt(previous?.content), pairAt(rebase.previous))) {
+        throw new ComparisonError("release_changed");
+      }
+    }
     const pairs = new Map((previous?.content.competitors ?? []).map((pair) => [pair.key, pair]));
     if (new Set(competitors.map(({ key }) => key)).size !== competitors.length) throw new ComparisonError("duplicate_competitor");
     for (const pair of competitors) pairs.set(pair.key, pair);
@@ -113,7 +123,7 @@ export function publishRelease(pool, workspaceId, {
       ...(previous.content.brief && { brief: previous.content.brief }), competitors: previous.content.competitors,
     })) return { release: previous.content, changed: false, repeated: false };
     const createdAt = now.toISOString();
-    const release = validateRelease({ workspaceId, n: expectedReleaseN + 1, createdAt, reason, changeIds, ...candidate });
+    const release = validateRelease({ workspaceId, n: currentN + 1, createdAt, reason, changeIds, ...candidate });
     const versionIds = versionIdsOf(release);
     const materials = await releaseMaterials(client, workspaceId, versionIds);
     if (materials.size !== versionIds.length) throw new ComparisonError("version_unavailable");
@@ -148,5 +158,5 @@ export function publishRelease(pool, workspaceId, {
       `, [workspaceId, pair.key, pair.state, pair.reason ?? null, createdAt]);
     }
     return { release, changed: true, repeated: false };
-  });
+  }, { repeatableRead: !rebase });
 }
