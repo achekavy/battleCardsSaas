@@ -45,7 +45,7 @@ export async function processPairJob(deps, { call, makeCall, preparePreviewCall,
           throw Object.assign(new Error("rebuild_lease_lost"), { code: "rebuild_lease_lost" });
         }
       },
-      ...(preview ? {} : { publish: (work) => withRebuildLease(deps.ops, claim, work, now) }),
+      ...(preview ? { rememberPreviewFailures: true } : { publish: (work) => withRebuildLease(deps.ops, claim, work, now) }),
     });
     let result = {};
     for (let round = 1; competitors.length; round += 1) {

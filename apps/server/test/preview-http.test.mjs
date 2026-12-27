@@ -181,7 +181,10 @@ test("preview commands run through the local HTTP and queue with injected transp
   assert.equal(selected.selectedUrl, chosen.url);
   assert.doesNotMatch(JSON.stringify(await (await get("/status")).json()), /workspaceId|first-confirmation|PRIVATE-SECRET/);
 
-  const newSite = await post("", { domain: "unknown.example.org", antiBotToken: "second-confirmation" });
+  const newSite = await post("", {
+    domain: "https://unknown.example.org/?utm_source=PRIVATE-CAMPAIGN#PRIVATE-FRAGMENT",
+    antiBotToken: "second-confirmation",
+  });
   assert.equal(newSite.status, 202);
   const newAccess = await newSite.json();
   const newWorkspace = workspaceIdOf(newAccess);
@@ -190,6 +193,9 @@ test("preview commands run through the local HTTP and queue with injected transp
   assert.equal(job.workspace_id, null);
   assert.equal(job.payload.target.url, "https://unknown.example.org/");
   assert.doesNotMatch(JSON.stringify(job), new RegExp(`${newWorkspace}|${newAccess.previewId}`));
+  const privateFields = new RegExp(`PRIVATE-CAMPAIGN|PRIVATE-FRAGMENT|second-confirmation|${newAccess.accessToken}|${newWorkspace}|${newAccess.previewId}`);
+  assert.doesNotMatch(JSON.stringify([job, logs, ...calls.filter((call) => typeof call === "object")]), privateFields);
+  assert.equal((await request(`/${newAccess.previewId}/status`, { headers: auth })).status, 404);
   assert.equal((await post("", { domain: "unknown.example.org", antiBotToken: "third-confirmation" })).status, 429);
 
   const { stdout, stderr } = await run(process.execPath, ["src/cli/preview.mjs", "tick"], { env });
@@ -216,6 +222,9 @@ test("proven fast remainder uses the shared job receipt; night delays and retent
     UPDATE ops.job SET status = 'done', error = NULL, result = $2 WHERE id = $1
   `, [publicJob.id, { error: "deadline_exceeded", remainingBudget: { ...task.budget, maxSearches: 1, maxFetches: 2 } }]);
   assert.deepEqual((await previewFastWork(deps.ops, requests)).continuations.map(({ used }) => used), [{ searches: 2, fetches: 4 }]);
+  const narrowRequests = { [joined.request_ids[1]]: { jobId: publicJob.id, kind: "alternatives",
+    task: { ...task, budget: { ...task.budget, maxSearches: 2, maxFetches: 5 } } } };
+  assert.deepEqual((await previewFastWork(deps.ops, narrowRequests)).continuations.map(({ used }) => used), [{ searches: 2, fetches: 4 }]);
 
   const access = await createPreview(deps.ws, { domain: "https://night.example.org/", receivedAt: start });
   const workspaceId = workspaceIdOf(access);
@@ -323,6 +332,53 @@ test("a new process restores the common private budget and fences an unaccounted
   assert.equal(await reserveInNewProcess(10), "reserved");
 });
 
+test("cancellation during private budget reservation does not dispatch a call", async () => {
+  const stop = new AbortController();
+  const events = [];
+  await assert.rejects(callModelStage({
+    purpose: "build", workspaceId: randomUUID(), jobId: randomUUID(), productId: "public-product",
+    settings: paidSettings(), input: {}, system: () => "", schema: () => ({}), validate: () => {},
+    signal: stop.signal,
+    budget: {
+      async reserve(_amount, id) {
+        events.push("reserved");
+        stop.abort();
+        return id;
+      },
+      cancel() { events.push("cancelled"); },
+      unknown() { events.push("unknown"); },
+    },
+    client: { messages: { async create() {
+      events.push("sent");
+      throw new Error("Cancelled");
+    } } },
+  }), { code: "request_aborted" });
+  assert.deepEqual(events, ["reserved", "cancelled"]);
+});
+
+test("a refused preview brief advances the worker without resending the refused stage", async (t) => {
+  const { pools } = await startTestPostgres(t);
+  const { deps, productIds } = await smallPairWorld(pools);
+  const now = datedNow();
+  const access = await createPreview(deps.ws, { domain: "https://snitcher.example.com/", receivedAt: now });
+  const workspaceId = workspaceIdOf(access);
+  const { step } = await withWorkspace(deps.ws, workspaceId, (client) => updatePreviewRun(client, 0, {
+    state: "searching", stage: "seller_known", productId: productIds.alpha, actions: ["search"],
+  }));
+  const job = await enqueuePreviewJob(deps.ops, { workspaceId, step, action: "search", runAfter: now,
+    deadline: new Date(+now + day), now });
+  let calls = 0;
+  const settings = paidSettings();
+  const client = { messages: { async create() {
+    calls += 1;
+    return { model: settings.model, stop_reason: "refusal", usage: { input_tokens: 9, output_tokens: 2 }, content: [] };
+  } } };
+  const config = { model: { client, settings }, limits, budgetUsd: 10 };
+  assert.equal((await processPreviewJob(deps, config, { now: datedNow, jobId: job.id })).outcome, "advanced");
+  assert.equal((await processPreviewJob(deps, config, { now: () => new Date(+now + 1_001) })).outcome, "advanced");
+  assert.equal(calls, 1);
+});
+
 test("the 120-second slice uses the selected, verified cards between releases", async (t) => {
   const { pools } = await startTestPostgres(t);
   const { deps, productIds } = await smallPairWorld(pools);
@@ -359,4 +415,11 @@ test("the 120-second slice uses the selected, verified cards between releases", 
   const shifted = await withWorkspace(deps.ws, workspaceId, async (client) => previewCoverage(client, await readPreviewRun(client), at(135)));
   assert.equal(shifted.threeCompetitors.ms, 125_000);
   assert.deepEqual(shifted.at120.products, [productIds.bravo, productIds.charlie].sort());
+
+  await withWorkspace(deps.ws, workspaceId, (client) => client.query(`
+    UPDATE ws.preview_run SET timings = timings - 'selection'
+  `));
+  const legacy = await withWorkspace(deps.ws, workspaceId, async (client) => previewCoverage(client, await readPreviewRun(client), at(135)));
+  assert.equal(legacy.at120, undefined);
+  assert.ok(legacy.firstCard);
 });

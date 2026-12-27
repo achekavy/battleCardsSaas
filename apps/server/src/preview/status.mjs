@@ -208,18 +208,23 @@ async function readReleases(client, workspaceId, sellerId, at, selection, run, i
       state: lostSupport && cards.length ? "partial" : pair.state,
     }];
   }));
-  return { current, history };
+  const hasCutoffHistory = !rows.some((release) => visibility(release) <= cutoff)
+    || transitions.some(({ at: changed }) => Date.parse(changed) <= Date.parse(cutoff));
+  return { current, history, hasCutoffHistory };
 }
 
 export async function previewCoverage(client, run, at, { includeHistory = true } = {}) {
   const selection = await readSelection(client, run.workspaceId, at);
-  const { history, current } = await readReleases(client, run.workspaceId, run.productId, at, selection, run, includeHistory);
+  const { history, current, hasCutoffHistory = true } = await readReleases(client, run.workspaceId, run.productId, at, selection, run, includeHistory);
   if (!includeHistory) return {
     hasCard: selection.some((row) => row.kind === "product" && row.product_id !== run.productId
       && row.selection === "main" && competitor(row, current.get(row.key), false).cards.length),
   };
-  return computeTimings({ receivedAt: run.receivedAt.toISOString(), releases: history,
+  const { at120, ...timings } = computeTimings({ receivedAt: run.receivedAt.toISOString(), releases: history,
     completedAt: run.outcome?.completedAt, waits: run.timings.waits });
+  // Older releases before the first recorded selection may have shown a
+  // different set at the cutoff. Current selection cannot prove that slice.
+  return { ...timings, at120: run.timings.at120 ?? (hasCutoffHistory ? at120 : undefined) };
 }
 
 function competitor(row, pair, stopped) {

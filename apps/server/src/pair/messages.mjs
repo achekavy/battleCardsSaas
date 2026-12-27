@@ -71,6 +71,9 @@ export function createBudget(limitUsd) {
       reserved -= amount;
       spent += actual;
     },
+    cancel(id) {
+      this.settle(id, 0);
+    },
     // The request may have been billed: keep the worst case as spent.
     unknown(id) {
       const amount = open.get(id);
@@ -176,13 +179,12 @@ export async function callModelStage({
   if (signal?.aborted) throw new PairCallError("request_aborted");
   const callId = createCallId();
   const reservation = await budget.reserve(worstCaseUsd({ system, content, schema, maxTokens: settings.maxTokens, tariff: settings.tariff }), callId);
-  if (beforeSend) {
-    try {
-      await beforeSend();
-    } catch (error) {
-      await budget.cancel(reservation);
-      throw error;
-    }
+  try {
+    if (beforeSend) await beforeSend();
+    if (signal?.aborted) throw new PairCallError("request_aborted");
+  } catch (error) {
+    await budget.cancel(reservation);
+    throw error;
   }
   const timeout = AbortSignal.timeout(settings.timeoutMs);
   const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;

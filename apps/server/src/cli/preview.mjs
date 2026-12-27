@@ -45,7 +45,7 @@ async function modelAdapters(env) {
   };
   const collector = { ...await modelSettings(env, "PREVIEW_COLLECTOR"), live: true };
   const { default: Anthropic } = await import("@anthropic-ai/sdk");
-  const client = new Anthropic({ apiKey: key, maxRetries: 0 });
+  const client = new Anthropic({ apiKey: key, maxRetries: 0, logLevel: "off" });
   return { model: { client, settings: model }, collector: { client, settings: collector } };
 }
 

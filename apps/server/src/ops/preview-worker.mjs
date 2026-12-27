@@ -27,6 +27,7 @@ const expectedPairFailures = new Set([
   "unproven", "brief_unproven", "foreign", "foreign_text", "deadline_exceeded", "budget_exceeded", "budget_spent", "usage_unknown",
   "usage_unavailable", "transport_error", "release_changed", "brief_changed", "inputs_changed",
   "competitor_unavailable", "product_unavailable", "product_closed", "workspace_unavailable", "preview_claim_lost",
+  "refusal", "max_tokens", "schema_error", "invalid_json", "unexpected_stop_reason", "tool_use",
 ]);
 
 // Use the actual shared job and the original requested ceiling. A final error
@@ -138,8 +139,18 @@ function privateCalls(deps, config, { workspaceId, jobId, now }) {
   const active = new Set();
   const base = {
     client, settings, workspaceId, jobId, now,
-    onUsage: ({ callId, record }) => saveUsage(deps.ops, callId, record),
-    beforeSend: () => withComparisonWorkspace(deps.ws, workspaceId, () => {}, { repeatableRead: false }),
+    async onUsage({ callId, record }) {
+      try {
+        await saveUsage(deps.ops, callId, record);
+      } catch (error) {
+        // Other lanes must treat this response as unresolved until it has a receipt.
+        active.delete(callId);
+        throw error;
+      }
+    },
+    beforeSend: () => withComparisonWorkspace(deps.ws, workspaceId, (_client, kind) => {
+      if (kind !== "preview") throw new PairCallError("workspace_unavailable");
+    }, { repeatableRead: false }),
   };
   const options = { workspaceId, operationId: jobId, limitUsd: config.budgetUsd, active };
   return {
@@ -250,7 +261,7 @@ export async function processPreviewJob(deps, config, { now = () => new Date(), 
           ...run.timings, ...changes.timings,
           ...(timing.firstCard && !run.timings.firstCard && { firstCard: timing.firstCard }),
           ...(timing.threeCompetitors && !run.timings.threeCompetitors && { threeCompetitors: timing.threeCompetitors }),
-          ...(!run.timings.at120 && at - run.receivedAt >= TARGET_MS && { at120: timing.at120 }),
+          ...(!run.timings.at120 && timing.at120 && at - run.receivedAt >= TARGET_MS && { at120: timing.at120 }),
         } };
       },
     }));
