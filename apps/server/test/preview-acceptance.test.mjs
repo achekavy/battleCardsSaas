@@ -1,0 +1,671 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { mkdtemp, readFile, readdir, realpath, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import { promisify } from "node:util";
+import { getDraftSchema, validateDraft } from "../src/collector/draft-schema.mjs";
+import { withWorkspace } from "../src/db/workspace.mjs";
+import { traceEvidence } from "../src/profile/trace.mjs";
+import { traceFragment } from "../src/materials/history.mjs";
+import { claimPreviewJob } from "../src/ops/preview-jobs.mjs";
+import { enqueueJob } from "../src/ops/jobs.mjs";
+import { previewTick } from "../src/ops/preview-tick.mjs";
+import { processPreviewJob } from "../src/ops/preview-worker.mjs";
+import { processNextJob } from "../src/ops/worker.mjs";
+import { readPublicCandidates } from "../src/preview/candidates.mjs";
+import { expirePreview } from "../src/preview/expire.mjs";
+import { readProfileSnapshot } from "../src/profile/snapshot.mjs";
+import { exportRelease } from "../src/release/export.mjs";
+import { readReleaseRow } from "../src/release/read.mjs";
+import { paidSettings } from "./helpers/pair-run.mjs";
+import { startTestPostgres } from "./helpers/postgres.mjs";
+import { previewClient, readyProducts } from "./helpers/preview-client.mjs";
+import { limits, lookup, modelFor, readRun } from "./helpers/preview-isolation.mjs";
+import { batches, expected, pages, timeline } from "./helpers/preview.mjs";
+
+const run = promisify(execFile);
+const proofUrl = "https://snitcher.example.com/platform/compare";
+const coldCompetitors = expected.firstResult.firstProducts.map((key) => expected.products[key]);
+const comparisonText = coldCompetitors.map(({ name, url }) =>
+  `Snitcher and ${name} (${url}) both offer company identification for B2B sales teams.`).join("\n");
+const linkedComparisons = {
+  sections: [8], pages: ["exact-comparisons"],
+  evidence: coldCompetitors.map(({ name }, index) => ({
+    key: `exact-${index}`, page: "exact-comparisons", quote: comparisonText.split("\n")[index],
+    authorType: "vendor", materialType: "comparison",
+  })),
+  mentions: coldCompetitors.map(({ name, url }, index) => ({
+    key: `candidate-${index}`, name, domain: url, context: "Official product comparison", evidenceKeys: [`exact-${index}`],
+  })),
+};
+const narrowProof = "Snitcher and HubSpot Buyer Intent are alternatives for identifying visiting companies.";
+const pageFixtures = { ...pages, "exact-comparisons": { url: proofUrl, text: comparisonText },
+  "narrow-comparison": { url: `${proofUrl}/buyer-intent`, text: narrowProof } };
+const jobsByProduct = {
+  B: "Reveal companies visiting a site", C: "Recognize businesses browsing a site",
+  D: "See which companies visit", E: "Discover which companies visit a website",
+};
+
+function identityFixture(key) {
+  const fixture = structuredClone(batches[`identify-${key}`]);
+  const job = jobsByProduct[key === "Dealfront" ? "C" : key];
+  if (!job) return fixture;
+  const [product] = fixture.identity.products;
+  const original = product.job;
+  product.job = job;
+  const addresses = new Map(fixture.pages.map((page) => {
+    const id = `${key}-${page}`;
+    const originalPage = pages[page];
+    pageFixtures[id] = { ...originalPage, text: originalPage.text.replace(original, job) };
+    return [page, id];
+  }));
+  fixture.pages = [...addresses.values()];
+  for (const evidence of fixture.evidence) {
+    evidence.page = addresses.get(evidence.page);
+    evidence.quote = evidence.quote.replace(original, job);
+  }
+  return fixture;
+}
+
+// The fixture observations use the sparse intake format. Messages requires
+// every schema field, so fill its empty optionals before handing it to the SDK adapter.
+function providerFields(schema, value) {
+  if (schema.anyOf) return providerFields(schema.anyOf.find(({ properties }) =>
+    properties.type.const === value.type), value);
+  if (schema.type === "object") return Object.fromEntries(Object.entries(schema.properties)
+    .map(([key, field]) => [key, providerFields(field, value?.[key])]));
+  if (schema.type === "array") return (value ?? []).map((entry) => providerFields(schema.items, entry));
+  return value ?? "";
+}
+
+function collectorAnswer(request, fixture, at) {
+  const { mode } = JSON.parse(request.messages[0].content);
+  const evidence = fixture.evidence ?? [];
+  const draft = providerFields(getDraftSchema(mode), {
+    evidence: evidence.map(({ page, ...item }) => ({ ...item, url: pageFixtures[page].url })),
+    mentions: fixture.mentions,
+    ...(mode === "identify"
+      ? { identity: fixture.identity ? [fixture.identity] : [] }
+      : { claims: fixture.claims, events: fixture.events, gaps: fixture.gaps }),
+  });
+  validateDraft(mode, draft);
+  const pageKeys = fixture.pages ?? [];
+  const content = pageKeys.flatMap((key, index) => {
+    const { url, text, outcome } = pageFixtures[key];
+    const id = `fetch-${index}`;
+    return [
+      { type: "server_tool_use", name: "web_fetch", id, input: { url } },
+      { type: "web_fetch_tool_result", tool_use_id: id, content: outcome === "unreachable"
+        ? { type: "web_fetch_tool_error", error_code: "url_not_accessible" }
+        : { type: "web_fetch_result", url, retrieved_at: at.toISOString(), content: {
+          type: "document", title: key, source: { type: "text", media_type: "text/plain", data: text },
+        } } },
+    ];
+  });
+  content.push({ type: "text", text: JSON.stringify(draft) });
+  return { model: request.model, stop_reason: "end_turn", content,
+    usage: { input_tokens: 100, output_tokens: 50, server_tool_use: { web_fetch_requests: pageKeys.length } } };
+}
+
+async function bench(t, { dailyCeiling = 20, dailyAddressLimit, clock = Date.now(), virtualWorker = false } = {}) {
+  const { pools } = await startTestPostgres(t, { maxConnections: 12 });
+  const deps = { ops: pools.ops_worker, ws: pools.ws_worker, kb: pools.kb_writer, impact: pools.impact_reader };
+  const { ops, kb, ws } = deps;
+  const now = () => new Date(clock);
+  const advanceTo = (at) => { assert.ok(+at >= clock); clock = +at; };
+  const http = await previewClient(t, deps, { dailyAddressLimit, now });
+  const privateCalls = [];
+  const publicCalls = [];
+  const config = { limits, lookup, dailyCeiling, budgetUsd: 20, model: modelFor(privateCalls) };
+  const original = config.model.client.messages.create;
+  config.model.client.messages.create = async (request) => {
+    const response = await original(request);
+    const { candidate } = JSON.parse(request.messages[0].content);
+    if (candidate?.name !== expected.products.F.name) return response;
+    const limit = candidate.facts.find(({ predicate }) => predicate === "feature.requirement");
+    assert.ok(limit, "the reserve needs an accepted prerequisite");
+    const text = response.content.at(-1);
+    const answer = JSON.parse(text.text);
+    text.text = JSON.stringify({ ...answer, fit: "narrow", limitKeys: [limit.key], scenario: limit.value.text });
+    return response;
+  };
+  async function alignDatabaseClock() {
+    const wait = clock - Date.now();
+    if (!virtualWorker && wait > 0 && wait < 10_000) await delay(wait);
+  }
+
+  const jobs = async (where, args = []) => (await ops.query(
+    `SELECT * FROM ops.job WHERE ${where} ORDER BY run_after, id`, args,
+  )).rows;
+
+  async function work(preview, action) {
+    const [job] = await jobs("workspace_id = $1 AND status = 'queued' AND payload->>'action' = $2", [preview.id, action]);
+    assert.ok(job, `expected a queued ${action}`);
+    advanceTo(Math.max(clock, +job.run_after));
+    await alignDatabaseClock();
+    const result = await processPreviewJob(deps, config, { jobId: job.id, now });
+    assert.equal(result.outcome, "advanced", JSON.stringify(result));
+    return readRun(ws, preview.id);
+  }
+
+  async function collect(job, fixture, { afterIntake, recoveryAt } = {}) {
+    // Snapshots also use PostgreSQL's transaction clock. Keep the short
+    // evidence-producing steps at or before that clock.
+    if (fixture.evidence?.length) await alignDatabaseClock();
+    return processNextJob({ ops, kb, lookup, now: recoveryAt ? () => new Date(recoveryAt) : now, jobId: job.id, afterIntake,
+      config: { ...paidSettings(), live: true }, client: { messages: { async create(request) {
+        const input = JSON.parse(request.messages[0].content);
+        assert.equal(input.mode, job.payload.mode);
+        if (input.mode === "identify") assert.equal(input.target.url, job.payload.target.url);
+        assert.ok(!(await pools.migration.query(
+          "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND state LIKE 'idle in transaction%'",
+        )).rowCount, "no database transaction held across Messages");
+        publicCalls.push(input);
+        assert.equal(recoveryAt, undefined, "a committed intake receipt must recover without Messages");
+        return collectorAnswer(request, fixture, now());
+      } } } });
+  }
+
+  async function receive(job, fixture, options) {
+    const result = await collect(job, fixture, options);
+    assert.ok(["done", "recovered"].includes(result.state), JSON.stringify(result));
+    assert.equal(result.error ?? result.intake?.error ?? null, null, JSON.stringify(result));
+    return result;
+  }
+
+  async function identify(preview, fixture) {
+    const started = await work(preview, "start");
+    assert.equal(started.awaitingJobIds.length, 1);
+    const [job] = await jobs("id = $1", started.awaitingJobIds);
+    assert.equal(job.payload.mode, "identify");
+    await receive(job, fixture);
+    return work(preview, "identify");
+  }
+
+  async function enqueuePublic(scope, fixture) {
+    // Intake orders observations on the same source by the actual read time.
+    advanceTo(Math.max(clock + 1, Date.now()));
+    const job = await enqueueJob(ops, {
+      taskId: randomUUID(), priority: "interactive", ...scope,
+      budget: { maxSearches: 0, maxFetches: 6, deadline: new Date(clock + 60_000).toISOString() },
+    }, { reason: "initial", now: now() });
+    const [stored] = await jobs("id = $1", [job.id]);
+    return receive(stored, fixture);
+  }
+  const research = (productId, fixture) => enqueuePublic({ mode: "research", productId, sections: fixture.sections }, fixture);
+  const reidentify = (fixture, url = fixture.target) => enqueuePublic({ mode: "identify", target: { url } }, fixture);
+  const visit = async (key) => {
+    const fixture = identityFixture(key);
+    const preview = await http.create(fixture.target);
+    const result = await identify(preview, fixture);
+    assert.ok(result.productId, JSON.stringify(result));
+    return { preview, id: result.productId };
+  };
+  return { deps, pools, config, http, jobs, work, identify, visit, research, reidentify,
+    collect, receive, now, advanceTo, publicCalls, privateCalls };
+}
+
+test("cold preview receives exact competitor links through Messages and intake", async (t) => {
+  const b = await bench(t);
+  const { kb, ws } = b.deps;
+  for (const table of ["product", "mention", "product_domain"]) {
+    assert.equal((await kb.query(`SELECT 1 FROM kb.${table}`)).rowCount, 0);
+  }
+  const a = await b.visit("A");
+  assert.equal(await withWorkspace(ws, a.preview.id, (db) => readReleaseRow(db, a.preview.id)), null);
+  const searching = await b.work(a.preview, "search");
+  const [discovery] = await b.jobs("id = ANY($1) AND payload->'sections' = '[1,8]'::jsonb", [searching.awaitingJobIds]);
+  assert.ok(discovery);
+  await b.receive(discovery, linkedComparisons);
+
+  const { rows: stored } = await kb.query(`
+    SELECT m.name, m.domain, m.resolved_product_id AS "productId", s.url AS source, e.quote
+    FROM kb.mention m JOIN kb.evidence e ON e.id = ANY(m.evidence_ids)
+    JOIN kb.source s ON s.id = e.source_id WHERE s.url = $1
+  `, [proofUrl]);
+  assert.equal(stored.length, expected.firstResult.requiredProducts);
+  for (const { name, url } of coldCompetitors) {
+    assert.deepEqual(stored.find((row) => row.name === name), {
+      name, domain: new URL(url).hostname, productId: null, source: proofUrl,
+      quote: comparisonText.split("\n").find((line) => line.includes(url)),
+    });
+  }
+  const discoveryResult = await readPublicCandidates(ws, a.id);
+  assert.equal(discoveryResult.needAlternatives, true);
+  assert.deepEqual(discoveryResult.candidates.map(({ name }) => name).sort(), coldCompetitors.map(({ name }) => name).sort());
+  assert.ok(discoveryResult.candidates.every(({ url, productId, evidenceIds }) => !url && !productId && evidenceIds.length === 1));
+  await b.work(a.preview, "search");
+  for (const job of await b.jobs("kind = 'research' AND status = 'queued'")) await b.receive(job, {});
+  b.advanceTo(+(await readRun(ws, a.preview.id)).receivedAt + 120_001);
+  for (let iteration = 0; iteration < 6; iteration++) {
+    if (!(await b.jobs("workspace_id = $1 AND status = 'queued' AND payload->>'action' = 'search'", [a.preview.id])).length) break;
+    const checked = await b.work(a.preview, "search");
+    for (const job of await b.jobs("id = ANY($1) AND status = 'queued' AND deadline > $2", [checked.awaitingJobIds, b.now()])) {
+      await b.receive(job, {});
+    }
+  }
+  const { body, elapsedMs } = await b.http.poll(a.preview);
+  assert.ok(elapsedMs > expected.firstResult.deadlineMs);
+  assert.deepEqual(body.product, expected.products.A);
+  t.diagnostic(JSON.stringify({ state: body.state, reserve: body.reserve, reasons: body.reasons, timings: body.timings }));
+  assert.equal(body.state, "searching");
+  assert.deepEqual(readyProducts(body), []);
+  assert.equal(body.timings.threeCompetitorsMs, undefined);
+  assert.deepEqual(body.reasons, []);
+  assert.deepEqual(body.reserve.map(({ name }) => name).sort(), coldCompetitors.map(({ name }) => name).sort());
+  assert.ok(body.reserve.every(({ url, when }) => !url && when.startsWith("Hypothesis:")));
+  assert.equal((await withWorkspace(ws, a.preview.id, (db) =>
+    db.query("SELECT 1 FROM ws.competitor"))).rowCount, 0);
+  assert.deepEqual((await b.jobs("payload->>'mode' = 'identify'")).map(({ payload }) => payload.target.url), [batches["identify-A"].target]);
+  assert.equal((await kb.query("SELECT 1 FROM kb.product")).rowCount, 1);
+});
+
+const names = ({ body }) => readyProducts(body).map(({ name }) => name).sort();
+
+async function validateExport(t, b, preview) {
+  const tmp = await mkdtemp(join(await realpath(tmpdir()), "battlecards-acceptance-"));
+  t.after(() => rm(tmp, { recursive: true, force: true }));
+  const target = join(tmp, "release");
+  const release = await exportRelease(b.deps.ws, preview.id, target, { now: b.now() });
+  const files = (await readdir(target, { recursive: true })).filter((file) => file.includes("/") && file.endsWith(".json"));
+  assert.ok(files.length > 0);
+  await run("uv", ["run", "--offline", "--quiet",
+    "../../agents/battlecard-generator/scripts/validate.py", ...files.map((file) => join(target, file))]);
+  for (const file of files) {
+    const cards = JSON.parse(await readFile(join(target, file), "utf8"));
+    const document = await readFile(join(target, file.replace(/\.json$/, ".md")), "utf8");
+    assert.ok(document.length > 0);
+    assert.ok(cards.length > 0);
+    for (const card of cards) {
+      assert.ok(card.points.length >= expected.firstResult.minimumVerifiedArgumentsPerCard);
+      assert.ok(card.points.length <= expected.firstResult.maximumVerifiedArgumentsPerCard);
+      for (const [locator, text] of [["say", card.say], ...card.points.map((point, index) => [`points[${index}]`, point])]) {
+        const trace = await traceFragment(b.deps.ws, preview.id, release.releaseN, card.id, locator);
+        assert.equal(trace.text, text);
+        assert.equal(trace.facts.length, 1);
+        assert.equal(trace.facts[0].predicate, "product.job");
+        assert.ok(trace.evidence.length > 0);
+        assert.ok(trace.evidence.every(({ url, quote }) =>
+          Object.values(pageFixtures).some((page) => page.url === url && page.text.includes(quote))), locator);
+        assert.ok(trace.evidence.some(({ url, quote }) => quote.includes(text.replace(/[.!?]$/, "")) &&
+          card.sources.some((source) => source.url === url && Number.isFinite(Date.parse(source.checkedAt)))), text);
+      }
+    }
+  }
+  return files.length;
+}
+
+test("established profiles produce independent releases, a fresh repeat and a reverse pair", async (t) => {
+  const b = await bench(t);
+  const a = await b.visit("A");
+  const leadForensics = await b.visit("B");
+  await b.research(a.id, linkedComparisons);
+  await b.work(a.preview, "search");
+  const opened = await b.http.open(a.preview);
+  assert.deepEqual(names(opened), [expected.products.B.name]);
+
+  const dealfront = await b.visit("Dealfront");
+  const renamed = await b.reidentify(identityFixture("C"));
+  assert.deepEqual(renamed.registry.products, [dealfront.id]);
+  await b.work(a.preview, "search");
+  assert.deepEqual(names(await b.http.poll(a.preview)), [expected.products.C.name, expected.products.B.name].sort());
+
+  const rb2b = await b.visit("D");
+  await b.work(a.preview, "search");
+  const three = await b.http.poll(a.preview);
+  assert.deepEqual(names(three), coldCompetitors.map(({ name }) => name).sort());
+  assert.ok(three.body.timings.threeCompetitorsMs >= three.body.timings.firstCardMs);
+  const releases = await withWorkspace(b.deps.ws, a.preview.id, (db) =>
+    db.query("SELECT content FROM ws.release ORDER BY n").then(({ rows }) => rows.map(({ content }) =>
+      content.competitors.filter(({ cards }) => cards.length).length)));
+  assert.deepEqual([...new Set(releases)], [1, 2, 3]);
+  assert.equal(await validateExport(t, b, a.preview), 3);
+
+  const collectCount = b.publicCalls.length;
+  // Run the client transport boundary against actual HTTP responses from
+  // independent warm visits, with synthetic request and response latency.
+  const { requestLatencyMs, responseLatencyMs, pollIntervalMs, thirdReleaseControls } = timeline.firstResult;
+  for (const { elapsedMs, onTime } of thirdReleaseControls) {
+    let clientTime = 0;
+    const client = await previewClient(t, b.deps, {
+      now: () => new Date(clientTime),
+      departure: () => { clientTime += requestLatencyMs; },
+      arrival: () => { clientTime += responseLatencyMs; },
+    });
+    const current = await client.create(batches["identify-A"].target);
+    assert.deepEqual(names(await client.open(current)), []);
+    const pollAt = elapsedMs - requestLatencyMs - responseLatencyMs;
+    clientTime = pollAt - pollIntervalMs;
+    assert.deepEqual(names(await client.poll(current)), []);
+    await b.work(current, "start");
+    await b.work(current, "search");
+    clientTime = pollAt;
+    const displayed = await client.poll(current);
+    assert.deepEqual(names(displayed), names(three));
+    assert.equal(displayed.elapsedMs, elapsedMs);
+    assert.equal(displayed.elapsedMs <= expected.firstResult.deadlineMs, onTime);
+  }
+
+  const repeat = await b.http.create(batches["identify-A"].target);
+  const repeated = await b.work(repeat, "start");
+  assert.equal(repeated.productId, a.id);
+  assert.notEqual(repeat.accessToken, a.preview.accessToken);
+  assert.notEqual(repeat.id, a.preview.id);
+  await b.work(repeat, "search");
+  assert.deepEqual(names(await b.http.open(repeat)), names(three));
+  assert.equal(await validateExport(t, b, repeat), 3);
+  assert.deepEqual(await b.http.request(`/${repeat.previewId}/status`, a.preview), {
+    status: 404, retryAfter: null, body: { error: "not_found" },
+  });
+
+  await b.work(leadForensics.preview, "search");
+  assert.deepEqual(names(await b.http.open(leadForensics.preview)), [expected.products.A.name]);
+  assert.equal(await validateExport(t, b, leadForensics.preview), 1);
+  assert.equal(b.publicCalls.length, collectCount, "repeat and reverse used established public data");
+  assert.ok(b.privateCalls.every(({ request }) => request.tools === undefined));
+  t.diagnostic(JSON.stringify({ established: three.body.timings, repeat: (await b.http.poll(repeat)).body.timings }));
+
+  for (const id of [a.id, leadForensics.id, dealfront.id, rb2b.id]) {
+    const profile = await readProfileSnapshot(b.deps.kb, id, b.now().toISOString().slice(0, 10));
+    assert.deepEqual(profile.sections.map(({ n }) => n), expected.quality.sections);
+    assert.ok(profile.sections[0].facts.some(({ predicate }) => predicate === "product.job"));
+    t.diagnostic(JSON.stringify({ sections: profile.sections.map(({ n, status }) => ({ section: n, ...status })) }));
+  }
+
+  const leadinfo = await b.visit("E");
+  await b.research(leadinfo.id, batches["facts-E"]);
+  await b.work(a.preview, "search");
+  const fourth = await b.http.open(a.preview);
+  assert.deepEqual(names(fourth), [...names(three), expected.products.E.name].sort());
+  assert.equal(fourth.body.timings.threeCompetitorsMs, three.body.timings.threeCompetitorsMs);
+
+  const hubspot = await b.visit("F");
+  const module = structuredClone(batches["facts-F"]);
+  const [prerequisite] = module.claims;
+  module.claims.push({ ...prerequisite, key: "F.requirement", predicate: "feature.requirement",
+    subject: { capability: prerequisite.subject.capability }, value: { type: "text", text: "Teams work in HubSpot." } });
+  await b.research(hubspot.id, module);
+  await b.research(a.id, {
+    sections: [8], pages: ["narrow-comparison"],
+    evidence: [{ key: "narrow", page: "narrow-comparison", quote: narrowProof, authorType: "vendor", materialType: "comparison" }],
+    mentions: [{ key: "hubspot", name: expected.products.F.name, domain: expected.products.F.url,
+      context: "Alternative with a prerequisite", evidenceKeys: ["narrow"] }],
+  });
+  await b.work(a.preview, "search");
+  const reserve = await b.http.poll(a.preview);
+  assert.deepEqual(names(reserve), names(fourth));
+  assert.deepEqual(reserve.body.reserve, [{
+    ...expected.products.F,
+    when: `Narrower fit; consider when the buyer matches this public limit: ${prerequisite.vendorWording}`,
+  }]);
+
+  const oneOff = await b.visit("oneOff");
+  const [{ id, run_after: cleanupAt }] = await b.jobs("workspace_id = $1 AND kind = 'preview_cleanup'", [oneOff.preview.id]);
+  const cleanupClock = () => new Date(+cleanupAt + 1);
+  const claim = await claimPreviewJob(b.deps.ops, { jobId: id, now: cleanupClock() });
+  const cleaned = await expirePreview(b.deps, claim, { now: cleanupClock, databaseNow: cleanupClock() });
+  assert.equal(cleaned.outcome, "deleted");
+  assert.equal((await b.http.request(`/${oneOff.preview.previewId}/status`, oneOff.preview)).status, 404);
+  const { rows: active } = await b.deps.kb.query("SELECT id FROM kb.product WHERE status = 'active'");
+  assert.deepEqual(active.map((entry) => entry.id).sort(),
+    [a.id, leadForensics.id, dealfront.id, rb2b.id, leadinfo.id, hubspot.id, oneOff.id].sort());
+});
+
+test("HTTP preserves exact product choice and distinguishes DNS from ambiguous provider results", async (t) => {
+  const b = await bench(t);
+  const invalid = await b.http.submit(timeline.incomplete.badAddress);
+  assert.deepEqual(invalid, { status: 400, retryAfter: null, body: { error: "invalid_request" } });
+  assert.deepEqual(await b.jobs("true"), []);
+
+  const ambiguous = await b.http.create(batches["identify-ambiguous"].target);
+  await b.identify(ambiguous, batches["identify-ambiguous"]);
+  const { body: choice } = await b.http.open(ambiguous);
+  assert.equal(choice.state, "needs_choice");
+  assert.deepEqual(choice.choice.map(({ url }) => url).sort(), [expected.products.A.url, expected.products.API.url].sort());
+  assert.deepEqual(choice.reasons, []);
+  assert.equal((await b.http.choose(ambiguous, expected.products.A.url)).status, 202);
+  await b.work(ambiguous, "identify");
+  assert.deepEqual((await b.http.poll(ambiguous)).body.product, expected.products.A);
+
+  for (const key of ["blocked", "unreachable"]) {
+    const fixture = batches[`identify-${key}`];
+    const preview = await b.http.create(fixture.target);
+    const state = await b.identify(preview, fixture);
+    const { body } = await b.http.poll(preview);
+    assert.deepEqual(state.reasons, ["product_not_identified"]);
+    assert.equal(body.state, "failed");
+    assert.deepEqual(body.reasons, ["We could not identify a product from the public website."]);
+    assert.deepEqual(readyProducts(body), []);
+    const { rows: [attempt] } = await b.deps.kb.query(`
+      SELECT a.outcome, a.error FROM kb.check_attempt a JOIN kb.source s ON s.id = a.source_id WHERE s.url = $1
+    `, [fixture.target]);
+    assert.deepEqual(attempt, key === "blocked"
+      ? { outcome: "read", error: null }
+      : { outcome: "unreachable", error: "url_not_accessible" });
+  }
+
+  b.config.lookup = async () => [];
+  const dns = await b.http.create("unresolved.example.com");
+  assert.deepEqual((await b.work(dns, "start")).reasons, ["site_unreachable"]);
+  const { body } = await b.http.poll(dns);
+  assert.equal(body.state, "failed");
+  assert.deepEqual(body.reasons, ["We could not reach the product website."]);
+  assert.equal((await b.jobs("payload->'target'->>'url' = $1", ["https://unresolved.example.com/"])).length, 0);
+  b.config.lookup = lookup;
+  const closed = await b.visit("closed");
+  await b.research(closed.id, batches["close-product"]);
+  const result = await b.http.poll(closed.preview);
+  assert.equal(result.body.state, "failed");
+  assert.deepEqual(result.body.reasons, ["The seller's product or its public address is no longer confirmed."]);
+  assert.deepEqual(readyProducts(result.body), []);
+});
+
+test("concurrent visits share public identify and recover its committed receipt without a second call", async (t) => {
+  const b = await bench(t);
+  const [v, repeat, rival] = await Promise.all(Object.values(timeline.concurrent.probes)
+    .map((domain) => b.http.create(domain)));
+  const [first, second, opposite] = await Promise.all([b.work(v, "start"), b.work(repeat, "start"), b.work(rival, "start")]);
+  assert.equal(first.awaitingJobIds.length, 1);
+  assert.deepEqual(first.awaitingJobIds, second.awaitingJobIds);
+  assert.equal((await b.jobs("payload->>'mode' = 'identify'")).length, 2);
+  const [rivalJob] = await b.jobs("id = $1", opposite.awaitingJobIds);
+  await b.receive(rivalJob, identityFixture("B"));
+  const rivalRun = await b.work(rival, "identify");
+  assert.ok(rivalRun.productId);
+  const [job] = await b.jobs("id = $1", first.awaitingJobIds);
+  await assert.rejects(b.collect(job, batches["identify-A"], {
+    afterIntake() { throw new Error("simulated worker exit after intake"); },
+  }), /simulated worker exit after intake/);
+
+  const [held] = await b.jobs("id = $1", [job.id]);
+  assert.equal(held.status, "running");
+  const recovered = await b.receive(job, {}, { recoveryAt: held.lease_until });
+  assert.equal(recovered.state, "recovered");
+  assert.equal(b.publicCalls.filter(({ target }) => target?.url === job.payload.target.url).length, 1);
+  const identified = await b.work(v, "identify");
+  assert.equal((await b.work(repeat, "identify")).productId, identified.productId);
+  assert.notEqual(v.accessToken, repeat.accessToken);
+  assert.equal((await b.http.request(`/${repeat.previewId}/status`, v)).status, 404);
+  assert.equal((await b.deps.kb.query("SELECT 1 FROM kb.product WHERE name = 'Snitcher'")).rowCount, 1);
+  const { rows: usage } = await b.deps.ops.query("SELECT record FROM ops.usage WHERE job_id = $1", [job.id]);
+  assert.equal(usage.length, 1);
+  assert.equal(usage[0].record.fetches, 1);
+  assert.equal(usage[0].record.workspaceId, undefined);
+  await b.reidentify(batches["identify-alias"]);
+  const alias = await b.http.create(timeline.concurrent.alternateDomain);
+  assert.equal((await b.work(alias, "start")).productId, identified.productId);
+  await b.research(identified.productId, linkedComparisons);
+  await Promise.all([b.work(v, "search"), b.work(repeat, "search"), b.work(rival, "search")]);
+  assert.deepEqual(names(await b.http.poll(v)), [expected.products.B.name]);
+  assert.deepEqual(names(await b.http.poll(repeat)), [expected.products.B.name]);
+  assert.deepEqual(names(await b.http.poll(rival)), [expected.products.A.name]);
+  assert.deepEqual((await b.jobs("payload->>'mode' = 'identify' AND payload->'target'->>'url' = $1",
+    [batches["identify-B"].target])).map(({ id }) => id), [rivalJob.id]);
+  const releases = await Promise.all([v, repeat, rival].map((preview) => withWorkspace(b.deps.ws, preview.id, (db) =>
+    readReleaseRow(db, preview.id))));
+  assert.ok(releases.every((release) => release?.material_version_ids.length > 0));
+  assert.equal(new Set(releases.flatMap(({ material_version_ids: ids }) => ids)).size,
+    releases.reduce((sum, { material_version_ids: ids }) => sum + ids.length, 0));
+});
+
+test("admission rejects before work; a restarted worker resumes the same deferred link", async (t) => {
+  const day = 86_400_000;
+  const submitAt = new Date(new Date().toISOString().slice(0, 10) + "T23:55:00Z").getTime() - 2 * day;
+  const night = submitAt + (2 * 60 + 5) * 60_000;
+  t.mock.timers.enable({ apis: ["Date"], now: submitAt });
+  const b = await bench(t, { dailyCeiling: 2, dailyAddressLimit: 20, clock: submitAt, virtualWorker: true });
+
+  assert.equal((await b.http.submit("cedar.example.com", "rejected")).status, 403);
+  assert.equal((await b.http.request("", { body: { domain: "cedar.example.com" } })).status, 400);
+  assert.deepEqual(await b.jobs("true"), []);
+
+  const known = await b.identify(await b.http.create(batches["identify-B"].target, "valid-once"), identityFixture("B"));
+  assert.ok(known.productId);
+  const beforeReplay = (await b.jobs("true")).length;
+  assert.equal((await b.http.submit("cedar.example.com", "valid-once")).status, 403);
+  assert.equal((await b.jobs("true")).length, beforeReplay);
+
+  const visits = await Promise.all(timeline.admission.raceDomains.map((domain) => b.http.create(domain)));
+  const results = await Promise.all(visits.map((preview) => b.work(preview, "start")));
+  assert.deepEqual(results.map(({ state }) => state).sort(), ["deferred", "identifying"]);
+  const winner = results.find(({ state }) => state === "identifying");
+  const [publicJob] = await b.jobs("id = $1", winner.awaitingJobIds);
+  assert.ok(publicJob);
+  assert.equal((await b.jobs("payload->>'mode' = 'identify'")).length, 2);
+
+  const knownAgain = await b.http.create(batches["identify-B"].target);
+  assert.equal((await b.work(knownAgain, "start")).productId, known.productId);
+  const preview = await b.http.create(batches["identify-A"].target);
+  const deferred = await b.work(preview, "start");
+  assert.equal(deferred.state, "deferred");
+  assert.equal(+deferred.deferredUntil, night);
+  const { body: waiting } = await b.http.open(preview);
+  assert.equal(waiting.state, "deferred");
+  assert.ok(waiting.reasons.includes(`Research is scheduled to start at ${new Date(night).toISOString().replace(".000Z", "Z")} (UTC).`));
+
+  const [nightJob] = await b.jobs("workspace_id = $1 AND payload->>'action' = 'night_start'", [preview.id]);
+  const { deps, config } = b;
+  const worker = (at) => processPreviewJob(deps, { ...config }, { jobId: nightJob.id, now: () => new Date(at) });
+  assert.equal((await worker(night - 1)).outcome, "idle");
+  assert.equal((await worker(night)).outcome, "advanced");
+  const queued = await readRun(deps.ws, preview.id);
+  const [resumed] = await b.jobs("id = $1", queued.awaitingJobIds);
+  assert.equal(resumed.payload.target.url, batches["identify-A"].target);
+
+  b.advanceTo(night);
+  t.mock.timers.setTime(night);
+  await b.receive(resumed, batches["identify-A"]);
+  await b.work(preview, "identify");
+  // Background work at night, with an established B and a cold A.
+  const searching = await b.work(preview, "search");
+  const [discovery] = await b.jobs("id = ANY($1) AND payload->'sections' = '[1,8]'::jsonb", [searching.awaitingJobIds]);
+  assert.ok(discovery);
+  await b.receive(discovery, linkedComparisons);
+  await b.work(preview, "search");
+  const opened = await b.http.open(preview);
+  assert.equal(opened.body.previewId, preview.previewId);
+  assert.deepEqual(names(opened), [expected.products.B.name]);
+  assert.equal(opened.body.timings.threeCompetitorsMs, undefined);
+
+  const missed = visits[results.findIndex(({ state }) => state === "deferred")];
+  const late = night + 4 * 3_600_000;
+  assert.ok((await previewTick(deps, { now: late })).nightDelayed >= 1);
+  assert.ok((await previewTick(deps, { now: late })).nightDelayed >= 1);
+  b.advanceTo(late);
+  t.mock.timers.setTime(late);
+  const resumedLate = await b.work(missed, "night_start");
+  assert.equal(resumedLate.awaitingJobIds.length, 1);
+  assert.equal((await b.http.poll(missed)).body.state, "identifying");
+});
+
+test("the address ceiling rejects an extra visitor before enqueuing any work", async (t) => {
+  const b = await bench(t, { dailyAddressLimit: timeline.admission.addressLimit });
+  for (const domain of timeline.admission.raceDomains) await b.http.create(domain);
+  const queued = await b.jobs("true");
+  const rejection = await b.http.submit(batches["identify-A"].target);
+  assert.deepEqual([rejection.status, rejection.body], [429, { error: "rate_limited" }]);
+  assert.deepEqual(await b.jobs("true"), queued);
+  assert.deepEqual(b.publicCalls, []);
+});
+
+test("joint choice, reprint, renamed product and opposite switches retain their actual roles", async (t) => {
+  const b = await bench(t);
+  const { kb, ws } = b.deps;
+  const a = await b.visit("A");
+  const leadForensics = await b.visit("B");
+  const dealfront = await b.visit("Dealfront");
+  const renamed = await b.reidentify(identityFixture("C"));
+  assert.deepEqual(renamed.registry.products, [dealfront.id]);
+  await b.research(leadForensics.id, batches["adacta-reprint"]);
+  await b.research(a.id, batches["facts-A"]);
+  const before = await readPublicCandidates(ws, a.id);
+  const [joint] = before.events.filter(({ customer }) => customer === "Adacta");
+  assert.equal(before.events.filter(({ customer }) => customer === "Adacta").length, 1);
+  assert.deepEqual(joint.participants.map(({ productId, role }) => [productId, role]).sort(), [
+    [a.id, "chosen"], [leadForensics.id, "considered"], [dealfront.id, "considered"],
+  ].sort());
+  assert.deepEqual(new Set(joint.origins.map(({ url }) => url)), new Set([pages.adacta.url, pages["adacta-reprint"].url]));
+  await b.research(dealfront.id, batches["reverse-switch"]);
+  for (const seller of [a.id, dealfront.id]) {
+    const { events } = await readPublicCandidates(ws, seller);
+    for (const [customer, from, to] of [["Waylay", dealfront.id, a.id], ["Juniper", a.id, dealfront.id]]) {
+      const event = events.find((entry) => entry.customer === customer);
+      assert.ok(event, customer);
+      assert.equal(event.participants.find(({ role }) => role === "from").productId, from);
+      assert.equal(event.participants.find(({ role }) => role === "to").productId, to);
+    }
+  }
+  await b.work(a.preview, "search");
+  const { body } = await b.http.open(a.preview);
+  assert.deepEqual(readyProducts(body).map(({ name }) => name).sort(), ["Lead Forensics", "Leadfeeder"]);
+  assert.equal(body.timings.threeCompetitorsMs, undefined);
+  assert.ok(body.reasons.includes("Verified answers are available for 2 of the 3 target products."));
+  assert.deepEqual(body.competitors.filter(({ kind }) => kind !== "product").map(({ kind }) => kind).sort(), ["build", "status_quo"]);
+  assert.ok(body.competitors.filter(({ kind }) => kind !== "product").every(({ url, cards }) => !url && !cards.length));
+  assert.equal((await kb.query("SELECT 1 FROM kb.product")).rowCount, 3);
+
+  // The bad read is accepted as an attempt but does not erase the existing pair.
+  await b.research(a.id, batches["known-site-failure"]);
+  assert.deepEqual(names(await b.http.poll(a.preview)), ["Lead Forensics", "Leadfeeder"]);
+  const { rows } = await kb.query(`
+    SELECT a.outcome FROM kb.check_attempt a JOIN kb.source s ON s.id = a.source_id WHERE s.url = $1
+  `, [pages["known-failure"].url]);
+  assert.ok(rows.some(({ outcome }) => outcome === "unreachable"));
+
+  const snapshot = (id) => readProfileSnapshot(kb, id, b.now().toISOString().slice(0, 10));
+  const integration = (profile) => profile.sections[3].facts.find(({ predicate }) => predicate === "integration.action");
+  const previous = integration(await snapshot(a.id));
+  assert.equal(previous.value.state, "yes");
+  await b.research(a.id, batches["missing-source"]);
+  const afterLoss = await snapshot(a.id);
+  assert.equal(integration(afterLoss).versionId, previous.versionId);
+  assert.equal((await traceEvidence(kb, previous.evidence[0].evidenceId)).stillOnPage, false);
+  assert.ok(afterLoss.sections[3].gaps.some(({ kind }) => kind === "not_found"));
+  await b.research(a.id, batches["changed-export"]);
+  assert.equal(integration(await snapshot(a.id)).value.state, "excluded");
+
+  await b.research(leadForensics.id, batches["facts-B"]);
+  const crm = integration(await snapshot(leadForensics.id));
+  assert.equal(crm.value.state, "conditional");
+  assert.equal(crm.value.condition, expected.proofs["B.hubspot-automatic"].condition);
+
+  await b.research(dealfront.id, batches["facts-C"]);
+  await b.research(dealfront.id, batches["conflicting-source"]);
+  const choices = (await snapshot(dealfront.id)).sections[2];
+  assert.ok(choices.conflicts.length > 0);
+  assert.ok(!choices.facts.some(({ subject }) => subject.capability === "csv-export"));
+
+  const rb2b = await b.visit("D");
+  await b.research(rb2b.id, batches["facts-D"]);
+  const markets = (await snapshot(rb2b.id)).sections[2].facts
+    .filter(({ subject }) => subject.capability === "person-identification");
+  const excludedRegions = expected.proofs["D.non-us-no-people"].regions;
+  const us = expected.proofs["D.us-people"];
+  assert.deepEqual(markets.map(({ conditions, value }) => [conditions.region, value.state]).sort(),
+    [...excludedRegions.map((region) => [region.toLowerCase(), "excluded"]), [us.region.toLowerCase(), us.state]].sort());
+  assert.doesNotMatch(JSON.stringify(await b.http.poll(a.preview)), /automatically creates|includes CSV export for EU/);
+});
