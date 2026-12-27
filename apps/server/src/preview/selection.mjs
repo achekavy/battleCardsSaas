@@ -1,0 +1,349 @@
+import { createHash, randomUUID } from "node:crypto";
+import { withTransaction } from "../db/pool.mjs";
+import { withWorkspace } from "../db/workspace.mjs";
+import { enqueueJob, getJob, renewClaim } from "../ops/jobs.mjs";
+import { previewJobKey } from "../ops/preview-jobs.mjs";
+import { competitorKey } from "../pair/situations.mjs";
+import { readProfileSnapshot } from "../profile/snapshot.mjs";
+import { readReleaseRow } from "../release/read.mjs";
+import { readPublicCandidates } from "./candidates.mjs";
+import { salesContext, saveSalesContext } from "./context.mjs";
+import { buildFitInput, evaluateFit } from "./fit.mjs";
+import { planFirstWave, quickQuestionIds } from "./plan.mjs";
+import { rankAlternatives } from "./rank.mjs";
+import { readPreviewRun } from "./store.mjs";
+
+const pairLimit = 4;
+const pending = (job) => job?.status === "queued" || job?.status === "running";
+const factsOf = (snapshot) => snapshot.sections.flatMap(({ facts }) => facts);
+
+async function liveRun(client, step, { lock = false, renew = null } = {}) {
+  if (lock) {
+    await client.query("SELECT id FROM ws.workspace WHERE id = ws.current_workspace_id() FOR UPDATE");
+    if (renew && !await renew()) return null;
+  }
+  // This statement must run after any lock wait. The preview time is the database clock.
+  const live = await client.query(`
+    SELECT 1 FROM ws.workspace WHERE id = ws.current_workspace_id()
+      AND kind = 'preview' AND expires_at > clock_timestamp()
+  `);
+  if (!live.rowCount) return null;
+  const run = await readPreviewRun(client, { lock });
+  return run?.step === step && run.productId ? run : null;
+}
+
+async function canonicalSeller(db, productId) {
+  const { rows: [seller] } = await db.query(`
+    WITH RECURSIVE chain AS (
+      SELECT id, status, merged_into_id FROM kb.product WHERE id = $1
+      UNION
+      SELECT p.id, p.status, p.merged_into_id FROM kb.product p JOIN chain c ON p.id = c.merged_into_id
+    ) SELECT id FROM chain WHERE status = 'active'
+  `, [productId]);
+  return seller?.id;
+}
+
+async function publicInputs(ws, sellerId, candidates, asOf) {
+  return withTransaction(ws, async (db) => {
+    await db.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    const seller = await readProfileSnapshot(db, sellerId, asOf);
+    const { rows: active } = await db.query("SELECT id FROM kb.product WHERE id = ANY($1) AND status = 'active'", [
+      candidates.filter(({ productId, url }) => productId && url).map(({ productId }) => productId),
+    ]);
+    const snapshots = new Map();
+    for (const { id } of active) snapshots.set(id, await readProfileSnapshot(db, id, asOf));
+    const { rows: openQuestions } = await db.query(`
+      SELECT id AS "questionId", product_id AS "productId", predicate, section, status, checked, last_attempt_at AS "lastAttemptAt"
+      FROM kb.question WHERE product_id = ANY($1) AND status = 'open'
+    `, [[sellerId, ...snapshots.keys()]]);
+    return { seller, snapshots, openQuestions };
+  });
+}
+
+function positive(fact) {
+  return ["rule", "vendor_claim"].includes(fact.kind) && (fact.value.type !== "availability"
+    || ["yes", "conditional"].includes(fact.value.state));
+}
+
+function hasBuyerAndJob(snapshot) {
+  const facts = factsOf(snapshot).filter(positive);
+  return facts.some(({ predicate }) => predicate === "product.buyer")
+    && facts.some(({ predicate }) => ["product.job", "feature.action", "integration.action"].includes(predicate));
+}
+
+function assessRank(candidate, fit, seller, snapshot) {
+  if (!fit) return candidate;
+  const facts = new Map(factsOf(snapshot).map((fact) => [fact.versionId, fact]));
+  const sellerFacts = new Map(factsOf(seller).map((fact) => [fact.versionId, fact]));
+  const witnesses = [...(fit.witnesses?.buyer ?? []), ...(fit.witnesses?.job ?? [])]
+    .map(({ side, versionId }) => (side === "candidate" ? facts : sellerFacts).get(versionId));
+  // A full replacement cannot rely on a conditional action or a narrower buyer
+  // scope with no matching constraint in the assumed lead context.
+  const unrestricted = (fact) => fact && positive(fact) && Object.keys(fact.conditions).length === 0
+    && fact.value.state !== "conditional";
+  if (["direct", "indirect"].includes(fit.fit) && !witnesses.every(unrestricted)) {
+    return { ...candidate, fit: { fit: "unclear" } };
+  }
+  const buyerScopes = new Set((fit.witnesses?.buyer ?? []).filter(({ side }) => side === "candidate")
+    .map(({ versionId }) => facts.get(versionId)?.value.text).filter(Boolean));
+  const limitTexts = Object.fromEntries([...facts.values()].map(({ versionId, vendorWording }) => [versionId, vendorWording]));
+  return { ...candidate, fit, coverage: buyerScopes.size, limitTexts };
+}
+
+function fitEvidence(refs, snapshot) {
+  const versions = new Set(refs.map(({ versionId }) => versionId));
+  return factsOf(snapshot).filter(({ versionId }) => versions.has(versionId))
+    .flatMap(({ evidence }) => evidence.map(({ evidenceId }) => evidenceId));
+}
+
+async function saveCompetitors(client, workspaceId, rank, seller, snapshots, fits) {
+  const { rows } = await client.query(`
+    SELECT c.id, c.key, c.kind, c.product_id, c.selection, c.status, cmp.state
+    FROM ws.competitor c LEFT JOIN ws.comparison cmp
+      ON (cmp.workspace_id, cmp.competitor_id) = (c.workspace_id, c.id)
+    WHERE c.workspace_id = $1
+  `, [workspaceId]);
+  const { rows: active } = await client.query("SELECT id FROM kb.product WHERE id = ANY($1) AND status = 'active'", [
+    [...snapshots.keys()],
+  ]);
+  const activeIds = new Set(active.map(({ id }) => id));
+  const existing = new Map(rows.map((row) => [row.product_id ?? row.kind, row]));
+  const suitable = rank.main.filter(({ productId }) => activeIds.has(productId));
+  const eligible = suitable.filter(({ productId }) => existing.get(productId)?.state !== "not_ready");
+  const work = eligible.slice(0, pairLimit);
+  const desired = new Set(work.map(({ productId }) => productId));
+  const release = await readReleaseRow(client, workspaceId);
+  const published = new Map((release?.content.competitors ?? []).filter(({ cards }) => cards.length > 0)
+    .map(({ key, productId }) => [productId, key]));
+  const hasRelease = (id) => published.has(id) && published.get(id) === existing.get(id)?.key;
+  // Keep a qualified incumbent until the new product has a first release.
+  const main = new Set(work.filter(({ productId }) => hasRelease(productId)).map(({ productId }) => productId));
+  for (const { productId } of eligible) {
+    const previous = existing.get(productId);
+    if (main.size < pairLimit && previous?.selection === "main" && previous.status === "active" && hasRelease(productId)) {
+      main.add(productId);
+    }
+  }
+  for (const { productId } of work) {
+    if (main.size < pairLimit) main.add(productId);
+  }
+
+  const entries = [
+    ...suitable.map((entry) => {
+      const witnesses = fits.get(entry.productId).witnesses;
+      const refs = [...witnesses.buyer, ...witnesses.job, ...witnesses.evidence];
+      const evidenceIds = [...new Set([
+        ...entry.evidenceIds,
+        ...fitEvidence(refs.filter(({ side }) => side === "seller"), seller),
+        ...fitEvidence(refs.filter(({ side }) => side === "candidate"), snapshots.get(entry.productId)),
+      ])].sort();
+      return { ...entry, kind: "product", reason: entry.why, evidenceIds };
+    }),
+    ...rank.reserve.filter(({ productId }) => activeIds.has(productId)).map((entry) => ({
+      ...entry, kind: "product", reason: entry.when,
+      evidenceIds: [...new Set(fitEvidence(entry.basis, snapshots.get(entry.productId)))].sort(),
+    })),
+    ...rank.objections,
+  ];
+  const taken = rows.map(({ key }) => key);
+  const pairs = [];
+  const retained = [];
+  for (const entry of entries) {
+    const row = existing.get(entry.productId ?? entry.kind);
+    const id = row?.id ?? randomUUID();
+    const key = row?.key ?? competitorKey(entry.key ?? entry.name, taken);
+    taken.push(key);
+    retained.push(id);
+    const selection = entry.kind !== "product" || main.has(entry.productId) ? "main" : "reserve";
+    await client.query(`
+      INSERT INTO ws.competitor (workspace_id,id,key,kind,product_id,rank,selection,reason,evidence_ids,hypothesis,objection_context)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+      ON CONFLICT (workspace_id,id) DO UPDATE SET rank = EXCLUDED.rank, selection = EXCLUDED.selection,
+        reason = EXCLUDED.reason, evidence_ids = EXCLUDED.evidence_ids, hypothesis = EXCLUDED.hypothesis,
+        objection_context = EXCLUDED.objection_context, status = 'active'
+    `, [workspaceId, id, key, entry.kind, entry.productId ?? null, entry.rank ?? null, selection,
+      entry.reason ?? entry.objectionContext, entry.evidenceIds, entry.hypothesis, entry.objectionContext ?? null]);
+    if (desired.has(entry.productId)) pairs.push({ key, kind: "product", productId: entry.productId });
+  }
+  await client.query(`
+    UPDATE ws.competitor SET status = 'removed'
+    WHERE workspace_id = $1 AND status = 'active' AND NOT id = ANY($2::text[])
+  `, [workspaceId, retained]);
+  return {
+    pairs,
+    reserve: [
+      ...suitable.filter(({ productId }) => !main.has(productId)).map(({ productId, name, url, why }) => ({
+        productId, name, url, when: why, hypothesis: false,
+      })),
+      ...rank.reserve.filter(({ productId }) => !productId || activeIds.has(productId)),
+    ],
+  };
+}
+
+async function publicWork(ops, run, plan, stillOwned, now) {
+  const waiting = [];
+  for (const { task, work } of plan) {
+    const taskId = createHash("sha256").update(JSON.stringify([
+      "preview-research", run.previewId, work, task.questionIds ?? [],
+    ])).digest("hex");
+    let job = await getJob(ops, taskId);
+    if (!job) {
+      if (!await stillOwned()) return null;
+      job = await enqueueJob(ops, { taskId, ...task }, { reason: "preview", now });
+    }
+    if (pending(job)) waiting.push(job.id);
+  }
+  return waiting;
+}
+
+async function scheduleResearch(ops, run, planInput, candidates, stillOwned, now) {
+  const waiting = await publicWork(ops, run, planFirstWave(planInput), stillOwned, now);
+  if (!waiting) return null;
+  const { seller, openQuestions } = planInput;
+  let running = 0;
+  for (const candidate of candidates) {
+    if (running === pairLimit) break;
+    const questionIds = quickQuestionIds(openQuestions, candidate.productId);
+    if (!questionIds.length) continue;
+    const plan = planFirstWave({
+      ...planInput, candidates: [candidate], needAlternatives: false,
+      openQuestions: openQuestions.filter(({ productId }) => productId !== seller.productId),
+    });
+    const jobs = await publicWork(ops, run, plan, stillOwned, now);
+    if (!jobs) return null;
+    waiting.push(...jobs);
+    running += jobs.length;
+  }
+  for (const id of run.awaitingJobIds) {
+    if (!waiting.includes(id) && pending(await getJob(ops, id))) waiting.push(id);
+  }
+  return waiting;
+}
+
+/**
+ * Recompute one preview from public evidence. The caller supplies the trusted
+ * workspace and step from the private job, and the guard for its live claim.
+ * Call configuration is for the no-web fit stage. Public requests use only the
+ * plan's ResearchTask fields, with opaque request IDs stable across retries.
+ */
+export async function selectPreview({ ws, ops }, { workspaceId, step, now, stillOwned, renew, call }, { limits }) {
+  const run = await withWorkspace(ws, workspaceId, (client) => liveRun(client, step));
+  if (!run) return null;
+  const save = async (write) => {
+    if (!await stillOwned()) return null;
+    return withWorkspace(ws, workspaceId, async (client) => {
+      const current = await liveRun(client, step, { lock: true, renew });
+      if (!current || current.productId !== run.productId) return null;
+      return write(client, current);
+    });
+  };
+  const sellerId = await canonicalSeller(ws, run.productId);
+  if (!sellerId) {
+    return save(async (client) => {
+      await client.query(`
+        UPDATE ws.competitor SET status = 'removed' WHERE workspace_id = ws.current_workspace_id() AND status = 'active'
+      `);
+      return { pairs: [], reserve: [], decision: {
+        changes: { state: "partial", stage: "selection_complete", reasons: ["seller_unavailable"], awaitingJobIds: [] }, actions: [],
+      } };
+    });
+  }
+  const asOf = now.toISOString().slice(0, 10);
+  const { candidates, events, objections, needAlternatives } = await readPublicCandidates(ws, sellerId);
+  const { seller, snapshots, openQuestions } = await publicInputs(ws, sellerId, candidates, asOf);
+  const context = salesContext(seller);
+  const fits = new Map();
+  const ranked = [];
+
+  for (const candidate of candidates) {
+    const snapshot = snapshots.get(candidate.productId);
+    let fit;
+    if (snapshot && context.leadTask && hasBuyerAndJob(seller) && hasBuyerAndJob(snapshot)) {
+      const args = { seller, candidate: snapshot, job: context.leadTask };
+      const { fingerprint } = buildFitInput(args);
+      const previous = Object.hasOwn(run.outcome?.selectionFits ?? {}, candidate.productId)
+        ? run.outcome.selectionFits[candidate.productId] : null;
+      if (previous?.fingerprint === fingerprint) {
+        fit = await evaluateFit({ ...args, previous });
+      } else if (call) {
+        if (!await stillOwned()) return null;
+        fit = await evaluateFit({ ...args, call: { ...call, workspaceId } });
+        // Keep each completed assessment before the next call so polling or a
+        // later failed assessment can reuse the already checked response.
+        const saved = await save(async (client) => {
+          await client.query(`
+            UPDATE ws.preview_run SET outcome = coalesce(outcome, '{}') || jsonb_build_object(
+              'selectionFits', coalesce(outcome->'selectionFits', '{}') || jsonb_build_object($1::text, $2::jsonb)
+            ) WHERE workspace_id = ws.current_workspace_id()
+          `, [candidate.productId, JSON.stringify(fit)]);
+          return true;
+        });
+        if (!saved) return null;
+      }
+    }
+    const assessed = assessRank(candidate, fit, seller, snapshot);
+    if (assessed.fit) fits.set(candidate.productId, assessed.fit);
+    ranked.push(assessed);
+  }
+  const rank = rankAlternatives({ seller, candidates: ranked, events, objections });
+  const selected = await save(async (client) => {
+    await saveSalesContext(client, context);
+    // An unresolved mention has no product to reference in ws.competitor.
+    const hypotheses = rank.reserve.filter(({ productId }) => !productId);
+    await client.query(`
+      UPDATE ws.preview_run SET outcome = coalesce(outcome, '{}') || jsonb_build_object('selectionHypotheses', $1::jsonb)
+      WHERE workspace_id = ws.current_workspace_id()
+    `, [JSON.stringify(hypotheses)]);
+    return saveCompetitors(client, workspaceId, rank, seller, snapshots, fits);
+  });
+  if (!selected) return null;
+
+  const ready = new Set(selected.pairs.map(({ productId }) => productId));
+  const researchCandidates = [...selected.pairs, ...ranked.filter(({ productId, fit }) => snapshots.has(productId)
+    && !ready.has(productId) && (!fit || fit.fit === "unclear"))];
+  const planInput = {
+    seller, needAlternatives: needAlternatives || selected.pairs.length < 3,
+    openQuestions, startedAt: run.receivedAt.getTime(), now: now.getTime(), limits,
+  };
+  const awaitingJobIds = await scheduleResearch(ops, run, planInput, researchCandidates, stillOwned, now);
+  if (!awaitingJobIds) return null;
+
+  return { ...selected, decision: {
+    changes: {
+      productId: sellerId,
+      state: selected.pairs.length ? "building" : awaitingJobIds.length ? "searching" : "partial",
+      stage: awaitingJobIds.length ? "selection_research" : "selection_complete",
+      awaitingJobIds,
+      reasons: !awaitingJobIds.length && selected.pairs.length < 3 ? ["no_candidates"] : [],
+    },
+    actions: awaitingJobIds.length ? ["search"] : [],
+  } };
+}
+
+// Task 15 consumes the pair keys from selectPreview. This handler only advances
+// search and records the public jobs the preview still needs to follow.
+export function selectionHandlers(deps, { limits, fitCall }) {
+  return {
+    search: {
+      run: async (input) => {
+        const empty = { changes: {}, actions: [] };
+        if (!await input.stillOwned()) return empty;
+        const { rows: [claim] } = await deps.ops.query(
+          "SELECT id, attempts FROM ops.job WHERE kind = 'preview' AND idempotency_key = $1 AND status = 'running'",
+          [previewJobKey(input.workspaceId, input.run.step, "search")],
+        );
+        if (!claim || !await input.stillOwned()) return empty;
+        const call = fitCall?.(input);
+        const renew = () => renewClaim(deps.ops, claim, { now: new Date() });
+        const result = await selectPreview(deps, {
+          ...input, step: input.run.step, call: call && { ...call, jobId: claim.id }, renew,
+        }, { limits });
+        return result?.decision ?? empty;
+      },
+      schedule: (run, now) => {
+        const background = now - run.receivedAt >= limits.fastStageMs;
+        return { priority: background ? "background" : "interactive", runAfter: new Date(now.getTime() + (background ? 5_000 : 1_000)) };
+      },
+    },
+  };
+}
