@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.battlecards.example/night-report.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["nightId", "startedAt", "plannedProducts", "products", "sources", "changes", "rebuilds", "costUsd"],
+  "properties": {
+    "nightId": { "$ref": "common.schema.json#/$defs/id" },
+    "startedAt": { "$ref": "common.schema.json#/$defs/time" },
+    "finishedAt": { "$ref": "common.schema.json#/$defs/time" },
+    "plannedProducts": { "$ref": "common.schema.json#/$defs/count" },
+    "products": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["done", "partial", "failed", "skipped"],
+      "properties": {
+        "done": { "$ref": "common.schema.json#/$defs/count" },
+        "partial": { "$ref": "common.schema.json#/$defs/count" },
+        "failed": { "$ref": "common.schema.json#/$defs/count" },
+        "skipped": { "$ref": "common.schema.json#/$defs/count" }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["checked", "unchanged", "changed", "unreachable"],
+      "properties": {
+        "checked": { "$ref": "common.schema.json#/$defs/count" },
+        "unchanged": { "$ref": "common.schema.json#/$defs/count" },
+        "changed": { "$ref": "common.schema.json#/$defs/count" },
+        "unreachable": { "$ref": "common.schema.json#/$defs/count" }
+      }
+    },
+    "changes": { "$ref": "common.schema.json#/$defs/count" },
+    "rebuilds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspaces", "materials", "withdrawn", "failed"],
+      "properties": {
+        "workspaces": { "$ref": "common.schema.json#/$defs/count" },
+        "materials": { "$ref": "common.schema.json#/$defs/count" },
+        "withdrawn": { "$ref": "common.schema.json#/$defs/count" },
+        "failed": { "$ref": "common.schema.json#/$defs/count" }
+      }
+    },
+    "costUsd": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "search", "byPurpose"],
+      "properties": {
+        "model": { "type": "number", "minimum": 0 },
+        "search": { "type": "number", "minimum": 0 },
+        "byPurpose": {
+          "type": "object",
+          "propertyNames": {
+            "enum": ["identify", "research", "question", "recheck", "discover", "triage", "build", "verify", "edit"]
+          },
+          "additionalProperties": { "type": "number", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

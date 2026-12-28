@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.battlecards.example/triage.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["relevant", "sections", "reason"],
+  "properties": {
+    "relevant": { "type": "boolean" },
+    "sections": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "integer", "minimum": 1, "maximum": 8 }
+    },
+    "reason": {
+      "enum": [
+        "noise",
+        "marketing_copy",
+        "testimonial",
+        "new_condition",
+        "changed_condition",
+        "removed_condition",
+        "new_page_relevant",
+        "new_page_irrelevant"
+      ]
+    }
+  }
+}

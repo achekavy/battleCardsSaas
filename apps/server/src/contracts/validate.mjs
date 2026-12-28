@@ -11,6 +11,8 @@ const contracts = new Map([
   ["ProfileSnapshot", "profile-snapshot"],
   ["ResearchQuestion", "research-question"],
   ["UsageRecord", "usage-record"],
+  ["NightReport", "night-report"],
+  ["Triage", "triage"],
 ]);
 
 // Conditional subschemas require properties defined in their parent object.
@@ -76,3 +78,5 @@ export const validateIntakeResult = (message) => validateContract("IntakeResult"
 export const validateProfileSnapshot = (message) => validateContract("ProfileSnapshot", message);
 export const validateResearchQuestion = (message) => validateContract("ResearchQuestion", message);
 export const validateUsageRecord = (message) => validateContract("UsageRecord", message);
+export const validateNightReport = (message) => validateContract("NightReport", message);
+export const validateTriage = (message) => validateContract("Triage", message);
