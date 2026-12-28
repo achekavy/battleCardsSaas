@@ -89,6 +89,9 @@ test("routing migration classifies unfinished rebuilds and preserves leases and 
   await owner.query(`
     CREATE ROLE routing_migration_owner NOLOGIN;
     GRANT USAGE ON SCHEMA ws, ops TO routing_migration_owner;
+    GRANT USAGE, CREATE ON SCHEMA kb TO routing_migration_owner;
+    GRANT REFERENCES (id) ON kb.mention TO routing_migration_owner;
+    GRANT REFERENCES (evidence_id, check_attempt_id) ON kb.evidence_attempt TO routing_migration_owner;
     ALTER TABLE ws.workspace OWNER TO routing_migration_owner;
     ALTER TABLE ops.job OWNER TO routing_migration_owner;
     ALTER TABLE ops.schema_migration OWNER TO routing_migration_owner;
@@ -96,7 +99,7 @@ test("routing migration classifies unfinished rebuilds and preserves leases and 
   `);
   try {
     assert.equal((await owner.query("SELECT id FROM ws.workspace")).rowCount, 0);
-    assert.deepEqual(await migrate(owner), ["022-rebuild-routing.sql"]);
+    assert.deepEqual(await migrate(owner), ["022-rebuild-routing.sql", "023-mention-address.sql"]);
     assert.equal((await owner.query("SELECT id FROM ws.workspace")).rowCount, 0);
     assert.deepEqual(await migrate(owner), []);
   } finally {

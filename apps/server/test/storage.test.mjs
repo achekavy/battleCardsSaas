@@ -9,7 +9,7 @@ import { startTestPostgres } from "./helpers/postgres.mjs";
 const tables = [
   "batch_receipt", "check_attempt", "claim", "claim_version", "conflict",
   "customer_event", "event_evidence", "event_participant", "evidence", "evidence_attempt",
-  "fact_change", "identity_decision", "mention", "observation", "plan", "product",
+  "fact_change", "identity_decision", "mention", "mention_address", "observation", "plan", "product",
   "product_domain", "product_name", "question", "question_history", "source", "term", "vendor",
 ];
 const denied = { code: "42501" };

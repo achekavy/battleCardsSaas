@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { linkLabels } from "./mention-address.mjs";
 import { normalizeTermName } from "../catalog/catalog.mjs";
 import { ensureTerm, findTerm, lockTermKinds } from "../db/terms.mjs";
 import { checkClaim } from "./claims.mjs";
@@ -99,6 +100,7 @@ export async function checkObservations(tx, productId, observations, recorded, o
   const { createId = randomUUID, allowedScope } = options;
   const attemptScopes = new Map([...recorded.attempts.values()].map(({ key, scope }) => [key, scope]));
   const evidence = new Map([...recorded.evidence].map(([key, item]) => [key, { ...item, scope: attemptScopes.get(item.attemptKey) }]));
+  const product = options.publicProduct;
   // Plans already known for the product and plans named anywhere in the batch: a quote naming one of
   // them cannot support a claim without a plan, whatever the order of the claims.
   const { rows } = await tx.query("SELECT name, former_names FROM kb.plan WHERE product_id = $1", [productId]);
@@ -109,6 +111,11 @@ export async function checkObservations(tx, productId, observations, recorded, o
   const accepted = [];
   const rejected = [];
   for (const observation of observations) {
+    const items = observation.evidenceKeys?.map((key) => evidence.get(key));
+    if (product && items?.every(Boolean) && !sharedClaimsBelongToProduct(product, observation, items, recorded.attempts)) {
+      rejected.push({ key: observation.key, reason: "product_not_supported" });
+      continue;
+    }
     const checked = await checkOne(tx, productId, observation, evidence, {
       allowedScope,
       planNames,
@@ -161,4 +168,92 @@ export async function insertObservation(tx, claimId, row, versionId, { createId 
     row.kind, row.effectiveFrom, row.effectiveTo, row.limitations, versionId, recordedAt,
   ]);
   return rowCount === 1;
+}
+
+// The vendor's site may contain several products. A non-root binding can identify a
+// product-specific page; shared pages require product evidence as well as fact evidence.
+export async function publicProductContext(tx, productId) {
+  const { rows } = await tx.query(`
+    SELECT p.id, v.main_domain AS domain,
+      ARRAY(SELECT DISTINCT name FROM kb.product_name WHERE product_id = p.id) || p.name AS names,
+      coalesce((SELECT json_agg(json_build_object('host', d.host, 'path_prefix', d.path_prefix))
+        FROM kb.product_domain d WHERE d.product_id = p.id AND d.valid_to IS NULL), '[]') AS bindings
+    FROM kb.product own JOIN kb.vendor v ON v.id = own.vendor_id
+    JOIN kb.product p ON p.vendor_id = v.id AND p.status <> 'merged'
+    WHERE own.id = $1
+  `, [productId]);
+  const own = rows.find(({ id }) => id === productId);
+  if (!own || rows.length < 2) return null;
+  const bareHost = (host) => host.replace(/^www\./u, "");
+  const hosts = [own.domain, ...rows.flatMap(({ bindings }) => bindings.map(({ host }) => host))].filter(Boolean).map(bareHost);
+  const names = rows.flatMap(({ id, names }) => names.map((name) => ({ id, name }))).sort((a, b) => b.name.length - a.name.length);
+  return {
+    requiresProof({ url }) {
+      const { hostname, pathname } = new URL(url);
+      const host = bareHost(hostname);
+      if (!hosts.some((base) => host === base || host.endsWith(`.${base}`))) return false;
+      const matches = rows.flatMap(({ id, bindings }) => bindings.filter(({ host, path_prefix: path }) => (
+        host === hostname && path !== "/" && (pathname === path || pathname.startsWith(path.endsWith("/") ? path : `${path}/`))
+      )).map(({ path_prefix: path }) => ({ id, length: path.length })));
+      const deepest = Math.max(...matches.map(({ length }) => length));
+      const ids = new Set(matches.filter(({ length }) => length === deepest).map(({ id }) => id));
+      return ids.size !== 1 || !ids.has(productId);
+    },
+    namedProducts(text) {
+      const found = new Set();
+      let remaining = linkLabels(text).replace(/https?:\/\/\S+/giu, " ").normalize("NFKC").replace(/\s+/gu, " ");
+      for (const { name } of names) {
+        const literal = name.normalize("NFKC").replace(/[.*+?^${}()|[\]\\]/gu, "\\$&").replace(/\s+/gu, " ");
+        const pattern = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}_])${literal}(?![\\p{L}\\p{M}\\p{N}_])`, "giu");
+        if (!pattern.test(remaining)) continue;
+        for (const entry of names) {
+          if (entry.name.toLowerCase() === name.toLowerCase()) found.add(entry.id);
+        }
+        remaining = remaining.replace(pattern, " ");
+      }
+      return found;
+    },
+    productId,
+  };
+}
+
+function proofRegions(text) {
+  const regions = [];
+  let heading = "";
+  let paragraph = [];
+  function flush() {
+    if (paragraph.length) regions.push([heading, ...paragraph].join(" ").replace(/\s+/gu, " ").trim());
+    paragraph = [];
+  }
+  for (const line of text.split(/\r?\n/u)) {
+    if (!line.trim()) flush();
+    else if (/^ {0,3}#{1,6}\s/u.test(line)) {
+      flush();
+      heading = line;
+    } else paragraph.push(line);
+  }
+  flush();
+  return regions;
+}
+
+function sharedClaimsBelongToProduct(product, observation, items, attempts) {
+  const namesOnlyProduct = (text) => {
+    const ids = product.namedProducts(text);
+    return ids.size === 1 && ids.has(product.productId);
+  };
+  return items.every((item) => {
+    if (!product.requiresProof(item)) return true;
+    const names = product.namedProducts(item.quote);
+    // A registry successor statement explicitly relates two products, and the
+    // registry still checks closure and direction before applying it.
+    if (observation.predicate === "product.successor" && names.has(product.productId) && /\bsuccessor\b/iu.test(item.quote)) return true;
+    if (names.size) return namesOnlyProduct(item.quote);
+    const links = items.filter(({ attemptId, quote }) => attemptId === item.attemptId && namesOnlyProduct(quote));
+    if (!links.length) return false;
+    const text = attempts.get(item.attemptKey).page.text;
+    const regions = proofRegions(text).filter((region) => region.includes(item.quote));
+    return regions.length > 0 && regions.every((region) => (
+      namesOnlyProduct(region) && links.some(({ quote }) => region.includes(quote))
+    ));
+  });
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { withTransaction } from "../src/db/pool.mjs";
+import { acceptBatch } from "../src/intake/accept.mjs";
 import { prepareEvidence, recordEvidence } from "../src/intake/evidence.mjs";
 import { independentCases, linkEventMentions, recordEvents } from "../src/intake/events.mjs";
 import { startTestPostgres } from "./helpers/postgres.mjs";
@@ -108,17 +109,17 @@ test("customer events keep both sides, their direction and one record per case",
     }
   });
 
-  await t.test("a mention becomes the product once the product is registered", async () => {
+  await t.test("registration and a repeated case cannot resolve an older mention by name alone", async () => {
     const before = (await writer.query("SELECT dedup_key FROM kb.customer_event WHERE customer = 'Adacta'")).rows[0].dedup_key;
     await writer.query("INSERT INTO kb.product (id, vendor_id, name) VALUES ('leadforensics', 'v-lf', 'Lead Forensics')");
     const resolved = await withTransaction(writer, (tx) => linkEventMentions(tx, "leadforensics"));
-    assert.equal(resolved.length, 1);
+    assert.deepEqual(resolved, []);
     const [first] = await eventsWithSides(writer);
     assert.deepEqual(first.sides.find(({ name }) => name === "Lead Forensics"), {
-      name: "Lead Forensics", role: "considered", product: "leadforensics", mention: false,
+      name: "Lead Forensics", role: "considered", product: null, mention: true,
     });
     const after = (await writer.query("SELECT dedup_key FROM kb.customer_event WHERE customer = 'Adacta'")).rows[0].dedup_key;
-    assert.notEqual(after, before);
+    assert.equal(after, before);
     // The same case delivered again still finds that one record.
     const again = await deliverEvents(writer, {
       productId: "snitcher", vendorHost: "snitcher.example.com", pageKeys: ["adacta"], evidence: [{ key: "adacta" }],
@@ -315,4 +316,118 @@ test("one case from both sides, proven details, the logo rule and registry links
     assert.deepEqual(results.flatMap(({ rejected }) => rejected), []);
     assert.equal((await casesOf(writer, "Kappa")).length + (await casesOf(writer, "Lambda")).length, 2);
   });
+});
+
+test("exact addresses belong to the unresolved side and to that case's reading", async (t) => {
+  const { pools } = await startTestPostgres(t);
+  const writer = pools.kb_writer;
+  await writer.query(`
+    INSERT INTO kb.vendor (id, name, main_domain) VALUES ('v', 'Seller', 'seller.example.org');
+    INSERT INTO kb.product (id, vendor_id, name) VALUES ('seller', 'v', 'Seller');
+  `);
+  const a = "https://suite.example.com/products/Beacon?lang=en";
+  const b = "https://suite.example.com/products/Signal";
+  const url = "https://publisher.example.org/cases/switch";
+  const make = (customer, text, { day = 14, domains = [a, b], outcome, quote = text } = {}) => {
+    const readAt = `2026-03-${day}T09:00:00Z`;
+    const delivery = buildBatch({
+      productId: "seller", pages: [{ url, readAt, text, outcome }, { url: url + "/neighbor", readAt, text: `[Beacon](${a})` }],
+      quotes: [
+        { key: "case", page: 0, quote, authorType: "other", materialType: "case_study" },
+        { key: "other", page: 1, quote: `[Beacon](${a})`, authorType: "other" },
+      ],
+    });
+    delivery.batch.events = [{
+      key: "switch", customer: { name: customer }, kind: "switched", confirmation: "vendor_case",
+      participants: [{ name: "Beacon", role: "from", ...(domains[0] && { domain: domains[0] }) },
+        { name: "Signal", role: "to", ...(domains[1] && { domain: domains[1] }) }],
+      evidenceKeys: ["case"],
+    }];
+    return delivery;
+  };
+  const deliver = ({ batch, run }, dns = lookup) => acceptBatch(writer, batch, run, { lookup: dns });
+  const text = `Harbor switched from [Beacon](${a}) to Signal (${b}).`;
+  const original = make("Harbor", "Harbor switched from Beacon to Signal.", { domains: ["suite.example.com"] });
+  const newer = make("Harbor", text, { day: 16 });
+  const older = make("Harbor", text, { day: 15 });
+  assert.equal((await deliver(original)).result.accepted.events, 1);
+  for (const delivery of [newer, older]) {
+    const { result } = await deliver(delivery);
+    assert.deepEqual(result.rejected, []);
+    assert.equal(result.accepted.events, 0);
+  }
+  assert.equal((await deliver(newer)).repeated, true);
+  const addresses = () => writer.query(`
+    SELECT e.customer, p.role, p.name, p.mention_id, a.url, a.evidence_id, a.check_attempt_id, c.batch_id
+    FROM kb.mention_address a JOIN kb.event_participant p USING (mention_id)
+    JOIN kb.customer_event e ON e.id = p.event_id JOIN kb.check_attempt c ON c.id = a.check_attempt_id
+    JOIN kb.event_evidence ee ON ee.event_id = e.id AND ee.evidence_id = a.evidence_id AND ee.check_attempt_id = c.id
+    ORDER BY e.customer, p.role, c.read_at
+  `);
+  const { rows } = await addresses();
+  assert.deepEqual(rows.map((row) => [row.customer, row.role, row.name, row.url, row.batch_id]), [
+    ["Harbor", "from", "Beacon", a, older.batch.batchId], ["Harbor", "from", "Beacon", a, newer.batch.batchId],
+    ["Harbor", "to", "Signal", b, older.batch.batchId], ["Harbor", "to", "Signal", b, newer.batch.batchId],
+  ]);
+  assert.equal(rows[0].mention_id, rows[1].mention_id);
+  assert.equal(rows[0].evidence_id, rows[1].evidence_id);
+  assert.notEqual(rows[0].check_attempt_id, rows[1].check_attempt_id);
+
+  const negatives = [
+    make("Birch", "Birch switched from Beacon to Signal."),
+    make("Cedar", `Cedar switched from Beacon to [Signal](${a}).`, { domains: [a] }),
+    make("Elm", `Elm switched from Beacon to Signal. Website: ${a}`, { domains: [a] }),
+    make("Fir", "Fir switched from Beacon to Signal.", { quote: `Fir switched from Beacon (${a}) to Signal.`, domains: [a] }),
+    make("Pine", `Pine switched from Beacon (${a}) to Signal.`, { outcome: "unreachable", domains: [a] }),
+  ];
+  const nearby = make("Alder", "Alder switched from Beacon to Signal.", { domains: [a] });
+  nearby.batch.events[0].evidenceKeys.push("other");
+  negatives.push(nearby);
+  for (const delivery of negatives) await deliver(delivery);
+  await deliver(make("Oak", `Oak switched from Beacon (${a}) to Signal.`, { domains: [a] }),
+    async (host) => host === "suite.example.com" ? [] : lookup());
+  assert.deepEqual((await addresses()).rows, rows);
+
+  const register = async (name, target) => {
+    const quote = `${name} by Suite Corp`;
+    const { batch, run } = buildBatch({
+      pages: [{ url: target, readAt: "2026-03-18T09:00:00Z", text: quote }],
+      quotes: [{ key: "q", page: 0, quote, materialType: "about" }],
+    });
+    delete batch.productId;
+    run.task = { taskId: batch.taskId, mode: "identify", target: { url: target } };
+    batch.identity = {
+      vendor: { name: "Suite Corp", domain: new URL(target).hostname },
+      verdict: "one_product", evidenceKeys: ["q"],
+      products: [{ name, urls: [target], formerNames: [], buyer: "", job: "", isMain: true }],
+    };
+    const { registry } = await deliver({ batch, run });
+    assert.equal(registry.state, "registered");
+    return registry.products[0].productId;
+  };
+  const from = async (customer) => (await writer.query(`
+    SELECT p.product_id, p.mention_id FROM kb.event_participant p JOIN kb.customer_event e ON e.id = p.event_id
+    WHERE e.customer = $1 AND p.role = 'from'
+  `, [customer])).rows[0];
+
+  const other = "https://suite.example.com/alternate/Beacon";
+  for (const [customer, targets] of [["Maple", [a, other]], ["Spruce", [other, a]]]) {
+    for (const target of targets) {
+      await deliver(make(customer, `${customer} switched from Beacon (${target}) to Signal.`, { domains: [target] }));
+    }
+    const side = await from(customer);
+    assert.deepEqual((await writer.query("SELECT DISTINCT url FROM kb.mention_address WHERE mention_id = $1 ORDER BY url", [side.mention_id])).rows,
+      [{ url: other }, { url: a }]);
+  }
+
+  await register("Beacon", "https://namesake.example.org/products/Beacon");
+  await register("Beacon", "https://suite.example.com/");
+  assert.equal((await from("Harbor")).product_id, null);
+  const established = await register("Beacon", a);
+  assert.deepEqual(await from("Harbor"), { product_id: established, mention_id: null });
+  for (const customer of ["Maple", "Spruce", "Birch", "Oak"]) assert.equal((await from(customer)).product_id, null);
+  await deliver(make("Larch", `Larch switched from Beacon (${a}) to Signal.`, { domains: [a] }));
+  assert.deepEqual(await from("Larch"), { product_id: established, mention_id: null });
+  await deliver(make("Aspen", `Aspen switched from Beacon (${other}) to Signal.`, { domains: [other] }));
+  assert.equal((await from("Aspen")).product_id, null);
 });

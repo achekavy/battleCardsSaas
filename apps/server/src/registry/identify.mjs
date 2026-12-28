@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { recordMentionAddress } from "../intake/mention-address.mjs";
 import { normalizePublicUrl } from "../intake/public-url.mjs";
 import { createInitialQuestions } from "../intake/questions.mjs";
 import { bindAddress, IdentityDecisionError, renameProduct } from "./history.mjs";
@@ -208,7 +209,7 @@ export async function applyIdentity(tx, batch, recorded, { createId = randomUUID
 }
 
 // ProductMention entries of any batch -> unresolved mentions with registry candidates.
-export async function saveMentions(tx, batch, recorded, { createId = randomUUID } = {}) {
+export async function saveMentions(tx, batch, recorded, { createId = randomUUID, addressProofs = new Map() } = {}) {
   const ids = [];
   const rejected = [];
   for (const mention of batch.mentions) {
@@ -219,10 +220,12 @@ export async function saveMentions(tx, batch, recorded, { createId = randomUUID 
     }
     const domainUrl = mention.domain === undefined ? null : safeUrl(mention.domain);
     const candidates = await lookupName(tx, mention.name);
-    ids.push(await saveMention(tx, {
+    const mentionId = await saveMention(tx, {
       name: mention.name.trim(), domain: domainUrl && hostOf(domainUrl), context: mention.context, evidenceIds,
       candidateIds: candidates.candidates?.map(({ productId }) => productId) ?? [],
-    }, createId));
+    }, createId);
+    await recordMentionAddress(tx, mentionId, addressProofs.get(mention), recorded);
+    ids.push(mentionId);
   }
   return { ids, rejected };
 }

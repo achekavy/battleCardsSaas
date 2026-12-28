@@ -1,6 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { normalizePublicUrl } from "./public-url.mjs";
 import { recordChange } from "./changes.mjs";
+import {
+  isAbsoluteAddress, linkLabels, recordMentionAddress, resolvedMentionAddress, storedMentionUrls,
+} from "./mention-address.mjs";
 
 const requiredRoles = {
   evaluated: [["considered"]],
@@ -130,7 +133,10 @@ async function productsNamed(tx, name) {
 
 // Registry link for one side: a confirmed address or the single product with this exact name.
 // Namesakes stay a mention, unless the delivering product's vendor names its own product on its own pages.
-async function linkParticipant(tx, participant, ownProductId) {
+async function linkParticipant(tx, participant, ownProductId, proof) {
+  if (isAbsoluteAddress(participant.domain)) {
+    return resolvedMentionAddress(tx, participant.name, proof ? [proof.url] : []);
+  }
   const host = hostOf(participant.domain);
   if (host) {
     const { rows } = await tx.query(`
@@ -172,10 +178,10 @@ function sameCaseSides(left, right) {
   return considered(left).some((side) => considered(right).some((other) => sameSide(side, other)));
 }
 
-async function storedParticipants(tx, eventId) {
+async function storedParticipants(tx, eventId, { lock = false } = {}) {
   const { rows } = await tx.query(`
     SELECT ep.id, ep.role, ep.name, ep.product_id AS "productId", ep.mention_id AS "mentionId"
-    FROM kb.event_participant ep WHERE ep.event_id = $1 ORDER BY ep.id
+    FROM kb.event_participant ep WHERE ep.event_id = $1 ORDER BY ep.id ${lock ? "FOR UPDATE OF ep" : ""}
   `, [eventId]);
   return rows;
 }
@@ -190,7 +196,7 @@ async function sameCases(tx, customer, kind, period, sides) {
   `, [kind, customer.name, customer.host]);
   const matches = [];
   for (const event of rows) {
-    const stored = await storedParticipants(tx, event.id);
+    const stored = await storedParticipants(tx, event.id, { lock: true });
     if (sameCaseSides(sides, stored)) matches.push({ ...event, participants: stored });
   }
   if (!period) return matches;
@@ -206,12 +212,25 @@ async function saveMention(tx, participant, evidenceIds, createId) {
   return id;
 }
 
-async function saveParticipant(tx, eventId, side, evidenceIds, recordedAt, createId) {
+async function saveParticipant(tx, eventId, side, evidenceIds, recorded, recordedAt, createId) {
   const mentionId = side.productId ? null : await saveMention(tx, side, evidenceIds, createId);
   await tx.query(`
     INSERT INTO kb.event_participant (id, event_id, product_id, mention_id, name, role, recorded_at)
     VALUES ($1, $2, $3, $4, $5, $6, $7)
   `, [createId(), eventId, side.productId, mentionId, cleanName(side.name), side.role, recordedAt]);
+  if (mentionId) await recordMentionAddress(tx, mentionId, side.proof, recorded);
+}
+
+async function resolveSide(tx, side, productId) {
+  const { rowCount } = await tx.query(`
+    UPDATE kb.event_participant p SET product_id = $2, mention_id = NULL
+    WHERE p.id = $1 AND p.mention_id = $3 AND NOT EXISTS (
+      SELECT 1 FROM kb.event_participant other
+      WHERE other.event_id = p.event_id AND other.role = p.role AND other.product_id = $2
+    )
+  `, [side.id, productId, side.mentionId]);
+  if (rowCount) await tx.query("UPDATE kb.mention SET status = 'resolved', resolved_product_id = $2 WHERE id = $1", [side.mentionId, productId]);
+  return rowCount > 0;
 }
 
 async function signalCase(tx, kind, productIds, detectedAt, createId) {
@@ -237,7 +256,9 @@ async function lockCustomers(tx, events) {
 }
 
 // Customer events of one batch -> events with roles, links, evidence and "new case" signals.
-export async function recordEvents(tx, batch, recorded, { productId = batch.productId, recordedAt = new Date(), createId = randomUUID } = {}) {
+export async function recordEvents(tx, batch, recorded, {
+  productId = batch.productId, recordedAt = new Date(), createId = randomUUID, addressProofs = new Map(), publicProduct,
+} = {}) {
   const accepted = [];
   const rejected = [];
   const changes = [];
@@ -248,17 +269,34 @@ export async function recordEvents(tx, batch, recorded, { productId = batch.prod
       rejected.push({ key: event.key, reason: "rejected_dependency" });
       continue;
     }
-    const quotes = evidence.map(({ quote }) => quote);
+    const quotes = evidence.map(({ quote }) => linkLabels(quote));
     const evidenceIds = evidence.map(({ id }) => id);
     const vendorOnly = evidence.every(({ authorType }) => authorType === "vendor");
+    const byRead = Map.groupBy(evidence, ({ attemptId }) => attemptId);
+    const linkedReads = new Set([...byRead].filter(([, items]) => (
+      !checkEvent(event, items.map(({ quote }) => linkLabels(quote)))
+    )).map(([attemptId]) => attemptId));
     const sides = [];
     for (const participant of event.participants) {
-      sides.push({ ...participant, productId: await linkParticipant(tx, participant, vendorOnly ? productId : null) });
+      const uniqueName = event.participants.filter(({ name }) => normalizeName(name) === normalizeName(participant.name)).length === 1;
+      const candidate = uniqueName ? addressProofs.get(participant) : undefined;
+      const keys = candidate?.keys.filter((key) => linkedReads.has(recorded.evidence.get(key)?.attemptId));
+      const proof = keys?.length ? { url: candidate.url, keys } : undefined;
+      sides.push({ ...participant, proof, productId: await linkParticipant(tx, participant, vendorOnly ? productId : null, proof) });
     }
     const ownSides = new Set(vendorOnly ? sides.filter((side) => side.productId && side.productId === productId).map(({ name }) => name) : []);
     const reason = checkEvent(event, quotes, ownSides);
     if (reason) {
       rejected.push({ key: event.key, reason });
+      continue;
+    }
+    const sharedReads = new Set(evidence.filter((item) => publicProduct?.requiresProof(item)).map(({ attemptId }) => attemptId));
+    if (sharedReads.size && (!sides.some((side) => side.productId === productId
+      && (side.proof || publicProduct.namedProducts(side.name).size === 1)) || [...sharedReads].some((attemptId) => {
+      const local = evidence.filter((item) => item.attemptId === attemptId).map(({ quote }) => linkLabels(quote));
+      return checkEvent(event, local) || !local.some((quote) => publicProduct.namedProducts(quote).has(productId));
+    }))) {
+      rejected.push({ key: event.key, reason: "product_not_supported" });
       continue;
     }
     const { details, unsupported } = quotedDetails(event, quotes);
@@ -278,12 +316,15 @@ export async function recordEvents(tx, batch, recorded, { productId = batch.prod
       const signalledBefore = stored.confirmation === "logo_only" ? [] : stored.participants.map((side) => side.productId);
       for (const side of sides) {
         const same = stored.participants.find((other) => sameSide(side, other));
+        const ownProof = vendorOnly && productId && side.productId === productId
+          && !isAbsoluteAddress(side.domain) && linkedReads.size > 0;
         if (!same) {
-          await saveParticipant(tx, eventId, side, evidenceIds, recordedAt, createId);
-        } else if (side.productId && !same.productId) {
-          // Later evidence can identify a side that was only a mention before.
-          await tx.query("UPDATE kb.event_participant SET product_id = $2, mention_id = NULL WHERE id = $1", [same.id, side.productId]);
-          await tx.query("UPDATE kb.mention SET status = 'resolved', resolved_product_id = $2 WHERE id = $1", [same.mentionId, side.productId]);
+          await saveParticipant(tx, eventId, side, evidenceIds, recorded, recordedAt, createId);
+        } else if (same.mentionId && (side.proof || ownProof)) {
+          await recordMentionAddress(tx, same.mentionId, side.proof, recorded);
+          const urls = await storedMentionUrls(tx, same.mentionId);
+          const target = urls.length ? await resolvedMentionAddress(tx, same.name, urls) : ownProof ? productId : null;
+          if (target) await resolveSide(tx, same, target);
         }
       }
       // A logo link becomes a confirmed case once a case confirms it.
@@ -309,7 +350,7 @@ export async function recordEvents(tx, batch, recorded, { productId = batch.prod
         details.reason, details.outcome, event.confirmation,
         dedupKey(customer.host ?? customer.name, event.kind, sides, details.period), recordedAt,
       ]);
-      for (const side of sides) await saveParticipant(tx, eventId, side, evidenceIds, recordedAt, createId);
+      for (const side of sides) await saveParticipant(tx, eventId, side, evidenceIds, recorded, recordedAt, createId);
       if (confirmed) {
         changes.push(...await signalCase(tx, event.kind, sides.map(({ productId: id }) => id).filter(Boolean), detectedAt, createId));
       }
@@ -332,25 +373,28 @@ async function refreshKey(tx, eventId) {
   await tx.query("UPDATE kb.customer_event SET dedup_key = $2 WHERE id = $1", [eventId, dedupKey(customer, event.kind, sides, event.period)]);
 }
 
-// After a product is registered: event sides that were mentions with exactly its name now point to it,
-// unless another product has that name now or had it before.
+// A new registry binding can resolve a side only through its own previously recorded address.
 export async function linkEventMentions(tx, productId) {
-  const { rows: [product] } = await tx.query("SELECT name FROM kb.product WHERE id = $1", [productId]);
-  const ids = await productsNamed(tx, product.name);
-  if (ids.length !== 1 || ids[0] !== productId) return [];
-  const name = normalizeName(product.name);
   const { rows } = await tx.query(`
-    UPDATE kb.event_participant SET product_id = $1, mention_id = NULL
-    WHERE mention_id IS NOT NULL AND lower(name) = $2
-    RETURNING event_id, mention_id
-  `, [productId, name]);
-  const { rows: mentions } = await tx.query(`
-    UPDATE kb.mention SET status = 'resolved', resolved_product_id = $1
-    WHERE context = 'customer event' AND status = 'unresolved' AND lower(name) = $2
-    RETURNING id
-  `, [productId, name]);
-  for (const eventId of new Set(rows.map(({ event_id: id }) => id))) await refreshKey(tx, eventId);
-  return mentions.map(({ id }) => id);
+    SELECT ep.id, ep.event_id AS "eventId", ep.name, ep.mention_id AS "mentionId"
+    FROM kb.event_participant ep JOIN kb.product p ON p.id = $1
+    WHERE ep.mention_id IS NOT NULL
+      AND EXISTS (SELECT 1 FROM kb.mention_address WHERE mention_id = ep.mention_id)
+      AND (lower(ep.name) = lower(p.name) OR EXISTS (
+        SELECT 1 FROM kb.product_name n WHERE n.product_id = p.id AND lower(n.name) = lower(ep.name)
+      ))
+    ORDER BY ep.event_id, ep.id FOR UPDATE OF ep
+  `, [productId]);
+  const events = new Set();
+  const mentions = [];
+  for (const side of rows) {
+    if (await resolvedMentionAddress(tx, side.name, await storedMentionUrls(tx, side.mentionId)) !== productId) continue;
+    if (!await resolveSide(tx, side, productId)) continue;
+    events.add(side.eventId);
+    mentions.push(side.mentionId);
+  }
+  for (const event of events) await refreshKey(tx, event);
+  return mentions;
 }
 
 // Independent confirmations of one event: reprints and mirrors share an origin and count once.

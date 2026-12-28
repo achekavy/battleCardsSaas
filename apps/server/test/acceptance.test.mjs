@@ -376,6 +376,25 @@ test("acceptance: the five Definition of Done items of the PRD on the control si
     assert.deepEqual(second.result.changes, []);
     assert.equal(second.result.accepted.events, 0);
     const forensics = await identify(kb, "leadforensics", "Lead Forensics");
+    const registered = await profileSnapshot(kb, snitcher, "2026-03-20");
+    assert.deepEqual(registered.events.find(({ customer }) => customer === "Adacta").participants
+      .find(({ name }) => name === "Lead Forensics"), { name: "Lead Forensics", role: "considered" });
+
+    const withAddress = fixtureBatch({ productId: snitcher, pageKeys: ["adacta"], evidenceKeys: ["adacta"] });
+    const address = fixturePages.leadforensics.url;
+    const explicitLink = `[Lead Forensics](${address})`;
+    const [caseEvidence] = withAddress.batch.evidence;
+    caseEvidence.quote = caseEvidence.quote.replace("Lead Forensics", explicitLink);
+    caseEvidence.materialType = "case_study";
+    withAddress.batch.pages[0].text = withAddress.batch.pages[0].text.replace("Lead Forensics", explicitLink);
+    const [sameCase] = events(["adacta"]);
+    withAddress.batch.events = [{
+      ...sameCase, evidenceKeys: ["adacta"],
+      participants: sameCase.participants.map((side) => side.name === "Lead Forensics" ? { ...side, domain: address } : side),
+    }];
+    const replay = await accept(kb, withAddress);
+    assert.deepEqual(replay.result.rejected, []);
+    assert.equal(replay.result.accepted.events, 0);
     const s = await profileSnapshot(kb, snitcher, "2026-03-20");
     const otherSide = await profileSnapshot(kb, leadfeeder, "2026-03-20");
     assert.deepEqual(otherSide.events, s.events);

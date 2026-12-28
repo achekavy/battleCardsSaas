@@ -3,13 +3,14 @@ import { validateIntakeResult } from "../contracts/validate.mjs";
 import { withTransaction } from "../db/pool.mjs";
 import { closeProduct, IdentityDecisionError } from "../registry/history.mjs";
 import { applyIdentity, saveMentions } from "../registry/identify.mjs";
-import { lookupName } from "../registry/lookup.mjs";
+import { lockHosts, lookupName } from "../registry/lookup.mjs";
 import { lockProductFacts } from "./changes.mjs";
 import { checkMissingQuotes } from "./conflicts.mjs";
 import { linkEventMentions, recordEvents } from "./events.mjs";
 import { prepareEvidence, recordEvidence, verifyBatchRun } from "./evidence.mjs";
 import { recordGaps } from "./gaps.mjs";
-import { checkObservations } from "./observations.mjs";
+import { prepareMentionAddresses } from "./mention-address.mjs";
+import { checkObservations, publicProductContext } from "./observations.mjs";
 import { normalizePublicUrl } from "./public-url.mjs";
 import { markAnswered } from "./questions.mjs";
 import { applyObservations } from "./versions.mjs";
@@ -141,8 +142,17 @@ export async function acceptBatch(kbWriter, batch, run, { lookup, now = () => ne
 
   const vendorHosts = await vendorHostsFor(kbWriter, run.task);
   const prepared = await prepareEvidence(batch, run, { lookup, vendorHosts });
+  const addressProofs = await prepareMentionAddresses(prepared, { lookup });
 
   return withTransaction(kbWriter, async (tx) => {
+    // Order address intake and registration on the same host before either locks a source.
+    const hosts = [...addressProofs.values()].map(({ url }) => new URL(url).hostname);
+    if (run.task.mode === "identify") {
+      for (const { url, page } of prepared.attempts.values()) {
+        if (page) hosts.push(new URL(url).hostname);
+      }
+    }
+    await lockHosts(tx, hosts);
     if (batch.productId) await lockProductFacts(tx, [batch.productId]);
     const reserved = await tx.query(`
       INSERT INTO kb.batch_receipt (batch_id, payload_hash, run_id) VALUES ($1, $2, $3)
@@ -156,6 +166,8 @@ export async function acceptBatch(kbWriter, batch, run, { lookup, now = () => ne
     const recordedAt = now();
     const recorded = await recordEvidence(tx, prepared, { createId });
     if (batch.productId) await lockProducts(tx, [batch.productId]);
+    const publicProduct = ["research", "question"].includes(run.task.mode)
+      ? await publicProductContext(tx, batch.productId) : null;
     const areas = await taskAreas(tx, run.task);
     const scope = claimInAreas(areas);
     const rejected = [...recorded.rejected];
@@ -165,7 +177,7 @@ export async function acceptBatch(kbWriter, batch, run, { lookup, now = () => ne
     const acceptedKeys = new Set();
 
     const applyClaims = async (productId, claims, claimScope) => {
-      const checked = await checkObservations(tx, productId, claims, recorded, { createId, allowedScope: claimScope });
+      const checked = await checkObservations(tx, productId, claims, recorded, { createId, allowedScope: claimScope, publicProduct });
       rejected.push(...checked.rejected);
       const applied = await applyObservations(tx, checked.accepted, { recordedAt, createId });
       for (const { key } of checked.accepted) acceptedKeys.add(key);
@@ -181,7 +193,7 @@ export async function acceptBatch(kbWriter, batch, run, { lookup, now = () => ne
       changes.push(...(registry.changes ?? []));
       await lockProducts(tx, registry.products.map(({ productId }) => productId));
       for (const product of registry.products) {
-        if (product.created) await linkEventMentions(tx, product.productId);
+        await linkEventMentions(tx, product.productId);
         await applyClaims(product.productId, product.claims, scope);
       }
     } else {
@@ -189,7 +201,7 @@ export async function acceptBatch(kbWriter, batch, run, { lookup, now = () => ne
       changes.push(...await registryFromClaims(tx, batch, recorded, acceptedKeys, rejected, { recordedAt, createId }));
     }
     if (failAfterVersions) await failAfterVersions();
-    const mentions = await saveMentions(tx, batch, recorded, { createId });
+    const mentions = await saveMentions(tx, batch, recorded, { createId, addressProofs });
     rejected.push(...mentions.rejected);
     if (batch.productId) await checkMissingQuotes(tx, boundedAttempts(recorded, areas), { productId: batch.productId, recordedAt, createId });
     const scoped = {
@@ -197,7 +209,7 @@ export async function acceptBatch(kbWriter, batch, run, { lookup, now = () => ne
       events: within(batch.events, areas, ({ kind }) => [8, `customer.${kind}`], rejected),
       gaps: within(batch.gaps, areas, ({ section, predicate }) => [section, predicate], rejected),
     };
-    const events = await recordEvents(tx, scoped, recorded, { recordedAt, createId });
+    const events = await recordEvents(tx, scoped, recorded, { recordedAt, createId, addressProofs, publicProduct });
     rejected.push(...events.rejected);
     changes.push(...events.changes);
     const gaps = batch.productId ? await recordGaps(tx, scoped, recorded, { recordedAt, createId }) : { accepted: [], rejected: [] };

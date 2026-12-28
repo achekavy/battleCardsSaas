@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import { seedCatalogTerms } from "../src/db/terms.mjs";
 import { acceptBatch, BatchConflictError } from "../src/intake/accept.mjs";
 import { startTestPostgres } from "./helpers/postgres.mjs";
-import { expected, fixtureBatch } from "./helpers/intake.mjs";
+import { buildBatch, expected, fixtureBatch } from "./helpers/intake.mjs";
 
 const lookup = async () => [{ address: "93.184.216.34", family: 4 }];
 const tables = [
   "source", "check_attempt", "evidence", "evidence_attempt", "claim", "claim_version", "observation", "plan",
   "term", "fact_change", "question", "question_history", "conflict", "customer_event", "event_participant",
-  "event_evidence", "mention", "batch_receipt",
+  "event_evidence", "mention", "mention_address", "batch_receipt",
 ];
 
 function usStarter(evidenceKey, amount) {
@@ -248,4 +249,86 @@ test("one intake path: receipts, repeats, races and partial rejections", async (
     const batch = fixtureBatch({ productId: "relay", pageKeys: ["support"], evidenceKeys: ["chat"], claims: [chat] });
     await assert.rejects(acceptBatch(writer, batch.batch, { ...batch.run, id: "someone-else" }, { lookup }), { code: "batch_run_mismatch" });
   });
+});
+
+test("product mentions retain the full URL only with their own exact reading", async (t) => {
+  const { pools } = await startTestPostgres(t, { applyMigrations: false });
+  const writer = pools.kb_writer;
+  const directory = new URL("../db/", import.meta.url);
+  const earlier = (await readdir(directory)).filter((file) => /^\d+-.*\.sql$/u.test(file) && Number(file.split("-")[0]) < 23).sort();
+  for (const file of earlier) await pools.migration.query(await readFile(new URL(file, directory), "utf8"));
+  await writer.query("INSERT INTO kb.mention (id, name, domain) VALUES ('legacy', 'Beacon', 'suite.example.com')");
+  await pools.migration.query(await readFile(new URL("023-mention-address.sql", directory), "utf8"));
+  assert.deepEqual((await pools.ws_worker.query("SELECT id, name, domain, status FROM kb.mention")).rows,
+    [{ id: "legacy", name: "Beacon", domain: "suite.example.com", status: "unresolved" }]);
+  assert.equal((await pools.ws_worker.query("SELECT * FROM kb.mention_address")).rowCount, 0);
+  await writer.query(`
+    INSERT INTO kb.vendor (id, name, main_domain) VALUES ('publisher', 'Publisher', 'publisher.example.org');
+    INSERT INTO kb.product (id, vendor_id, name) VALUES ('seller', 'publisher', 'Seller');
+  `);
+  const url = "https://suite.example.com/products/Beacon?lang=en";
+  const build = (quote, { name = "Beacon", domain = url, text = quote, outcome, day = 14 } = {}) => {
+    const readAt = `2026-03-${day}T09:00:00Z`;
+    const source = "https://publisher.example.org/alternatives";
+    const delivery = buildBatch({
+      productId: "seller",
+      pages: [{ url: source, readAt, text, outcome }, { url: source + "/more", readAt, text: `Beacon (${url})` }],
+      quotes: [{ key: "q", page: 0, quote }, { key: "neighbor", page: 1, quote: `Beacon (${url})` }],
+    });
+    delivery.batch.mentions = [{ key: "m", name, domain, context: "comparison", evidenceKeys: ["q"] }];
+    return delivery;
+  };
+  const older = build(`Beacon (${url})`, { domain: url + "#features" });
+  const newer = build(`Beacon (${url})`, { day: 15 });
+  const markdown = build(`[Signal](https://suite.example.com/products/Signal?page=2)`, {
+    name: "Signal", domain: "https://suite.example.com/products/Signal?page=2", outcome: "partial",
+  });
+  for (const delivery of [newer, older, markdown]) {
+    assert.deepEqual((await accept(writer, delivery)).result.rejected, []);
+  }
+  assert.equal((await accept(writer, newer, { lookup: async () => assert.fail("receipt must bypass DNS") })).repeated, true);
+  const addresses = () => pools.ws_worker.query(`
+    SELECT m.name, m.domain, a.url, a.evidence_id, a.check_attempt_id, c.batch_id, s.url AS source_url
+    FROM kb.mention_address a JOIN kb.mention m ON m.id = a.mention_id
+    JOIN kb.check_attempt c ON c.id = a.check_attempt_id JOIN kb.source s ON s.id = c.source_id
+    JOIN kb.evidence_attempt x USING (evidence_id, check_attempt_id)
+    ORDER BY m.name, c.read_at
+  `);
+  const { rows } = await addresses();
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows.map((row) => [row.name, row.domain, row.url, row.batch_id, row.source_url]), [
+    ["Beacon", "suite.example.com", url, older.batch.batchId, older.batch.pages[0].url],
+    ["Beacon", "suite.example.com", url, newer.batch.batchId, newer.batch.pages[0].url],
+    ["Signal", "suite.example.com", markdown.batch.mentions[0].domain, markdown.batch.batchId, markdown.batch.pages[0].url],
+  ]);
+  assert.equal(rows[0].evidence_id, rows[1].evidence_id);
+  assert.notEqual(rows[0].check_attempt_id, rows[1].check_attempt_id);
+  await assert.rejects(writer.query(`
+    INSERT INTO kb.mention_address (mention_id, url, evidence_id, check_attempt_id) VALUES ('legacy', $1, $2, $3)
+  `, [url, rows[0].evidence_id, rows[2].check_attempt_id]), { code: "23503" });
+  await assert.rejects(
+    pools.ws_worker.query("DELETE FROM kb.mention_address"), { code: "42501" },
+  );
+  await pools.migration.query("CREATE ROLE ws_api; GRANT USAGE ON SCHEMA kb TO ws_api");
+  await assert.rejects(pools.migration.query("SET LOCAL ROLE ws_api; SELECT * FROM kb.mention_address"), { code: "42501" });
+
+  for (const delivery of [
+    build("Beacon"),
+    build(`Beacon — see ${url}`),
+    build(`Beacon and [Signal](${url})`),
+    build(`Beacon (${url})`, { text: `North Beacon (${url})` }),
+    build(`[Beacon](${url})`, { text: `![Beacon](${url})` }),
+    build(`Beacon (${url})`, { text: "Beacon appears here." }),
+    build(`Beacon (${url})`, { outcome: "unreachable" }),
+    build(`Beacon (${url})`, { domain: "suite.example.com" }),
+    build(`[Beacon](${url})`, { domain: "https://suite.example.com/products/beacon?lang=en" }),
+    build("Beacon (https://suite.example.com/products/Beacon?internal=preview)", {
+      domain: "https://suite.example.com/products/Beacon?internal=preview",
+    }),
+  ]) await accept(writer, delivery);
+  await accept(writer, build(`Beacon (${url})`), {
+    lookup: async (host) => host === "suite.example.com" ? [] : lookup(),
+  });
+  assert.deepEqual((await addresses()).rows, rows);
+  assert.ok((await writer.query("SELECT count(*)::int AS n FROM kb.mention WHERE status = 'unresolved'")).rows[0].n > rows.length);
 });

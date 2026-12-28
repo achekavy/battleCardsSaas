@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { withTransaction } from "../src/db/pool.mjs";
+import { acceptBatch } from "../src/intake/accept.mjs";
 import { seedCatalogTerms } from "../src/db/terms.mjs";
 import { prepareEvidence, recordEvidence } from "../src/intake/evidence.mjs";
 import {
@@ -315,4 +316,63 @@ test("identity decisions refuse reversed, negated, self-declared and look-alike 
       (tx, rest) => mergeProducts(tx, { sourceId: classic, targetId: flow, ...rest })), { code: "already_merged" });
     assert.equal((await nameOf(classic)).merged_into_id, platform);
   });
+});
+
+test("a shared site supports only the named product and section of a reading", async (t) => {
+  const { pools } = await startTestPostgres(t);
+  const writer = pools.kb_writer;
+  await writer.query(`
+    INSERT INTO kb.vendor (id, name, main_domain) VALUES ('suite', 'Suite Corp', 'suite.example.org');
+    INSERT INTO kb.product (id, vendor_id, name) VALUES ('relay', 'suite', 'Relay'), ('beacon', 'suite', 'Beacon');
+  `);
+  const deliver = (productId, host, pages, quotes, events = []) => {
+    const delivery = buildBatch({
+      productId, pages: pages.map((text, index) => ({
+        url: `https://${host}/cases/index-${index}`, text, readAt: "2026-03-14T09:00:00Z",
+      })),
+      quotes: quotes.map(([key, page, quote]) => ({ key, page, quote, materialType: "case_study" })),
+      claims: [1, 2].map((number) => ({
+        key: `fact-${number}`, section: 1, predicate: "product.job", subject: {}, conditions: {},
+        value: { type: "text", text: number === 1 ? "Routes requests" : "Enriches contacts" },
+        vendorWording: number === 1 ? "Routes requests" : "Enriches contacts",
+        kind: "customer_experience",
+        evidenceKeys: quotes.filter(([key]) => !key.startsWith("case-") && key.endsWith(String(number))).map(([key]) => key),
+      })).filter(({ evidenceKeys }) => evidenceKeys.length),
+    });
+    delivery.batch.events = events;
+    return acceptBatch(writer, delivery.batch, delivery.run, { lookup });
+  };
+  const events = ["Relay", "Beacon"].map((name, i) => ({
+    key: `event-${i}`, customer: { name: i ? "Cedar" : "Harbor" }, kind: "uses",
+    participants: [{ name, role: "used" }], confirmation: "vendor_case", evidenceKeys: [`case-${i}`],
+  }));
+  const page = "Harbor uses Relay. Routes requests.\n\nCedar uses Beacon. Enriches contacts.";
+  const { result: relay } = await deliver("relay", "suite.example.org", [page], [
+    ["q1", 0, "Harbor uses Relay. Routes requests."],
+    ["q2", 0, "Cedar uses Beacon. Enriches contacts."],
+    ["case-0", 0, "Harbor uses Relay."], ["case-1", 0, "Cedar uses Beacon."],
+  ], events);
+  assert.equal(relay.accepted.observations, 1, JSON.stringify(relay.rejected));
+  assert.equal(relay.accepted.events, 1);
+  assert.ok(relay.rejected.some(({ key }) => key === "fact-2"));
+  assert.ok(relay.rejected.some(({ key }) => key === "event-1"));
+
+  const supportPage = "## Relay case\nHarbor uses Relay. Routes requests.\n\n## Beacon case\nCedar uses Beacon. Enriches contacts.";
+  const { result: beacon } = await deliver("beacon", "stories.suite.example.org", [supportPage], [
+    ["job1", 0, "Routes requests."], ["heading1", 0, "## Relay case"],
+    ["job2", 0, "Enriches contacts."], ["heading2", 0, "## Beacon case"],
+    ["case-0", 0, "Harbor uses Relay."], ["case-1", 0, "Cedar uses Beacon."],
+  ], events);
+  assert.equal(beacon.accepted.observations, 2, JSON.stringify(beacon.rejected));
+  assert.equal(beacon.accepted.events, 1);
+  assert.deepEqual(beacon.rejected.map(({ key }) => key), ["fact-1", "event-0"]);
+  const { result: misplaced } = await deliver("relay", "stories.suite.example.org", [
+    "## Relay case\nOther material.\n\n## Beacon case\nRoutes requests.",
+    "## Relay case\nRoutes requests.",
+  ], [["job1", 0, "Routes requests."], ["wrong-section1", 0, "## Relay case"], ["neighbor1", 1, "## Relay case"]]);
+  assert.equal(misplaced.accepted.observations, 0);
+  assert.deepEqual((await writer.query(`
+    SELECT c.product_id, o.value->>'text' AS value FROM kb.claim c JOIN kb.observation o ON o.claim_id = c.id
+    GROUP BY c.product_id, o.value ORDER BY c.product_id
+  `)).rows, [{ product_id: "beacon", value: "Enriches contacts" }, { product_id: "relay", value: "Routes requests" }]);
 });

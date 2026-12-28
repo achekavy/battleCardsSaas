@@ -79,6 +79,20 @@ test("the final JSON and the read log become one FindingBatch", async (t) => {
     assert.deepEqual(built.batch.claims[0].subject, { plan: "Starter" });
   });
 
+  await t.test("a literal Markdown link stays in its own read and evidence", async () => {
+    const quote = "[Beacon CRM](https://suite.example.org/products/Beacon?lang=en)";
+    const built = await collect(researchTask, [message([
+      ...fetchBlocks("other", "https://suite.example.org/", "Other products"),
+      ...fetchBlocks("case", pricing, quote, "2026-03-01T09:00:03Z"),
+      { type: "text", text: findings({ evidence: [evidence("link", pricing, quote)] }) },
+    ])]);
+    assert.deepEqual(built.rejected, []);
+    assert.equal(built.batch.pages.find(({ url }) => url === pricing).text, quote);
+    const [proof] = built.batch.evidence;
+    assert.equal(proof.quote, quote);
+    assert.equal(proof.attemptKey, built.batch.attempts.find(({ url }) => url === pricing).key);
+  });
+
   await t.test("two different texts of one address leave its quotes unproven", async () => {
     const built = await collect(researchTask, [message([
       ...fetchBlocks("f1", pricing, priceText),
