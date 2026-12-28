@@ -487,8 +487,25 @@ test("cold preview publishes three new competitors from one POST and reuses the 
 
   const publicJobs = await b.jobs("kind = 'research'");
   assert.ok(publicJobs.every(({ status, attempts }) => status === "done" && attempts === 1));
+  const { rows: collectorRuns } = await b.deps.ops.query("SELECT job_id, task FROM ops.collector_run ORDER BY job_id");
+  assert.deepEqual(collectorRuns.map(({ job_id }) => job_id), publicJobs.map(({ id }) => id).sort());
+  for (const { job_id: jobId, task } of collectorRuns) {
+    const job = publicJobs.find(({ id }) => id === jobId);
+    assert.deepEqual(job.request_ids, [task.taskId]);
+    assert.deepEqual(task, job.payload);
+  }
+  assert.ok(b.publicCalls.every((input) => !("taskId" in input)));
   const callsBefore = b.publicCalls.length;
   const privateBefore = b.privateCalls.length;
+  const publicUsage = async () => (await b.deps.ops.query(
+    "SELECT attempt_id, job_id, record FROM ops.usage WHERE NOT record ? 'workspaceId' ORDER BY attempt_id",
+  )).rows;
+  const publicUsageBefore = await publicUsage();
+  assert.equal(publicUsageBefore.length, callsBefore);
+  assert.equal(new Set(publicUsageBefore.map(({ job_id }) => job_id)).size, publicJobs.length);
+  await b.work(preview, "search");
+  assert.equal(b.publicCalls.length, callsBefore, "same state cannot repeat a public call");
+  assert.equal(b.privateCalls.length, privateBefore, "same state cannot repeat a private call");
   assert.equal(callsBefore, publicJobs.length);
   assert.deepEqual(b.publicCalls.filter(({ mode }) => mode === "identify").map(({ target }) => target.url).sort(),
     [batches["identify-A"].target, ...coldRivals.map(({ url }) => url)].sort());
@@ -503,6 +520,7 @@ test("cold preview publishes three new competitors from one POST and reuses the 
   assert.deepEqual(names(repeatedHttp), rivalNames);
   assert.deepEqual(readyProducts(repeatedHttp.body), readyProducts(final.body));
   assert.equal(b.publicCalls.length, callsBefore);
+  assert.deepEqual(await publicUsage(), publicUsageBefore);
   assert.deepEqual((await b.jobs("kind = 'research'")).map(({ id }) => id), publicJobs.map(({ id }) => id));
   for (const [owner, other] of [[preview, repeat], [repeat, preview]]) {
     assert.equal((await b.http.request(`/${owner.previewId}/status`, other)).status, 404);

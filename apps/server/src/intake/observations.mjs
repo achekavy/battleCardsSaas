@@ -219,18 +219,23 @@ export async function publicProductContext(tx, productId) {
 
 function proofRegions(text) {
   const regions = [];
-  let heading = "";
+  const headings = [];
   let paragraph = [];
   function flush() {
-    if (paragraph.length) regions.push([heading, ...paragraph].join(" ").replace(/\s+/gu, " ").trim());
+    if (paragraph.length) {
+      regions.push([...headings.map(({ line }) => line), ...paragraph].join(" ").replace(/\s+/gu, " ").trim());
+    }
     paragraph = [];
   }
   for (const line of text.split(/\r?\n/u)) {
-    if (!line.trim()) flush();
-    else if (/^ {0,3}#{1,6}\s/u.test(line)) {
+    const heading = /^ {0,3}(#{1,6})\s/u.exec(line);
+    if (heading) {
       flush();
-      heading = line;
-    } else paragraph.push(line);
+      const level = heading[1].length;
+      while (headings.at(-1)?.level >= level) headings.pop();
+      headings.push({ line, level });
+    } else if (!line.trim()) flush();
+    else paragraph.push(line);
   }
   flush();
   return regions;

@@ -357,7 +357,7 @@ test("a shared site supports only the named product and section of a reading", a
   assert.ok(relay.rejected.some(({ key }) => key === "fact-2"));
   assert.ok(relay.rejected.some(({ key }) => key === "event-1"));
 
-  const supportPage = "## Relay case\nHarbor uses Relay. Routes requests.\n\n## Beacon case\nCedar uses Beacon. Enriches contacts.";
+  const supportPage = "## Relay case\n### Result\nHarbor uses Relay. Routes requests.\n\n## Beacon case\n### Result\nCedar uses Beacon. Enriches contacts.";
   const { result: beacon } = await deliver("beacon", "stories.suite.example.org", [supportPage], [
     ["job1", 0, "Routes requests."], ["heading1", 0, "## Relay case"],
     ["job2", 0, "Enriches contacts."], ["heading2", 0, "## Beacon case"],
@@ -367,8 +367,8 @@ test("a shared site supports only the named product and section of a reading", a
   assert.equal(beacon.accepted.events, 1);
   assert.deepEqual(beacon.rejected.map(({ key }) => key), ["fact-1", "event-0"]);
   const { result: misplaced } = await deliver("relay", "stories.suite.example.org", [
-    "## Relay case\nOther material.\n\n## Beacon case\nRoutes requests.",
-    "## Relay case\nRoutes requests.",
+    "## Relay case\nOther material.\n\n## Beacon case\n### Result\nRoutes requests.",
+    "## Relay case\n### Result\nRoutes requests.",
   ], [["job1", 0, "Routes requests."], ["wrong-section1", 0, "## Relay case"], ["neighbor1", 1, "## Relay case"]]);
   assert.equal(misplaced.accepted.observations, 0);
   await writer.query(`
