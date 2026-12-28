@@ -97,7 +97,7 @@ async function relevantEvents(db, productIds, mentionIds) {
   return rows;
 }
 
-function isComparison(proof, left, right, siblingNames) {
+function matchPair(left, right, siblingNames) {
   const leftNames = left.names.map(namePattern).join("|");
   const rightNames = right.names.map(namePattern).join("|");
   // Two distinct spans: "Snitcher Data API" alone does not also name Snitcher.
@@ -105,8 +105,13 @@ function isComparison(proof, left, right, siblingNames) {
   const nested = siblingNames.filter((name) => !registryName(left, name) && !registryName(right, name)
     && (new RegExp(leftNames, "iu").test(name) || new RegExp(rightNames, "iu").test(name)));
   const siblings = nested.length ? new RegExp(nested.map(namePattern).join("|"), "giu") : null;
+  return (text) => pair.test(siblings ? text.replace(siblings, " ") : text);
+}
+
+function isComparison(proof, left, right, siblingNames) {
+  const namesBoth = matchPair(left, right, siblingNames);
   return passages({ quote: linkLabels(proof.quote) }).some((text) => comparisonWords.test(text) && allowsReplacement(text)
-    && pair.test(siblings ? text.replace(siblings, " ") : text));
+    && namesBoth(text));
 }
 
 function switchIsSupported(participants, texts) {
@@ -197,8 +202,10 @@ async function collect(db, productId, admittedTargets) {
       && (pathname === path || pathname.startsWith(path.endsWith("/") ? path : `${path}/`)));
     const longest = Math.max(...specific.map(({ path_prefix: path }) => path.length));
     const best = exact.length ? exact : specific.filter(({ path_prefix: path }) => path.length === longest);
-    const matches = new Set(await Promise.all(best.map(({ product_id: id }) => product(id))));
-    const result = { bound: matches.size > 0, product: matches.size === 1 ? [...matches][0] : undefined };
+    const matched = await Promise.all(best.map(({ product_id: id }) => product(id)));
+    const [first] = matched;
+    const result = { bound: best.length > 0, product: first && matched.every((other) => other?.productId === first.productId)
+      ? first : undefined };
     exactTargets.set(url, result);
     return result;
   }
@@ -286,16 +293,21 @@ async function collect(db, productId, admittedTargets) {
       if (filter(row)) eligibleAddresses.set(row, normalizedName(byMention.get(mentionId).name));
     }
   }
+  let sellerSiblings;
   for (const mention of mentions) {
     if (["customer event", "build alternative", "status quo"].includes(mention.context?.toLowerCase())) continue;
+    const addresses = byAddressMention.get(mention.id);
+    if (!addresses) continue;
+    sellerSiblings ??= await siblingNames(seller, seller);
+    const namesBoth = matchPair(seller, { names: [mention.name] }, sellerSiblings);
     const proofs = new Set();
-    for (const { evidenceId } of byAddressMention.get(mention.id) ?? []) {
+    for (const { evidenceId } of addresses) {
       const proof = origins.get(evidenceId);
       if (!mention.evidenceIds.includes(evidenceId) || !proof || !relevantProof(mention, proof)) continue;
-      const namesBoth = passages({ quote: linkLabels(proof.quote) }).some((text) =>
-        hasName(text, mention.name) && seller.names.some((name) => hasName(text, name))
+      const namesBothInQuote = passages({ quote: linkLabels(proof.quote) }).some((text) =>
+        namesBoth(text)
         && allowsReplacement(text) && (comparisonWords.test(text) || candidateWords.test(text)));
-      if (namesBoth || (await siteProduct(proof.url))?.productId === seller.productId) proofs.add(evidenceId);
+      if (namesBothInQuote || (await siteProduct(proof.url))?.productId === seller.productId) proofs.add(evidenceId);
     }
     allowAddress(mention.id, ({ evidenceId }) => proofs.has(evidenceId));
   }
@@ -334,8 +346,8 @@ async function collect(db, productId, admittedTargets) {
     const targets = [...urls];
     const matches = await Promise.all(targets.map(targetProduct));
     const [first] = matches;
-    if (first.product && matches.every(({ product: other }) => other === first.product)
-        && targets.every((url) => [...namesByUrl.get(url)].every((label) => registryName(first.product, label)))) {
+    if (first.product && registryName(first.product, name)
+        && matches.every(({ product: other }) => other?.productId === first.product.productId)) {
       resolvedAddresses.set(name, { product: first.product });
     } else if (targets.length === 1 && !first.bound && namesByUrl.get(targets[0]).size === 1) {
       const hostname = new URL(targets[0]).hostname;
@@ -427,7 +439,8 @@ async function collect(db, productId, admittedTargets) {
       if (own.length && new Set(own.map(({ url }) => url)).size === 1) {
         const exact = (await targetProduct(own[0].url)).product;
         const grouped = resolvedAddresses.get(normalizedName(mention.name));
-        if (exact && registryName(exact, mention.name) && (!relevantProof(mention, proof) || grouped?.product === exact)) named = exact;
+        if (exact && registryName(exact, mention.name)
+          && (!relevantProof(mention, proof) || grouped?.product?.productId === exact.productId)) named = exact;
       }
       const address = named && (stored ? "confirmed" : await quotedAddress(proof, named, mention.domain));
       const site = proof.materialType === "comparison" && await siteProduct(proof.url);

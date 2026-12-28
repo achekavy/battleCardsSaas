@@ -227,10 +227,12 @@ async function scheduleResearch(ops, planInput, candidates, request, { admitNew,
   if (!waiting) return null;
   const inFlight = new Set();
   const scheduled = new Set();
+  let hasAddressWork = false;
   const initial = observed.filter(({ kind }) => kind === "candidateIdentify").flatMap(({ next }) => next);
   for (const { kind, job, next } of observed) {
     for (const active of [job, ...next].filter(pending)) {
       waiting.push(active.id);
+      if (kind === "candidateIdentify") hasAddressWork = true;
       if (kind === "candidateIdentify" || kind === "candidateResearch") inFlight.add(active.id);
     }
   }
@@ -239,7 +241,7 @@ async function scheduleResearch(ops, planInput, candidates, request, { admitNew,
   for (const candidate of candidates) {
     if (scheduled.size >= pairLimit) break;
     const { productId, identifyUrl, name } = candidate;
-    if (identifyUrl && inFlight.size >= pairLimit) continue;
+    if ((identifyUrl || hasAddressWork) && inFlight.size >= pairLimit) continue;
     if (identifyUrl ? !admitNew && !observed.some(({ kind, task }) =>
       kind === "candidateIdentify" && task.target.url === identifyUrl)
       : !admitNew && (!canContinue || !admittedProducts.has(productId))) continue;
@@ -262,6 +264,7 @@ async function scheduleResearch(ops, planInput, candidates, request, { admitNew,
     const jobs = await publicWork(ops, plan, request);
     if (!jobs) return null;
     waiting.push(...jobs);
+    if (identifyUrl && jobs.length) hasAddressWork = true;
     for (const id of jobs) {
       inFlight.add(id);
       scheduled.add(id);
@@ -317,6 +320,8 @@ export async function selectPreview({ ws, ops }, { workspaceId, step, now, still
   const context = salesContext(seller);
   const fits = new Map();
   const ranked = [];
+  const followUp = run.outcome?.followUp;
+  const fitDeadline = Date.parse(followUp?.deadline ?? "");
 
   for (const candidate of candidates) {
     const snapshot = snapshots.get(candidate.productId);
@@ -328,7 +333,7 @@ export async function selectPreview({ ws, ops }, { workspaceId, step, now, still
         ? run.outcome.selectionFits[candidate.productId] : null;
       if (previous?.fingerprint === fingerprint) {
         fit = await evaluateFit({ ...args, previous });
-      } else if (call) {
+      } else if (call && (scheduleFast || !followUp?.finishedAt) && !(fitDeadline <= +clock())) {
         if (!await canWork()) return null;
         fit = await evaluateFit({ ...args, call: { ...call, workspaceId } });
         // Keep each completed assessment before the next call so polling or a
@@ -420,7 +425,7 @@ export async function selectPreview({ ws, ops }, { workspaceId, step, now, still
   const previouslyWaiting = (await Promise.all(run.awaitingJobIds.map((id) => getJob(ops, id)))).filter(pending).map(({ id }) => id);
   const newlyWaiting = scheduleFast || continueAdmitted
     ? await scheduleResearch(ops, planInput, researchCandidates, { reserveRequest, rememberJob, canWork, rejectRequest, clock, lookup }, {
-      admitNew: scheduleFast, observed, admittedProducts: new Set(admittedProducts), followUp: run.outcome?.followUp,
+      admitNew: scheduleFast, observed, admittedProducts: new Set(admittedProducts), followUp,
     })
     : [];
   if (!newlyWaiting) return null;

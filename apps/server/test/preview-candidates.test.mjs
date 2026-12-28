@@ -221,6 +221,17 @@ test("public evidence yields canonical candidates in both directions, with case 
     assert.equal(lead.url, undefined);
   });
 
+  await t.test("rereading an API comparison for the platform cannot admit its candidate address", async () => {
+    const source = "https://snitcher.example.com/api/compare-fir";
+    const target = "https://fir.example.com/enrichment";
+    const quote = `Compare Snitcher Data API with [Fir Enrichment](${target}) for developer workflows.`;
+    await accept(kb, mentionBatch(api.productId, source, quote,
+      [{ name: "Fir Enrichment", domain: target, context: "Alternative" }]));
+    await accept(kb, mentionBatch(ids.A, source, quote, []));
+    assert.ok((await read(api.productId)).candidates.some(({ identifyUrl }) => identifyUrl === target));
+    assert.ok(!(await read(ids.A)).candidates.some(({ identifyUrl }) => identifyUrl === target));
+  });
+
   await t.test("a vendor comparison with a conflicting path cannot be redirected to another known offer", async () => {
     const url = "https://leadforensics.example.com/platform/wrong-offer";
     await accept(kb, mentionBatch(ids.B, url,
@@ -267,6 +278,21 @@ test("public evidence yields canonical candidates in both directions, with case 
     assert.ok(!candidates.some(({ name, identifyUrl }) => name === "Orchard Visits" && identifyUrl));
     assert.equal(candidates.find(({ identifyUrl }) => identifyUrl === "https://shared.example.com/Cedar")?.name,
       "Cedar Visitor Analytics");
+  });
+
+  await t.test("two matching paths of the same known product keep their comparison evidence despite an unconfirmed name", async () => {
+    const targets = [expected.products.B.url, `${expected.products.B.url}/features`];
+    const sources = targets.map((_, index) => `https://snitcher.example.com/platform/forensics-${index}`);
+    for (const [index, target] of targets.entries()) {
+      await accept(kb, mentionBatch(ids.A, sources[index], `Compare Snitcher with [Lead Forensics](${target}).`,
+        [{ name: "Lead Forensics", domain: target, context: "Alternative" }]));
+    }
+    const { candidates } = await read(ids.A);
+    assert.ok(candidates.filter(({ name }) => name === "Different Offer")
+      .every(({ productId, identifyUrl }) => !productId && !identifyUrl));
+    const comparisonSources = candidates.find(({ productId }) => productId === ids.B).comparisons
+      .flatMap(({ origins }) => origins.map(({ url }) => url));
+    assert.ok(sources.every((url) => comparisonSources.includes(url)), JSON.stringify(comparisonSources));
   });
 
   await t.test("an accepted extra switch participant needs its own direction in the quote", async () => {

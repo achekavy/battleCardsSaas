@@ -303,7 +303,7 @@ test("partial public progress does not schedule a second fast allowance for the 
 });
 
 test("accepted comparison and event addresses reach the public worker and share only the exact target", async (t) => {
-  const { ws, ops, kb, now, ids, accept, preview, rows } = await setup(t);
+  const { ws, ops, kb, now, ids, accept, cases, preview, rows } = await setup(t);
   const lookup = async () => [{ address: "93.184.216.34", family: 4 }];
   const shared = "https://shared.example.com";
   const alpha = { name: "Birch Analytics", url: `${shared}/Analytics` };
@@ -344,6 +344,17 @@ test("accepted comparison and event addresses reach the public worker and share 
   const selection = (space, at = now, options = {}) => selectPreview({ ws, ops }, {
     ...space, now: at, stillOwned: async () => true,
   }, { limits, lookup: selectingLookup, ...options });
+  let owned = true;
+  assert.equal(await selectPreview({ ws, ops }, { ...left, now, stillOwned: async () => owned }, {
+    limits, lookup: (host) => {
+      if (host === "later.example.com") owned = false;
+      return selectingLookup(host);
+    },
+  }), null);
+  const interrupted = await withWorkspace(ws, left.workspaceId, readPreviewRun);
+  const [reserved] = Object.entries(interrupted.outcome.fastResearch).filter(([, { kind }]) => kind === "candidateIdentify");
+  assert.equal(reserved[1].task.target.url, "https://later.example.com/product");
+  assert.equal(await getJob(ops, reserved[0]), null);
   const [first, second] = await Promise.all([selection(left), selection(right)]);
   const waiting = first.decision.changes.awaitingJobIds;
   assert.deepEqual(new Set(waiting), new Set(second.decision.changes.awaitingJobIds));
@@ -354,6 +365,7 @@ test("accepted comparison and event addresses reach the public worker and share 
   const jobs = (await Promise.all(waiting.map((id) => getJob(ops, id))))
     .filter(({ payload }) => payload.mode === "identify");
   const identify = (url) => jobs.find(({ payload }) => payload.target.url === url);
+  assert.equal((await getJob(ops, reserved[0])).id, identify(reserved[1].task.target.url).id);
   assert.equal(jobs.length, 3, "four admissions include the DNS refusal and exclude the fifth address");
   assert.ok(jobs.every(({ payload, request_ids }) => request_ids.length === 2
     && JSON.stringify(Object.keys(payload).sort()) === '["budget","mode","priority","target","taskId"]'));
@@ -361,6 +373,13 @@ test("accepted comparison and event addresses reach the public worker and share 
   const run = await withWorkspace(ws, left.workspaceId, readPreviewRun);
   assert.equal(Object.values(run.outcome.fastResearch).filter(({ kind }) => kind === "candidateIdentify").length, 4);
   assert.deepEqual((await selection(left)).decision.changes.awaitingJobIds.sort(), waiting.sort());
+
+  for (const letter of ["B", "C", "D", "E"]) await cases(letter, 1);
+  const reordered = await selection(left);
+  const waitingAfterReorder = await Promise.all(reordered.decision.changes.awaitingJobIds.map((id) => getJob(ops, id)));
+  assert.equal(waitingAfterReorder.filter(({ payload }) => payload.mode === "identify" || payload.productId !== ids.A).length, 4);
+  assert.ok(jobs.every(({ id }) => reordered.decision.changes.awaitingJobIds.includes(id)));
+  assert.equal((await ops.query("SELECT 1 FROM ops.job WHERE payload->>'mode' = 'identify'")).rowCount, 4);
 
   const lost = await claimJob(ops, { jobId: identify(alpha.url).id, now, leaseMs: 1 });
   const workAt = new Date(+now + 2);
@@ -399,9 +418,13 @@ test("accepted comparison and event addresses reach the public worker and share 
   const later = identify("https://later.example.com/product");
   assert.equal((await work({ url: later.payload.target.url }, null, { unknown: true })).state, "usage_unknown");
   assert.equal((await work({ url: later.payload.target.url }, null, { unknown: true })).state, "idle");
-  const reread = (await readPublicCandidates(ws, ids.A)).candidates;
+  const { candidates: reread, events } = await readPublicCandidates(ws, ids.A);
   assert.ok(reread.some(({ name, productId, comparisons }) => name === alpha.name && productId && comparisons.length));
   assert.ok(reread.some(({ name, productId, identifyUrl }) => name === beta.name && !productId && !identifyUrl));
+  assert.ok(events.some(({ participants }) => participants.some(({ name, role, productId }) =>
+    name === alpha.name && role === "considered" && productId)));
+  assert.ok(events.some(({ participants }) => participants.some(({ name, role, mentionId }) =>
+    name === beta.name && role === "considered" && mentionId)));
   const after = await selection(left, workAt);
   assert.ok(after.decision.changes.awaitingJobIds.includes(result.next[0]));
   const observed = await previewFastWork(ops, run.outcome.fastResearch);
@@ -434,6 +457,11 @@ test("accepted comparison and event addresses reach the public worker and share 
   assert.deepEqual(bounded?.payload.budget, { maxSearches: 1, maxFetches: 3, deadline });
   assert.ok((await selection(left, late, runAtCutoff)).decision.changes.awaitingJobIds.includes(bounded.id));
   assert.equal((await ops.query("SELECT 1 FROM ops.job WHERE payload->>'mode' = 'identify'")).rowCount, 4);
+  const expiredCalls = [];
+  await selectPreview({ ws, ops }, {
+    ...left, now: new Date(deadline), stillOwned: async () => true, call: model(left.workspaceId, expiredCalls),
+  }, { limits, lookup: selectingLookup, ...runAtCutoff });
+  assert.equal(expiredCalls.length, 0, "an expired follow-up must not start a new fit call");
 });
 
 async function waitForRootLock(owner) {
