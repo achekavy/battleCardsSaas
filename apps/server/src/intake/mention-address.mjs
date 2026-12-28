@@ -47,13 +47,15 @@ function targetsInQuote(item, name, pageText) {
     removed += gap[0].length - 1;
   }
   const links = linkTargets(page, name, lineBreaks);
-  const targets = new Set();
+  const targets = [];
   for (let index = page.indexOf(item.quote); index !== -1; index = page.indexOf(item.quote, index + 1)) {
     for (const link of links) {
-      if (link.index >= index && link.end <= index + item.quote.length) targets.add(publicTarget(link.url));
+      if (link.index >= index && link.end <= index + item.quote.length) {
+        targets.push({ url: publicTarget(link.url), prefix: item.quote.slice(0, link.index - index) });
+      }
     }
   }
-  return [...targets];
+  return targets;
 }
 
 // Keep display text for the existing role and direction checks. URLs are not role evidence.
@@ -74,21 +76,23 @@ export async function prepareMentionAddresses(prepared, { lookup } = {}) {
     const url = publicTarget(target.domain);
     if (!url) continue;
     const seen = new Set();
-    const matching = keys.filter((key) => {
+    const matching = new Map();
+    for (const key of keys) {
       const item = prepared.evidence.get(key);
-      if (!item) return false;
+      if (!item) continue;
       const targets = targetsInQuote(item, target.name, prepared.attempts.get(item.attemptKey).page.text);
-      for (const other of targets) seen.add(other);
-      return targets.includes(url);
-    });
-    if (!matching.length || seen.size !== 1) continue;
+      for (const link of targets) seen.add(link.url);
+      const prefixes = targets.filter((link) => link.url === url).map((link) => link.prefix);
+      if (prefixes.length) matching.set(key, prefixes);
+    }
+    if (!matching.size || seen.size !== 1) continue;
     if (!checked.has(url)) {
       checked.set(url, verifyPublicUrl(url, { lookup }).catch((error) => {
         if (!(error instanceof PublicUrlError)) throw error;
         return null;
       }));
     }
-    if (await checked.get(url) === url) proofs.set(target, { url, keys: matching });
+    if (await checked.get(url) === url) proofs.set(target, { url, keys: [...matching.keys()], prefixes: matching });
   }
   return proofs;
 }

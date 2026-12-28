@@ -311,6 +311,16 @@ test("product mentions retain the full URL only with their own exact reading", a
   );
   await pools.migration.query("CREATE ROLE ws_api; GRANT USAGE ON SCHEMA kb TO ws_api");
   await assert.rejects(pools.migration.query("SET LOCAL ROLE ws_api; SELECT * FROM kb.mention_address"), { code: "42501" });
+  const { rows: grants } = await pools.migration.query(`
+    SELECT role, privilege FROM unnest(ARRAY['kb_writer', 'ws_worker', 'ws_api', 'ops_worker', 'impact_reader']) AS role
+    CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) AS privilege
+    WHERE has_table_privilege(role, 'kb.mention_address', privilege)
+    ORDER BY role, privilege
+  `);
+  assert.deepEqual(grants, [
+    { role: "kb_writer", privilege: "INSERT" }, { role: "kb_writer", privilege: "SELECT" },
+    { role: "ws_worker", privilege: "SELECT" },
+  ]);
 
   for (const delivery of [
     build("Beacon"),

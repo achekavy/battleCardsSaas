@@ -383,6 +383,19 @@ test("exact addresses belong to the unresolved side and to that case's reading",
   const nearby = make("Alder", "Alder switched from Beacon to Signal.", { domains: [a] });
   nearby.batch.events[0].evidenceKeys.push("other");
   negatives.push(nearby);
+  const neighboringCase = make("Cypress",
+    `Cypress switched from Beacon to Signal.\n\nGrove switched from [Beacon](${a}) to Signal.`, { domains: [a] });
+  neighboringCase.batch.evidence[0].quote = "Cypress switched from Beacon to Signal.";
+  neighboringCase.batch.evidence.push({
+    ...neighboringCase.batch.evidence[0], key: "grove", quote: `Grove switched from [Beacon](${a}) to Signal.`,
+  });
+  neighboringCase.batch.events[0].evidenceKeys.push("grove");
+  negatives.push(neighboringCase);
+  const wrongRole = make("Willow", `Willow considered [Beacon](${a}) and selected Signal.`, { domains: [a] });
+  wrongRole.batch.events[0].kind = "chose";
+  wrongRole.batch.events[0].participants[0].role = "chosen";
+  wrongRole.batch.events[0].participants[1].role = "considered";
+  negatives.push(wrongRole);
   for (const delivery of negatives) await deliver(delivery);
   await deliver(make("Oak", `Oak switched from Beacon (${a}) to Signal.`, { domains: [a] }),
     async (host) => host === "suite.example.com" ? [] : lookup());

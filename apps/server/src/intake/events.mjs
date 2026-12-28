@@ -86,6 +86,26 @@ function checkEvent(event, quotes, ownSides = new Set()) {
   return null;
 }
 
+function supportsRole(event, side, prefix) {
+  const clause = linkLabels(prefix).split(/[.!?]\s+/u).at(-1);
+  const customer = new RegExp(`(?<![\\p{L}\\p{N}])${escaped(event.customer.name)}(?![\\p{L}\\p{N}])`, "iu").exec(clause);
+  if (!customer) return false;
+  const action = clause.slice(customer.index + customer[0].length);
+  if (/\b(?:not|never)\b|n['’]t\b/iu.test(action)) return false;
+  if (event.kind === "switched") {
+    return kindWords.switched.test(action) && new RegExp(`\\b${side.role}\\s+$`, "iu").test(action);
+  }
+  const cue = { chosen: kindWords.chose, considered: kindWords.evaluated, used: kindWords.uses, from: kindWords.left }[side.role];
+  const match = [...action.matchAll(new RegExp(cue, "giu"))].at(-1);
+  if (!match) return false;
+  const tail = action.slice(match.index + match[0].length);
+  if (side.role !== "considered") return /^\s+$/u.test(tail);
+  const namesInList = event.participants.filter(({ role }) => role === "considered")
+    .sort((a, b) => b.name.length - a.name.length)
+    .map(({ name }) => escaped(name)).join("|");
+  return new RegExp(`^(?:\\s+(?:${namesInList})\\s*(?:,\\s*(?:and\\b)?|and\\b))*\\s*$`, "iu").test(tail);
+}
+
 function tokens(text) {
   return text.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 }
@@ -280,7 +300,9 @@ export async function recordEvents(tx, batch, recorded, {
     for (const participant of event.participants) {
       const uniqueName = event.participants.filter(({ name }) => normalizeName(name) === normalizeName(participant.name)).length === 1;
       const candidate = uniqueName ? addressProofs.get(participant) : undefined;
-      const keys = candidate?.keys.filter((key) => linkedReads.has(recorded.evidence.get(key)?.attemptId));
+      // This exact link must occur in the clause proving the side of this case.
+      const keys = candidate?.keys.filter((key) => linkedReads.has(recorded.evidence.get(key)?.attemptId)
+        && candidate.prefixes.get(key).some((prefix) => supportsRole(event, participant, prefix)));
       const proof = keys?.length ? { url: candidate.url, keys } : undefined;
       sides.push({ ...participant, proof, productId: await linkParticipant(tx, participant, vendorOnly ? productId : null, proof) });
     }
@@ -290,12 +312,22 @@ export async function recordEvents(tx, batch, recorded, {
       rejected.push({ key: event.key, reason });
       continue;
     }
-    const sharedReads = new Set(evidence.filter((item) => publicProduct?.requiresProof(item)).map(({ attemptId }) => attemptId));
-    if (sharedReads.size && (!sides.some((side) => side.productId === productId
-      && (side.proof || publicProduct.namedProducts(side.name).size === 1)) || [...sharedReads].some((attemptId) => {
+    const sharedReads = new Set(evidence.filter((item) => {
+      const scope = publicProduct?.pageScope(item);
+      return scope === "shared" || (scope === "own" && [...publicProduct.namedProducts(item.quote)].some((id) => id !== productId));
+    }).map(({ attemptId }) => attemptId));
+    const ownCaseSides = sharedReads.size ? sides.filter((side) => {
+      if (side.productId !== productId) return false;
+      const products = publicProduct.namedProducts(side.name);
+      return side.proof || (products.size === 1 && products.has(productId));
+    }) : [];
+    if ([...sharedReads].some((attemptId) => {
       const local = evidence.filter((item) => item.attemptId === attemptId).map(({ quote }) => linkLabels(quote));
-      return checkEvent(event, local) || !local.some((quote) => publicProduct.namedProducts(quote).has(productId));
-    }))) {
+      return checkEvent(event, local) || !ownCaseSides.some((side) => {
+        const label = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}_])${escaped(side.name)}(?![\\p{L}\\p{M}\\p{N}_])`, "giu");
+        return local.some((quote) => [...quote.matchAll(label)].some((match) => supportsRole(event, side, quote.slice(0, match.index))));
+      });
+    })) {
       rejected.push({ key: event.key, reason: "product_not_supported" });
       continue;
     }

@@ -188,16 +188,16 @@ export async function publicProductContext(tx, productId) {
   const hosts = [own.domain, ...rows.flatMap(({ bindings }) => bindings.map(({ host }) => host))].filter(Boolean).map(bareHost);
   const names = rows.flatMap(({ id, names }) => names.map((name) => ({ id, name }))).sort((a, b) => b.name.length - a.name.length);
   return {
-    requiresProof({ url }) {
+    pageScope({ url }) {
       const { hostname, pathname } = new URL(url);
       const host = bareHost(hostname);
-      if (!hosts.some((base) => host === base || host.endsWith(`.${base}`))) return false;
+      if (!hosts.some((base) => host === base || host.endsWith(`.${base}`))) return "outside";
       const matches = rows.flatMap(({ id, bindings }) => bindings.filter(({ host, path_prefix: path }) => (
         host === hostname && path !== "/" && (pathname === path || pathname.startsWith(path.endsWith("/") ? path : `${path}/`))
       )).map(({ path_prefix: path }) => ({ id, length: path.length })));
       const deepest = Math.max(...matches.map(({ length }) => length));
       const ids = new Set(matches.filter(({ length }) => length === deepest).map(({ id }) => id));
-      return ids.size !== 1 || !ids.has(productId);
+      return ids.size === 1 && ids.has(productId) ? "own" : "shared";
     },
     namedProducts(text) {
       const found = new Set();
@@ -242,16 +242,19 @@ function sharedClaimsBelongToProduct(product, observation, items, attempts) {
     return ids.size === 1 && ids.has(product.productId);
   };
   return items.every((item) => {
-    if (!product.requiresProof(item)) return true;
+    const scope = product.pageScope(item);
+    if (scope === "outside") return true;
     const names = product.namedProducts(item.quote);
     // A registry successor statement explicitly relates two products, and the
     // registry still checks closure and direction before applying it.
     if (observation.predicate === "product.successor" && names.has(product.productId) && /\bsuccessor\b/iu.test(item.quote)) return true;
     if (names.size) return namesOnlyProduct(item.quote);
-    const links = items.filter(({ attemptId, quote }) => attemptId === item.attemptId && namesOnlyProduct(quote));
-    if (!links.length) return false;
     const text = attempts.get(item.attemptKey).page.text;
     const regions = proofRegions(text).filter((region) => region.includes(item.quote));
+    if (scope === "own") {
+      return regions.every((region) => [...product.namedProducts(region)].every((id) => id === product.productId));
+    }
+    const links = items.filter(({ attemptId, quote }) => attemptId === item.attemptId && namesOnlyProduct(quote));
     return regions.length > 0 && regions.every((region) => (
       namesOnlyProduct(region) && links.some(({ quote }) => region.includes(quote))
     ));

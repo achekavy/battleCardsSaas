@@ -371,6 +371,19 @@ test("a shared site supports only the named product and section of a reading", a
     "## Relay case\nRoutes requests.",
   ], [["job1", 0, "Routes requests."], ["wrong-section1", 0, "## Relay case"], ["neighbor1", 1, "## Relay case"]]);
   assert.equal(misplaced.accepted.observations, 0);
+  await writer.query(`
+    INSERT INTO kb.product_domain (host, path_prefix, product_id, url, evidence_id, valid_from)
+    SELECT 'stories.suite.example.org', '/cases', 'relay',
+      'https://stories.suite.example.org/cases', e.id, '2026-03-14'
+    FROM kb.evidence e JOIN kb.source s ON s.id = e.source_id
+    WHERE s.url = 'https://stories.suite.example.org/cases/index-0' AND e.quote = '## Relay case'
+  `);
+  const { result: onBoundPath } = await deliver("relay", "stories.suite.example.org", [supportPage], [
+    ["q1", 0, "Harbor uses Relay. Routes requests."],
+    ["q2", 0, "Cedar uses Beacon. Enriches contacts."],
+    ["case-1", 0, "Cedar uses Beacon."],
+  ], [events[1]]);
+  assert.deepEqual(onBoundPath.rejected.map(({ key }) => key), ["fact-2", "event-1"]);
   assert.deepEqual((await writer.query(`
     SELECT c.product_id, o.value->>'text' AS value FROM kb.claim c JOIN kb.observation o ON o.claim_id = c.id
     GROUP BY c.product_id, o.value ORDER BY c.product_id
