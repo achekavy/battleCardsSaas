@@ -5,11 +5,12 @@ import { withTransaction } from "../db/pool.mjs";
 const reasons = new Set(["initial", "preview", "question", "nightly", "discover"]);
 const defaultLeaseMs = 30_000;
 
-function workKey(task) {
+function workKey(task, exactIdentify) {
   if (task.mode === "identify") {
     const { url } = task.target;
     const target = new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`);
-    return JSON.stringify(["identify", target.hostname.toLowerCase().replace(/\.$/, "")]);
+    return exactIdentify ? JSON.stringify(["identify-url", target.href])
+      : JSON.stringify(["identify", target.hostname.toLowerCase().replace(/\.$/, "")]);
   }
   return JSON.stringify([
     task.mode,
@@ -18,6 +19,12 @@ function workKey(task) {
     [...new Set(task.questionIds)].sort(),
     [...new Set(task.sources?.map(({ sourceId }) => sourceId))].sort(),
   ]);
+}
+
+function compactKey(scope) {
+  return Buffer.byteLength(scope) > 2000
+    ? `research:${createHash("sha256").update(scope).digest("hex")}`
+    : scope;
 }
 
 function instant(value) {
@@ -33,21 +40,22 @@ function futureLease(now, leaseMs) {
 
 // `pool` may also be a pooled client inside an open transaction (it has `release`): the job is then written
 // in that transaction, so a caller can enqueue atomically with its own rows.
-export async function enqueueJob(pool, task, { reason, now = new Date(), runAfter = now }) {
+export async function enqueueJob(pool, task, { reason, now = new Date(), runAfter = now, exactIdentify = false }) {
   validateResearchTask(task);
   if (!reasons.has(reason)) throw new TypeError("Unknown research reason");
   if (task.mode === "discover") throw new Error("Discover is not available");
-  const scope = workKey(task);
+  if (exactIdentify && task.mode !== "identify") throw new TypeError("Exact scope requires identify");
+  const scope = workKey(task, exactIdentify);
   // Exact question lists can exceed the B-tree index entry size. Keep the
   // entire scope in the payload and use a compact key for large entries.
-  const key = Buffer.byteLength(scope) > 2000
-    ? `research:${createHash("sha256").update(scope).digest("hex")}`
-    : scope;
+  const key = compactKey(scope);
   const keys = key === scope ? [key] : [key, scope];
+  const hostScope = workKey(task, false);
+  const sharedKey = task.mode === "identify" ? compactKey(workKey(task, !exactIdentify)) : key;
   const at = instant(now);
   const inTransaction = typeof pool.release === "function" ? (work) => work(pool) : (work) => withTransaction(pool, work);
   return inTransaction(async (client) => {
-    const locks = [`request:${task.taskId}`, `work:${scope}`].sort();
+    const locks = [`request:${task.taskId}`, `work:${hostScope}`].sort();
     for (const lock of locks) {
       await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 271))", [lock]);
     }
@@ -60,11 +68,15 @@ export async function enqueueJob(pool, task, { reason, now = new Date(), runAfte
     await client.query(
       `UPDATE ops.job SET status = 'failed', finished_at = $2, error = 'deadline_exceeded'
        WHERE work_key = ANY($1) AND status = 'queued' AND deadline <= $2`,
-      [keys, at],
+      [[...keys, sharedKey], at],
     );
     const { rows: [active] } = await client.query(
-      "SELECT id FROM ops.job WHERE work_key = ANY($1) AND status IN ('queued', 'running') FOR UPDATE",
-      [keys],
+      `SELECT id FROM ops.job WHERE status IN ('queued', 'running')
+        AND (work_key = ANY($1) OR (
+          work_key = $2 AND deadline > $3 AND payload #>> '{target,url}' = $4
+        ))
+        ORDER BY (work_key = ANY($1)) DESC, id LIMIT 1 FOR UPDATE`,
+      [keys, sharedKey, at, task.target?.url ?? null],
     );
     if (active) {
       const { rows: [job] } = await client.query(

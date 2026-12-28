@@ -30,7 +30,7 @@ async function saveFollowUp(client, followUp, extra = {}) {
   `, [JSON.stringify(extra), JSON.stringify(followUp)]);
 }
 
-async function readScope(client, workspaceId, run, asOf) {
+async function readScope(client, workspaceId, run, asOf, admittedProducts = []) {
   const { rows } = await client.query(`
     SELECT c.key, c.product_id, c.selection
     FROM ws.competitor c JOIN kb.product p ON p.id = c.product_id
@@ -39,7 +39,7 @@ async function readScope(client, workspaceId, run, asOf) {
   `, [workspaceId]);
   const seller = await canonicalProduct(client, run.productId, asOf);
   const products = new Map();
-  for (const id of [seller, ...rows.map(({ product_id }) => product_id)]) {
+  for (const id of [seller, ...rows.map(({ product_id }) => product_id), ...admittedProducts]) {
     const canonical = await canonicalProduct(client, id, asOf).catch((error) => {
       if (!unavailable.has(error.code)) throw error;
     });
@@ -54,9 +54,11 @@ async function readScope(client, workspaceId, run, asOf) {
   };
 }
 
-function planResearch(products, continuations, fastJobs, now, limits, previous) {
+function planResearch(products, continuations, fastJobs, now, limits, previous, admittedProducts) {
   const plan = [];
   const continuedScopes = new Set(previous?.continuedScopes);
+  const productIds = new Set(previous?.productIds ?? previous?.research.map(({ productId }) => productId));
+  const added = new Set(admittedProducts);
   const shared = new Map(continuations.filter(({ existing }) => existing)
     .map(({ taskId, existing }) => [taskId, existing.payload]));
   for (const { productId, sections } of products.values()) {
@@ -95,16 +97,18 @@ function planResearch(products, continuations, fastJobs, now, limits, previous) 
     const questionIds = questions.filter(({ kind, questionId }) => kind === "unchecked" && !blocked.has(questionId))
       .map(({ questionId }) => questionId);
     const budget = budgetFor(limits, "background", { now });
-    if (!previous && questionIds.length && (budget.maxSearches || budget.maxFetches)) {
+    if ((!previous || (added.has(productId) && !productIds.has(productId)))
+        && questionIds.length && (budget.maxSearches || budget.maxFetches)) {
       plan.push({ mode: "research", productId, questionIds, budget, priority: "background" });
     }
+    if (!previous || added.has(productId)) productIds.add(productId);
   }
   const research = plan.map((task) => {
     const deadline = previous ? new Date(Math.min(Date.parse(previous.deadline), Date.parse(task.budget.deadline))).toISOString()
       : task.budget.deadline;
     return { ...task, budget: { ...task.budget, deadline }, taskId: task.taskId ?? randomUUID() };
   });
-  return { research: [...(previous?.research ?? []), ...research], continuedScopes: [...continuedScopes] };
+  return { research: [...(previous?.research ?? []), ...research], continuedScopes: [...continuedScopes], productIds: [...productIds] };
 }
 
 async function linkedQuestions(client, workspaceId) {
@@ -186,6 +190,7 @@ async function expandPair(deps, { workspaceId, competitor, followUp, call, now, 
 // rebuilds caused by facts (including answers to pair questions).
 export async function advancePreviewFollowUp(deps, { workspaceId, step, stillOwned }, {
   limits, call, now = () => new Date(), continuations = [], fast: observedFast = [], hasVisibleCard, publish = (work) => work(),
+  admittedProducts = [], awaitingSelection = false,
 }) {
   checkLimits(limits);
   const { ws, kb, ops } = deps;
@@ -221,10 +226,10 @@ export async function advancePreviewFollowUp(deps, { workspaceId, step, stillOwn
       const previous = run.outcome?.followUp;
       const at = now();
       if (previous) {
-        if (previous.finishedAt || !continuations.length || +at >= Date.parse(previous.deadline)) return previous;
-        const { products } = await readScope(client, workspaceId, run, asOf());
-        const next = planResearch(products, sharedContinuations, fastJobs, +at, limits, previous);
-        if (next.research.length === previous.research.length) return previous;
+        if (previous.finishedAt || (!continuations.length && !admittedProducts.length) || +at >= Date.parse(previous.deadline)) return previous;
+        const { products } = await readScope(client, workspaceId, run, asOf(), admittedProducts);
+        const next = planResearch(products, sharedContinuations, fastJobs, +at, limits, previous, admittedProducts);
+        if (next.research.length === previous.research.length && next.productIds.length === previous.productIds?.length) return previous;
         const plan = { ...previous, ...next };
         await saveFollowUp(client, plan);
         return plan;
@@ -234,13 +239,13 @@ export async function advancePreviewFollowUp(deps, { workspaceId, step, stillOwn
           : (await readReleaseRow(client, workspaceId))?.content.competitors.some(({ cards }) => cards.length);
         if (!hasCard) return null;
       }
-      const { products } = await readScope(client, workspaceId, run, asOf());
+      const { products } = await readScope(client, workspaceId, run, asOf(), admittedProducts);
       const { rowCount } = await client.query("SELECT 1 FROM ws.sales_context WHERE workspace_id = $1", [workspaceId]);
       if (!rowCount) await saveSalesContext(client, salesContext(products.values().next().value));
       const plan = {
         key: randomUUID(), startedAt: at.toISOString(), expansion: {},
         deadline: budgetFor(limits, "background", { now: +at }).deadline,
-        ...planResearch(products, sharedContinuations, fastJobs, +at, limits),
+        ...planResearch(products, sharedContinuations, fastJobs, +at, limits, undefined, admittedProducts),
       };
       await saveFollowUp(client, plan);
       return plan;
@@ -301,14 +306,16 @@ export async function advancePreviewFollowUp(deps, { workspaceId, step, stillOwn
     `, [linked]);
     jobs.push(...gapJobs.filter((job) => !jobs.some(({ id }) => id === job.id)));
     const watchedJobs = [...jobs, ...fastJobs];
-    if (waitingForPair || watchedJobs.some((job) => pending(job) && Date.parse(job.deadline) > +now())) {
+    const at = +now();
+    if (waitingForPair || (at < Date.parse(followUp.deadline)
+        && (awaitingSelection || watchedJobs.some((job) => pending(job) && Date.parse(job.deadline) > at)))) {
       return { state: "waiting" };
     }
 
     return await live(async (client, run) => {
       const current = run.outcome.followUp;
       if (current.finishedAt) return { state: "finished", reason: current.reason };
-      const remaining = await remainingChecklist(client, workspaceId, await readScope(client, workspaceId, run, asOf()));
+      const remaining = await remainingChecklist(client, workspaceId, await readScope(client, workspaceId, run, asOf(), admittedProducts));
       const finishedAt = now().toISOString();
       const errors = watchedJobs.map((job) => job.error ?? job.result?.error).filter(Boolean);
       const expansions = Object.values(current.expansion);

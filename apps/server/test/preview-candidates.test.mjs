@@ -247,6 +247,28 @@ test("public evidence yields canonical candidates in both directions, with case 
     assert.ok(!candidates.some(({ productId, evidenceIds }) => productId && evidenceIds.includes(rows[0].evidence_ids[0])));
   });
 
+  await t.test("conflicting address proofs and wrong registry bindings leave hypotheses", async () => {
+    const add = (name, target, index) => accept(kb, mentionBatch(ids.A, `https://snitcher.example.com/platform/address-${index}`,
+      `Compare Snitcher with [${name}](${target}).`, [{ name, domain: target, context: "Alternative" }]));
+    const shared = "https://shared.example.com";
+    for (const [index, [name, target]] of [
+      ["Canyon CRM", `${shared}/crm`], ["Canyon CRM", `${shared}/other`],
+      ["Harbor CRM", `${shared}/Harbor`], ["Harbor Analytics", `${shared}/Harbor`],
+      ["Different Offer", expected.products.B.url],
+      ["Orchard Visits", "https://closed.example.com/"],
+      ["Cedar Visitor Analytics", "https://shared.example.com/Cedar"],
+    ].entries()) await add(name, target, index);
+    const { candidates } = await read(ids.A);
+    for (const name of ["Canyon CRM", "Harbor CRM", "Harbor Analytics", "Different Offer"]) {
+      const matching = candidates.filter((row) => row.name === name);
+      assert.ok(matching.length > 0, name);
+      assert.ok(matching.every(({ identifyUrl, productId }) => !identifyUrl && !productId), name);
+    }
+    assert.ok(!candidates.some(({ name, identifyUrl }) => name === "Orchard Visits" && identifyUrl));
+    assert.equal(candidates.find(({ identifyUrl }) => identifyUrl === "https://shared.example.com/Cedar")?.name,
+      "Cedar Visitor Analytics");
+  });
+
   await t.test("an accepted extra switch participant needs its own direction in the quote", async () => {
     const fixture = mentionBatch(ids.B, "https://leadforensics.example.com/cases/unsure",
       "Boreal switched from Snitcher to Lead Forensics. Boreal also uses Leadinfo.", [], { materialType: "case_study" });

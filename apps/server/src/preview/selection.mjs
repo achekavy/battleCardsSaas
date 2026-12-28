@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { withTransaction } from "../db/pool.mjs";
 import { withWorkspace } from "../db/workspace.mjs";
+import { PublicUrlError, verifyPublicUrl } from "../intake/public-url.mjs";
 import { enqueueJob, getJob, renewClaim } from "../ops/jobs.mjs";
 import { previewJobKey } from "../ops/preview-jobs.mjs";
 import { canonicalProduct } from "../pair/request.mjs";
@@ -18,6 +19,7 @@ import { readPreviewRun } from "./store.mjs";
 const pairLimit = 4;
 const pending = (job) => job?.status === "queued" || job?.status === "running";
 const factsOf = (snapshot) => snapshot.sections.flatMap(({ facts }) => facts);
+const sameIdentifyTarget = (job, task) => job?.payload.mode === "identify" && job.payload.target.url === task.target.url;
 
 async function liveRun(client, step, { lock = false, renew = null } = {}) {
   let run;
@@ -177,17 +179,33 @@ async function saveCompetitors(client, workspaceId, rank, seller, snapshots, fit
   };
 }
 
-async function publicWork(ops, plan, { reserveRequest, rememberJob, canWork, now }) {
+async function publicWork(ops, plan, { reserveRequest, rememberJob, canWork, rejectRequest, clock, lookup }) {
   const waiting = [];
-  for (const { task, work, kind } of plan) {
-    const requests = await reserveRequest(work, { kind, task });
+  for (const { task, work, kind, name } of plan) {
+    const exactIdentify = kind === "candidateIdentify";
+    const requests = await reserveRequest(work, { kind, task, name });
     if (!requests) return null;
-    for (const { taskId, task: reserved } of requests) {
+    for (const { taskId, task: reserved, rejected } of requests) {
+      if (rejected) continue;
       let job = await getJob(ops, taskId);
       if (!job) {
+        if (exactIdentify) {
+          if (Date.parse(reserved.budget.deadline) <= +clock()) continue;
+          const url = await verifyPublicUrl(reserved.target.url, { lookup }).catch((error) => {
+            if (!(error instanceof PublicUrlError)) throw error;
+            return null;
+          });
+          if (url !== reserved.target.url) {
+            if (!await rejectRequest(taskId)) return null;
+            continue;
+          }
+        }
         if (!await canWork()) return null;
-        job = await enqueueJob(ops, { taskId, ...reserved }, { reason: "preview", now });
+        const now = clock();
+        if (exactIdentify && Date.parse(reserved.budget.deadline) <= +now) continue;
+        job = await enqueueJob(ops, { taskId, ...reserved }, { reason: "preview", now, exactIdentify });
       }
+      if (exactIdentify && !sameIdentifyTarget(job, reserved)) continue;
       if (!await rememberJob(taskId, job.id)) return null;
       if (pending(job)) waiting.push(job.id);
     }
@@ -195,28 +213,61 @@ async function publicWork(ops, plan, { reserveRequest, rememberJob, canWork, now
   return [...new Set(waiting)];
 }
 
-async function scheduleResearch(ops, run, planInput, candidates, request) {
-  const waiting = await publicWork(ops, planFirstWave(planInput), request);
+export async function readSelectionWork(ops, requests) {
+  return Promise.all(Object.entries(requests ?? {}).map(async ([requestId, entry]) => {
+    const queued = await getJob(ops, requestId);
+    const job = entry.kind === "candidateIdentify" && !sameIdentifyTarget(queued, entry.task) ? null : queued;
+    const next = (await Promise.all((job?.result?.next ?? []).map((id) => getJob(ops, id)))).filter(Boolean);
+    return { ...entry, requestId, job, next };
+  }));
+}
+
+async function scheduleResearch(ops, planInput, candidates, request, { admitNew, observed, admittedProducts, followUp }) {
+  const waiting = admitNew ? await publicWork(ops, planFirstWave(planInput), request) : [];
   if (!waiting) return null;
-  const { seller, openQuestions } = planInput;
-  let running = 0;
+  const inFlight = new Set();
+  const scheduled = new Set();
+  const initial = observed.filter(({ kind }) => kind === "candidateIdentify").flatMap(({ next }) => next);
+  for (const { kind, job, next } of observed) {
+    for (const active of [job, ...next].filter(pending)) {
+      waiting.push(active.id);
+      if (kind === "candidateIdentify" || kind === "candidateResearch") inFlight.add(active.id);
+    }
+  }
+  const deadline = Date.parse(followUp?.deadline ?? "");
+  const canContinue = !followUp?.finishedAt && !(deadline <= planInput.now);
   for (const candidate of candidates) {
-    if (running === pairLimit) break;
-    const questionIds = quickQuestionIds(openQuestions, candidate.productId);
-    if (!questionIds.length) continue;
+    if (scheduled.size >= pairLimit) break;
+    const { productId, identifyUrl, name } = candidate;
+    if (identifyUrl && inFlight.size >= pairLimit) continue;
+    if (identifyUrl ? !admitNew && !observed.some(({ kind, task }) =>
+      kind === "candidateIdentify" && task.target.url === identifyUrl)
+      : !admitNew && (!canContinue || !admittedProducts.has(productId))) continue;
+    const underway = initial.filter((job) => job.payload.productId === productId
+      && (pending(job) || job.error || job.result?.error));
+    const plannedBackground = (followUp?.research ?? []).filter((task) => task.productId === productId);
+    const openQuestions = planInput.openQuestions.filter((question) => question.productId === productId
+      && !plannedBackground.some(({ questionIds }) => questionIds.includes(question.questionId))
+      && !underway.some(({ payload }) => payload.sections?.includes(question.section)
+        || payload.questionIds?.includes(question.questionId)));
     const plan = planFirstWave({
-      ...planInput, candidates: [candidate], needAlternatives: false,
-      openQuestions: openQuestions.filter(({ productId }) => productId !== seller.productId),
+      ...planInput, candidates: [identifyUrl ? { url: identifyUrl } : candidate], needAlternatives: false, openQuestions,
     });
+    for (const item of plan) {
+      if (identifyUrl) item.name = name;
+      else if (!admitNew && deadline < Date.parse(item.task.budget.deadline)) {
+        item.task.budget.deadline = followUp.deadline;
+      }
+    }
     const jobs = await publicWork(ops, plan, request);
     if (!jobs) return null;
     waiting.push(...jobs);
-    running += jobs.length;
+    for (const id of jobs) {
+      inFlight.add(id);
+      scheduled.add(id);
+    }
   }
-  for (const id of run.awaitingJobIds) {
-    if (!waiting.includes(id) && pending(await getJob(ops, id))) waiting.push(id);
-  }
-  return waiting;
+  return [...new Set(waiting)];
 }
 
 /**
@@ -225,7 +276,9 @@ async function scheduleResearch(ops, run, planInput, candidates, request) {
  * Call configuration is for the no-web fit stage. Public requests use only the
  * plan's ResearchTask fields, with opaque request IDs stable across retries.
  */
-export async function selectPreview({ ws, ops }, { workspaceId, step, now, stillOwned, renew = stillOwned, call }, { limits, scheduleFast = true, afterFit }) {
+export async function selectPreview({ ws, ops }, { workspaceId, step, now, stillOwned, renew = stillOwned, call }, {
+  limits, scheduleFast = true, continueAdmitted = false, lookup, clock = () => now, afterFit,
+}) {
   const run = await withWorkspace(ws, workspaceId, (client) => liveRun(client, step));
   if (!run) return null;
   const canWork = async () => await stillOwned()
@@ -255,7 +308,11 @@ export async function selectPreview({ ws, ops }, { workspaceId, step, now, still
       } };
     });
   }
-  const { candidates, events, objections, needAlternatives } = await readPublicCandidates(ws, sellerId);
+  const observed = await readSelectionWork(ops, run.outcome?.fastResearch);
+  const admittedTargets = observed.filter(({ kind, name, job }) => kind === "candidateIdentify" && name && job)
+    .map(({ task, name }) => ({ ...task.target, name }));
+  const { candidates, events, objections, needAlternatives, admittedProducts = [] } =
+    await readPublicCandidates(ws, sellerId, admittedTargets);
   const { seller, snapshots, openQuestions } = await publicInputs(ws, sellerId, candidates, asOf);
   const context = salesContext(seller);
   const fits = new Map();
@@ -310,7 +367,8 @@ export async function selectPreview({ ws, ops }, { workspaceId, step, now, still
 
   const ready = new Set(selected.pairs.map(({ productId }) => productId));
   const researchCandidates = [...skipped, ...selected.pairs, ...ranked.filter(({ productId, fit }) => snapshots.has(productId)
-    && !ready.has(productId) && (!fit || fit.fit === "unclear"))];
+    && !ready.has(productId) && (!fit || fit.fit === "unclear")),
+  ...ranked.filter(({ identifyUrl }) => identifyUrl).sort((a, b) => a.identifyUrl < b.identifyUrl ? -1 : 1)];
   const planInput = {
     seller, needAlternatives: needAlternatives || selected.pairs.length < 3,
     openQuestions, startedAt: run.receivedAt.getTime(), now: now.getTime(), limits,
@@ -326,16 +384,20 @@ export async function selectPreview({ ws, ops }, { workspaceId, step, now, still
         const task = current.outcome.fastResearch?.[taskId]?.task ?? {
           ...original.task, ...(original.task.questionIds && { questionIds }),
         };
-        return { taskId, task };
+        return { taskId, task, rejected: current.outcome.fastResearch?.[taskId]?.rejected };
       });
     const { task } = original;
     let newTask = task;
     if (requests.length) {
-      if (!task.questionIds) return requests;
+      if (!task.questionIds || !scheduleFast) return requests;
       const covered = new Set(requests.flatMap(({ task }) => task.questionIds ?? []));
       const questionIds = task.questionIds.filter((id) => !covered.has(id));
       if (!questionIds.length) return requests;
       newTask = { ...task, questionIds };
+    }
+    if (original.kind === "candidateIdentify") {
+      if (!scheduleFast || Object.values(current.outcome?.fastResearch ?? {})
+        .filter(({ kind }) => kind === "candidateIdentify").length >= pairLimit) return [];
     }
     const scope = JSON.stringify([work, newTask.questionIds ?? []]);
     const id = randomUUID();
@@ -351,12 +413,20 @@ export async function selectPreview({ ws, ops }, { workspaceId, step, now, still
     UPDATE ws.preview_run SET outcome = jsonb_set(outcome, ARRAY['fastResearch', $1, 'jobId'], to_jsonb($2::text))
     WHERE workspace_id = ws.current_workspace_id() AND outcome->'fastResearch' ? $1
   `, [requestId, jobId]));
-  const awaitingJobIds = scheduleFast
-    ? await scheduleResearch(ops, run, planInput, researchCandidates, { reserveRequest, rememberJob, canWork, now })
-    : (await Promise.all(run.awaitingJobIds.map((id) => getJob(ops, id)))).filter(pending).map(({ id }) => id);
-  if (!awaitingJobIds) return null;
+  const rejectRequest = (requestId) => save((client) => client.query(`
+    UPDATE ws.preview_run SET outcome = jsonb_set(outcome, ARRAY['fastResearch', $1, 'rejected'], 'true')
+    WHERE workspace_id = ws.current_workspace_id()
+  `, [requestId]));
+  const previouslyWaiting = (await Promise.all(run.awaitingJobIds.map((id) => getJob(ops, id)))).filter(pending).map(({ id }) => id);
+  const newlyWaiting = scheduleFast || continueAdmitted
+    ? await scheduleResearch(ops, planInput, researchCandidates, { reserveRequest, rememberJob, canWork, rejectRequest, clock, lookup }, {
+      admitNew: scheduleFast, observed, admittedProducts: new Set(admittedProducts), followUp: run.outcome?.followUp,
+    })
+    : [];
+  if (!newlyWaiting) return null;
+  const awaitingJobIds = [...new Set([...newlyWaiting, ...previouslyWaiting])];
 
-  return { ...selected, decision: {
+  return { ...selected, admittedProducts, decision: {
     changes: {
       productId: sellerId,
       state: selected.pairs.length ? "building" : awaitingJobIds.length ? "searching" : "partial",
@@ -370,7 +440,7 @@ export async function selectPreview({ ws, ops }, { workspaceId, step, now, still
 
 // Task 15 consumes the pair keys from selectPreview. This handler only advances
 // search and records the public jobs the preview still needs to follow.
-export function selectionHandlers(deps, { limits, fitCall }) {
+export function selectionHandlers(deps, { limits, fitCall, lookup }) {
   return {
     search: {
       run: async (input) => {
@@ -385,7 +455,7 @@ export function selectionHandlers(deps, { limits, fitCall }) {
         const renew = () => renewClaim(deps.ops, claim, { now: new Date() });
         const result = await selectPreview(deps, {
           ...input, step: input.run.step, call: call && { ...call, jobId: claim.id }, renew,
-        }, { limits });
+        }, { limits, lookup });
         return result?.decision ?? empty;
       },
       schedule: (run, now) => {

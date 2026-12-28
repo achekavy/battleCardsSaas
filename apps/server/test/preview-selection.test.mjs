@@ -5,13 +5,18 @@ import { setTimeout as delay } from "node:timers/promises";
 import { validateRelease } from "../src/contracts/pair.mjs";
 import { seedCatalogTerms } from "../src/db/terms.mjs";
 import { withWorkspace } from "../src/db/workspace.mjs";
+import { claimJob, enqueueJob, finishJob, getJob } from "../src/ops/jobs.mjs";
 import { claimPreviewJob, enqueuePreviewJob } from "../src/ops/preview-jobs.mjs";
+import { previewFastWork } from "../src/ops/preview-worker.mjs";
+import { processNextJob } from "../src/ops/worker.mjs";
 import { createBudget } from "../src/pair/messages.mjs";
 import { createPreview } from "../src/preview/access.mjs";
 import { advancePreview } from "../src/preview/advance.mjs";
+import { readPublicCandidates } from "../src/preview/candidates.mjs";
 import { selectPreview, selectionHandlers } from "../src/preview/selection.mjs";
 import { readPreviewRun, updatePreviewRun } from "../src/preview/store.mjs";
 import { buildBatch } from "./helpers/intake.mjs";
+import { paidSettings } from "./helpers/pair-run.mjs";
 import { startTestPostgres } from "./helpers/postgres.mjs";
 import { deliverPreview, previewBatch } from "./helpers/preview.mjs";
 
@@ -295,6 +300,140 @@ test("partial public progress does not schedule a second fast allowance for the 
     SELECT id, request_ids, payload FROM ops.job
     WHERE kind = 'research' AND payload->>'productId' = $1 AND payload ? 'questionIds'
   `, [ids.A])).rows, [first]);
+});
+
+test("accepted comparison and event addresses reach the public worker and share only the exact target", async (t) => {
+  const { ws, ops, kb, now, ids, accept, preview, rows } = await setup(t);
+  const lookup = async () => [{ address: "93.184.216.34", family: 4 }];
+  const shared = "https://shared.example.com";
+  const alpha = { name: "Birch Analytics", url: `${shared}/Analytics` };
+  const beta = { name: "Birch Enrich", url: `${shared}/Enrich` };
+  async function offer({ name, url }, branch) {
+    const quote = branch === "event" ? `Linden evaluated Snitcher and [${name}](${url}).`
+      : `Compare Snitcher with [${name}](${url}).`;
+    const fixture = buildBatch({
+      productId: ids.A, scope: ["8"],
+      pages: [{ url: `${domain}platform/${branch}-${encodeURIComponent(name)}`, text: quote, readAt: "2026-03-25T11:00:00Z" }],
+      quotes: [{ key: "proof", page: 0, quote, authorType: "vendor", materialType: branch === "event" ? "case_study" : "comparison" }],
+    });
+    fixture.run.task.sections = [8];
+    if (branch === "event") fixture.batch.events = [{
+      key: "evaluation", customer: { name: "Linden" }, kind: "evaluated", confirmation: "vendor_case",
+      participants: [{ name: "Snitcher", role: "considered" }, { name, domain: url, role: "considered" }], evidenceKeys: ["proof"],
+    }];
+    else fixture.batch.mentions = [{ key: "alternative", name, domain: url, context: "Alternative", evidenceKeys: ["proof"] }];
+    await accept(fixture);
+  }
+  await offer(alpha, "comparison");
+  await offer(alpha, "event");
+  await offer(beta, "event");
+  const discovered = (await readPublicCandidates(ws, ids.A)).candidates.filter(({ identifyUrl }) => identifyUrl);
+  assert.deepEqual(discovered.map(({ identifyUrl, addressProofs }) => [identifyUrl, addressProofs.length]),
+    [[alpha.url, 2], [beta.url, 1]]);
+  assert.ok(discovered.every(({ url, productId, addressProofs }) => !url && !productId
+    && addressProofs.every(({ evidenceId, attemptId }) => evidenceId && attemptId)));
+  for (const suffix of ["Refused", "Later", "Unused"]) {
+    await offer({ name: `Candidate ${suffix}`, url: `https://${suffix.toLowerCase()}.example.com/product` }, "comparison");
+  }
+  const selectingLookup = (host) => host === "refused.example.com" ? [] : lookup();
+  const legacy = await enqueueJob(ops, {
+    taskId: "legacy-other", mode: "identify", target: { url: `${shared}/` }, priority: "interactive",
+    budget: { maxSearches: 1, maxFetches: 3, deadline: new Date(+now + 15_000).toISOString() },
+  }, { reason: "initial", now });
+  const [left, right] = await Promise.all([preview(), preview()]);
+  const selection = (space, at = now, options = {}) => selectPreview({ ws, ops }, {
+    ...space, now: at, stillOwned: async () => true,
+  }, { limits, lookup: selectingLookup, ...options });
+  const [first, second] = await Promise.all([selection(left), selection(right)]);
+  const waiting = first.decision.changes.awaitingJobIds;
+  assert.deepEqual(new Set(waiting), new Set(second.decision.changes.awaitingJobIds));
+  assert.ok(!waiting.includes(legacy.id));
+  assert.deepEqual(first.pairs, []);
+  assert.deepEqual((await rows(left)).competitors, []);
+  assert.ok(first.reserve.every(({ url, hypothesis }) => !url && hypothesis));
+  const jobs = (await Promise.all(waiting.map((id) => getJob(ops, id))))
+    .filter(({ payload }) => payload.mode === "identify");
+  const identify = (url) => jobs.find(({ payload }) => payload.target.url === url);
+  assert.equal(jobs.length, 3, "four admissions include the DNS refusal and exclude the fifth address");
+  assert.ok(jobs.every(({ payload, request_ids }) => request_ids.length === 2
+    && JSON.stringify(Object.keys(payload).sort()) === '["budget","mode","priority","target","taskId"]'));
+  assert.ok(identify(alpha.url) && identify(beta.url) && identify(alpha.url).id !== identify(beta.url).id);
+  const run = await withWorkspace(ws, left.workspaceId, readPreviewRun);
+  assert.equal(Object.values(run.outcome.fastResearch).filter(({ kind }) => kind === "candidateIdentify").length, 4);
+  assert.deepEqual((await selection(left)).decision.changes.awaitingJobIds.sort(), waiting.sort());
+
+  const lost = await claimJob(ops, { jobId: identify(alpha.url).id, now, leaseMs: 1 });
+  const workAt = new Date(+now + 2);
+  const work = ({ url }, name, { unknown = false } = {}) => processNextJob({
+    ops, kb, jobId: identify(url).id, now: () => workAt, lookup, config: { ...paidSettings(), live: true },
+    client: { messages: { async create(request) {
+      assert.deepEqual(JSON.parse(request.messages[0].content), { mode: "identify", target: { url } });
+      if (unknown) throw new Error("connection lost");
+      const quote = `${name} helps ${segment} ${leadTask}.`;
+      const draft = { mentions: [], evidence: [{ key: "own", url, quote, authorType: "vendor", materialType: "docs",
+        locator: "", publishedAt: "" }],
+        identity: [{ vendor: { name: "Birch", domain: shared }, verdict: "one_product", evidenceKeys: ["own"],
+          products: [{ name, formerNames: [], urls: [url], buyer: segment, job: leadTask, isMain: true }] }],
+      };
+      return { stop_reason: "end_turn", usage: { ...messages.usage, server_tool_use: { web_fetch_requests: 1 } },
+        content: [
+          { type: "server_tool_use", name: "web_fetch", id: "read", input: { url } },
+          { type: "web_fetch_tool_result", tool_use_id: "read", content: {
+            type: "web_fetch_result", url, retrieved_at: workAt.toISOString(),
+            content: { type: "document", title: "Product", source: { type: "text", media_type: "text/plain", data: quote } },
+          } },
+          { type: "text", text: JSON.stringify(draft) },
+        ],
+      };
+    } } },
+  });
+  const result = await work(alpha, alpha.name);
+  assert.equal(result.state, "done");
+  assert.equal(result.jobId, lost.id);
+  assert.equal((await getJob(ops, lost.id)).attempts, 2);
+  assert.equal(result.next.length, 1, JSON.stringify(result));
+  assert.equal((await getJob(ops, result.next[0])).payload.budget.maxFetches, 1);
+  const wrongName = await work(beta, "Birch Forms");
+  assert.equal(wrongName.state, "done");
+  assert.equal(wrongName.next.length, 1);
+  const later = identify("https://later.example.com/product");
+  assert.equal((await work({ url: later.payload.target.url }, null, { unknown: true })).state, "usage_unknown");
+  assert.equal((await work({ url: later.payload.target.url }, null, { unknown: true })).state, "idle");
+  const reread = (await readPublicCandidates(ws, ids.A)).candidates;
+  assert.ok(reread.some(({ name, productId, comparisons }) => name === alpha.name && productId && comparisons.length));
+  assert.ok(reread.some(({ name, productId, identifyUrl }) => name === beta.name && !productId && !identifyUrl));
+  const after = await selection(left, workAt);
+  assert.ok(after.decision.changes.awaitingJobIds.includes(result.next[0]));
+  const observed = await previewFastWork(ops, run.outcome.fastResearch);
+  assert.ok(observed.fast.some(({ id }) => id === result.next[0]));
+  assert.ok(!observed.continuations.some(({ kind }) => kind === "candidateIdentify"));
+  assert.equal((await rows(left)).materials, 0);
+
+  const incomplete = await claimJob(ops, { jobId: wrongName.next[0], now: workAt });
+  assert.ok(await finishJob(ops, incomplete, { status: "done", now: workAt, result: {
+    error: "max_tokens", remainingBudget: { ...incomplete.payload.budget, maxSearches: 0 },
+  } }));
+  const { continuations } = await previewFastWork(ops, run.outcome.fastResearch);
+  assert.deepEqual(continuations.map(({ sourceJobId, task, used }) => [sourceJobId, task.mode, used]),
+    [[incomplete.id, "research", { searches: 1, fetches: 0 }]]);
+
+  const initial = await claimJob(ops, { jobId: result.next[0], now: workAt });
+  assert.ok(await finishJob(ops, initial, { status: "done", now: workAt }));
+  const late = new Date(+now + limits.fastStageMs + 1);
+  const deadline = new Date(+late + 1000).toISOString();
+  await withWorkspace(ws, left.workspaceId, (db) => db.query(`
+    UPDATE ws.preview_run SET outcome = outcome || jsonb_build_object('followUp', jsonb_build_object('deadline', $1::text))
+  `, [deadline]));
+  const runAtCutoff = { scheduleFast: false, continueAdmitted: true };
+  const afterCutoff = await selection(left, late, runAtCutoff);
+  const [productId] = afterCutoff.admittedProducts;
+  assert.equal(productId, reread.find(({ name }) => name === alpha.name).productId);
+  const bounded = (await Promise.all(afterCutoff.decision.changes.awaitingJobIds.map((id) => getJob(ops, id))))
+    .find(({ payload }) => payload.productId === productId);
+  assert.equal(bounded?.payload.priority, "background");
+  assert.deepEqual(bounded?.payload.budget, { maxSearches: 1, maxFetches: 3, deadline });
+  assert.ok((await selection(left, late, runAtCutoff)).decision.changes.awaitingJobIds.includes(bounded.id));
+  assert.equal((await ops.query("SELECT 1 FROM ops.job WHERE payload->>'mode' = 'identify'")).rowCount, 4);
 });
 
 async function waitForRootLock(owner) {

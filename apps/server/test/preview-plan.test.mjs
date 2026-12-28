@@ -132,6 +132,16 @@ test("a known candidate is not identified again and duplicates are skipped", () 
   assert.deepEqual(planned.map(({ kind, task }) => [kind, task.mode, task.productId ?? task.target.url]), [["candidateResearch", "research", "B"]]);
 });
 
+test("repeated targets and addressless hypotheses do not consume candidate slots", () => {
+  const urls = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"].map((path) => `https://shared.example.com/${path}`);
+  const items = planFirstWave({
+    seller: { productId: "seller" }, startedAt, now: startedAt, limits,
+    candidates: [{ name: "Unconfirmed" }, { url: urls[0] }, ...urls.map((url) => ({ url }))],
+  });
+  assert.deepEqual(items.map(({ task }) => task.target.url), urls.slice(0, 4));
+  assert.ok(items.every(({ task }) => task.mode === "identify" && task.budget.maxFetches === 2));
+});
+
 test("one gap is asked quickly while time allows and otherwise goes to the background", () => {
   const quick = planGapQuestion({ productId: "B", questionId: "B-price", startedAt, now: at(60), limits });
   assert.equal(quick.task.mode, "question");

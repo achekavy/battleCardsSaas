@@ -268,7 +268,11 @@ test("cold preview receives exact competitor links through Messages and intake",
   assert.equal(discoveryResult.needAlternatives, true);
   assert.deepEqual([...new Set(discoveryResult.candidates.map(({ name }) => name))].sort(), coldCompetitors.map(({ name }) => name).sort());
   assert.ok(discoveryResult.candidates.every(({ url, productId, evidenceIds }) => !url && !productId && evidenceIds.length > 0));
-  await b.work(a.preview, "search");
+  const planned = await b.work(a.preview, "search");
+  const candidateJobs = await b.jobs("id = ANY($1) AND payload->>'mode' = 'identify'", [planned.awaitingJobIds]);
+  assert.deepEqual(candidateJobs.map(({ payload }) => payload.target.url).sort(), coldCompetitors.map(({ url }) => url).sort());
+  // Keep the intentionally empty collector responses: a finished job alone
+  // must not turn these hypotheses into registered offers or comparisons.
   for (const job of await b.jobs("kind = 'research' AND status = 'queued'")) await b.receive(job, {});
   b.advanceTo(+(await readRun(ws, a.preview.id)).receivedAt + 120_001);
   for (let iteration = 0; iteration < 6; iteration++) {
@@ -299,7 +303,9 @@ test("cold preview receives exact competitor links through Messages and intake",
   assert.ok(body.reserve.every(({ url, when }) => !url && when.startsWith("Hypothesis:")));
   assert.equal((await withWorkspace(ws, a.preview.id, (db) =>
     db.query("SELECT 1 FROM ws.competitor"))).rowCount, 0);
-  assert.deepEqual((await b.jobs("payload->>'mode' = 'identify'")).map(({ payload }) => payload.target.url), [batches["identify-A"].target]);
+  const targets = [batches["identify-A"].target, ...coldCompetitors.map(({ url }) => url)].sort();
+  assert.deepEqual((await b.jobs("payload->>'mode' = 'identify'")).map(({ payload }) => payload.target.url).sort(), targets);
+  assert.deepEqual(b.publicCalls.filter(({ mode }) => mode === "identify").map(({ target }) => target.url).sort(), targets);
   assert.equal((await kb.query("SELECT 1 FROM kb.product")).rowCount, 1);
 });
 

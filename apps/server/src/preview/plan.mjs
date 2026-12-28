@@ -72,11 +72,11 @@ export function planFirstWave({ seller, candidates = [], needAlternatives = fals
   }
 
   // The seller and repeated products do not take one of the four candidate places.
-  const seen = new Set(seller.productId ? [seller.productId] : []);
+  const seen = new Set([seller.productId, seller.url].filter(Boolean));
   const distinct = candidates.filter((candidate) => {
-    if (!candidate.productId) return true;
-    if (seen.has(candidate.productId)) return false;
-    seen.add(candidate.productId);
+    const key = candidate.productId ?? candidate.url;
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
     return true;
   });
   for (const candidate of distinct.slice(0, 4)) {

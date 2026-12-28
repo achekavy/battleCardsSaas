@@ -124,6 +124,33 @@ test("without a first card, the fast deadline gates background work", async (t) 
   assert.ok((await researchRows(deps)).length > 0);
 });
 
+test("an already admitted product joins an existing follow-up under its original deadline", async (t) => {
+  const { deps, preview, reserve } = await world(t);
+  const run = await preview({ publish: false, receivedAt: new Date(+datedNow() - limits.fastStageMs) });
+  await run.inside((db) => db.query("DELETE FROM ws.competitor WHERE selection = 'reserve'"));
+  assert.equal((await run.run({ awaitingSelection: true })).state, "waiting");
+  const readPlan = () => run.inside(async (db) => (await db.query("SELECT outcome->'followUp' AS plan FROM ws.preview_run")).rows[0].plan);
+  const first = await readPlan();
+  assert.ok(first.research.length > 0);
+  assert.ok(first.research.every(({ productId }) => productId !== reserve));
+  const next = () => run.run({
+    now: () => new Date(+datedNow() + 10_000), admittedProducts: [reserve], awaitingSelection: true,
+  });
+  assert.equal((await next()).state, "waiting");
+  const extended = await readPlan();
+  assert.equal(extended.key, first.key);
+  assert.equal(extended.deadline, first.deadline);
+  assert.deepEqual(extended.research.slice(0, first.research.length), first.research);
+  const [added] = extended.research.slice(first.research.length);
+  assert.equal(extended.research.length, first.research.length + 1);
+  assert.equal(added.productId, reserve);
+  assert.equal(added.budget.deadline, first.deadline);
+  assert.ok(added.questionIds.length);
+  assert.equal((await researchRows(deps)).filter(({ payload }) => payload.productId === reserve).length, 1);
+  await next();
+  assert.deepEqual(await readPlan(), extended);
+});
+
 test("a finished collector with unchecked questions leaves an incomplete attempt without a retry", async (t) => {
   const { deps, preview } = await world(t);
   const visit = await preview();

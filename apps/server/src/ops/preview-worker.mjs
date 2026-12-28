@@ -10,13 +10,13 @@ import { expirePreview } from "../preview/expire.mjs";
 import { preparePreviewFirst } from "../preview/first.mjs";
 import { advancePreviewFollowUp } from "../preview/follow-up.mjs";
 import { identifyHandlers } from "../preview/identify.mjs";
-import { selectPreview } from "../preview/selection.mjs";
+import { readSelectionWork, selectPreview } from "../preview/selection.mjs";
 import { previewCoverage } from "../preview/status.mjs";
 import { readPreviewRun } from "../preview/store.mjs";
 import { TARGET_MS } from "../preview/timings.mjs";
 import { dispatchPending } from "./dispatch.mjs";
 import { finishPairAttempt } from "./pair-attempts.mjs";
-import { getJob, renewClaim } from "./jobs.mjs";
+import { renewClaim } from "./jobs.mjs";
 import { processPairJob } from "./pair-worker.mjs";
 import { claimPreviewJob } from "./preview-jobs.mjs";
 import { saveUsage } from "./usage.mjs";
@@ -35,27 +35,33 @@ const expectedPairFailures = new Set([
 export async function previewFastWork(ops, requests) {
   const fast = [];
   const continuations = [];
-  for (const [requestId, { kind, task, jobId }] of Object.entries(requests ?? {})) {
-    const job = await getJob(ops, jobId ?? requestId);
+  function observeRemainder(job, kind, task) {
+    const original = job.payload.budget;
+    const skipped = job.attempts === 0 && job.error === "deadline_exceeded";
+    const rest = skipped ? original : job.result?.remainingBudget;
+    if (job.priority !== "interactive" || !finished(job) || (!job.error && !job.result?.error)
+        || rest?.deadline !== original.deadline) return;
+    const searches = original.maxSearches - rest.maxSearches;
+    const fetches = original.maxFetches - rest.maxFetches;
+    if (!Number.isSafeInteger(searches) || searches < 0 || !Number.isSafeInteger(fetches) || fetches < 0) return;
+    continuations.push({ kind, task, sourceJobId: job.id, used: {
+      searches: Math.max(searches, task.budget.maxSearches - rest.maxSearches),
+      fetches: Math.max(fetches, task.budget.maxFetches - rest.maxFetches),
+    }, outcome: "incomplete" });
+  }
+  for (const { kind, task, requestId, job, next } of await readSelectionWork(ops, requests)) {
     if (!job) {
       // An absent job cannot give a proven residual budget. Still keep its
       // scope out of the unrelated background allowance.
       fast.push({ id: requestId, payload: task, status: "unconfirmed" });
       continue;
     }
-    fast.push(job);
-    const original = job.payload.budget;
-    const skipped = job.attempts === 0 && job.error === "deadline_exceeded";
-    const rest = skipped ? original : job.result?.remainingBudget;
-    if (job.priority !== "interactive" || !finished(job) || (!job.error && !job.result?.error)
-        || rest?.deadline !== original.deadline) continue;
-    const searches = original.maxSearches - rest.maxSearches;
-    const fetches = original.maxFetches - rest.maxFetches;
-    if (!Number.isSafeInteger(searches) || searches < 0 || !Number.isSafeInteger(fetches) || fetches < 0) continue;
-    continuations.push({ kind, task, sourceJobId: job.id, used: {
-      searches: Math.max(searches, task.budget.maxSearches - rest.maxSearches),
-      fetches: Math.max(fetches, task.budget.maxFetches - rest.maxFetches),
-    }, outcome: "incomplete" });
+    fast.push(job, ...next);
+    if (kind === "candidateIdentify") {
+      // Registration may spend some of identify's allowance on initial
+      // research. Only that product-scoped remainder can continue.
+      for (const child of next) observeRemainder(child, kind, child.payload);
+    } else observeRemainder(job, kind, task);
   }
   return { fast, continuations };
 }
@@ -188,6 +194,7 @@ function searchHandler(deps, config, claim, clock) {
       try {
         selection = await selectPreview(deps, { ...input, step, call: calls.fit }, {
           limits, scheduleFast: fast || run.stage === "seller_known",
+          continueAdmitted: true, lookup: config.lookup, clock,
           afterFit: (id) => id && finishPairAttempt(deps.ops, workspaceId, id),
         });
       } catch (error) {
@@ -211,7 +218,17 @@ function searchHandler(deps, config, claim, clock) {
           if (outcome.status === "rejected" && !expectedPairFailures.has(outcome.reason.code)) throw outcome.reason;
         }
         if (outcomes.some(({ status, value }) => status === "fulfilled" && value?.changed)) {
-          selection = await selectPreview(deps, { ...input, step }, { limits, scheduleFast: false }) ?? selection;
+          const projection = await selectPreview(deps, { ...input, step }, { limits, scheduleFast: false });
+          if (projection?.decision.changes.state === "failed") return projection.decision;
+          if (projection && selection?.decision.changes.awaitingJobIds.length) {
+            const { changes } = projection.decision;
+            changes.awaitingJobIds = [...new Set([...changes.awaitingJobIds, ...selection.decision.changes.awaitingJobIds])];
+            changes.state = projection.pairs.length ? "building" : "searching";
+            changes.stage = "selection_research";
+            changes.reasons = [];
+            projection.decision.actions = ["search"];
+          }
+          selection = projection ?? selection;
         }
       }
 
@@ -224,12 +241,16 @@ function searchHandler(deps, config, claim, clock) {
         })).hasCard;
         followUp = await advancePreviewFollowUp(deps, { workspaceId, step, stillOwned }, {
           limits, call: calls.pair, now, hasVisibleCard, ...observed,
+          admittedProducts: selection?.admittedProducts,
+          awaitingSelection: Boolean(selection?.decision.changes.awaitingJobIds.length),
         });
       }
       const changes = selection?.decision.changes ?? {};
       if (stopReason) changes.reasons = [stopReason];
       const cutoffPending = +now() < +run.receivedAt + TARGET_MS;
-      const more = cutoffPending || (!stopReason && (selection?.decision.actions.length
+      const followUpDeadline = current?.outcome?.followUp?.deadline;
+      const withinFollowUp = !followUpDeadline || +now() < Date.parse(followUpDeadline);
+      const more = cutoffPending || (!stopReason && (withinFollowUp && selection?.decision.actions.length
         || followUp?.state === "waiting" || followUp?.state === "fast_stage"));
       if (!more) {
         changes.stage = "selection_complete";

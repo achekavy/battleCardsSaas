@@ -19,6 +19,33 @@ test("public jobs and runs keep leases, requests and receipts independent", asyn
   const ops = pools.ops_worker;
   const create = { reason: "initial", now: time(0) };
 
+  await t.test("exact identify shares matching legacy work and keeps other paths separate", async () => {
+    const url = "https://shared.example.com/Platform";
+    const other = "https://shared.example.com/Api";
+    const identify = (taskId, url) => ({
+      taskId, mode: "identify", target: { url }, priority: "interactive",
+      budget: { maxSearches: 1, maxFetches: 2, deadline: time(10) },
+    });
+    const exact = { ...create, exactIdentify: true };
+    const first = await enqueueJob(ops, identify("legacy-first", url), create);
+    const [joined, distinct] = await Promise.all([
+      enqueueJob(ops, identify("exact-matching", url), exact),
+      enqueueJob(ops, identify("exact-other", other), exact),
+    ]);
+    assert.equal(joined.id, first.id);
+    assert.notEqual(distinct.id, first.id);
+    assert.equal(distinct.payload.target.url, other);
+    const capture = await claimJob(ops, { jobId: distinct.id, now: time(1), leaseMs: 1 });
+    const reclaimed = await claimJob(ops, { jobId: distinct.id, now: time(2) });
+    assert.equal(reclaimed.attempts, 2);
+    assert.deepEqual(reclaimed.payload, capture.payload);
+    assert.equal(await finishJob(ops, capture, { status: "done", now: time(2) }), false);
+    await finishJob(ops, await claimJob(ops, { jobId: first.id, now: time(2) }), { status: "done", now: time(2) });
+    assert.equal((await enqueueJob(ops, identify("legacy-second", other), create)).id, distinct.id);
+    await finishJob(ops, reclaimed, { status: "done", now: time(2) });
+    assert.equal((await enqueueJob(ops, identify("exact-other", other), exact)).id, distinct.id);
+  });
+
   await t.test("identical research requests coalesce and only one worker gets the lease", async () => {
     const tasks = [
       research("request-a", "p1"),
