@@ -206,6 +206,11 @@ test("words the accepted fact itself uses are not a contradiction", () => {
   assert.deepEqual(problems("The export is automatic.", { ...exported, value: { type: "text", text: "Export is not automatic" } }), ["mode_unsupported"]);
   assert.deepEqual(problems("The export is manual.", { ...exported, subject: { ...exported.subject, mode: "automatic" } }), ["mode_unsupported"], "an explicit mode wins over wording");
 
+  const script = { predicate: "feature.requirement", subject: { capability: "personalization" }, value: { type: "text", text: "JavaScript on the website" }, vendorWording: "a client-side JavaScript API" };
+  assert.deepEqual(problems("Personalization uses a client-side JavaScript API.", script), []);
+  assert.deepEqual(problems("Personalization uses an API.", { ...script, vendorWording: "a website script" }), ["method_unsupported"]);
+  assert.deepEqual(problems("Personalization uses an API.", { ...script, subject: { ...script.subject, method: "connector" } }), ["method_unsupported"], "an explicit method wins over wording");
+
   const shared = { predicate: "support.staffing", subject: { plan: "Starter" }, value: { type: "text", text: "Shared support on Starter and Scale" } };
   assert.deepEqual(problems("Starter and Scale get shared support.", shared), []);
   assert.deepEqual(problems("Starter and Scale get shared support.", { ...shared, value: { type: "text", text: "Shared support" }, evidence: [{ quote: "Shared support on Starter and Scale." }] }), ["plan_unsupported"]);

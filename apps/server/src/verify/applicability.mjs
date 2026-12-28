@@ -148,7 +148,8 @@ function clauseProblems(clause, bases, pair, problems) {
   const stated = (pattern) => facts.some((fact) => !fact.subject?.mode && factSays(fact, pattern));
   if (AUTOMATIC.test(clause) && !modes.has("automatic") && !stated(AUTOMATIC)) problems.push("mode_unsupported");
   if (MANUAL.test(clause) && !modes.has("manual") && !stated(MANUAL)) problems.push("mode_unsupported");
-  if (API.test(clause) && !subjects.some(({ method, module }) => method === "api" || module === "developer-api")) problems.push("method_unsupported");
+  const saysApi = facts.some((fact) => !fact.subject?.method && factSays(fact, API));
+  if (API.test(clause) && !saysApi && !subjects.some(({ method, module }) => method === "api" || module === "developer-api")) problems.push("method_unsupported");
 
   // The object and the action of an integration: companies are not contacts, sending is not syncing.
   const objects = new Set(subjects.map(({ object }) => object).filter(Boolean));
