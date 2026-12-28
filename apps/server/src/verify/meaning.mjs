@@ -111,6 +111,10 @@ export function verifyInput({ draft, texts, bases, lead }) {
   return { input, allowed, supports, addresses };
 }
 
+// The lead's own lines are never linked: an objection is the lead's word, not our claim.
+// The verifier still refuses a line that puts a false premise in the lead's mouth.
+const saidByLead = (locator) => locator === "title" || locator.startsWith("leadSays[");
+
 const overlaps = (a, b) => a.start < b.end && b.start < a.end;
 
 // Code-point ranges of every occurrence of a fragment in the text.
@@ -165,6 +169,7 @@ export function mergeVerdicts({ draft, texts, reviews, codeTheses, supports }) {
     const spans = links.map((link) => ({ link, ...parseLocator(link.locator, text) }));
     const covered = new Set();
     for (const fragment of review.fragments) {
+      if (saidByLead(locator) && fragment.verdict === "supported" && text.includes(fragment.text)) continue;
       // A phrase may repeat in the field: take the occurrence whose links carry
       // everything the fragment cites, otherwise the first one.
       const candidates = occurrences(text, fragment.text).map((range) => {

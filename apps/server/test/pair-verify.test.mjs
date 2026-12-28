@@ -246,6 +246,18 @@ test("a claim without any link stays unsupported even when the verifier calls it
   assert.deepEqual(result.theses.find(({ locator }) => locator === "ask"), { materialKey: CARD, locator: "ask", verdict: "unsupported", note: "unmarked_claim" });
 });
 
+test("a confirmed line of the lead needs no link; a false premise in it is still refused", async () => {
+  const check = (verdict) => run(setup(), verifier({ edit: (reviews) => {
+    const key = review(reviews, "points[1]").fragments[0].supportKeys[0];
+    review(reviews, "leadSays[0]").fragments.push({ text: "Leadfeeder already syncs with HubSpot", supportKeys: [key], calculationKey: "", verdict });
+    return reviews;
+  } }));
+  assert.equal((await check("supported")).result.pass, true);
+  const { result } = await check("unsupported");
+  assert.equal(result.pass, false);
+  assert.deepEqual(result.theses.find(({ locator }) => locator === "leadSays[0]"), { materialKey: CARD, locator: "leadSays[0]", verdict: "unsupported", note: "unmarked_claim" });
+});
+
 test("every text of a draft card is reviewed exactly as it will be released", async () => {
   const skipped = setup();
   skipped.texts.delete(addressKey(CARD, "title"));

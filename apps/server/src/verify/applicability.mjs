@@ -7,8 +7,9 @@ const CURRENCY_SYMBOL = { "$": "USD", "€": "EUR", "£": "GBP" };
 const CURRENCY_WORD = { usd: "USD", dollar: "USD", dollars: "USD", eur: "EUR", euro: "EUR", euros: "EUR", gbp: "GBP", pound: "GBP", pounds: "GBP" };
 const AUTOMATIC = /\bautomatic(?:ally)?\b|\bwithout (?:a )?(?:rep )?click/i;
 const MANUAL = /\bmanual(?:ly)?\b|\bon click\b|\bone click\b|\bwith one click\b|\bby hand\b/i;
-// "Reps skip a manual step" promises the automatic way, not the manual one.
-const NOT_MANUAL = /\b(?:skip(?:s|ping)?|avoid(?:s|ing)?|without|no|not|never|instead of|rather than)\s+(?:(?:a|an|any|the|this|that)\s+)?manual(?:ly)?\b/gi;
+// "Reps skip a manual step", "you don't send them by hand": a promise of the automatic way,
+// not of the manual one. The denial must stand in the same clause.
+const NOT_MANUAL = /(?:\b(?:skip(?:s|ping)?|avoid(?:s|ing)?|without|no|not|never|less|fewer|instead of|rather than)\b|n['’]t\b)[^.;,:]{0,40}?\b(?:manual(?:ly)?|by hand)\b/gi;
 const API = /\bAPI\b/;
 const SWITCH = /\bswitch(?:ed|es|ing)?\b|\bmoved (?:from|to)\b|\bmigrated\b|\breplac(?:e|ed|es|ing)\b|\bleft\b[^.;]*\bfor\b/i;
 const CHOICE = /\bchose\b|\bselected\b|\bpicked\b|\bwent with\b/i;

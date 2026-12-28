@@ -210,6 +210,8 @@ test("words the accepted fact itself uses are not a contradiction", () => {
   const reveal = { ...exported, subject: { ...exported.subject, mode: "automatic" } };
   assert.deepEqual(problems("Your reps skip a manual step.", reveal), []);
   assert.deepEqual(problems("Your reps skip a manual step.", { ...reveal, subject: { ...exported.subject, mode: "manual" } }), ["mode_unsupported"]);
+  assert.deepEqual(problems("Your reps don't do it by hand and spend less time on manual steps.", reveal), []);
+  assert.deepEqual(problems("Your reps do it by hand.", reveal), ["mode_unsupported"]);
   // The buyer is not a CRM record; the quote may list more objects than the subject.
   const create = {
     predicate: "integration.action", subject: { system: "hubspot", object: "company", action: "create-in", mode: "automatic" },
