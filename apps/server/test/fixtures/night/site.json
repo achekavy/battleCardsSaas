@@ -1,0 +1,73 @@
+{
+  "_note": "Synthetic site for nightly refresh tests. Hosts are reserved .example names, companies are invented. Quotes in expected.json must appear verbatim in these variants. Schedule of which variant is live on which night is in nights.json.",
+  "hosts": {
+    "alpha.example": ["93.184.216.34"],
+    "beta.example": ["93.184.216.35"],
+    "gamma.example": ["93.184.216.36"],
+    "probe.example": ["93.184.216.37"],
+    "reviews.example": ["93.184.216.38"],
+    "intranet.example": ["10.1.2.3"]
+  },
+  "pages": {
+    "A.pricing": {
+      "url": "https://alpha.example/pricing",
+      "variants": {
+        "launch": "<html><head><title>Pricing</title><script>var build = 1;</script></head><body><h1>Plans</h1><p>Launch price $29 per month until 2027-03-15.</p><p>Contact sales for more.</p></body></html>"
+      }
+    },
+    "A.features": {
+      "url": "https://alpha.example/features",
+      "variants": {
+        "f1": "<html><body><nav>Products</nav><h1>Features</h1><p>Unlimited seats on all plans.</p><p>SLA 99.9% uptime.</p></body></html>",
+        "f2": "<html><body><nav>Products | Pricing | Blog</nav><main><h1>Features</h1><p>Unlimited seats on all plans.</p><p>SLA 99.9% uptime.</p></main></body></html>",
+        "f3": "<html><body><nav>Products</nav><h1>Features</h1><p>Unlimited seats on all plans.</p><p>SLA 99.95% uptime.</p></body></html>"
+      }
+    },
+    "B.pricing": {
+      "url": "https://beta.example/pricing",
+      "variants": {
+        "p49": "<html><body><h1>Plans</h1><p>Pro $49 per month, billed yearly.</p><p>Contact sales for more.</p></body></html>",
+        "p59": "<html><body><h1>Plans</h1><p>Pro $59 per month, billed yearly.</p><p>Contact sales for more.</p></body></html>",
+        "p59_enterprise": "<html><body><h1>Plans</h1><p>Pro $59 per month, billed yearly.</p><p>Enterprise: contact sales.</p></body></html>",
+        "p79_announce": "<html><body><h1>Plans</h1><p>Pro $59 per month, billed yearly.</p><p>Enterprise: contact sales.</p><p>From 2027-04-01 Pro costs $79 per month.</p></body></html>"
+      }
+    },
+    "B.integrations": {
+      "url": "https://beta.example/integrations",
+      "variants": {
+        "per_user": "<html><body><h1>Integrations</h1><p>Seats are billed per user.</p></body></html>",
+        "unlimited": "<html><body><h1>Integrations</h1><p>Unlimited seats on all plans.</p></body></html>"
+      }
+    },
+    "C.pricing": {
+      "url": "https://gamma.example/pricing",
+      "variants": {
+        "p12": "<html><body><h1>Plans</h1><p>Starter $12 per month.</p><p>Contact sales for more.</p></body></html>",
+        "p12_sso": "<html><body><h1>Plans</h1><p>Starter $12 per month.</p><p>SSO is included in the Business plan.</p></body></html>"
+      }
+    },
+    "C.reviews": {
+      "url": "https://reviews.example/gamma",
+      "variants": {
+        "starter12": "<html><body><h1>Gamma review</h1><p>Starter plan: $12 per month.</p></body></html>",
+        "starter15": "<html><body><h1>Gamma review</h1><p>Starter plan: $15 per month.</p></body></html>"
+      }
+    },
+    "V.home": {
+      "url": "https://probe.example/",
+      "variants": {
+        "home": "<html><body><h1>Probe</h1><p>Pipeline tool for sales teams.</p></body></html>",
+        "spa": "<html><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+      }
+    }
+  },
+  "sitemap": {
+    "url": "https://alpha.example/sitemap.xml",
+    "urls": [
+      "https://alpha.example/pricing",
+      "https://alpha.example/features",
+      "https://alpha.example/security"
+    ],
+    "_note": "/security is the new page in the map for the sitemap task (task 8). No page body is needed for the nightly DoD."
+  }
+}

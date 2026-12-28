@@ -1,0 +1,207 @@
+{
+  "_note": "Expectations for the nightly refresh, written before any code (task 1). They come from the PRD and the design, not from the implementation. Nights are UTC dates; times are UTC with Z. modelCalls use purpose:page and are answered in nights.json under the same night. Entries with via reserve are the weekly web reading of a page that our server cannot reach.",
+  "dod": {
+    "1": {"status": "covered", "scenarios": ["night_plan"]},
+    "2": {"status": "covered", "scenarios": ["six_nights", "outage_three", "js_stub", "new_layout"]},
+    "3": {"status": "covered", "scenarios": ["pair_effects"]},
+    "4": {"status": "covered", "scenarios": ["future_price", "expiry_outage", "conflict", "duplicate_and_late"]},
+    "5": {"status": "deferred", "reason": "Deferred with the RoP edits on 28.12.2026. Not checked in this version."},
+    "6": {"status": "covered", "scenarios": ["release_failure"]}
+  },
+  "products": {
+    "A": {"role": "own product of W_A", "pages": ["A.pricing", "A.features"]},
+    "B": {"role": "competitor of W_A, own product of W_B", "pages": ["B.pricing", "B.integrations"]},
+    "C": {"role": "competitor of W_A", "pages": ["C.pricing", "C.reviews"]},
+    "V": {"role": "product from one landing visit (probe)", "pages": ["V.home"]},
+    "R": {"role": "reserve product, no pages yet", "pages": []}
+  },
+  "marks": {
+    "W_A": "mark-wa-5f2c",
+    "W_B": "mark-wb-91de"
+  },
+  "scenarios": {
+    "night_plan": {
+      "dod": "1",
+      "night": "2027-03-03",
+      "plannedProducts": 5,
+      "productStatus": {"A": "done", "B": "partial", "C": "partial", "V": "failed", "R": "skipped"},
+      "readsPerPage": {"B.pricing": 1, "B.integrations": 1},
+      "consumersOfB": ["W_A", "W_B"],
+      "newPair": {"pair": "V_vs_A", "questionOpenedOn": "2027-03-03", "researchedOn": "2027-03-03"},
+      "discoverWindowNights": 30,
+      "discoverEachProductOnce": true,
+      "negatives": [
+        "R has no pages and is skipped, not failed",
+        "B is read once that night although two workspaces use it"
+      ]
+    },
+    "six_nights": {
+      "dod": "2",
+      "page": "B.pricing",
+      "nights": [
+        {"night": "2027-03-01", "page": "B.pricing", "via": "research", "outcome": "read", "decision": "research", "modelCalls": [], "observation": true, "version": "v1", "change": null, "positive": {"claim": "B.pro_price", "value": "$49 per month", "quote": "Pro $49 per month, billed yearly."}},
+        {"night": "2027-03-02", "page": "B.pricing", "via": "watch", "outcome": "read", "decision": "confirm", "modelCalls": [], "observation": true, "version": "v1", "change": null, "positive": {"claim": "B.pro_price", "value": "$49 per month", "quote": "Pro $49 per month, billed yearly."}},
+        {"night": "2027-03-03", "page": "B.pricing", "via": "watch", "outcome": "unreachable", "decision": "attempt_only", "modelCalls": [], "observation": false, "version": "v1", "change": null},
+        {"night": "2027-03-04", "page": "B.pricing", "via": "watch", "outcome": "read", "decision": "recheck", "modelCalls": ["recheck:B.pricing"], "observation": true, "version": "v2", "change": "price_changed", "positive": {"claim": "B.pro_price", "value": "$59 per month", "quote": "Pro $59 per month, billed yearly."}},
+        {"night": "2027-03-05", "page": "B.pricing", "via": "watch", "outcome": "read", "decision": "confirm", "modelCalls": [], "observation": true, "version": "v2", "change": null, "positive": {"claim": "B.pro_price", "value": "$59 per month", "quote": "Pro $59 per month, billed yearly."}},
+        {"night": "2027-03-06", "page": "B.pricing", "via": "watch", "outcome": "timeout", "decision": "attempt_only", "modelCalls": [], "observation": false, "version": "v2", "change": null}
+      ],
+      "totals": {"attempts": 6, "observations": 4, "versions": 2, "changes": 1},
+      "versionDates": {
+        "v1": {"first": "2027-03-01", "last": "2027-03-02", "supersededOn": "2027-03-04"},
+        "v2": {"first": "2027-03-04", "last": "2027-03-05", "changeDetectedOn": "2027-03-04"}
+      },
+      "negatives": [
+        "03-03 and 03-06 are failures: attempts only, no observation, no version change",
+        "03-02 and 03-05 have the same text: confirmation without a model call"
+      ]
+    },
+    "outage_three": {
+      "dod": "2",
+      "page": "C.pricing",
+      "nights": [
+        {"night": "2027-03-01", "page": "C.pricing", "via": "research", "outcome": "read", "decision": "research", "modelCalls": [], "observation": true, "version": "v1", "change": null, "positive": {"claim": "C.starter_price", "value": "$12 per month", "quote": "Starter $12 per month."}},
+        {"night": "2027-03-02", "page": "C.pricing", "via": "watch", "outcome": "read", "decision": "confirm", "modelCalls": [], "observation": true, "version": "v1", "change": null, "positive": {"claim": "C.starter_price", "value": "$12 per month", "quote": "Starter $12 per month."}},
+        {"night": "2027-03-03", "page": "C.pricing", "via": "watch", "outcome": "unreachable", "decision": "attempt_only", "modelCalls": [], "observation": false, "version": "v1", "change": null},
+        {"night": "2027-03-04", "page": "C.pricing", "via": "watch", "outcome": "blocked", "decision": "attempt_only", "modelCalls": [], "observation": false, "version": "v1", "change": null},
+        {"night": "2027-03-05", "page": "C.pricing", "via": "watch", "outcome": "unreachable", "decision": "attempt_only", "modelCalls": [], "observation": false, "version": "v1", "change": null},
+        {"night": "2027-03-05", "page": "C.pricing", "via": "reserve", "outcome": "read", "decision": "reserve_recheck", "modelCalls": ["recheck:C.pricing"], "observation": true, "version": "v1", "change": null, "positive": {"claim": "C.starter_price", "value": "$12 per month", "quote": "Starter $12 per month."}},
+        {"night": "2027-03-06", "page": "C.pricing", "via": "watch", "outcome": "read", "decision": "confirm", "modelCalls": [], "observation": true, "version": "v1", "change": null, "positive": {"claim": "C.starter_price", "value": "$12 per month", "quote": "Starter $12 per month."}}
+      ],
+      "totals": {"attempts": 7, "observations": 4, "versions": 1, "changes": 0},
+      "negatives": [
+        "Three failures in a row create no change and no new text",
+        "The weekly reserve reading runs once for the three failures; the next night reads the page again without a model call"
+      ]
+    },
+    "js_stub": {
+      "dod": "2",
+      "page": "V.home",
+      "nights": [
+        {"night": "2027-03-01", "page": "V.home", "via": "research", "outcome": "read", "decision": "research", "modelCalls": [], "observation": true, "version": "v1", "change": null, "positive": {"claim": "V.positioning", "value": "pipeline tool for sales teams", "quote": "Pipeline tool for sales teams."}},
+        {"night": "2027-03-02", "page": "V.home", "via": "watch", "outcome": "empty", "decision": "attempt_only", "modelCalls": [], "observation": false, "version": "v1", "change": null},
+        {"night": "2027-03-03", "page": "V.home", "via": "watch", "outcome": "unreachable", "decision": "attempt_only", "modelCalls": [], "observation": false, "version": "v1", "change": null},
+        {"night": "2027-03-04", "page": "V.home", "via": "watch", "outcome": "read", "decision": "confirm", "modelCalls": [], "observation": true, "version": "v1", "change": null, "positive": {"claim": "V.positioning", "value": "pipeline tool for sales teams", "quote": "Pipeline tool for sales teams."}}
+      ],
+      "totals": {"attempts": 4, "observations": 2, "versions": 1, "changes": 0},
+      "negatives": [
+        "A page with no text (JavaScript stub) is an attempt with outcome empty; the facts stay untouched"
+      ]
+    },
+    "new_layout": {
+      "dod": "2",
+      "page": "A.features",
+      "nights": [
+        {"night": "2027-03-01", "page": "A.features", "via": "research", "outcome": "read", "decision": "research", "modelCalls": [], "observation": true, "version": "v1", "change": null, "positive": {"claim": "A.sla", "value": "99.9%", "quote": "SLA 99.9% uptime."}},
+        {"night": "2027-03-02", "page": "A.features", "via": "watch", "outcome": "read", "decision": "triage_confirm", "modelCalls": ["triage:A.features"], "observation": true, "version": "v1", "change": null, "positive": {"claim": "A.sla", "value": "99.9%", "quote": "SLA 99.9% uptime."}}
+      ],
+      "negatives": [
+        "New navigation text, same facts: triage says noise, no new version, no new text",
+        "A layout change alone never creates a change"
+      ]
+    },
+    "pair_effects": {
+      "dod": "3",
+      "nights": [
+        {"night": "2027-03-08", "page": "A.features", "via": "watch", "outcome": "read", "decision": "recheck", "modelCalls": ["recheck:A.features"], "observation": true, "change": "changed_condition:A.sla", "positive": {"claim": "A.sla", "value": "99.95%", "quote": "SLA 99.95% uptime."}},
+        {"night": "2027-03-09", "page": "B.pricing", "via": "watch", "outcome": "read", "decision": "triage_recheck", "modelCalls": ["triage:B.pricing", "recheck:B.pricing"], "observation": true, "change": "new_condition:B.enterprise", "positive": {"claim": "B.enterprise", "value": "contact sales", "quote": "Enterprise: contact sales."}},
+        {"night": "2027-03-10", "page": "C.pricing", "via": "watch", "outcome": "read", "decision": "triage_recheck", "modelCalls": ["triage:C.pricing", "recheck:C.pricing"], "observation": true, "change": "new_condition:C.sso", "positive": {"claim": "C.sso", "value": "included in Business plan", "quote": "SSO is included in the Business plan."}},
+        {"night": "2027-03-11", "page": "B.integrations", "via": "watch", "outcome": "read", "decision": "recheck", "modelCalls": ["recheck:B.integrations"], "observation": true, "change": "changed_condition:B.seats", "positive": {"claim": "B.seats", "value": "unlimited", "quote": "Unlimited seats on all plans."}}
+      ],
+      "effects": {
+        "A.sla_changed_on_2027-03-08": {"rebuild": {"W_A": ["own_reference", "A_vs_B.sla", "A_vs_C.sla"], "W_B": ["B_vs_A.sla"]}},
+        "B.enterprise_added_on_2027-03-09": {"rebuild": {"W_A": ["A_vs_B"], "W_B": ["B_own"]}, "untouched": {"W_A": ["A_vs_C"]}},
+        "C.sso_closed_gap_on_2027-03-10": {"newCard": "A_vs_C.sso"},
+        "B.seats_unlimited_on_2027-03-11": {"argumentRemoved": "A_vs_B.unlimited_seats"}
+      },
+      "negatives": [
+        "The B enterprise tariff on 03-09 does not rebuild A_vs_C",
+        "The argument disappears only after the difference disappears (03-11), not before"
+      ]
+    },
+    "future_price": {
+      "dod": "4",
+      "page": "B.pricing",
+      "nights": [
+        {"night": "2027-03-10", "page": "B.pricing", "via": "watch", "outcome": "read", "decision": "triage_recheck", "modelCalls": ["triage:B.pricing", "recheck:B.pricing"], "observation": true, "change": "scheduled:B.pro_price", "positive": {"claim": "B.pro_price", "value": "$79 per month", "quote": "From 2027-04-01 Pro costs $79 per month."}}
+      ],
+      "announcedOn": "2027-03-10",
+      "effectiveFrom": "2027-04-01",
+      "before": {"on": "2027-03-31", "effectiveValue": "$59 per month", "version": "v2"},
+      "onDay": {"on": "2027-04-01", "effectiveValue": "$79 per month", "version": "v3", "calendarChange": "became_effective", "previousVersion": "superseded"},
+      "negatives": [
+        "Before the effective date the old price stays in force",
+        "The calendar runs at 00:00 UTC on the effective date and does not depend on the page"
+      ]
+    },
+    "expiry_outage": {
+      "dod": "4",
+      "page": "A.pricing",
+      "nights": [
+        {"night": "2027-03-15", "page": "A.pricing", "via": "watch", "outcome": "read", "decision": "confirm", "modelCalls": [], "observation": true, "change": null, "positive": {"claim": "A.launch_price", "value": "$29 per month", "quote": "Launch price $29 per month until 2027-03-15."}},
+        {"night": "2027-03-16", "page": "A.pricing", "via": "watch", "outcome": "unreachable", "decision": "attempt_only", "modelCalls": [], "observation": false, "change": null},
+        {"night": "2027-03-17", "page": "A.pricing", "via": "watch", "outcome": "unreachable", "decision": "attempt_only", "modelCalls": [], "observation": false, "change": null}
+      ],
+      "effectiveTo": "2027-03-15",
+      "calendar": {"at": "2027-03-16T00:00:00Z", "change": "expired", "claim": "A.launch_price"},
+      "effectiveValueOn2027-03-16": null,
+      "negatives": [
+        "The site outage on 03-16 and 03-17 does not stop or delay the expiry",
+        "The expiry is not recorded as a page change"
+      ]
+    },
+    "conflict": {
+      "dod": "4",
+      "product": "C",
+      "claim": "C.starter_price",
+      "openedOn": "2027-03-12",
+      "nights": [
+        {"night": "2027-03-12", "page": "C.reviews", "via": "watch", "outcome": "read", "decision": "recheck", "modelCalls": ["recheck:C.reviews"], "observation": true, "change": "disputed", "positive": {"claim": "C.starter_price", "value": "$15 per month", "quote": "Starter plan: $15 per month."}}
+      ],
+      "sources": [
+        {"page": "C.pricing", "value": "$12 per month"},
+        {"page": "C.reviews", "value": "$15 per month"}
+      ],
+      "versionState": "disputed",
+      "profileValue": null,
+      "negatives": [
+        "Neither disputed value is written into the profile while the conflict is open"
+      ]
+    },
+    "duplicate_and_late": {
+      "dod": "4",
+      "product": "A",
+      "claim": "A.sla",
+      "lastConfirmedV1": "2027-03-07",
+      "deliveries": [
+        {"batchId": "A-sla-2027-03-08", "deliveredOn": "2027-03-08", "observedOn": "2027-03-08", "value": "99.95%", "changesCreated": 1},
+        {"batchId": "A-sla-2027-03-08", "deliveredOn": "2027-03-08", "observedOn": "2027-03-08", "value": "99.95%", "changesCreated": 0, "note": "same batch delivered again"},
+        {"batchId": "A-news-2027-03-02", "deliveredOn": "2027-03-09", "observedOn": "2027-03-02", "value": "99.9%", "changesCreated": 0, "note": "late delivery, older than the last confirmation of v1"}
+      ],
+      "currentAfterDeliveries": {"value": "99.95%", "version": "v2"},
+      "historyKeeps": {"value": "99.9%", "observedOn": "2027-03-02"},
+      "negatives": [
+        "The repeated batch creates no second change",
+        "The late older observation is kept in history and does not roll back the current value"
+      ]
+    },
+    "release_failure": {
+      "dod": "6",
+      "change": "B.pro_price",
+      "timeline": [
+        {"at": "2027-03-04T02:14:00Z", "event": "change_detected", "change": "B.pro_price"},
+        {"at": "2027-03-04T02:14:00Z", "event": "rebuild_failed", "workspace": "W_A", "attempt": 1},
+        {"at": "2027-03-04T02:20:00Z", "event": "release", "workspace": "W_B", "reason": "fact_change", "withdrawn": [], "kept": ["B_own.pro_price"]},
+        {"at": "2027-03-04T02:44:00Z", "event": "release", "workspace": "W_A", "reason": "withdrawal", "withdrawn": ["A_vs_B.price"], "kept": ["own_reference", "A_vs_B.unlimited_seats"]},
+        {"at": "2027-03-04T03:14:00Z", "event": "release", "workspace": "W_A", "reason": "retry", "rebuilt": ["A_vs_B.price"], "kept": ["own_reference", "A_vs_B.unlimited_seats"]}
+      ],
+      "withdrawalAfterMinutes": 30,
+      "retryAfterWithdrawalMinutes": 30,
+      "timeToFixMinutes": 60,
+      "negatives": [
+        "W_B has no withdrawal: an emergency withdrawal in W_A does not touch W_B",
+        "Before the retry the stale argument is unavailable, but the other cards stay published"
+      ]
+    }
+  }
+}

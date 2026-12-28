@@ -1,0 +1,59 @@
+{
+  "_note": "Scripted nights, UTC. schedule: per page, contiguous segments; outcome is read (default), empty (JS stub, variant shown), unreachable (503), blocked (403) or timeout. modelReplies: scripted model answers keyed by night:call, where call is purpose:page. Replies are simplified; exact schemas come from tasks 3 and 9. A reply with web: true and variant is what the web reader saw.",
+  "schedule": {
+    "A.pricing": [
+      {"from": "2027-03-01", "to": "2027-03-15", "variant": "launch"},
+      {"from": "2027-03-16", "to": "2027-03-17", "outcome": "unreachable"}
+    ],
+    "A.features": [
+      {"from": "2027-03-01", "to": "2027-03-01", "variant": "f1"},
+      {"from": "2027-03-02", "to": "2027-03-07", "variant": "f2"},
+      {"from": "2027-03-08", "to": "2027-04-02", "variant": "f3"}
+    ],
+    "B.pricing": [
+      {"from": "2027-03-01", "to": "2027-03-02", "variant": "p49"},
+      {"from": "2027-03-03", "to": "2027-03-03", "outcome": "unreachable"},
+      {"from": "2027-03-04", "to": "2027-03-05", "variant": "p59"},
+      {"from": "2027-03-06", "to": "2027-03-06", "outcome": "timeout"},
+      {"from": "2027-03-07", "to": "2027-03-08", "variant": "p59"},
+      {"from": "2027-03-09", "to": "2027-03-09", "variant": "p59_enterprise"},
+      {"from": "2027-03-10", "to": "2027-04-02", "variant": "p79_announce"}
+    ],
+    "B.integrations": [
+      {"from": "2027-03-01", "to": "2027-03-10", "variant": "per_user"},
+      {"from": "2027-03-11", "to": "2027-04-02", "variant": "unlimited"}
+    ],
+    "C.pricing": [
+      {"from": "2027-03-01", "to": "2027-03-02", "variant": "p12"},
+      {"from": "2027-03-03", "to": "2027-03-03", "outcome": "unreachable"},
+      {"from": "2027-03-04", "to": "2027-03-04", "outcome": "blocked"},
+      {"from": "2027-03-05", "to": "2027-03-05", "outcome": "unreachable"},
+      {"from": "2027-03-06", "to": "2027-03-09", "variant": "p12"},
+      {"from": "2027-03-10", "to": "2027-04-02", "variant": "p12_sso"}
+    ],
+    "C.reviews": [
+      {"from": "2027-03-01", "to": "2027-03-11", "variant": "starter12"},
+      {"from": "2027-03-12", "to": "2027-04-02", "variant": "starter15"}
+    ],
+    "V.home": [
+      {"from": "2027-03-01", "to": "2027-03-01", "variant": "home"},
+      {"from": "2027-03-02", "to": "2027-03-02", "outcome": "empty", "variant": "spa"},
+      {"from": "2027-03-03", "to": "2027-03-03", "outcome": "unreachable"},
+      {"from": "2027-03-04", "to": "2027-04-02", "variant": "home"}
+    ]
+  },
+  "modelReplies": {
+    "2027-03-02:triage:A.features": {"relevant": false, "reason": "noise"},
+    "2027-03-04:recheck:B.pricing": {"findings": [{"claim": "B.pro_price", "value": "$59 per month", "quote": "Pro $59 per month, billed yearly.", "page": "B.pricing"}]},
+    "2027-03-05:recheck:C.pricing": {"web": true, "variant": "p12", "findings": [{"claim": "C.starter_price", "value": "$12 per month", "quote": "Starter $12 per month.", "page": "C.pricing"}]},
+    "2027-03-08:recheck:A.features": {"findings": [{"claim": "A.sla", "value": "99.95%", "quote": "SLA 99.95% uptime.", "page": "A.features"}]},
+    "2027-03-09:triage:B.pricing": {"relevant": true, "reason": "new_condition"},
+    "2027-03-09:recheck:B.pricing": {"findings": [{"claim": "B.enterprise", "value": "contact sales", "quote": "Enterprise: contact sales.", "page": "B.pricing"}]},
+    "2027-03-10:triage:B.pricing": {"relevant": true, "reason": "new_condition"},
+    "2027-03-10:recheck:B.pricing": {"findings": [{"claim": "B.pro_price", "value": "$79 per month", "effectiveFrom": "2027-04-01", "quote": "From 2027-04-01 Pro costs $79 per month.", "page": "B.pricing"}]},
+    "2027-03-10:triage:C.pricing": {"relevant": true, "reason": "new_condition"},
+    "2027-03-10:recheck:C.pricing": {"findings": [{"claim": "C.sso", "value": "included in Business plan", "quote": "SSO is included in the Business plan.", "page": "C.pricing"}]},
+    "2027-03-11:recheck:B.integrations": {"findings": [{"claim": "B.seats", "value": "unlimited", "quote": "Unlimited seats on all plans.", "page": "B.integrations"}]},
+    "2027-03-12:recheck:C.reviews": {"findings": [{"claim": "C.starter_price", "value": "$15 per month", "quote": "Starter plan: $15 per month.", "page": "C.reviews"}]}
+  }
+}
