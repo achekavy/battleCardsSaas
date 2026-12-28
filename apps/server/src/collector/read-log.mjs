@@ -98,7 +98,7 @@ if (!isMainThread && workerData?.task === pdfWorkerTask) {
   parentPort.postMessage(result);
 }
 
-async function readPdf(base64, signal) {
+export async function readPdf(base64, signal) {
   if (base64.length > Math.ceil(maxPdfBytes / 3) * 4) return { error: "document_size_limit" };
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(base64) || base64.length % 4 !== 0) {
     return { error: "unreadable_pdf" };

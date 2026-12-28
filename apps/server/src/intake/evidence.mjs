@@ -16,7 +16,7 @@ function sha256(text) {
   return createHash("sha256").update(text).digest("hex");
 }
 
-function normalizeWhitespace(text) {
+export function normalizeWhitespace(text) {
   return text.replace(/\s+/gu, " ").trim();
 }
 
@@ -53,7 +53,7 @@ function readingFor(attempt, pages) {
 }
 
 // A quote must not cut a number: "49 per month" is not on a page that says "$149 per month".
-function quoteOnPage(quote, text) {
+export function quoteOnPage(quote, text) {
   for (let at = text.indexOf(quote); at !== -1; at = text.indexOf(quote, at + 1)) {
     const before = text.slice(Math.max(0, at - 2), at);
     const after = text.slice(at + quote.length, at + quote.length + 2);
