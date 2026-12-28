@@ -7,6 +7,8 @@ const CURRENCY_SYMBOL = { "$": "USD", "€": "EUR", "£": "GBP" };
 const CURRENCY_WORD = { usd: "USD", dollar: "USD", dollars: "USD", eur: "EUR", euro: "EUR", euros: "EUR", gbp: "GBP", pound: "GBP", pounds: "GBP" };
 const AUTOMATIC = /\bautomatic(?:ally)?\b|\bwithout (?:a )?(?:rep )?click/i;
 const MANUAL = /\bmanual(?:ly)?\b|\bon click\b|\bone click\b|\bwith one click\b|\bby hand\b/i;
+// "Reps skip a manual step" promises the automatic way, not the manual one.
+const NOT_MANUAL = /\b(?:skip(?:s|ping)?|avoid(?:s|ing)?|without|no|not|never|instead of|rather than)\s+(?:(?:a|an|any|the|this|that)\s+)?manual(?:ly)?\b/gi;
 const API = /\bAPI\b/;
 const SWITCH = /\bswitch(?:ed|es|ing)?\b|\bmoved (?:from|to)\b|\bmigrated\b|\breplac(?:e|ed|es|ing)\b|\bleft\b[^.;]*\bfor\b/i;
 const CHOICE = /\bchose\b|\bselected\b|\bpicked\b|\bwent with\b/i;
@@ -146,19 +148,24 @@ function clauseProblems(clause, bases, pair, problems) {
   const subjects = facts.map(({ subject }) => subject ?? {});
   const modes = new Set(subjects.map(({ mode }) => mode).filter(Boolean));
   const stated = (pattern) => facts.some((fact) => !fact.subject?.mode && factSays(fact, pattern));
-  if (AUTOMATIC.test(clause) && !modes.has("automatic") && !stated(AUTOMATIC)) problems.push("mode_unsupported");
-  if (MANUAL.test(clause) && !modes.has("manual") && !stated(MANUAL)) problems.push("mode_unsupported");
+  const affirmed = clause.replace(NOT_MANUAL, " ");
+  if ((AUTOMATIC.test(clause) || affirmed !== clause) && !modes.has("automatic") && !stated(AUTOMATIC)) problems.push("mode_unsupported");
+  if (MANUAL.test(affirmed) && !modes.has("manual") && !stated(MANUAL)) problems.push("mode_unsupported");
   const saysApi = facts.some((fact) => !fact.subject?.method && factSays(fact, API));
   if (API.test(clause) && !saysApi && !subjects.some(({ method, module }) => method === "api" || module === "developer-api")) problems.push("method_unsupported");
 
   // The object and the action of an integration: companies are not contacts, sending is not syncing.
   const objects = new Set(subjects.map(({ object }) => object).filter(Boolean));
   if (objects.size > 0) {
-    // One accepted wording may list several objects: "create companies, deals or tasks".
-    for (const { vendorWording } of facts) {
-      for (const word of vendorWording?.toLowerCase().match(/\b[a-z]+\b/g) ?? []) if (Object.hasOwn(OBJECTS, word)) objects.add(OBJECTS[word]);
+    // One accepted wording or quote may list several objects: "create companies, deals or tasks".
+    for (const { subject, vendorWording, value, evidence } of facts) {
+      const quotes = (evidence ?? []).map(({ quote }) => quote);
+      for (const word of [vendorWording, ...quotes].join(" ").toLowerCase().match(/\b[a-z]+\b/g) ?? []) if (Object.hasOwn(OBJECTS, word)) objects.add(OBJECTS[word]);
+      // A neighbouring fact about emails and phone numbers is about contacts.
+      if (!subject?.object && (subject?.capability === "contact-reveal" || /\b(?:email|phone)\b/i.test(value?.text ?? ""))) objects.add("contact");
     }
-    for (const word of clause.toLowerCase().match(/\b[a-z]+\b/g) ?? []) {
+    // "The lead" is the buyer in the conversation, not a record in the CRM.
+    for (const word of clause.toLowerCase().replace(/\bthe lead\b(?:'s|’s)?/g, " ").match(/\b[a-z]+\b/g) ?? []) {
       if (Object.hasOwn(OBJECTS, word) && !objects.has(OBJECTS[word])) problems.push("object_unsupported");
     }
   }

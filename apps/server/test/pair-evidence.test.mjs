@@ -206,6 +206,19 @@ test("words the accepted fact itself uses are not a contradiction", () => {
   assert.deepEqual(problems("The export is automatic.", { ...exported, value: { type: "text", text: "Export is not automatic" } }), ["mode_unsupported"]);
   assert.deepEqual(problems("The export is manual.", { ...exported, subject: { ...exported.subject, mode: "automatic" } }), ["mode_unsupported"], "an explicit mode wins over wording");
 
+  // Skipping a manual step is a promise of the automatic way, and needs that basis.
+  const reveal = { ...exported, subject: { ...exported.subject, mode: "automatic" } };
+  assert.deepEqual(problems("Your reps skip a manual step.", reveal), []);
+  assert.deepEqual(problems("Your reps skip a manual step.", { ...reveal, subject: { ...exported.subject, mode: "manual" } }), ["mode_unsupported"]);
+  // The buyer is not a CRM record; the quote may list more objects than the subject.
+  const create = {
+    predicate: "integration.action", subject: { system: "hubspot", object: "company", action: "create-in", mode: "automatic" },
+    value: { type: "availability", state: "yes" }, evidence: [{ evidenceId: "e", quote: "Automatically create companies, deals or tasks in HubSpot." }],
+  };
+  assert.deepEqual(problems("The lead needs deals or tasks created automatically.", create), []);
+  assert.deepEqual(problems("Leads are created automatically.", create), ["object_unsupported"]);
+  assert.deepEqual(problems("Contacts are created automatically.", create), ["object_unsupported"]);
+
   const script = { predicate: "feature.requirement", subject: { capability: "personalization" }, value: { type: "text", text: "JavaScript on the website" }, vendorWording: "a client-side JavaScript API" };
   assert.deepEqual(problems("Personalization uses a client-side JavaScript API.", script), []);
   assert.deepEqual(problems("Personalization uses an API.", { ...script, vendorWording: "a website script" }), ["method_unsupported"]);

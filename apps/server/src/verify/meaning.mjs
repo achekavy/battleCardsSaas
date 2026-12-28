@@ -8,8 +8,32 @@ import { addressKey } from "./evidence.mjs";
 
 const RANK = { foreign: 4, disputed: 3, stale: 2, unsupported: 1, supported: 0 };
 
+// One answer covers this many addresses at most. A full pair has over 200 of them
+// and does not fit the output limit of one call: an answer cut short is lost whole.
+export const PART_ADDRESSES = 80;
+
+// Consecutive parts of the text in reading order. A card is never split: its
+// fields are judged together. Rows of the document stand on their own.
+export function verificationParts(texts, limit = PART_ADDRESSES) {
+  const units = [];
+  for (const entry of texts) {
+    const [materialKey] = entry[0].split("|");
+    const whole = materialKey !== "brief" && !materialKey.startsWith("doc:");
+    if (whole && units.at(-1)?.card === materialKey) units.at(-1).entries.push(entry);
+    else units.push({ card: whole ? materialKey : null, entries: [entry] });
+  }
+  const parts = [];
+  for (const { entries } of units) {
+    if (!parts.length || parts.at(-1).length + entries.length > limit) parts.push([]);
+    parts.at(-1).push(...entries);
+  }
+  return parts.map((entries) => new Map(entries));
+}
+
 // texts: Map addressKey(materialKey, base) → field text, in reading order.
 // bases: { versions: Map, events: Map } as for the code check; links: draft.theses.
+// A part of the text brings only its own supports; the other cards of the pair come as
+// plain text, so that a repeated argument is still seen.
 export function verifyInput({ draft, texts, bases, lead }) {
   const supports = new Map();
   const byBasis = new Map();
@@ -67,6 +91,8 @@ export function verifyInput({ draft, texts, bases, lead }) {
     return { materialKey, locator, text, links };
   });
 
+  const present = new Set(addresses.map(({ materialKey }) => materialKey));
+  const others = (draft.cards ?? []).filter(({ id }) => !present.has(id));
   const input = {
     stage: "verify",
     seller: { name: bases.names.seller },
@@ -75,6 +101,7 @@ export function verifyInput({ draft, texts, bases, lead }) {
     text: addresses,
     supports: supportInput,
     calculations: draft.calculations.map(({ key, formula, inputs, result }) => ({ key, formula, inputs: inputs.map(({ name, value }) => ({ name, value })), result })),
+    ...(others.length && [...present].some((key) => !key.startsWith("doc:")) ? { otherCards: others.map(({ id, title, say, points }) => ({ id, title, say, points })) } : {}),
   };
   const allowed = {
     supportKeys: [...supports.keys()],
@@ -103,15 +130,28 @@ function extraSupport(fragment, hit, supports) {
   return fragment.supportKeys.some((key) => !linked.some((address) => supports.get(key)?.addresses.has(address)));
 }
 
-// reviews: the verifier's answer, already schema-checked. codeTheses: verdicts of task 15.
-export function mergeVerdicts({ draft, texts, reviews, codeTheses, supports }) {
-  const blocks = [];
-  const formatErrors = [];
-  const verdicts = new Map(codeTheses.map((entry) => [addressKey(entry.materialKey, entry.locator), { ...entry }]));
+const plain = ({ materialKey, locator, verdict, note }) => ({ materialKey, locator, verdict, ...(note ? { note } : {}) });
+
+function worseVerdicts(theses) {
+  const verdicts = new Map(theses.map((entry) => [addressKey(entry.materialKey, entry.locator), { ...entry }]));
   const setWorse = (key, entry) => {
     const current = verdicts.get(key);
     if (!current || RANK[entry.verdict] > RANK[current.verdict]) verdicts.set(key, { ...current, ...entry });
   };
+  return { verdicts, setWorse };
+}
+
+export function keepWorse(theses, others) {
+  const { verdicts, setWorse } = worseVerdicts(theses);
+  for (const entry of others) setWorse(addressKey(entry.materialKey, entry.locator), entry);
+  return [...verdicts.values()].map(plain);
+}
+
+// reviews: the verifier's answer, already schema-checked. codeTheses: verdicts of task 15.
+export function mergeVerdicts({ draft, texts, reviews, codeTheses, supports }) {
+  const blocks = [];
+  const formatErrors = [];
+  const { verdicts, setWorse } = worseVerdicts(codeTheses);
 
   const reviewed = new Map(reviews.map((review) => [addressKey(review.materialKey, review.locator), review]));
   for (const [address, text] of texts) {
@@ -149,6 +189,5 @@ export function mergeVerdicts({ draft, texts, reviews, codeTheses, supports }) {
     if (!review.usable && review.fragments.every(({ verdict }) => verdict === "supported")) formatErrors.push(`${materialKey} ${locator}: editorial`);
   }
 
-  const theses = [...verdicts.values()].map(({ materialKey, locator, verdict, note }) => ({ materialKey, locator, verdict, ...(note ? { note } : {}) }));
-  return { theses, formatErrors, blocks };
+  return { theses: [...verdicts.values()].map(plain), formatErrors, blocks };
 }

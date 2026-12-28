@@ -63,5 +63,5 @@ export function assembleCards(value, plan, prepared, sourcesOf, written) {
   const blocking = value.gaps.some(({ code }) => code === "missing_data" || code === "conflict");
   const complete = prepared.request.scope.topics.every((topic) => covered.has(topic)) && !blocking;
   const rowKeys = new Set(value.cards.filter(({ situationKey }) => situations.has(situationKey)).flatMap(({ rowKeys: keys }) => keys));
-  return { cards, links, evidence, complete, rowKeys, situations: cards.map(({ id, topic }) => ({ id, topic, key: [...situations.values()].find((entry) => entry.id === id).key })) };
+  return { cards, links, evidence, complete, rowKeys, situations: cards.map(({ id, topic }, index) => ({ id, topic, key: value.cards[index].situationKey, rowKeys: value.cards[index].rowKeys })) };
 }

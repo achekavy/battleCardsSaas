@@ -15,11 +15,11 @@ import { beginPairAttempt, finishPairAttempt } from "../ops/pair-attempts.mjs";
 import { verifyDraft } from "../verify/verify.mjs";
 import { checkCardFormat } from "../verify/format.mjs";
 import { buildBrief } from "./brief.mjs";
-import { buildPair, preparePair } from "./comparison.mjs";
+import { buildPair, documentWithout, preparePair, repairPair } from "./comparison.mjs";
 import { factsOf } from "./conditions.mjs";
 import { submitPairGaps } from "./gaps.mjs";
 import { prepareComparison } from "./request.mjs";
-import { buildVerified, isPairContentError } from "./repair.mjs";
+import { buildVerified, failedPlaces, isPairContentError, refusedPlaces, UNPROVEN_REASON } from "./repair.mjs";
 import { PairCallError } from "./messages.mjs";
 import { pairState } from "./readiness.mjs";
 
@@ -69,7 +69,8 @@ function reviewedTexts(artifact) {
   if (draft.brief) {
     gaps.forEach(({ section, explanation }, index) => texts.set(addressKey(rowKey, `s${section}.row:gap:${index}`), explanation));
   } else {
-    draft.topicGaps.forEach(({ reason }, index) => texts.set(addressKey(rowKey, `s7.row:gap:${index}`), reason));
+    // The fixed words the code writes after a refusal claim nothing and need no paid check.
+    draft.topicGaps.forEach(({ reason }, index) => reason !== UNPROVEN_REASON && texts.set(addressKey(rowKey, `s7.row:gap:${index}`), reason));
     if (draft.notReadyReason) texts.set(addressKey(rowKey, "s7.row:readiness"), draft.notReadyReason);
     const assumption = draft.theses.find(({ locator }) => locator === "s1.row:assumption");
     if (assumption) texts.set(addressKey(rowKey, assumption.locator), assumption.assumption);
@@ -86,13 +87,16 @@ function reviewedTexts(artifact) {
 
 // Store the output before the paid verification, then store its verdict before
 // publishing. A resumed stage only calls the model for the missing half.
-async function checkedStage({ deps, workspaceId, operationKey, rootKey, build, basesFor, call, beforeCall, lead, now, lane = "", rememberFailures = false }) {
+// without(artifact, draft, droppedRows) assembles the document again without refused rows.
+async function checkedStage({ deps, workspaceId, operationKey, rootKey, build, without, basesFor, call, beforeCall, lead, now, lane = "", rememberFailures = false }) {
   const { ws, ops } = deps;
   let sequence = 0;
   let current;
   const load = (key) => withWorkspace(ws, workspaceId, (client) => loadMaterialStage(client, workspaceId, key));
   async function guarded(stageKey, phase, complete, work) {
-    const id = await beginPairAttempt(deps, workspaceId, operationKey, stageKey, phase, now(), lane);
+    const begin = () => beginPairAttempt(deps, workspaceId, operationKey, stageKey, phase, now(), lane);
+    let id = await begin();
+    let sent = false;
     let clear = true;
     let received = false;
     let recordedFailure = false;
@@ -108,9 +112,19 @@ async function checkedStage({ deps, workspaceId, operationKey, rootKey, build, b
       }
     }
     const invoke = async (args) => {
+      // Another part of a long check: the part before it has its receipt, so a stop
+      // here leaves nothing unresolved, that part is only asked again.
+      clear = true;
       if (lane) await withComparisonWorkspace(ws, workspaceId, () => {}, { repeatableRead: false });
       await beforeCall?.({ stageKey, phase });
+      if (sent) {
+        // Every part is a call of its own, with its own mark and receipt.
+        await finishPairAttempt(ops, workspaceId, id);
+        id = await begin();
+      }
+      sent = true;
       clear = false;
+      received = false;
       try {
         const value = await call({ ...args, createCallId: () => id });
         received = true;
@@ -147,24 +161,28 @@ async function checkedStage({ deps, workspaceId, operationKey, rootKey, build, b
     }
   }
   const run = await buildVerified({
-    async build({ errors }) {
+    async build({ errors, previous, verification, problems }) {
       const stageKey = `${rootKey}:${++sequence}`;
       const cached = await load(stageKey);
       const { saved } = cached ? { saved: cached } : await guarded(stageKey, "build", Boolean, async (invoke) => {
+        const correction = errors && { ...errors, places: previous ? refusedPlaces(errors, reviewedTexts(previous), problems) : [] };
         const artifact = await build((args) => invoke({
-          ...args, input: errors ? { ...args.input, correction: errors } : args.input,
-        }), randomUUID());
+          ...args, input: errors ? { ...args.input, correction } : args.input,
+        }), randomUUID(), previous && { previous, places: failedPlaces(previous, verification, { slips: false }) });
         return { saved: await saveMaterialDraft(ws, workspaceId, stageKey, artifact) };
       });
       current = { stageKey, ...saved };
       return saved.artifact;
     },
-    async verify(artifact) {
+    async verify(artifact, first) {
       const stageKey = current.stageKey;
       const { saved, checked } = current.verification ? { saved: current } : await guarded(
         stageKey, "verify", (stage) => Boolean(stage?.verification), async (invoke) => {
           const result = await verifyDraft({
             draft: artifact.draft, texts: reviewedTexts(artifact), bases: basesFor(artifact), call: invoke, lead,
+            ...(first && { earlier: {
+              draft: first.candidate.draft, texts: reviewedTexts(first.candidate), bases: basesFor(first.candidate), result: first.result,
+            } }),
           });
           if (result.technical) return { checked: result };
           return { checked: result, saved: await saveMaterialVerification(ws, workspaceId, stageKey, result.result) };
@@ -176,11 +194,14 @@ async function checkedStage({ deps, workspaceId, operationKey, rootKey, build, b
         ...(current.verification.theses.some(({ verdict }) => verdict === "foreign") && { stopped: "foreign" }),
       };
     },
-    async recheck(remainder) {
+    async recheck(stripped, { droppedRows }) {
+      const kept = droppedRows.length || !isDeepStrictEqual(stripped.topicGaps, current.artifact.draft.topicGaps)
+        ? stripped.document && without?.(current.artifact, stripped, droppedRows) : null;
+      const remainder = kept ? { ...stripped, document: kept.document } : stripped;
       const keep = new Set(remainder.theses.map(({ materialKey, locator }) => addressKey(materialKey, locator)));
       const artifact = {
         ...current.artifact, draft: remainder,
-        rows: remainder.document ? current.artifact.rows : [],
+        rows: kept?.rows ?? (remainder.document ? current.artifact.rows : []),
         evidence: current.artifact.evidence.filter(({ materialKey, locator }) => keep.has(addressKey(materialKey, locator))),
       };
       const theses = verifyEvidence(remainder, { ...basesFor(artifact), texts: reviewedTexts(artifact) });
@@ -456,14 +477,18 @@ export async function runComparisons(deps, workspaceId, inputs, {
       rootKey: fingerprint([firstBrief ? "preview-first-pair" : operationKey, pairKey, inputKey, request.targets ?? null, partial ? rebuild.reconsider : null]),
       beforeCall, lane: preview ? `pair:${pairKey}` : "", rememberFailures,
       call: (args) => call({ ...args, productId: competitor.productId }),
-      async build(invoke, draftId) {
+      without: (artifact, draft, droppedRows) => documentWithout({ prepared, artifact, draft, droppedRows }),
+      async build(invoke, draftId, repair) {
         if (firstBrief && context.assumed && context.leadTask && !prepared.jobs.candidates.length) fail("assumption_unproven");
-        const result = await buildPair({
-          prepared, call: invoke, draftId, workspaceId, current: partial ? previous : undefined,
+        const args = {
+          prepared, call: invoke, draftId, workspaceId,
           sourcesOf: (links, chosen) => cardSources({ links, chosen, history: source.history, asOf: now().toISOString() }),
-        });
+        };
+        // A refusal that names its places is repaired there; otherwise the pair is written anew.
+        const result = repair?.places ? await repairPair({ ...args, ...repair })
+          : await buildPair({ ...args, current: partial ? previous : undefined });
         const assumption = result.draft.theses.find(({ locator }) => locator === "s1.row:assumption");
-        if (assumption) {
+        if (assumption && !result.evidence.some(({ locator }) => locator === assumption.locator)) {
           result.evidence.push({
             materialKey: assumption.materialKey, locator: assumption.locator,
             evidenceIds: sorted(source.history.filter(({ basis }) => assumption.claimVersionIds.includes(basis)).map(({ evidenceId }) => evidenceId)),

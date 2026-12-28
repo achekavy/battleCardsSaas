@@ -31,7 +31,9 @@ function caller(world, model) {
   const makeCall = (workspaceId, jobId) => pairCaller({
     client, settings, budget, workspaceId, jobId, now: datedNow, onUsage: ({ callId, record }) => saveUsage(world.deps.ops, callId, record),
   });
-  return { client, makeCall, stages: () => client.requests.map(({ stage }) => stage) };
+  // A long text is checked in several calls; consecutive parts of one check count as one stage.
+  const stages = () => client.requests.map(({ stage }) => stage).filter((stage, index, all) => stage !== "verify" || all[index - 1] !== "verify");
+  return { client, makeCall, stages };
 }
 
 function situations(world) {
@@ -58,10 +60,10 @@ test("three full control pairs go from public pages to validated files", async (
     { operationKey: "op-a", call: makeCall("W_A", "op-a"), now: datedNow });
   assert.deepEqual(stages(), ["brief", "verify", "pair", "verify", "pair", "verify"], "one brief for both pairs, no repairs");
   await runComparisons(deps, "W_B", [pairInput(productIds.alpha, LEAD)], { operationKey: "op-b", call: makeCall("W_B", "op-b"), now: datedNow });
-  assert.equal(client.requests.length, 10);
+  assert.deepEqual(stages(), ["brief", "verify", "pair", "verify", "pair", "verify", "brief", "verify", "pair", "verify"]);
   for (const { request } of client.requests) assert.ok(!("tools" in request));
   const { rows: usage } = await deps.ops.query("SELECT record FROM ops.usage");
-  assert.equal(usage.length, 10);
+  assert.equal(usage.length, client.requests.length, "every part has its own receipt");
   assert.ok(usage.every(({ record }) => record.searches === 0 && record.fetches === 0 && record.workspaceId && record.productId));
 
   const release = await readRelease(deps.ws, "W_A", { now: datedNow() });
@@ -127,7 +129,7 @@ test("three full control pairs go from public pages to validated files", async (
   await t.test("the same inputs cost nothing and keep the release", async () => {
     const again = await runComparisons(deps, "W_A", [pairInput(productIds.bravo, LEAD)], { operationKey: "op-again", call: makeCall("W_A", "op-again"), now: datedNow });
     assert.equal(again.changed, false);
-    assert.equal(client.requests.length, 10);
+    assert.deepEqual(stages(), ["brief", "verify", "pair", "verify", "pair", "verify", "brief", "verify", "pair", "verify"]);
   });
   void scenarios;
 });
@@ -260,5 +262,5 @@ test("live commands pay through the adapter, resume an interrupted build and rec
   const built = await runPairCommand(["build", workspaceId, productIds.bravo, "--live"], { ...live, makeCall: fresh.makeCall });
   assert.equal(built.release.n, 1);
   assert.deepEqual(fresh.stages(), ["verify"], "saved stages are not paid again");
-  assert.equal((await deps.ops.query("SELECT 1 FROM ops.usage WHERE job_id IS NOT NULL")).rowCount, 4);
+  assert.equal((await deps.ops.query("SELECT 1 FROM ops.usage WHERE job_id IS NOT NULL")).rowCount, 3 + fresh.client.requests.length);
 });

@@ -5,10 +5,11 @@ import { pairEvents } from "./events.mjs";
 import { comparePairCost, parseVolume, planSideCost } from "./pricing.mjs";
 import { assignSituationIds, situationKey, SituationError } from "./situations.mjs";
 import { assembleCards } from "./cards.mjs";
-import { assembleDocument, documentInput, mentionsAny, writtenRows } from "./document.mjs";
+import { assembleDocument, documentInput, mentionsAny, rowFits, writtenRows } from "./document.mjs";
 import { validateModelResponse } from "./model-schemas.mjs";
 import { lookupTerm } from "../catalog/catalog.mjs";
 import { overlayFragments } from "../materials/versions.mjs";
+import { UNPROVEN_REASON } from "./repair.mjs";
 
 // One pair: the request, the exact verified brief version and the competitor
 // snapshot → one MaterialDraft with document and cards from a single build
@@ -154,12 +155,8 @@ export function preparePair({
   };
 }
 
-// The whole pair in one build call. call: ({ stage, input, allowed }) → model value.
-// sourcesOf: (links, evidence) → card sources, the same function the release uses.
-export async function buildPair({ prepared, call, sourcesOf, draftId, workspaceId, current }) {
-  if (prepared.needsBriefUpdate) throw new PairError("brief_update_required", { versionIds: prepared.needsBriefUpdate });
-  const { request } = prepared;
-  const plan = documentInput(prepared);
+// One build answer, checked against the keys of its own call.
+async function askForPair({ prepared, plan, call }) {
   const value = await call({ stage: "pair", input: plan.input, allowed: plan.allowed });
   // The adapter checks the answer too; checked again here against the keys of this call.
   validateModelResponse("pair", value, plan.allowed);
@@ -167,7 +164,32 @@ export async function buildPair({ prepared, call, sourcesOf, draftId, workspaceI
   // Third-product names never enter the text, whatever the model wrote.
   const answerText = JSON.stringify(value);
   for (const name of prepared.outsideNames) if (mentionsAny(answerText, [name])) throw new PairError("foreign_text", { name });
-  if (request.scope.firstCardOnly && value.cards.length > 1) throw new PairError("too_many_cards");
+  if (prepared.request.scope.firstCardOnly && value.cards.length > 1) throw new PairError("too_many_cards");
+  return value;
+}
+
+// Saved gaps that still stand, in the form of a build answer. Their questions are
+// matched by content: local keys belong to one call.
+function carriedGaps(current, plan, replaced) {
+  const sameQuestion = (old) => [...plan.questions.values()].find((question) =>
+    question.productId === old?.productId && question.predicate === old.predicate && isDeepStrictEqual(question.subject, old.subject));
+  const oldQuestions = new Map(current.draft.questions.map((question) => [question.key, question]));
+  return current.draft.topicGaps.flatMap((gap, index) => replaced(gap, index) ? [] : [{
+    topic: gap.topic, feature: gap.feature ?? "", explanation: gap.reason, code: current.gapDetails?.[index]?.code ?? "unproven",
+    conditionKeys: gap.questionKeys.map((key) => sameQuestion(oldQuestions.get(key))?.key).filter(Boolean),
+  }]);
+}
+
+const allCalculations = (current, plan) => [...new Map([...current.draft.calculations, ...plan.calculations]
+  .map((calculation) => [calculation.key, calculation])).values()];
+
+// The whole pair in one build call. call: ({ stage, input, allowed }) → model value.
+// sourcesOf: (links, evidence) → card sources, the same function the release uses.
+export async function buildPair({ prepared, call, sourcesOf, draftId, workspaceId, current }) {
+  if (prepared.needsBriefUpdate) throw new PairError("brief_update_required", { versionIds: prepared.needsBriefUpdate });
+  const { request } = prepared;
+  const plan = documentInput(prepared);
+  const value = await askForPair({ prepared, plan, call });
 
   const written = writtenRows(value, plan, prepared);
   const cards = assembleCards(value, plan, prepared, sourcesOf, written);
@@ -181,25 +203,12 @@ export async function buildPair({ prepared, call, sourcesOf, draftId, workspaceI
     const rewritten = new Set(document.rows.map(({ key }) => key));
     const replaced = current.rows.filter((row) => rewritten.has(row.key) || !row.links.every(holds)).map(({ locator }) => locator);
     const completeRows = overlayFragments(current.rows, document.rows, replaced);
-    // Gaps of topics that were not reconsidered as a whole still stand. Their
-    // questions are matched by content: local keys belong to one call.
+    // Gaps of topics that were not reconsidered as a whole still stand.
     const reviewed = new Set(prepared.reconsider.filter(({ feature }) => !feature).map(({ topic }) => topic));
-    const sameQuestion = (old) => [...plan.questions.values()].find((question) =>
-      question.productId === old?.productId && question.predicate === old.predicate && isDeepStrictEqual(question.subject, old.subject));
-    const oldQuestions = new Map(current.draft.questions.map((question) => [question.key, question]));
-    const carriedGaps = current.draft.topicGaps.flatMap((gap, index) => reviewed.has(gap.topic)
-      || value.gaps.some(({ topic, feature }) => topic === gap.topic && feature === (gap.feature ?? "")) ? [] : [{
-      topic: gap.topic, feature: gap.feature ?? "", explanation: gap.reason, code: current.gapDetails?.[index]?.code ?? "unproven",
-      conditionKeys: gap.questionKeys.map((key) => sameQuestion(oldQuestions.get(key))?.key).filter(Boolean),
-    }]);
-    gaps = [...carriedGaps, ...value.gaps];
-    const calculations = new Map([
-      ...current.draft.calculations.map((calculation) => [calculation.key, calculation]),
-      ...plan.calculations.map((calculation) => [calculation.key, calculation]),
-    ]);
-    document = assembleDocument(completeRows, { ...value, gaps },
-      { ...plan, calculations: [...calculations.values()], write: null }, prepared);
-    plan.calculations = [...calculations.values()];
+    gaps = [...carriedGaps(current, plan, (gap) => reviewed.has(gap.topic)
+      || value.gaps.some(({ topic, feature }) => topic === gap.topic && feature === (gap.feature ?? ""))), ...value.gaps];
+    plan.calculations = allCalculations(current, plan);
+    document = assembleDocument(completeRows, { ...value, gaps }, { ...plan, write: null }, prepared);
   }
   // A targeted draft changes a part of the pair: the state of the whole comes from
   // overlaying it on the current release (task 17), never "not ready" from a part.
@@ -208,6 +217,12 @@ export async function buildPair({ prepared, call, sourcesOf, draftId, workspaceI
     ? (value.gaps.find(({ code }) => code === "no_shared_job")?.explanation ?? value.gaps[0]?.explanation ?? "No proven comparison yet.")
     : undefined;
 
+  return pairArtifact({ prepared, plan, draftId, workspaceId, document, cards, gaps, state, reason });
+}
+
+// One stored artifact of the pair: the draft with everything needed to check, repair and resume it.
+function pairArtifact({ prepared, plan, draftId, workspaceId, document, cards, gaps, state, reason }) {
+  const { request } = prepared;
   const draft = {
     draftId,
     workspaceId,
@@ -239,4 +254,83 @@ export async function buildPair({ prepared, call, sourcesOf, draftId, workspaceI
     draft, evidence: [...document.evidence, ...cards.evidence], rows: document.rows, situations: cards.situations,
     gapDetails: gaps.map(({ code }) => ({ code })),
   };
+}
+
+const BLOCKING_CODES = new Set(["missing_data", "conflict", "unproven"]);
+
+// The one repair writes only the refused places. The model sees its own words there
+// with the remark of the verifier, everything else stays letter for letter and keeps
+// its verdict. places: failedPlaces() without the slips of the verifier.
+export async function repairPair({ prepared, previous, places, call, sourcesOf, draftId, workspaceId }) {
+  // Only the verifier slipped: the same text goes to it once more.
+  if (!places.locators.size && !places.gaps.size && !places.cards.size) return { ...previous, draft: { ...previous.draft, draftId } };
+
+  const { request } = prepared;
+  const plan = documentInput(prepared);
+  plan.write = { rows: places.rowKeys, locators: new Set() };
+  const kept = previous.rows.filter(({ key }) => !places.rowKeys.has(key));
+  const usable = new Set([...places.rowKeys, ...kept.map(({ key }) => key)]);
+  const rewritten = new Set(previous.situations.filter(({ id }) => places.cards.has(id)).map(({ key }) => key));
+  const refusedGaps = [...places.gaps].map((index) => previous.draft.topicGaps[index]);
+  const situations = plan.input.situations.filter(({ key }) => rewritten.has(key));
+  const keyOf = new Map(previous.situations.map(({ id, key }) => [id, key]));
+  plan.input = {
+    ...plan.input,
+    rowsToWrite: [...places.rowKeys],
+    // A card may rest on rows that were already proven; they are not written again.
+    keptRows: kept.filter(({ offered }) => situations.some(({ topic }) => rowFits(topic, offered))).map(({ key, side, text, parts }) =>
+      ({ key, side, text, supportKeys: [...new Set(parts.flatMap(({ supportKeys }) => supportKeys))] })),
+    situations: situations.map((situation) => ({
+      ...situation, cardRows: situation.cardRows.filter((key) => usable.has(key)),
+      conclusionRows: Object.fromEntries(Object.entries(situation.conclusionRows).filter(([, key]) => places.rowKeys.has(key))),
+    })),
+    previousCards: previous.draft.cards.filter(({ id }) => places.cards.has(id)).map(({ id, title, leadSays, say, points, ask }) =>
+      ({ materialKey: id, situationKey: keyOf.get(id), title, leadSays, say, points, ask })),
+    gapsToWrite: refusedGaps.map(({ topic, feature }) => ({ topic, ...(feature ? { feature } : {}) })),
+  };
+  // A gap may name any feature of the pair, so the situations stay known; cards outside the repair are ignored.
+  const answer = await askForPair({ prepared, plan, call });
+  const value = { ...answer, cards: answer.cards.filter(({ situationKey }) => rewritten.has(situationKey)) };
+
+  const written = writtenRows(value, plan, prepared);
+  const cards = assembleCards(value, plan, prepared, sourcesOf, [...kept, ...written]);
+  const writtenKeys = new Set(written.map(({ key }) => key));
+  // A refused row the model did not write again stays with its old verdict and is cut out later.
+  const rows = overlayFragments(previous.rows, written, previous.rows.filter(({ key }) => writtenKeys.has(key)).map(({ locator }) => locator));
+
+  const replacedCards = new Map(cards.cards.map((card) => [card.id, card]));
+  const dropped = previous.draft.cards.filter(({ id }) => places.cards.has(id) && !replacedCards.has(id));
+  const same = (gap) => (entry) => entry.topic === gap.topic && (entry.feature ?? "") === (gap.feature ?? "");
+  const asked = [...refusedGaps, ...dropped];
+  const newGaps = value.gaps.filter((gap) => asked.some(same(gap)));
+  const gaps = [
+    ...carriedGaps(previous, plan, (gap, index) => places.gaps.has(index) && newGaps.some(same(gap))),
+    ...newGaps,
+    ...dropped.filter((card) => !newGaps.some(same(card))).map((card) => (
+      { topic: card.topic, feature: card.feature ?? "", code: "unproven", explanation: UNPROVEN_REASON, conditionKeys: [] })),
+  ];
+  plan.calculations = allCalculations(previous, plan);
+  const document = assembleDocument(rows, { ...value, gaps }, { ...plan, write: null }, prepared);
+
+  const stays = ({ materialKey }) => previous.draft.cards.some(({ id }) => id === materialKey) && !places.cards.has(materialKey);
+  const complete = [...previous.draft.cards.flatMap((card) => (places.cards.has(card.id) ? replacedCards.get(card.id) ?? [] : card))];
+  const all = {
+    cards: complete,
+    links: [...previous.draft.theses.filter(stays), ...cards.links],
+    evidence: [...previous.evidence.filter(stays), ...cards.evidence],
+    situations: [...previous.situations.filter(({ id }) => !places.cards.has(id)), ...cards.situations],
+  };
+  const covered = new Set([...complete, ...gaps].map(({ topic }) => topic));
+  const ready = document.complete && request.scope.topics.every((topic) => covered.has(topic)) && !gaps.some(({ code }) => BLOCKING_CODES.has(code));
+  const state = request.targets ? "partial" : complete.length === 0 ? "not_ready" : ready ? "ready" : "partial";
+  const reason = state === "not_ready" ? gaps[0]?.explanation ?? "No proven comparison yet." : undefined;
+  return pairArtifact({ prepared, plan, draftId, workspaceId, document, cards: all, gaps, state, reason });
+}
+
+// The stored document without the refused rows. The explanations of its gaps come from the stripped draft.
+export function documentWithout({ prepared, artifact, draft, droppedRows }) {
+  const plan = { ...documentInput(prepared), calculations: draft.calculations, write: null };
+  const gaps = draft.topicGaps.map(({ topic, feature, reason }) => ({ topic, feature: feature ?? "", explanation: reason }));
+  const rows = artifact.rows.filter(({ locator }) => !droppedRows.includes(locator));
+  return { rows, document: { sections: assembleDocument(rows, { gaps }, plan, prepared).sections } };
 }
