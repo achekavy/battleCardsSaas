@@ -189,16 +189,22 @@ export async function verifyPublicUrl(input, { external = true, lookup = dnsLook
   } catch {
     throw new PublicUrlError("dns_unresolved");
   }
-  if (!Array.isArray(addresses) || addresses.length === 0) {
+  assertPublicAnswers(addresses);
+
+  return href;
+}
+
+// Every DNS answer must be a public address; a mixed or empty answer is refused.
+export function assertPublicAnswers(answers) {
+  if (!Array.isArray(answers) || answers.length === 0) {
     throw new PublicUrlError("dns_unresolved");
   }
-  for (const answer of addresses) {
+  for (const answer of answers) {
     const { address, family } = answer ?? {};
     if (typeof address !== "string" || ![4, 6].includes(family) || family !== isIP(address)) {
       throw new PublicUrlError("dns_unresolved");
     }
     if (!isPublicAddress(address, family)) throw new PublicUrlError("non_public_url");
   }
-
-  return href;
+  return answers;
 }
