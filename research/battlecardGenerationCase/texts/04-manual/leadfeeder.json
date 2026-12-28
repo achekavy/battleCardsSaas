@@ -426,5 +426,159 @@
         "kind": "public"
       }
     ]
+  },
+  {
+    "id": "leadfeeder.price.traffic-growth",
+    "topic": "price",
+    "title": "\"What happens to the price if our traffic grows?\"",
+    "leadSays": [
+      "What happens to the price if our traffic grows?",
+      "Will we pay more if we get more visitors?",
+      "Leadfeeder's price goes up with traffic",
+      "What if we go over the limit?",
+      "We're planning a big campaign next quarter",
+      "Can the bill suddenly jump?"
+    ],
+    "say": "You decide. Set a limit and your plan stays there, whatever your traffic does. And if traffic drops, your price comes back down with it.",
+    "points": [
+      "No surprise bill after a big campaign. A company counts once a month, however often it visits.",
+      "Be upfront: without a limit, monthly plans move up a tier, and a used-up yearly volume renews early.",
+      "Leadfeeder's price also depends on company volume. Its pricing page doesn't say what happens above the limit."
+    ],
+    "ask": "How much do you expect your traffic to grow this year?",
+    "sources": [
+      {
+        "url": "https://www.snitcher.com/pricing",
+        "checkedAt": "2026-12-28",
+        "kind": "public"
+      },
+      {
+        "url": "https://www.leadfeeder.com/pricing/",
+        "checkedAt": "2026-12-28",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "leadfeeder.feature.accuracy",
+    "topic": "feature",
+    "feature": "accuracy",
+    "title": "\"How accurate is your identification?\"",
+    "leadSays": [
+      "How accurate is your identification?",
+      "What's your match rate?",
+      "How do we know you find the right companies?",
+      "Is your data better than Leadfeeder's?",
+      "Leadfeeder shows us a lot of wrong companies",
+      "What percentage of visitors can you identify?"
+    ],
+    "say": "Test it on accounts you already know are visiting. Run us next to Leadfeeder for two weeks and count. Visitors we can't match don't count toward your volume.",
+    "points": [
+      "They see the proof on their own traffic instead of trusting a vendor's number.",
+      "Waylay went from Leadfeeder to us and got a 1.8x higher company identification rate.",
+      "Don't name a percentage: neither side publishes one. Both filter out bots."
+    ],
+    "ask": "Which companies do you already know visited your site this month?",
+    "sources": [
+      {
+        "url": "https://www.snitcher.com/pricing",
+        "checkedAt": "2026-12-28",
+        "kind": "public"
+      },
+      {
+        "url": "https://www.snitcher.com/customers/waylay",
+        "checkedAt": "2026-12-28",
+        "kind": "public"
+      },
+      {
+        "url": "https://www.leadfeeder.com/pricing/",
+        "checkedAt": "2026-12-28",
+        "kind": "public"
+      },
+      {
+        "url": "https://www.leadfeeder.com/integrations/",
+        "checkedAt": "2026-12-28",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "leadfeeder.integrations.attio-close",
+    "topic": "integrations",
+    "title": "\"We use Attio, not HubSpot\"",
+    "leadSays": [
+      "We use Attio, not HubSpot",
+      "Our CRM is Close",
+      "Do you work with Attio?",
+      "We're not on HubSpot or Salesforce",
+      "Does Leadfeeder connect to Attio?",
+      "Can visitor data go into Close?"
+    ],
+    "say": "Then this one's easy: we connect to Attio and Close directly, in a few clicks. Leadfeeder doesn't list either one, so check how you'd get companies into your CRM.",
+    "points": [
+      "Reps stay in the CRM they already use, with nothing extra to build.",
+      "Starter sends companies by hand, Scale does it automatically.",
+      "Only for Attio and Close. Leadfeeder also connects to Zoho, Dynamics, Pipedrive, Salesforce and HubSpot."
+    ],
+    "ask": "How do website leads get into your CRM today?",
+    "sources": [
+      {
+        "url": "https://www.snitcher.com/integrations",
+        "checkedAt": "2026-12-28",
+        "kind": "public"
+      },
+      {
+        "url": "https://www.snitcher.com/pricing",
+        "checkedAt": "2026-12-28",
+        "kind": "public"
+      },
+      {
+        "url": "https://www.leadfeeder.com/integrations/",
+        "checkedAt": "2026-12-28",
+        "kind": "public"
+      }
+    ]
+  },
+  {
+    "id": "leadfeeder.implementation.switching",
+    "topic": "implementation",
+    "title": "\"We already use Leadfeeder. Switching sounds like a lot of work\"",
+    "leadSays": [
+      "We already use Leadfeeder. Switching sounds like a lot of work",
+      "We don't want to migrate again",
+      "How hard is it to move from Leadfeeder?",
+      "How long does setup take?",
+      "We don't have developers for this",
+      "Our team is used to Leadfeeder"
+    ],
+    "say": "You don't have to switch to try it. Add one small script, no developer needed, and the first companies show up within minutes. Keep Leadfeeder on while you compare.",
+    "points": [
+      "No risk: the trial is 14 days, free, without a card. They decide with both results in front of them.",
+      "Waylay had the code installed within minutes and got onboarding help from our team.",
+      "Be upfront: we don't advertise an import of old Leadfeeder history. Suggest exporting the lists they need."
+    ],
+    "ask": "When does your Leadfeeder contract renew?",
+    "sources": [
+      {
+        "url": "https://www.snitcher.com/",
+        "checkedAt": "2026-12-28",
+        "kind": "public"
+      },
+      {
+        "url": "https://help.snitcher.com/en/articles/6166598-how-do-i-install-the-snitcher-tracker-on-my-website",
+        "checkedAt": "2026-12-28",
+        "kind": "public"
+      },
+      {
+        "url": "https://www.snitcher.com/customers/waylay",
+        "checkedAt": "2026-12-28",
+        "kind": "public"
+      },
+      {
+        "url": "https://www.snitcher.com/pricing",
+        "checkedAt": "2026-12-28",
+        "kind": "public"
+      }
+    ]
   }
 ]

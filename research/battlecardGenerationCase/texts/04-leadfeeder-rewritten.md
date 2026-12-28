@@ -1,8 +1,8 @@
 # Snitcher против Leadfeeder: переписано по методике
 
-Написано 27.12.2026 в треде по [методике довода](../../../docs/battlecard-standard.md#методика-довода), без платных вызовов API. Факты сверены с официальными страницами в тот же день. **Ждёт оценки владельца, на звонке не использовать.** То же в формате плагина: [leadfeeder.json](04-manual/leadfeeder.json).
+Написано 27–28.12.2026 в треде по [методике довода](../../../docs/battlecard-standard.md#методика-довода), без платных вызовов API. Факты сверены с официальными страницами в те же дни. **Ждёт оценки владельца, на звонке не использовать.** То же в формате плагина: [leadfeeder.json](04-manual/leadfeeder.json).
 
-Карточек: 12.
+Карточек: 16.
 
 ## "We're also looking at Leadfeeder"
 
@@ -195,3 +195,67 @@
 **Вопрос:** What would convince your team more: a known name, or your own target accounts showing up in a test?
 
 Источники: <https://www.snitcher.com/customers/adacta>, <https://www.leadfeeder.com/company/>, <https://www.snitcher.com/pricing>
+
+## "What happens to the price if our traffic grows?"
+
+Тема: price
+
+Другие фразы лида: Will we pay more if we get more visitors? / Leadfeeder's price goes up with traffic / What if we go over the limit? / We're planning a big campaign next quarter / Can the bill suddenly jump?
+
+**Ответ:** You decide. Set a limit and your plan stays there, whatever your traffic does. And if traffic drops, your price comes back down with it.
+
+- No surprise bill after a big campaign. A company counts once a month, however often it visits.
+- Be upfront: without a limit, monthly plans move up a tier, and a used-up yearly volume renews early.
+- Leadfeeder's price also depends on company volume. Its pricing page doesn't say what happens above the limit.
+
+**Вопрос:** How much do you expect your traffic to grow this year?
+
+Источники: <https://www.snitcher.com/pricing>, <https://www.leadfeeder.com/pricing/>
+
+## "How accurate is your identification?"
+
+Тема: feature
+
+Другие фразы лида: What's your match rate? / How do we know you find the right companies? / Is your data better than Leadfeeder's? / Leadfeeder shows us a lot of wrong companies / What percentage of visitors can you identify?
+
+**Ответ:** Test it on accounts you already know are visiting. Run us next to Leadfeeder for two weeks and count. Visitors we can't match don't count toward your volume.
+
+- They see the proof on their own traffic instead of trusting a vendor's number.
+- Waylay went from Leadfeeder to us and got a 1.8x higher company identification rate.
+- Don't name a percentage: neither side publishes one. Both filter out bots.
+
+**Вопрос:** Which companies do you already know visited your site this month?
+
+Источники: <https://www.snitcher.com/pricing>, <https://www.snitcher.com/customers/waylay>, <https://www.leadfeeder.com/pricing/>, <https://www.leadfeeder.com/integrations/>
+
+## "We use Attio, not HubSpot"
+
+Тема: integrations
+
+Другие фразы лида: Our CRM is Close / Do you work with Attio? / We're not on HubSpot or Salesforce / Does Leadfeeder connect to Attio? / Can visitor data go into Close?
+
+**Ответ:** Then this one's easy: we connect to Attio and Close directly, in a few clicks. Leadfeeder doesn't list either one, so check how you'd get companies into your CRM.
+
+- Reps stay in the CRM they already use, with nothing extra to build.
+- Starter sends companies by hand, Scale does it automatically.
+- Only for Attio and Close. Leadfeeder also connects to Zoho, Dynamics, Pipedrive, Salesforce and HubSpot.
+
+**Вопрос:** How do website leads get into your CRM today?
+
+Источники: <https://www.snitcher.com/integrations>, <https://www.snitcher.com/pricing>, <https://www.leadfeeder.com/integrations/>
+
+## "We already use Leadfeeder. Switching sounds like a lot of work"
+
+Тема: implementation
+
+Другие фразы лида: We don't want to migrate again / How hard is it to move from Leadfeeder? / How long does setup take? / We don't have developers for this / Our team is used to Leadfeeder
+
+**Ответ:** You don't have to switch to try it. Add one small script, no developer needed, and the first companies show up within minutes. Keep Leadfeeder on while you compare.
+
+- No risk: the trial is 14 days, free, without a card. They decide with both results in front of them.
+- Waylay had the code installed within minutes and got onboarding help from our team.
+- Be upfront: we don't advertise an import of old Leadfeeder history. Suggest exporting the lists they need.
+
+**Вопрос:** When does your Leadfeeder contract renew?
+
+Источники: <https://www.snitcher.com/>, <https://help.snitcher.com/en/articles/6166598-how-do-i-install-the-snitcher-tracker-on-my-website>, <https://www.snitcher.com/customers/waylay>, <https://www.snitcher.com/pricing>
