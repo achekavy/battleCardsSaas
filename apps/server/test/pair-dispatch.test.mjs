@@ -48,8 +48,10 @@ test("routing migration classifies unfinished rebuilds and preserves leases and 
   const { pools } = await startTestPostgres(t, { applyMigrations: false, maxConnections: 1 });
   const { migration: owner, ws_worker: ws, ops_worker: ops } = pools;
   const directory = new URL("../db/", import.meta.url);
-  const previous = (await readdir(directory)).filter((file) => /^0[0-2][0-9]-.*\.sql$/.test(file)
-    && Number(file.slice(0, 3)) <= 21).sort();
+  const migrations = (await readdir(directory)).filter((file) => /^\d{3}-.*\.sql$/.test(file)).sort();
+  const previous = migrations.filter((file) => Number(file.slice(0, 3)) <= 21);
+  // Every migration after 021 is applied in directory order, whatever the newest one is.
+  const laterMigrations = migrations.filter((file) => Number(file.slice(0, 3)) > 21);
   for (const file of previous) await owner.query(await readFile(new URL(file, directory), "utf8"));
   await owner.query(`
     CREATE TABLE ops.schema_migration (version integer PRIMARY KEY, name text NOT NULL,
@@ -89,17 +91,20 @@ test("routing migration classifies unfinished rebuilds and preserves leases and 
   await owner.query(`
     CREATE ROLE routing_migration_owner NOLOGIN;
     GRANT USAGE ON SCHEMA ws, ops TO routing_migration_owner;
+    GRANT CREATE ON SCHEMA ops TO routing_migration_owner;
     GRANT USAGE, CREATE ON SCHEMA kb TO routing_migration_owner;
-    GRANT REFERENCES (id) ON kb.mention TO routing_migration_owner;
+    GRANT REFERENCES (id) ON kb.mention, kb.product, kb.source TO routing_migration_owner;
     GRANT REFERENCES (evidence_id, check_attempt_id) ON kb.evidence_attempt TO routing_migration_owner;
     ALTER TABLE ws.workspace OWNER TO routing_migration_owner;
     ALTER TABLE ops.job OWNER TO routing_migration_owner;
     ALTER TABLE ops.schema_migration OWNER TO routing_migration_owner;
+    ALTER TABLE kb.fact_change OWNER TO routing_migration_owner;
+    ALTER TABLE kb.claim_version OWNER TO routing_migration_owner;
     SET ROLE routing_migration_owner;
   `);
   try {
     assert.equal((await owner.query("SELECT id FROM ws.workspace")).rowCount, 0);
-    assert.deepEqual(await migrate(owner), ["022-rebuild-routing.sql", "023-mention-address.sql"]);
+    assert.deepEqual(await migrate(owner), laterMigrations);
     assert.equal((await owner.query("SELECT id FROM ws.workspace")).rowCount, 0);
     assert.deepEqual(await migrate(owner), []);
   } finally {
